@@ -95,9 +95,10 @@ impl Operations {
     /// compressed-size estimate (`compress_estimate`); a volume walk never samples.
     /// A DELETE preview over the person's own home folder, or a folder holding
     /// it, refuses before anything walks (`home_folder.rs`).
-    /// `os_junk` is what the transfer will leave out (`cmdr_fs::os_junk_files`):
-    /// the walk leaves the same files out, and the dialog starts a new preview
-    /// when the person flips it. A delete passes `Include`.
+    /// `leaves_out` is what the transfer will leave out: OS junk (`cmdr_fs::os_junk_files`)
+    /// and, for a copy, what "Only some files" doesn't take (`cmdr_fs::copy_filter`). The walk
+    /// leaves the same files out, and the dialog starts a new preview when the person changes
+    /// either. A delete passes `Include`.
     #[allow(
         clippy::too_many_arguments,
         reason = "the IPC command's arguments, one each: which preview, what to walk, where, how often to report, and what for"
@@ -110,7 +111,7 @@ impl Operations {
         source_volume_id: VolumeId,
         progress_interval_ms: u64,
         purpose: ScanPreviewPurpose,
-        os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+        leaves_out: impl Into<cmdr_fs::volume::LeftOutFiles>,
     ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
         // A path the list names twice is one item, as the operation it previews
         // reads it (`wire_paths::distinct_sources`), so the totals match.
@@ -135,7 +136,7 @@ impl Operations {
         let state = Arc::new(ScanPreviewState {
             cancelled: AtomicBool::new(false),
             progress_interval: Duration::from_millis(progress_interval_ms),
-            os_junk,
+            leaves_out: leaves_out.into(),
         });
 
         if !self

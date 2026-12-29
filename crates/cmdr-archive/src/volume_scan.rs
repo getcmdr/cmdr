@@ -6,9 +6,8 @@
 //! it, is one subject rather than one more `Volume` method.
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::scan_walk::fold_batch;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, VolumeError};
+use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanLeavesOut, ScanRecorder, VolumeError};
 
 use super::ArchiveVolume;
 
@@ -18,7 +17,7 @@ impl ArchiveVolume {
     pub(super) async fn scan_subtree(
         &self,
         path: &AppPath,
-        os_junk: OsJunkFiles,
+        leaves_out: &ScanLeavesOut,
     ) -> Result<CopyScanResult, VolumeError> {
         let inner = self.inner_path(path)?;
         let index = self.index().await?;
@@ -52,7 +51,7 @@ impl ArchiveVolume {
         while let Some(dir) = pending.pop() {
             let Some(children) = index.list(&dir) else { continue };
             for child in children {
-                if os_junk.leaves_out_str(&child.name, child.is_dir) {
+                if leaves_out.leaves_out_str(&child.name, child.is_dir) {
                     continue;
                 }
                 if child.is_dir {
@@ -88,9 +87,11 @@ impl ArchiveVolume {
         let mut per_path = Vec::with_capacity(paths.len());
         for path in paths {
             boundary.check().await?;
-            let scan = self.scan_subtree(path, boundary.os_junk()).await?;
+            let scan = self.scan_subtree(path, &boundary.left_out()).await?;
             if let Some(recorder) = boundary.recorder() {
-                self.record_subtree(path, recorder.as_ref(), boundary.os_junk()).await?;
+                // The count above tallied what the filter leaves out.
+                self.record_subtree(path, recorder.as_ref(), &boundary.left_out().untallied())
+                    .await?;
             }
             boundary.counted(&scan).await?;
             per_path.push((path.clone(), scan));
@@ -112,7 +113,7 @@ impl ArchiveVolume {
         &self,
         path: &AppPath,
         recorder: &dyn ScanRecorder,
-        os_junk: OsJunkFiles,
+        leaves_out: &ScanLeavesOut,
     ) -> Result<(), VolumeError> {
         let index = self.index().await?;
         let inner = self.inner_path(path)?;
@@ -128,7 +129,7 @@ impl ArchiveVolume {
         while let Some((dir, as_called)) = pending.pop() {
             let Some(children) = index.list(&dir) else { continue };
             for child in children {
-                if os_junk.leaves_out_str(&child.name, child.is_dir) {
+                if leaves_out.leaves_out_str(&child.name, child.is_dir) {
                     continue;
                 }
                 let joined = AppName::from_listed_text(&child.name)

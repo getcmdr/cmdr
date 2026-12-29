@@ -11,12 +11,12 @@ impl InMemoryVolume {
     /// Hands `recorder` the entry at `path` and every one below it, each named
     /// under `path` as the caller spelled it. Counted the way `scan_for_copy`
     /// counts: a directory flag makes a folder, anything else a file.
-    /// `scan_for_copy`'s count of `path`, leaving out what `os_junk` says to
-    /// below it (never `path` itself: a selected file goes).
+    /// `scan_for_copy`'s count of `path`, leaving out what `leaves_out` says to
+    /// below it (never `path` itself: the caller settles a selected file).
     pub(super) fn scan_subtree(
         &self,
         path: &AppPath,
-        os_junk: crate::os_junk_files::OsJunkFiles,
+        leaves_out: &crate::volume::ScanLeavesOut,
     ) -> Result<crate::volume::CopyScanResult, VolumeError> {
         let normalized = self.normalize(path);
         let entries = self.entries.read().map_err(|_| VolumeError::IoError {
@@ -50,7 +50,7 @@ impl InMemoryVolume {
             if **entry_path == *normalized || !entry_path.starts_with(&normalized) {
                 continue;
             }
-            if Self::left_out(entry_path, entry, os_junk) {
+            if Self::left_out(entry_path, entry, leaves_out) {
                 continue;
             }
             if entry.metadata.is_directory {
@@ -79,17 +79,17 @@ impl InMemoryVolume {
         })
     }
 
-    /// Whether a scan under `os_junk` leaves out the descendant at `path`.
-    fn left_out(path: &AppPath, entry: &InMemoryEntry, os_junk: crate::os_junk_files::OsJunkFiles) -> bool {
+    /// Whether a scan under `leaves_out` leaves out the descendant at `path`.
+    fn left_out(path: &AppPath, entry: &InMemoryEntry, leaves_out: &crate::volume::ScanLeavesOut) -> bool {
         path.file_name()
-            .is_some_and(|name| os_junk.leaves_out_str(name.spelling(), entry.metadata.is_directory))
+            .is_some_and(|name| leaves_out.leaves_out_str(name.spelling(), entry.metadata.is_directory))
     }
 
     pub(super) fn record_subtree(
         &self,
         path: &AppPath,
         recorder: &dyn crate::volume::ScanRecorder,
-        os_junk: crate::os_junk_files::OsJunkFiles,
+        leaves_out: &crate::volume::ScanLeavesOut,
     ) {
         let normalized = self.normalize(path);
         let entries = self.entries.read_ignore_poison();
@@ -109,7 +109,7 @@ impl InMemoryVolume {
             let Some(relative) = entry_path.strip_prefix(&normalized) else {
                 continue;
             };
-            if relative.is_empty() || Self::left_out(entry_path, entry, os_junk) {
+            if relative.is_empty() || Self::left_out(entry_path, entry, leaves_out) {
                 continue;
             }
             let Some(as_called) = join_tail(path, &relative) else {

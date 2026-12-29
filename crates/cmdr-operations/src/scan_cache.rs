@@ -36,7 +36,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::transfer_tree::{NodeId, TreeModel, TreeOrder, built, from_local_scan};
 use super::types::ScanPreviewPurpose;
-use cmdr_fs::volume::{CopyScanResult, ScannedFile};
+use cmdr_fs::volume::{CopyScanResult, LeftOutFiles, ScannedFile};
 
 #[path = "scan_cache_previews.rs"]
 mod previews;
@@ -89,10 +89,12 @@ pub(super) struct CachedScanResult {
     /// walk and handed to the operation that consumes this preview, the way
     /// `per_path` is. `None` for a delete's or a compress's preview.
     tree: Option<TreeModel>,
-    /// What the walk left out (`ScanPreviewState::os_junk`). An operation that
+    /// What the walk left out (`ScanPreviewState::leaves_out`). An operation that
     /// leaves out something else isn't a hit: its totals and file list would
     /// name files it won't write, or miss ones it will.
-    os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    leaves_out: LeftOutFiles,
+    /// See [`ScanResult::left_out_by_filter`].
+    left_out_by_filter: LeftOutByFilter<AppPathBuf>,
     /// See [`ScanResult::loops_left_out`].
     loops_left_out: Vec<PathBuf>,
     /// See [`ScanResult::out_of_reach`].
@@ -108,8 +110,28 @@ pub(super) struct CachedScanResult {
 
 impl CachedScanResult {
     /// Records what the walk left out.
-    pub(super) fn leaving_out(self, os_junk: cmdr_fs::os_junk_files::OsJunkFiles) -> Self {
-        Self { os_junk, ..self }
+    pub(super) fn leaving_out(self, leaves_out: impl Into<LeftOutFiles>) -> Self {
+        Self {
+            leaves_out: leaves_out.into(),
+            ..self
+        }
+    }
+
+    /// Records what the person's filter left out of a volume's walk.
+    pub(super) fn filtering_out(self, left_out_by_filter: LeftOutByFilter<AppPathBuf>) -> Self {
+        Self {
+            left_out_by_filter,
+            ..self
+        }
+    }
+
+    /// [`Self::filtering_out`] for the local walk's `std::path` values.
+    pub(super) fn filtering_out_native(self, left_out: LeftOutByFilter) -> Self {
+        self.filtering_out(LeftOutByFilter {
+            files: left_out.files,
+            // Each is one of `sources`, which all have a key when any preview is a hit.
+            selected: previews::stored_keys(&left_out.selected).unwrap_or_default(),
+        })
     }
 
     /// Records what the walk couldn't reach.
@@ -179,7 +201,8 @@ impl CachedScanResult {
             per_path,
             scanned_files: None,
             tree: None,
-            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            leaves_out: LeftOutFiles::default(),
+            left_out_by_filter: LeftOutByFilter::default(),
             loops_left_out: Vec::new(),
             native_tops: Vec::new(),
             found_stream: super::stream_losses::FoundStream::default(),
@@ -209,7 +232,8 @@ impl CachedScanResult {
             per_path,
             scanned_files: None,
             tree: None,
-            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            leaves_out: LeftOutFiles::default(),
+            left_out_by_filter: LeftOutByFilter::default(),
             loops_left_out: Vec::new(),
             native_tops: Vec::new(),
             found_stream: super::stream_losses::FoundStream::default(),
@@ -229,6 +253,7 @@ impl CachedScanResult {
             tree: self.tree,
             loops_left_out: self.loops_left_out,
             out_of_reach: self.out_of_reach,
+            left_out_by_filter: self.left_out_by_filter,
         }
     }
 }
@@ -359,6 +384,35 @@ pub(super) struct ScanResult<K = PathBuf> {
     /// (`WalkContext::on_out_of_reach`). Whoever acts on this result owes
     /// `out_of_reach::note_unreached_paths`, so the completion names it.
     pub out_of_reach: Vec<PathBuf>,
+    /// What "Only some files" left out of a copy (#707). In none of the counts above.
+    pub left_out_by_filter: LeftOutByFilter<K>,
+}
+
+/// What the person's filter left out of a copy's scan (`cmdr_fs::copy_filter`). Its default is
+/// nothing left out, which is every scan without a filter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LeftOutByFilter<K = PathBuf> {
+    /// How many files, the `selected` ones included: what the dialog and the finished copy say.
+    pub files: usize,
+    /// The top-level sources it left out, which the copy then never starts on.
+    pub selected: Vec<K>,
+}
+
+impl<K> Default for LeftOutByFilter<K> {
+    fn default() -> Self {
+        Self {
+            files: 0,
+            selected: Vec::new(),
+        }
+    }
+}
+
+impl<K: Clone + Eq + std::hash::Hash> LeftOutByFilter<K> {
+    /// `sources` without the ones the filter left out, in their own order.
+    pub(super) fn left_of(&self, sources: &[K]) -> Vec<K> {
+        let out: HashSet<&K> = self.selected.iter().collect();
+        sources.iter().filter(|source| !out.contains(source)).cloned().collect()
+    }
 }
 
 impl ScanResult<AppPathBuf> {
@@ -370,7 +424,14 @@ impl ScanResult<AppPathBuf> {
             .into_iter()
             .filter_map(|(key, scan)| Some(((*asked.get(&*key)?).clone(), scan)))
             .collect();
+        let left_out_by_filter = LeftOutByFilter {
+            files: self.left_out_by_filter.files,
+            selected: (self.left_out_by_filter.selected.iter())
+                .filter_map(|key| asked.get(&**key).map(|source| (*source).clone()))
+                .collect(),
+        };
         ScanResult {
+            left_out_by_filter,
             files: self.files,
             dirs: self.dirs,
             file_count: self.file_count,

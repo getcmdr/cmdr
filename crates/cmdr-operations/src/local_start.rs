@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
+use cmdr_fs::volume::LeftOutFiles;
 use cmdr_fs::volume::{LaneKey, VolumeId, root_volume_id, root_volume_id_ref};
 use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::Initiator;
@@ -86,8 +87,8 @@ impl Operations {
         // as the snapshot reports it (`conflict_policy_cell.rs`). `None` for an
         // operation with no destination to clash at.
         conflict_policy: Option<ConflictResolution>,
-        // What a copy or move does with OS junk files (`WriteOperationState::os_junk`).
-        os_junk: OsJunkFiles,
+        // Which files a copy or move leaves out (`WriteOperationState::leaves_out`).
+        leaves_out: LeftOutFiles,
         // What it answers by itself, nobody being there to ask (`WriteOperationState::answers`).
         answers: Option<StartAnswers>,
         handler: F,
@@ -105,7 +106,7 @@ impl Operations {
         let mut state = self
             .new_operation_state(Duration::from_millis(progress_interval_ms))
             .with_sides(sides)
-            .leaving_out(os_junk)
+            .leaving_out(leaves_out)
             .answering(answers);
         // An agent's copy and staged move leave a protected child behind; a same-filesystem move
         // and a trash take folders whole, so they walk them first and refuse on one instead
@@ -337,7 +338,7 @@ impl Operations {
             sides,
             None,
             Some(config.conflict_resolution),
-            config.os_junk_files,
+            LeftOutFiles::of_copy(config.os_junk_files, &config.only_files),
             config.answers.clone(),
             move |events, op_id, state| {
                 state.note_hidden_links_accepted(config.accept_hidden_links);
@@ -434,7 +435,7 @@ impl Operations {
                 sides,
                 None,
                 Some(config.conflict_resolution),
-                config.os_junk_files,
+                config.os_junk_files.into(),
                 config.answers.clone(),
                 move |events, op_id, state| {
                     op_clock.lap("admission, the preview wait, and the journal row");
@@ -541,7 +542,7 @@ impl Operations {
                     .first()
                     .and_then(|first| one_local_side(self.host().volumes(), first)),
                 None,
-                OsJunkFiles::Include,
+                OsJunkFiles::Include.into(),
                 config.answers.clone(),
                 move |events, op_id, state| {
                     state.note_hidden_links_accepted(config.accept_hidden_links);
@@ -613,7 +614,7 @@ impl Operations {
                 .first()
                 .and_then(|first| one_local_side(self.host().volumes(), first)),
             None,
-            OsJunkFiles::Include,
+            OsJunkFiles::Include.into(),
             config.answers.clone(),
             move |events, op_id, state| {
                 // The one read of each source (`preflight.rs`): cancellable, and reporting.

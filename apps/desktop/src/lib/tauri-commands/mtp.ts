@@ -7,6 +7,7 @@ import {
   type ExtractLanding,
   type Initiator,
   type ItemKinds,
+  type NameFilter,
   type OsJunkFiles,
   type MtpDeviceConnected,
   type MtpDeviceDisconnected,
@@ -125,6 +126,9 @@ export interface VolumeCopyConfig {
   sourceKinds?: ItemKinds
   /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */
   osJunkFiles?: OsJunkFiles
+  /** Copy only: which files go along, by name. ❌ Never on a move, a compress, an extract, or a copy
+   *  into a zip: the backend refuses those starts. */
+  onlyFiles?: NameFilter
   /** Compress only: remember how each source looked when it was read, for a delete that names
    *  this compress (`WriteOperationConfig.packedBy`). */
   rememberOriginals?: boolean
@@ -328,6 +332,7 @@ export const destinationRootEcho = forwardIpc(() => commands.destinationRootEcho
  * @param destPath - Destination directory path on the volume
  * @param sourceVolumeId - ID of the source volume, for authoritative type/size resolution
  * @param sourcePaths - Source paths on `sourceVolumeId`, aligned with `sourceItems` by name
+ * @param onlyFiles - The copy's name filter: a file it leaves out is no conflict
  * @returns List of conflicts found
  */
 export async function scanVolumeForConflicts(
@@ -337,6 +342,7 @@ export async function scanVolumeForConflicts(
   destPath: string,
   sourceVolumeId?: string,
   sourcePaths?: string[],
+  onlyFiles?: NameFilter | null,
 ): Promise<VolumeConflictInfo[]> {
   const res = await commands.scanVolumeForConflicts(
     checkId,
@@ -345,6 +351,7 @@ export async function scanVolumeForConflicts(
     destPath,
     sourceVolumeId ?? null,
     sourcePaths ?? null,
+    onlyFiles ?? null,
   )
   if (res.status === 'error') throwIpcError(res.error)
   return res.data

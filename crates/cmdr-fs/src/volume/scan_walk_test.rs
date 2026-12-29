@@ -1072,3 +1072,64 @@ async fn sizes_that_add_up_past_what_a_number_holds_never_wrap_round() {
         .expect("scans");
     assert_eq!((scan.total_bytes, scan.dedup_bytes), (u64::MAX, u64::MAX));
 }
+
+/// "Only some files" (#707): what the filter leaves out is neither counted nor recorded, at any
+/// depth, and tallied once per file. Folders and links keep their own rules.
+#[tokio::test]
+async fn a_walk_of_only_some_files_tallies_what_it_leaves_out() {
+    use crate::copy_filter::CopyFilter;
+    use crate::name_filter::NameFilter;
+    use crate::os_junk_files::OsJunkFiles;
+    use crate::testing::scan_recording::{Recorded, ScanRecording};
+    use crate::volume::{LeftOutFiles, ScanLeavesOut};
+
+    let tree = FakeTree::new()
+        .with_dir(
+            "/top",
+            &[
+                ("a.jpg", false, 10),
+                ("notes.txt", false, 100),
+                (".DS_Store", false, 1_000),
+                ("sub", true, 0),
+                ("empty.txt", true, 0),
+            ],
+        )
+        .with_dir("/top/sub", &[("b.JPG", false, 5), ("c.txt", false, 100)])
+        .with_dir("/top/empty.txt", &[("d.txt", false, 100)])
+        .with_symlinked_dir("/top", "link.jpg")
+        .with_symlinked_dir("/top", "link");
+    let recording = Arc::new(ScanRecording::default());
+    let leaves_out = ScanLeavesOut::from(LeftOutFiles {
+        os_junk: OsJunkFiles::Skip,
+        filter: CopyFilter::of(&NameFilter {
+            include: vec!["*.jpg".into()],
+            exclude: vec![],
+        }),
+    });
+    let boundary = ScanBoundary::silent()
+        .recording_to(Arc::clone(&recording) as Arc<dyn crate::volume::ScanRecorder>)
+        .leaving_out(leaves_out.clone());
+
+    let batch = scan_trees(&tree, &[crate::app_path!("/top").to_owned()], &boundary)
+        .await
+        .expect("the batch");
+
+    assert_eq!(batch.aggregate.file_count, 3, "a.jpg, b.JPG, and link.jpg");
+    assert_eq!(batch.aggregate.total_bytes, 15);
+    assert_eq!(
+        leaves_out.left_out_by_filter(),
+        4,
+        "notes.txt, c.txt, d.txt, and link; ❌ not the junk file"
+    );
+    assert_eq!(
+        recording.sorted(),
+        vec![
+            Recorded::dir("/top"),
+            Recorded::dir("/top/empty.txt"),
+            Recorded::dir("/top/sub"),
+            Recorded::file("/top/a.jpg", 10),
+            Recorded::file("/top/link.jpg", 0),
+            Recorded::file("/top/sub/b.JPG", 5),
+        ]
+    );
+}

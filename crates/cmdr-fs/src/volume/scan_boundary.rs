@@ -30,9 +30,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::app_path::AppPath;
-use crate::os_junk_files::OsJunkFiles;
 
-use super::{CopyScanResult, ListingProgress, ScanOutages, ScanReadNext, ScanRecorder, ScanStop, VolumeError};
+use super::{
+    CopyScanResult, ListingProgress, ScanLeavesOut, ScanOutages, ScanReadNext, ScanRecorder, ScanStop, VolumeError,
+};
 
 /// How often [`ScanBoundary::stopped`] asks the stop while a read is in
 /// flight: well under what a person notices after pressing Cancel.
@@ -53,7 +54,7 @@ pub struct ScanBoundary<'a> {
     outages: Option<&'a dyn ScanOutages>,
     /// Which listed files the walk leaves out entirely: not counted, not
     /// recorded, so the scan's totals are what the transfer will write.
-    os_junk: OsJunkFiles,
+    leaves_out: ScanLeavesOut,
     files: AtomicUsize,
     dirs: AtomicUsize,
     bytes: AtomicU64,
@@ -68,7 +69,7 @@ impl<'a> ScanBoundary<'a> {
             stop: ScanStop::none(),
             recorder: None,
             outages: None,
-            os_junk: OsJunkFiles::Include,
+            leaves_out: ScanLeavesOut::default(),
             files: AtomicUsize::new(0),
             dirs: AtomicUsize::new(0),
             bytes: AtomicU64::new(0),
@@ -94,23 +95,24 @@ impl<'a> ScanBoundary<'a> {
         self
     }
 
-    /// The walk leaves out what `os_junk` says to (#314).
-    pub fn leaving_out(mut self, os_junk: OsJunkFiles) -> Self {
-        self.os_junk = os_junk;
+    /// The walk leaves out what `leaves_out` says to (#314, #707), tallying into it.
+    pub fn leaving_out(mut self, leaves_out: impl Into<ScanLeavesOut>) -> Self {
+        self.leaves_out = leaves_out.into();
         self
     }
 
     /// Whether the walk leaves out the LISTED child `name` (`is_directory` per
     /// the listing): ask it for every child before counting or recursing.
-    /// ❌ Never of a selected top-level source: a file the person picked goes.
+    /// ❗ Once per child, since what the filter leaves out is tallied. ❌ Never of a
+    /// selected top-level source: the caller settles those.
     pub fn leaves_out(&self, name: &str, is_directory: bool) -> bool {
-        self.os_junk.leaves_out_str(name, is_directory)
+        self.leaves_out.leaves_out_str(name, is_directory)
     }
 
-    /// The leave-out choice on its own, for a walk inside `spawn_blocking`
-    /// (see [`stop`](Self::stop)).
-    pub fn os_junk(&self) -> OsJunkFiles {
-        self.os_junk
+    /// The leave-out choices on their own, for a walk inside `spawn_blocking`
+    /// (see [`stop`](Self::stop)): the same tally.
+    pub fn left_out(&self) -> ScanLeavesOut {
+        self.leaves_out.clone()
     }
 
     /// A read the walk sends that fails asks `outages` whether to wait and run

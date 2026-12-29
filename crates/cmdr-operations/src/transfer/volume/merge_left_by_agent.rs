@@ -144,7 +144,7 @@ async fn leave_folder_out(
     // As the transfer's own scan counted it, OS junk included or not.
     let boundary = ScanBoundary::silent()
         .stopping_at(ScanStop::new(Arc::clone(state) as Arc<dyn ScanStopSignal>))
-        .leaving_out(state.os_junk);
+        .leaving_out(state.leaves_out());
     let (volumes, folders) = ([source_volume], [folder.to_owned()]);
     let counting = through_outages(state, &volumes, || {
         source_volume.scan_for_copy_batch_with_boundary(&folders, &boundary)

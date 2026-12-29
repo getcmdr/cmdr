@@ -81,6 +81,7 @@ function makeCheck(sourcePaths: string[], destPath: string) {
     getSourcePaths: () => sourcePaths,
     getEditedPath: () => destPath,
     getSourceVolumeId: () => 'volume-1',
+    getOnlyFiles: () => null,
     getDestroyed: () => false,
     log: log as never,
   })
@@ -184,6 +185,7 @@ it('probes the requested filename but keeps the original source name as the bulk
     getEditedPath: () => '/photos',
     getDestinationName: () => 'backup.txt',
     getSourceVolumeId: () => 'volume-1',
+    getOnlyFiles: () => null,
     getDestroyed: () => false,
     log: log as never,
   })
@@ -302,6 +304,7 @@ describe('a named target that is an existing folder', () => {
       getDestinationName: () => destinationName,
       getSourceIsDirectory: () => true,
       getSourceVolumeId: () => 'volume-1',
+      getOnlyFiles: () => null,
       getDestroyed: () => false,
       log: log as never,
     })

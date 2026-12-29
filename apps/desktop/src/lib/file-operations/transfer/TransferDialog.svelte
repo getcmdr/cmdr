@@ -34,8 +34,11 @@
     import { createExtractMode } from './extract-mode.svelte'
     import { operationTypeFor, type ExtractableRows } from './extract-types'
     import { CompressOptions } from './compress-options.svelte'
+    import CopyFilterSection from './CopyFilterSection.svelte'
+    import { createCopyFilter } from './copy-filter.svelte'
+    import { sameNameFilter } from '#lib/utils/name-filter.js'
     import { COMPRESS_FORMATS, compressFormatFromPath, withArchiveExtension } from './compress-format'
-    import { isInsideSignedPackage } from '#lib/file-explorer/pane/volume/archive-paths.js'
+    import { isInsideSignedPackage, pathCrossesArchiveBoundary } from '#lib/file-explorer/pane/volume/archive-paths.js'
     import TransferConflictsSection from './TransferConflictsSection.svelte'
     import TransferScanTallies from './TransferScanTallies.svelte'
     import TransferSourceNames from './TransferSourceNames.svelte'
@@ -330,6 +333,11 @@
         volumePickerItems(actualVolumes, volumes, { volumeId: targetVolumeId, path: namedTarget?.fullPath ?? editedPath }),
     )
     const targetPath = $derived(isRenameMode ? renameTarget.folder : ((namedTarget ?? folderTarget)?.path ?? editedPath))
+    // "Only some files" (#707), which only a plain copy has. Into a zip it's off too, by `targetPath`:
+    // a single zip's own new name is no way into it.
+    const copyFilter = createCopyFilter({
+        getApplies: () => activeMode === 'copy' && !isRenameMode && !pathCrossesArchiveBoundary(targetPath),
+    })
     // Which names the destination takes and warns about, for the leaf checks and the
     // upfront "won't work on Windows" line. A compress's target is the zip, so its folder
     // answers (a folder still to be created answers for the disk it'll be created on).
@@ -387,6 +395,8 @@
 
     function changeOperation(next: string) {
         const nextMode = next as DialogOperation
+        // Its field goes with Copy, and the keyboard mustn't go with it.
+        if (document.activeElement?.closest('.copy-filter')) pathInputRef?.focus()
         // Copy and Move read the box alike, so what's typed in it (and selected) stays.
         if (keepsBoxText({ from: activeMode, to: nextMode })) {
             activeMode = nextMode
@@ -454,6 +464,7 @@
         getDestroyed: () => destroyed,
         getScanPurpose: () => (activeOperationType === 'compress' ? 'compress' : 'transfer'),
         getOsJunkFiles: () => (isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles)),
+        getOnlyFiles: () => copyFilter.applied,
     })
 
     // Cheap top-level conflict check (one dest listing). Runs in parallel with the
@@ -466,6 +477,7 @@
         getSourcePaths: () => sourcePaths,
         getEditedPath: () => targetPath,
         getSourceVolumeId: () => sourceVolumeId,
+        getOnlyFiles: () => copyFilter.latest,
         getDestroyed: () => destroyed,
         log,
     })
@@ -481,6 +493,14 @@
         log,
     })
     const nothingToExtract = $derived(isExtract && extract.blocksConfirm)
+    /** The filter leaves out every file. Only a finished walk with what the field says NOW can tell. */
+    const nothingMatches = $derived(
+        copyFilter.latest !== null &&
+            sameNameFilter(copyFilter.latest, scan.walkedOnlyFiles ?? undefined) &&
+            scan.scanComplete &&
+            scan.filesFound === 0 &&
+            scan.leftOutByFilter > 0,
+    )
     /** The modes with no list of names to check: compress makes ONE new file (the dest-exists affordance
      *  answers), a rename's new name was checked, and only the archives know what an extract lands. */
     const skipsConflictCheck = $derived(isRenameMode || isExtract || activeOperationType === 'compress')
@@ -526,7 +546,9 @@
         overwriteNoteReach({ policy: conflictPolicy, source: conflictPolicySource }),
     )
 
-    const dialogTitle = $derived(setupTitle(activeMode, fileCount, folderCount, extract.archiveCount))
+    /** A filter takes only some of the picked files, so the title counts nothing then: the tallies do. */
+    const titleCounts = $derived(copyFilter.applied !== null && fileCount > 0 ? [0, 0] : [fileCount, folderCount])
+    const dialogTitle = $derived(setupTitle(activeMode, titleCounts[0], titleCounts[1], extract.archiveCount))
     const showHardlinkNote = $derived(
         shouldShowHardlinkNote({
             operationType: activeOperationType,
@@ -713,6 +735,7 @@
                   volumes,
                   homePath: userHomePath,
                   includeHidden: getShowHiddenFiles(),
+                  onlyFiles: copyFilter.latest,
               }),
     )
 
@@ -805,7 +828,7 @@
 
     let checkedTarget = ''
     $effect(() => {
-        const key = JSON.stringify([targetVolumeId, targetPath, namedTarget?.name, activeMode])
+        const key = JSON.stringify([targetVolumeId, targetPath, namedTarget?.name, activeMode, copyFilter.latest])
         if (!isOpen || key === checkedTarget) return
         checkedTarget = key
         conflicts.reset()
@@ -885,6 +908,7 @@
         renameProbe.cancel()
         conflicts.cancel()
         extract.cancel()
+        copyFilter.cancel()
         // Free the scan preview unless the confirm dispatched (then the
         // TransferProgressDialog / the started op takes over the same scan and
         // consumes the cached result). We call this regardless of `isScanning`:
@@ -951,6 +975,12 @@
         if (backedOut() || pathError || scan.sourceRefusal || confirmed || compressPasswordBlocksConfirm) return false
         // Known by now to hold nothing: an MCP `dialog_confirm` starts it no more than the button does.
         if (nothingToExtract) return false
+        // What the filter field says now, however fresh, is what goes: the preview handed over must have
+        // walked with it, so one that didn't starts over before `scanStarted` is awaited below.
+        copyFilter.settle()
+        scan.followOnlyFiles()
+        if (nothingMatches) return false
+        const onlyFiles = copyFilter.latest
         // Taken NOW: a field edited while the confirm awaits the scan must never unprotect an archive.
         const compressFields = compress.forConfirm(activeOperationType === 'compress')
         confirmed = true
@@ -964,7 +994,7 @@
         if (isSameVolumeMove || isExtract) {
             scan.cancelPreview()
             dispatched = true
-            confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields, warnedBy: null })
+            confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields, onlyFiles: null, warnedBy: null })
             return true
         }
         // Wait for `startScanPreview` so `previewId` is non-null on a fast
@@ -988,7 +1018,7 @@
         // ❌ Never dispatch past this line after a cancel: the preview is freed and the person said no.
         if (backedOut()) return false
         dispatched = true
-        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields, warnedBy })
+        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields, onlyFiles, warnedBy })
         return true
     }
 
@@ -997,6 +1027,7 @@
         startInBackground,
         confirmRequestId,
         compressFields,
+        onlyFiles,
         warnedBy,
     }: {
         previewId: string | null
@@ -1004,6 +1035,8 @@
         confirmRequestId: string | undefined
         /** The password (and 7z filename choice) as the gate saw them; empty for an unprotected compress or any other op. */
         compressFields: ReturnType<CompressOptions['forConfirm']>
+        /** The filter as the gate saw it, `null` for every file. */
+        onlyFiles: typeof copyFilter.latest
         /** `handleConfirm`'s. */
         warnedBy: typeof streamsLine
     }) {
@@ -1018,6 +1051,9 @@
             ...(isExtract ? { extract: extract.forConfirm() } : {}),
             // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
             osJunkFiles: isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles),
+            // Even into a zip the box was pointed at meanwhile: the backend refuses that start, where
+            // dropping the filter here would pack every file.
+            ...(onlyFiles ? { onlyFiles } : {}),
             ...compressFields,
             // Only while it's still the same warning: the box may have settled on another drive.
             ...(activeOperationType === 'move' && warnedBy !== null && warnedBy === streamsLine
@@ -1081,13 +1117,13 @@
      * an MCP confirm goes through that, and it meets the backend's typed refusal.
      */
     function confirmFromUser(options: ConfirmOptions = {}) {
-        if (targetRefusal || nothingToExtract) return
+        if (targetRefusal || nothingToExtract || nothingMatches) return
         // Taken at the press: a line that shows up while the confirm waits warned nobody.
         void handleConfirm(options, toldOfLoss.current)
     }
 
     const confirmDisabled = $derived(
-        !!pathError || !!targetRefusal || !!scan.sourceRefusal || compressPasswordBlocksConfirm || nothingToExtract || confirmPending,
+        !!pathError || !!targetRefusal || !!scan.sourceRefusal || compressPasswordBlocksConfirm || nothingToExtract || nothingMatches || confirmPending,
     )
 
     function handleKeydown(event: KeyboardEvent) {
@@ -1268,7 +1304,8 @@
                      the toggle started from; flipping the toggle never changes it. A
                      rename leaves nothing out, so rename mode has no toggle. Compress adds
                      "Move into the archive" under it, in the same tight rhythm; Extract puts
-                     its own-folder choice first, since that one decides where things land. -->
+                     its own-folder choice first, since that one decides where things land. Copy
+                     ends with "Only some files…" (#707). -->
                 {#if !isRenameMode}
                     <div class="what-happens">
                         {#if isExtract}
@@ -1299,6 +1336,14 @@
                                 />
                             </div>
                         {/if}
+                        {#if copyFilter.applies}
+                            <CopyFilterSection
+                                filter={copyFilter}
+                                locked={confirmPending}
+                                {nothingMatches}
+                                onkeydown={handleInputKeydown}
+                            />
+                        {/if}
                     </div>
                 {/if}
             </div>
@@ -1318,12 +1363,20 @@
                 {isCheckingConflicts}
             />
         {/if}
+        {#if scan.leftOutByFilter > 0}
+            <p class="left-out type-caption" role="status">
+                {tString('fileOperations.transferDialog.onlySomeFiles.leftOut', {
+                    count: scan.leftOutByFilter,
+                    countText: formatInteger(scan.leftOutByFilter),
+                })}
+            </p>
+        {/if}
         {#if isScanning}
             <ScanRateLine
                 {filesFound}
                 filesPerSecond={scan.filesPerSecond}
                 bytesPerSecond={scan.bytesPerSecond}
-                fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, fileCount, folderCount })}
+                fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, fileCount, folderCount, onlySome: scan.walkedOnlyFiles !== null })}
             />
         {/if}
         <S3CostLine request={costRequest} />
@@ -1537,6 +1590,12 @@
 
     .rename-hint {
         margin: 0;
+    }
+
+    /* Under the tallies, at their edge: the rest of the same count. */
+    .left-out {
+        margin: 0;
+        text-align: right;
     }
 
     .hardlink-note {

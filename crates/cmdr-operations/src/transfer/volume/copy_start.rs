@@ -25,7 +25,7 @@ use super::transfer_error::{WriteFailure, failed_path_text, write_error_event_fr
 use crate::summary::volume_items_at;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeId};
+use cmdr_fs::volume::{LeftOutFiles, Volume, VolumeId};
 use cmdr_operation_log::types::OpKind;
 
 impl crate::Operations {
@@ -115,6 +115,7 @@ impl crate::Operations {
                 space_shortfall: config.space_shortfall,
                 source_kinds: config.source_kinds,
                 os_junk_files: config.os_junk_files,
+                only_files: config.only_files,
                 // ❗ Carried, or a local↔local copy forgets it was started with
                 // its answers and parks on a person after all.
                 answers: config.answers,
@@ -191,7 +192,7 @@ impl crate::Operations {
             self.new_operation_state(Duration::from_millis(config.progress_interval_ms))
                 .with_journal_volumes(source_volume_id.clone(), dest_volume_id.clone())
                 .with_conflict_policy(config.conflict_resolution)
-                .leaving_out(config.os_junk_files)
+                .leaving_out(LeftOutFiles::of_copy(config.os_junk_files, &config.only_files))
                 .answering(config.answers.clone())
                 .leaving_out_protected(),
         );

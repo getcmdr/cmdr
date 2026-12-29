@@ -285,11 +285,12 @@ export function createDialogState(deps: DialogStateDeps) {
       // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`). One that
       // kept a compress's originals because nothing could vouch for them does have to say so.
       // A compress that asked about its archive says how that ended: Cmdr can't open the new
-      // archive, or it's a zip now. An extract that landed nothing says that too.
+      // archive, or it's a zip now. An extract that landed nothing says that too, and so does a copy
+      // that took only some files.
       const saysMore =
         props.operationType === 'trash'
           ? itemsDone(payload) > 0 || payload.appearedDuringMove !== null
-          : payload.askedAboutArchive !== null || extractLandedNothing(props, payload)
+          : payload.askedAboutArchive !== null || payload.leftOutByFilter > 0 || extractLandedNothing(props, payload)
       if (saysMore) announcer.announceCompletion(props, payload, operationId)
       afterCompress(props, payload, operationId)
     },

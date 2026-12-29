@@ -58,6 +58,7 @@ const PAYLOAD = {
   sourceUnchecked: false,
   foldersRemoved: 0,
   nothingLeft: false,
+  leftOutByFilter: 0,
 }
 
 function complete(nothingLeft = false): void {

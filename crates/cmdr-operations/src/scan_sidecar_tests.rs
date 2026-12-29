@@ -50,6 +50,7 @@ fn walk(sources: &[PathBuf], sidecars: &SidecarRule) -> Walked {
         online_only: None,
         sidecars,
         os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+        filter: None,
     };
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     let (mut total_bytes, mut dedup_bytes) = (0u64, 0u64);

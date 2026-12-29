@@ -792,7 +792,7 @@ async fn a_volume_move_reports_why_it_cant_roll_back() {
             Arc::new(ScanPreviewState {
                 cancelled: std::sync::atomic::AtomicBool::new(false),
                 progress_interval: Duration::from_millis(50),
-                os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+                leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
             }),
         );
         let events = Arc::new(CollectorEventSink::new());

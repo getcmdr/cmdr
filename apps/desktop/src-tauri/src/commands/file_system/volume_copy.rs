@@ -7,6 +7,8 @@
 
 use crate::commands::wire_path;
 use crate::operations_host::{NotInstalled, event_sink, operations, refuse_not_installed};
+use cmdr_fs::copy_filter::CopyFilter;
+use cmdr_fs::name_filter::NameFilter;
 use cmdr_fs::volume::ScanConflict;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::{
@@ -339,6 +341,8 @@ pub async fn scan_volume_for_conflicts(
     dest_path: String,
     source_volume_id: Option<String>,
     source_paths: Option<Vec<String>>,
+    // The files a copy takes, by name: one it leaves out is no conflict. `None` takes all.
+    only_files: Option<NameFilter>,
 ) -> Result<Vec<ScanConflict>, VolumeScanError> {
     let volume_id = VolumeId::from_wire(volume_id);
     let source_volume_id = source_volume_id.map(VolumeId::from_wire);
@@ -367,6 +371,7 @@ pub async fn scan_volume_for_conflicts(
             source_paths,
         )
         .await
+        .map(|conflicts| CopyFilter::of(&only_files.unwrap_or_default()).conflicts_it_meets(conflicts))
 }
 
 /// Stops the dialog's conflict check under `check_id`: the dialog closed, or its

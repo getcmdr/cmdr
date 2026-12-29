@@ -47,6 +47,7 @@ pub mod byte_size;
 pub mod clone_file;
 pub mod cloud_files;
 pub mod cloud_provider;
+pub mod copy_filter;
 pub mod deadline;
 pub mod dir_read;
 pub mod disk;

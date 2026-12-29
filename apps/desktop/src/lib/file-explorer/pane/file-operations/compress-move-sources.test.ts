@@ -60,6 +60,7 @@ function completed(overrides: Partial<TransferCompletePayload> = {}): TransferCo
     sourceUnchecked: false,
     foldersRemoved: 0,
     nothingLeft: false,
+    leftOutByFilter: 0,
     ...overrides,
   }
 }

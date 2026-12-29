@@ -37,6 +37,7 @@
             "foldersRemoved": 0,
             "keptAside": [],
             "leftOut": null,
+            "leftOutByFilter": 0,
             "lockedKept": null,
             "mayBeDeleted": null,
             "metadataLeftBehind": null,

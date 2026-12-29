@@ -12,7 +12,7 @@ use super::super::event_sinks::ScanPreviewEventSink;
 use super::super::mount_boundary::refused_at;
 use super::super::scan_bridge::{ScanCounts, ScanPause, forward_scan_progress};
 use super::super::scan_cache::ScanOutcome;
-use super::super::scan_walker::{OnlineOnlyWatch, WalkContext, walk_sources_with_per_path};
+use super::super::scan_walker::{FilterWatch, OnlineOnlyWatch, WalkContext, walk_sources_with_per_path};
 use super::super::scan_watchdog::{ScanTally, ScanWatchdog};
 use super::super::state::{CachedScanResult, FileInfo, ScanPreviewState};
 use super::super::transfer_tree::{TreeOrder, from_local_scan};
@@ -138,6 +138,7 @@ pub(crate) fn run_scan_preview(
     let loops_left_out = std::cell::RefCell::new(Vec::new());
 
     let out_of_reach = std::cell::RefCell::new(Vec::new());
+    let filter = FilterWatch::new(state.leaves_out.filter.clone());
     let result: Result<(), WriteOperationError> = (|| {
         // Cheap per-file hook: a channel push, so it never delays the walk. A
         // dropped receiver (worker gone) just drops the sample (best-effort). The
@@ -165,7 +166,8 @@ pub(crate) fn run_scan_preview(
         let ctx = WalkContext {
             on_out_of_reach: &|path| out_of_reach.borrow_mut().push(path.to_path_buf()),
             sidecars: &sidecars,
-            os_junk: state.os_junk,
+            os_junk: state.leaves_out.os_junk,
+            filter: Some(&filter),
             // A preview is a dialog's: an agent's start reuses none
             // (`held_to_its_answers`), so it walks with the check itself.
             protected: None,
@@ -283,12 +285,15 @@ pub(crate) fn run_scan_preview(
             events.emit_cancelled(ScanPreviewCancelledEvent { preview_id });
         }
         Ok(()) => {
+            let left_out = filter.into_left_out();
+            // A selected file the filter left out is no row of the copy's tree.
+            let copied_sources = left_out.left_of(&sources);
             // A tree bug builds none, and the operation builds its own (or none) later.
             let built = (purpose == ScanPreviewPurpose::Transfer)
                 .then(|| {
                     let order = TreeOrder::active(host);
                     from_local_scan(
-                        &sources,
+                        &copied_sources,
                         &dirs,
                         files.iter().map(|file| (file.path.as_path(), file.size)),
                         &order,
@@ -310,6 +315,7 @@ pub(crate) fn run_scan_preview(
                 tally.finish()
             });
             let file_count = files.len();
+            let left_out_by_filter = left_out.files;
             let dirs_count = dirs.len();
             // The walk's own totals, not the watchdog's tick counters: a preview
             // that finishes inside one progress interval never fed those.
@@ -333,7 +339,8 @@ pub(crate) fn run_scan_preview(
                     )
                     .with_tree(tree)
                     .noting_loops(loops_left_out.into_inner())
-                    .leaving_out(state.os_junk)
+                    .leaving_out(state.leaves_out.clone())
+                    .filtering_out_native(left_out)
                     .without_reaching(out_of_reach.into_inner()),
                 ),
             );
@@ -351,6 +358,7 @@ pub(crate) fn run_scan_preview(
                 name_portability,
                 // A local walk reads every file's size off its stat.
                 unknown_length_files: 0,
+                left_out_by_filter,
             });
         }
         Err(error) => settle_failed_preview(previews, &*events, &watchdog, preview_id, error),

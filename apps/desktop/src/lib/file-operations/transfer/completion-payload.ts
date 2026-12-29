@@ -27,5 +27,6 @@ export function completionPayload(event: WriteCompleteEvent): TransferCompletePa
     sourceUnchecked: event.sourceUnchecked ?? false,
     foldersRemoved: event.foldersRemoved ?? 0,
     nothingLeft: event.nothingLeft ?? false,
+    leftOutByFilter: event.leftOutByFilter ?? 0,
   }
 }

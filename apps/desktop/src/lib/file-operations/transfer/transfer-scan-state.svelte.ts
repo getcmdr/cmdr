@@ -39,10 +39,12 @@ import {
   type CompressedSizeEstimate,
   type ScanPreviewPurpose,
   type ScanPreviewRefusal,
+  type NameFilter,
   type OsJunkFiles,
 } from '#lib/tauri-commands/index.js'
 import type { NamePortabilityTally } from '#lib/ipc/bindings.js'
 import { getSetting } from '#lib/settings/index.js'
+import { sameNameFilter } from '#lib/utils/name-filter.js'
 import { ScanThroughput } from '../scan-throughput'
 
 export interface TransferScanStateDeps {
@@ -72,6 +74,11 @@ export interface TransferScanStateDeps {
    * preview (the OS-junk `$effect` below).
    */
   getOsJunkFiles: () => OsJunkFiles
+  /**
+   * The copy's "Only some files" once its typing rests, `null` when it takes everything. Read at
+   * scan start like the junk choice; reactive, and only a filter with other patterns restarts.
+   */
+  getOnlyFiles: () => NameFilter | null
 }
 
 export function createTransferScanState(deps: TransferScanStateDeps) {
@@ -103,6 +110,10 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
   let bytesPerSecond = $state<number | null>(null)
   let expectedFilesTotal = $state<number | null>(null)
   const throughput = new ScanThroughput()
+  // How many files "Only some files" leaves out, known once the walk is done.
+  let leftOutByFilter = $state(0)
+  /** The filter of the current preview (the last one started): what its counts are true for. */
+  let walkedOnlyFiles = $state.raw<NameFilter | null>(null)
   let isScanning = $state(false)
   let scanComplete = $state(false)
   // Why the scan stopped without an answer, or `null` while all is well. A scan
@@ -173,6 +184,8 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     const sourceVolumeId = deps.getSourceVolumeId()
     const purpose = deps.getScanPurpose()
     const osJunkFiles = deps.getOsJunkFiles()
+    const onlyFiles = deps.getOnlyFiles()
+    walkedOnlyFiles = onlyFiles
     // Subscribe to events BEFORE starting scan (avoid missing fast completions)
     keepListener(
       await onScanPreviewProgress((event) => {
@@ -196,6 +209,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         unknownLengthFiles = event.unknownLengthFiles ?? 0
         estimatedBytes = event.estimatedCompressedBytes ?? null
         namePortability = event.namePortability ?? null
+        leftOutByFilter = event.leftOutByFilter ?? 0
         isScanning = false
         scanComplete = true
         clearRates()
@@ -238,6 +252,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
       progressIntervalMs,
       sourceVolumeId,
       osJunkFiles,
+      onlyFiles,
     )
     if ('refusal' in result) {
       // Nothing started, so there's nothing to free and no event to wait for.
@@ -276,6 +291,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     unknownLengthFiles = 0
     estimatedBytes = null
     namePortability = null
+    leftOutByFilter = 0
     clearRates()
     expectedFilesTotal = null
     scanFailure = null
@@ -370,9 +386,28 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     })
   })
 
+  /**
+   * Walks again when the copy's filter isn't the one the preview walked with, so its counts, and the
+   * preview a confirm hands over, always belong to the filter. A confirm calls it itself, before it
+   * reads `scanStarted`: the effect below would run too late for it.
+   */
+  function followOnlyFiles(): void {
+    if (!started || sameNameFilter(walkedOnlyFiles ?? undefined, deps.getOnlyFiles() ?? undefined)) return
+    if (deps.getConfirmed() || deps.getDestroyed() || deps.getIsSameVolumeMove()) return
+    cancelPreview()
+    scanStarted = startScan()
+  }
+
+  // Last, so a mode switch that both effects above and this one see restarts the walk once.
+  $effect(() => {
+    deps.getOnlyFiles()
+    untrack(followOnlyFiles)
+  })
+
   return {
     start,
     retry,
+    followOnlyFiles,
     cancelPreview,
     freeAndCleanup,
     /** Drops the scan-preview listeners WITHOUT cancelling the preview. Used on
@@ -418,6 +453,14 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     /** The walk's names Windows can't use as they are, or `null`. */
     get namePortability() {
       return namePortability
+    },
+    /** How many files the filter leaves out: `0` until the walk is done, and without a filter. */
+    get leftOutByFilter() {
+      return leftOutByFilter
+    },
+    /** The filter these counts are for, `null` for every file. */
+    get walkedOnlyFiles() {
+      return walkedOnlyFiles
     },
     get isScanning() {
       return isScanning

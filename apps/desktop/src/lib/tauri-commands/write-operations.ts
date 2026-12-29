@@ -5,6 +5,7 @@ import {
   commands,
   events,
   type HomeFolderAction,
+  type NameFilter,
   type OsJunkFiles,
   type ScanPreviewPurpose,
 } from '#lib/ipc/bindings.js'
@@ -88,8 +89,8 @@ export type {
  * compress's local walk samples a compressed-size estimate.
  * A non-local id no volume answers for (an unplugged phone) comes back as a typed `refusal`
  * instead: nothing was walked and no preview exists.
- * `osJunkFiles` is what the transfer will leave out, so the totals match what it writes; a
- * delete passes nothing. */
+ * `osJunkFiles` and `onlyFiles` are what the transfer will leave out, so the totals match what it
+ * writes; a delete passes neither, and only a plain copy has an `onlyFiles`. */
 /** `previewId` is the caller's own (`crypto.randomUUID()`): it can free the preview by id before
  *  this answers, and a cancel that beats the start makes the backend walk nothing. */
 export async function startScanPreview(
@@ -99,6 +100,7 @@ export async function startScanPreview(
   progressIntervalMs?: number,
   sourceVolumeId?: string,
   osJunkFiles?: OsJunkFiles,
+  onlyFiles?: NameFilter | null,
 ): Promise<ScanPreviewStart> {
   const res = await commands.startScanPreview(
     previewId,
@@ -107,6 +109,7 @@ export async function startScanPreview(
     progressIntervalMs ?? null,
     purpose,
     osJunkFiles ?? null,
+    onlyFiles ?? null,
   )
   return res.status === 'ok' ? res.data : { refusal: res.error }
 }

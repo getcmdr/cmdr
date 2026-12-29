@@ -162,6 +162,7 @@ describe('a completed duplicate the trigger asked to name', () => {
       sourceUnchecked: false,
       foldersRemoved: 0,
       nothingLeft: false,
+      leftOutByFilter: 0,
     })
     await drain()
 
@@ -209,6 +210,7 @@ describe('a completed duplicate the trigger asked to name', () => {
       sourceUnchecked: false,
       foldersRemoved: 0,
       nothingLeft: false,
+      leftOutByFilter: 0,
     })
     await drain()
 
@@ -245,6 +247,7 @@ describe('a completed duplicate the trigger asked to name', () => {
       sourceUnchecked: false,
       foldersRemoved: 0,
       nothingLeft: false,
+      leftOutByFilter: 0,
     })
     emitSettled({ operationId: 'op-1', operationType: 'copy' })
     await drain()

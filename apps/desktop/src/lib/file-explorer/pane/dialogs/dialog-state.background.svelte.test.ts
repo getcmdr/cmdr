@@ -382,6 +382,59 @@ describe('a background job that finishes', () => {
   })
 })
 
+describe('a copy of only some files (#707)', () => {
+  const onlyFiles = { include: ['*.jpg'], exclude: [] }
+
+  it('says in the background too how many files it left out', async () => {
+    const { dialogs } = makeState()
+    dialogs.showTransfer(transferDialogProps())
+    dialogs.handleTransferConfirm(confirmPayload({ onlyFiles, startInBackground: true }))
+    await settle()
+    expect(vi.mocked(copyBetweenVolumes).mock.calls[0][4]).toMatchObject({ onlyFiles })
+    vi.mocked(addToast).mockClear()
+
+    listeners.complete?.({
+      operationId: 'op-1',
+      operationType: 'copy',
+      filesProcessed: 1,
+      filesSkipped: 0,
+      bytesProcessed: 1,
+      topLevelSkipped: { files: 1, folders: 0, kindUnknown: 0 },
+      leftOutByFilter: 1,
+    })
+    await settle()
+
+    expect(addToast).toHaveBeenCalledWith(
+      'Copied 1 file.\nYour filter left out 1 file.',
+      expect.objectContaining({ level: 'success' }),
+    )
+  })
+
+  it('keeps the filter on a Retry', async () => {
+    const refusal = Object.assign(new Error('inside'), { type: 'destination_inside_source', path: '/src' })
+    vi.mocked(copyBetweenVolumes).mockImplementationOnce(() => Promise.reject(refusal))
+    const { dialogs } = makeState()
+    dialogs.showTransfer(transferDialogProps())
+    dialogs.handleTransferConfirm(confirmPayload({ onlyFiles, startInBackground: true }))
+    await settle()
+
+    dialogs.handleTransferErrorRetry()
+    await settle()
+
+    expect(copyBetweenVolumes).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(copyBetweenVolumes).mock.calls[1][4]).toMatchObject({ onlyFiles })
+  })
+
+  it('hands no filter to a move or a compress, which would refuse it', () => {
+    for (const operationType of ['move', 'compress'] as const) {
+      const { dialogs } = makeState()
+      dialogs.showTransfer(transferDialogProps())
+      dialogs.handleTransferConfirm(confirmPayload({ operationType, onlyFiles }))
+      expect(dialogs.transferProgressProps).not.toHaveProperty('onlyFiles')
+    }
+  })
+})
+
 describe('a refused background start', () => {
   it('holds the error dialog while another dialog is up, and opens it once that closes', async () => {
     let refuse: (reason: unknown) => void = () => {}
@@ -488,6 +541,7 @@ describe('an archive password, for a job with no dialog', () => {
       sourceUnchecked: false,
       foldersRemoved: 0,
       nothingLeft: false,
+      leftOutByFilter: 0,
     })
     await settle()
 

@@ -286,3 +286,14 @@ describe('doneFigures', () => {
     expect(doneFigures(event({ bytesProcessed: 0 }), null)).toBeNull()
   })
 })
+
+describe('doneSkippedLines of a copy of only some files (#707)', () => {
+  it('says what the filter left out on a line of its own, apart from the skips', () => {
+    expect(doneSkippedLines(event({ leftOutByFilter: 88 }))).toEqual([
+      ...doneSkippedLines(event()),
+      'Your filter left out 88 files.',
+    ])
+    expect(doneSkippedLines(event({ filesSkipped: 0, leftOutByFilter: 1 }))).toEqual(['Your filter left out 1 file.'])
+    expect(doneSkippedLines(event({ filesSkipped: 0, leftOutByFilter: 0 }))).toEqual([])
+  })
+})

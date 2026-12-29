@@ -164,6 +164,7 @@ describe('createTransferProgressState: progress + complete', () => {
         sourceUnchecked: false,
         foldersRemoved: 0,
         nothingLeft: false,
+        leftOutByFilter: 0,
       },
       { keptOpen: false },
     )
@@ -1019,6 +1020,7 @@ describe('createTransferProgressState: disposal', () => {
         sourceUnchecked: false,
         foldersRemoved: 0,
         nothingLeft: false,
+        leftOutByFilter: 0,
       },
       { keptOpen: false },
     )

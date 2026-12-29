@@ -5,8 +5,10 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
+use cmdr_fs::copy_filter::CopyFilter;
 use cmdr_fs::deadline::{Deadline, TimedOut};
-use cmdr_fs::volume::{SpaceInfo, VolumeError, VolumeId, WriteAccess, anchor_at_root};
+use cmdr_fs::name_filter::NameFilter;
+use cmdr_fs::volume::{LeftOutFiles, SpaceInfo, VolumeError, VolumeId, WriteAccess, anchor_at_root};
 use cmdr_operation_log::rollback::VolumeLookup;
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{
@@ -156,7 +158,7 @@ impl DemoOperations {
                         volume_id,
                         a.progress_interval_ms.unwrap_or(500),
                         a.purpose,
-                        a.os_junk_files,
+                        LeftOutFiles::of_copy(a.os_junk_files, &a.only_files),
                     )
                     .await,
                 )
@@ -192,7 +194,8 @@ impl DemoOperations {
                         a.source_volume_id,
                         a.source_paths.and_then(|texts| self.wire_paths(&texts).ok()),
                     )
-                    .await,
+                    .await
+                    .map(|conflicts| CopyFilter::of(&a.only_files).conflicts_it_meets(conflicts)),
                 )
             }
             // The desktop's `edited_destination`: the box's text back to its address.
@@ -329,6 +332,8 @@ struct ScanPreviewArgs {
     purpose: ScanPreviewPurpose,
     #[serde(default)]
     os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
+    #[serde(default)]
+    only_files: NameFilter,
 }
 
 #[derive(Deserialize)]
@@ -357,6 +362,8 @@ struct ConflictScanArgs {
     #[serde(default, with = "cmdr_fs::volume::stored_volume_id::option")]
     source_volume_id: Option<VolumeId>,
     source_paths: Option<Vec<String>>,
+    #[serde(default)]
+    only_files: NameFilter,
 }
 
 #[derive(Deserialize)]

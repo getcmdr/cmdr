@@ -837,6 +837,31 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "description": "Link right after the “Skip … files” checkbox in the copy, move, and compress dialog (fileOperations.transferDialog.osJunkFiles.toggle), shown while the setting’s default is to skip these files (the checkbox starts checked and only changes this one operation). Opens Settings at that setting. Short, styled as a link."
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Only some files…",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "description": "Button in the 'To' group of the copy dialog that folds out one text field, where the user types name patterns such as *.jpg so that only the matching files are copied. Folded away by default; copying takes every file then. Not shown when moving or compressing. Reads as the start of “copy only some files…”. Short; the ellipsis says there is more to fill in."
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Files to copy",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "description": "Accessible name (read by screen readers) of the text field that “Only some files…” (fileOperations.transferDialog.onlySomeFiles.toggle) folds out in the copy dialog. The field holds name patterns such as *.jpg. A noun phrase: which files the copy takes.",
+    "visibility": "screenReader"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "Separate patterns with commas, and start one with ! to leave those files out. * matches any run of characters, ? any one character. All folders go along.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "description": "Help text under the “Only some files…” field of the copy dialog, where the user types which files to copy, as in *.jpg, *.png, !*.tmp. “All folders go along”: every folder is copied, even one with no matching file in it. Keep the characters !, *, and ? exactly as they are; translate only the words. Same syntax, and the same words where possible, as sync.filter.tooltip."
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "No files match, so there’s nothing to copy.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "description": "Message under the “Only some files…” field of the copy dialog when none of the files the user is copying matches the name patterns they typed. The Copy button is disabled while it shows, so it says why. Friendly and short."
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} file left out} other {{countText} files left out}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "description": "Line right under the running size, file, and folder count of the copy dialog, when the user typed name patterns under “Only some files…”: how many files don’t match, so the copy doesn’t take them. The count above it has only the files that do go. ‘Left out’ is what the user asked for; don’t use the word for ‘skipped’, which in this dialog means a file that already exists at the destination. No period.",
+    "placeholders": {
+      "count": "how many files are left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display (e.g. 1,234)"
+    }
+  },
   "fileOperations.transferDialog.rememberChoice": "Remember this choice",
   "@fileOperations.transferDialog.rememberChoice": {
     "description": "Checkbox label right under the 'files already exist' options (Skip, Overwrite, and so on) in the copy/move dialog. When checked, copying or moving makes the selected option the one the dialog starts on next time; unchecked, the dialog goes back to asking. Hidden while 'Ask later' is selected. Short control label."

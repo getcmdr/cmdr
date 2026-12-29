@@ -19,7 +19,7 @@ use super::endings::NotLanded;
 use super::event_sinks::OperationEventSink;
 use super::mount_boundary::refused_at;
 use super::protected_check::{self, Unchecked, Verdict};
-use super::scan_walker::{WalkContext, walk_dir_recursive};
+use super::scan_walker::{FilterWatch, WalkContext, walk_dir_recursive};
 use super::transfer::volume::{PathRole, failed_path_text, map_volume_error};
 use cmdr_operation_log::types::SkipReason;
 
@@ -198,10 +198,12 @@ fn scan_sources_internal(
     };
     let loops_left_out = std::cell::RefCell::new(Vec::new());
     let out_of_reach = std::cell::RefCell::new(Vec::new());
+    let filter = FilterWatch::new(state.copy_filter.clone());
     let ctx = WalkContext {
         on_out_of_reach: &|path| out_of_reach.borrow_mut().push(path.to_path_buf()),
         sidecars: &sidecars,
         os_junk: state.os_junk,
+        filter: Some(&filter),
         protected: state
             .protected
             .is_some()
@@ -323,6 +325,7 @@ fn scan_sources_internal(
         tree: None,
         loops_left_out: loops_left_out.into_inner(),
         out_of_reach: out_of_reach.into_inner(),
+        left_out_by_filter: filter.into_left_out(),
     })
 }
 

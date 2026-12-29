@@ -155,6 +155,7 @@ fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
         per_path: Vec::new(),
         tree: None,
         loops_left_out: Vec::new(),
+        left_out_by_filter: Default::default(),
     };
     let landed = LandedOriginal {
         path: src.join("a.txt"),

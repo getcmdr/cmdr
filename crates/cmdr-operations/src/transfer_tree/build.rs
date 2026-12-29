@@ -14,7 +14,7 @@
 //! bug, so a caller can't build a tree that fails its transfer.
 
 use std::borrow::{Borrow, Cow};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,6 +52,8 @@ pub(super) struct TreeBuilder {
     names: String,
     /// What an opaque folder's scan counted: `(files, bytes)`.
     opaque_totals: HashMap<u32, (u32, u64)>,
+    /// Files taken out again after they were added ([`Self::drop_file`]).
+    dropped: HashSet<u32>,
 }
 
 impl TreeBuilder {
@@ -66,6 +68,15 @@ impl TreeBuilder {
             }],
             names: String::new(),
             opaque_totals: HashMap::new(),
+            dropped: HashSet::new(),
+        }
+    }
+
+    /// Leaves a file's node out of the finished tree. ❌ Never a folder: its children would hang
+    /// under nothing.
+    fn drop_file(&mut self, id: BuilderId) {
+        if self.kind(id) == NodeKind::File {
+            self.dropped.insert(id.0);
         }
     }
 
@@ -104,20 +115,21 @@ impl TreeBuilder {
     }
 
     /// Sorts every folder's children into tree order and lays the arena out
-    /// breadth-first. Returns the final id of every builder id.
+    /// breadth-first. Returns the final id of every builder id (a dropped file's is meaningless).
     pub(super) fn finish(self, order: &TreeOrder) -> (TreeModel, Vec<NodeId>) {
         let count = self.nodes.len();
         // Children grouped by parent (CSR), the root's own parent link skipped.
         let mut starts = vec![0u32; count + 1];
-        for node in &self.nodes[1..] {
+        let kept = |index: usize| !self.dropped.contains(&(index as u32));
+        for (_, node) in self.nodes.iter().enumerate().skip(1).filter(|(index, _)| kept(*index)) {
             starts[node.parent as usize + 1] += 1;
         }
         for index in 0..count {
             starts[index + 1] += starts[index];
         }
-        let mut children = vec![0u32; count.saturating_sub(1)];
+        let mut children = vec![0u32; count.saturating_sub(1 + self.dropped.len())];
         let mut fill = starts.clone();
-        for (index, node) in self.nodes.iter().enumerate().skip(1) {
+        for (index, node) in self.nodes.iter().enumerate().skip(1).filter(|(index, _)| kept(*index)) {
             let slot = &mut fill[node.parent as usize];
             children[*slot as usize] = index as u32;
             *slot += 1;
@@ -243,6 +255,14 @@ impl<P: TreePath + ?Sized> PathTree<P> {
         }
         let parent = self.parent_of(path)?;
         Some(self.builder.child(parent, &path.name_text(), NodeKind::File, size))
+    }
+
+    /// Takes a source that is a file out of the tree.
+    fn leave_out(&mut self, source: &P) {
+        if let Some(id) = self.sources.remove(source) {
+            self.folders.remove(source);
+            self.builder.drop_file(id);
+        }
     }
 
     fn subtree(&mut self, path: &P, scan: &CopyScanResult) {
@@ -401,6 +421,13 @@ impl TreeRecorder {
             // An empty tree places nothing, so it can't panic.
             tree: Mutex::new(tree.unwrap_or_else(|| PathTree::new(&[]))),
         }
+    }
+
+    /// Takes the row of each of `sources` out again: files the person's filter leaves out of the
+    /// copy, which the scan only knew for files once it had recorded them.
+    pub(crate) fn leaving_out(&self, sources: &[AppPathBuf]) -> &Self {
+        self.record(|tree| sources.iter().for_each(|source| tree.leave_out(source)));
+        self
     }
 
     /// The tree of everything recorded so far, or `None` after a tree bug.

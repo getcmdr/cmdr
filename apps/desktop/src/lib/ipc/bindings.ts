@@ -3113,6 +3113,7 @@ export const commands = {
       // Leave every listed junk file, whichever OS's, out of the destination.
       | 'skip'
       | null,
+    onlyFiles: NameFilter | null,
   ) =>
     typedError<ScanPreviewStartResult, ScanPreviewRefusal>(
       __TAURI_INVOKE('start_scan_preview', {
@@ -3122,6 +3123,7 @@ export const commands = {
         progressIntervalMs,
         purpose,
         osJunkFiles,
+        onlyFiles,
       }),
     ),
   cancelScanPreview: (previewId: string) => __TAURI_INVOKE<void>('cancel_scan_preview', { previewId }),
@@ -3365,6 +3367,12 @@ export const commands = {
        */
       osJunkFiles?: OsJunkFiles
       /**
+       *  Copy only: which files go along, by name, the selected ones included ("Only some files").
+       *  Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+       *  a move or a compress would lose sight of the files it left out.
+       */
+      onlyFiles?: NameFilter
+      /**
        *  Compress only: remember how each source looked when it was read, so a
        *  permanent delete of the originals can keep the ones that changed
        *  (`WriteOperationConfig::packed_by`).
@@ -3454,6 +3462,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Copy only: which files go along, by name, the selected ones included ("Only some files").
+       *  Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+       *  a move or a compress would lose sight of the files it left out.
+       */
+      onlyFiles?: NameFilter
       /**
        *  Compress only: remember how each source looked when it was read, so a
        *  permanent delete of the originals can keep the ones that changed
@@ -3545,6 +3559,12 @@ export const commands = {
        */
       osJunkFiles?: OsJunkFiles
       /**
+       *  Copy only: which files go along, by name, the selected ones included ("Only some files").
+       *  Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+       *  a move or a compress would lose sight of the files it left out.
+       */
+      onlyFiles?: NameFilter
+      /**
        *  Compress only: remember how each source looked when it was read, so a
        *  permanent delete of the originals can keep the ones that changed
        *  (`WriteOperationConfig::packed_by`).
@@ -3630,6 +3650,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Copy only: which files go along, by name, the selected ones included ("Only some files").
+       *  Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+       *  a move or a compress would lose sight of the files it left out.
+       */
+      onlyFiles?: NameFilter
       /**
        *  Compress only: remember how each source looked when it was read, so a
        *  permanent delete of the originals can keep the ones that changed
@@ -3732,6 +3758,12 @@ export const commands = {
        */
       osJunkFiles?: OsJunkFiles
       /**
+       *  Copy only: which files go along, by name, the selected ones included ("Only some files").
+       *  Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+       *  a move or a compress would lose sight of the files it left out.
+       */
+      onlyFiles?: NameFilter
+      /**
        *  Compress only: remember how each source looked when it was read, so a
        *  permanent delete of the originals can keep the ones that changed
        *  (`WriteOperationConfig::packed_by`).
@@ -3799,6 +3831,7 @@ export const commands = {
     destPath: string,
     sourceVolumeId: string | null,
     sourcePaths: string[] | null,
+    onlyFiles: NameFilter | null,
   ) =>
     typedError<ScanConflict[], VolumeScanError>(
       __TAURI_INVOKE('scan_volume_for_conflicts', {
@@ -3808,6 +3841,7 @@ export const commands = {
         destPath,
         sourceVolumeId,
         sourcePaths,
+        onlyFiles,
       }),
     ),
   /**
@@ -21694,7 +21728,7 @@ export type NameClassTally = {
 }
 
 /**
- *  Which names a comparison looks at: whole-name patterns with `*` and `?` (the Filter
+ *  Which names a comparison looks at, or a copy takes: whole-name patterns with `*` and `?` (the Filter
  *  field's `*.jpg, !*.tmp`). An empty `include` takes every name; `exclude` wins over it.
  */
 export type NameFilter = {
@@ -27232,6 +27266,11 @@ export type ScanPreviewCompleteEvent = {
    *  the dialog shows the size as a floor ("at least …") when there are any.
    */
   unknownLengthFiles?: number
+  /**
+   *  How many files the copy leaves out because the person asked for only some, in none of the
+   *  totals above. Zero without a filter.
+   */
+  leftOutByFilter?: number
 }
 
 // Error event for scan preview.
@@ -34918,6 +34957,12 @@ export type VolumeCopyConfig = {
    */
   osJunkFiles?: OsJunkFiles
   /**
+   *  Copy only: which files go along, by name, the selected ones included ("Only some files").
+   *  Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+   *  a move or a compress would lose sight of the files it left out.
+   */
+  onlyFiles?: NameFilter
+  /**
    *  Compress only: remember how each source looked when it was read, so a
    *  permanent delete of the originals can keep the ones that changed
    *  (`WriteOperationConfig::packed_by`).
@@ -36160,6 +36205,12 @@ export type WriteCompleteEvent = {
    *  (`NothingLeft`) said so already.
    */
   nothingLeft?: boolean
+  /**
+   *  How many files a copy left out because the person asked for only some
+   *  (`VolumeCopyConfig::only_files`). In none of the counts above: they were never part of the
+   *  copy. Zero, the ordinary case, says nothing.
+   */
+  leftOutByFilter?: number
 }
 
 /**

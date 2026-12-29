@@ -312,6 +312,14 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.leftOutByFilter": "{count, plural, one {Your filter left out {countText} file.} other {Your filter left out {countText} files.}}",
+  "@transfer.leftOutByFilter": {
+    "description": "A line of its own under the outcome (“Copied 12 files.”) in the notice (toast) after a copy, and in the progress window’s finished state, when the user copied only some files by typing name patterns under “Only some files…” (fileOperations.transferDialog.onlySomeFiles.toggle). It says how many files didn’t match, so they weren’t copied and are still where they were. ‘Filter’ stands for those patterns; use the word of sync.filter.label. Don’t use the word for ‘skipped’, which means a file that already existed. Calm: the user asked for this.",
+    "placeholders": {
+      "count": "how many files were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display (e.g. 1,234)"
+    }
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} locked item stayed where it was.} other {{countText} locked items stayed where they were.}}",
   "@transfer.lockedSkipped": {
     "description": "Extra sentence appended to the move-complete toast when some of the moved items were Locked (Finder's Locked checkbox, which protects a file from being changed or deleted) and the user chose to skip them instead of unlocking them for the move. Those items are still in their original folder, unchanged. Keep it calm: nothing went wrong, the user asked for this. Use the same word for Locked as Finder does in your language.",

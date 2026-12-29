@@ -33,6 +33,7 @@ import { getSetting } from '#lib/settings/index.js'
 import type {
   AttributeChangeRequest,
   ItemKinds,
+  NameFilter,
   OsJunkFiles,
   SpaceShortfall,
   TagRenameRequest,
@@ -70,6 +71,9 @@ export interface TransferDispatchConfig {
    *  said. Absent (nobody saw the toggle), the `fileOperations.osJunkFiles` default
    *  decides (`os-junk-files.ts`). */
   osJunkFiles?: OsJunkFiles
+  /** A plain copy only: the files to take along, by name ("Only some files"). ❗ The backend refuses
+   *  one on any other start, so no other call below gets it. */
+  onlyFiles?: NameFilter
   /** Move only: the person confirmed with the line about what the move loses on screen. Absent, the
    *  backend keeps every original that would lose extra data at the destination. */
   warnedOfLostStreams?: boolean
@@ -369,7 +373,7 @@ function dispatchCopy(
     config.sourcePaths,
     destVolumeId,
     destinationPath,
-    copyConfig,
+    config.onlyFiles ? { ...copyConfig, onlyFiles: config.onlyFiles } : copyConfig,
     config.initiator,
   )
 }

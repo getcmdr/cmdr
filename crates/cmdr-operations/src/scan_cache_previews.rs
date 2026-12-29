@@ -7,7 +7,6 @@
 //! through its private fields while nothing else can.
 
 use crate::rt::Instant;
-use cmdr_fs::os_junk_files::OsJunkFiles;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -22,7 +21,7 @@ use super::super::types::{ScanPreviewPurpose, WriteOperationError};
 use super::{CachedScanResult, ScanCostFacts, ScanResult, Taken, first_asked, holds_all, same_path_set};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::ScannedFile;
+use cmdr_fs::volume::{LeftOutFiles, ScannedFile};
 use cmdr_operation_log::types::OperationId;
 
 // ============================================================================
@@ -33,10 +32,10 @@ use cmdr_operation_log::types::OperationId;
 pub(crate) struct ScanPreviewState {
     pub cancelled: AtomicBool,
     pub progress_interval: Duration,
-    /// What the walk leaves out: the OS junk files a transfer that skips them
-    /// won't write (#314), so the totals match what it writes. Kept on the
-    /// settled result too, so an operation that skips differently rescans.
-    pub os_junk: OsJunkFiles,
+    /// What the walk leaves out: the files its transfer won't write (#314, #707),
+    /// so the totals match what it writes. Kept on the settled result too, so an
+    /// operation that leaves out anything else rescans.
+    pub leaves_out: LeftOutFiles,
 }
 
 /// How a scan preview ended. Published atomically with the in-flight state's
@@ -417,7 +416,7 @@ impl ScanPreviews {
         preview_id: &str,
         requested_sources: &[PathBuf],
     ) -> Option<ScanResult> {
-        self.take_native(preview_id, requested_sources, None, OsJunkFiles::Include, &|| false)
+        self.take_native(preview_id, requested_sources, None, &LeftOutFiles::default(), &|| false)
     }
 
     /// [`Self::take_cached_scan_result`] for a caller holding its sources typed (the
@@ -427,7 +426,7 @@ impl ScanPreviews {
         preview_id: &str,
         requested_sources: &[AppPathBuf],
     ) -> Option<ScanResult<AppPathBuf>> {
-        let taken = self.take_settled(preview_id, requested_sources, None, OsJunkFiles::Include)?;
+        let taken = self.take_settled(preview_id, requested_sources, None, &LeftOutFiles::default())?;
         Some(taken.scan)
     }
 
@@ -446,23 +445,23 @@ impl ScanPreviews {
             preview_id,
             requested_sources,
             Some(ScanPreviewPurpose::Delete),
-            OsJunkFiles::Include,
+            &LeftOutFiles::default(),
             &|| false,
         )
     }
 
     /// [`Self::take_cached_scan_result`] for a copy, move, or compress that leaves
-    /// out `os_junk` (#314): a preview that left out something else isn't a hit,
+    /// out `leaves_out` (#314, #707): a preview that left out something else isn't a hit,
     /// so the dialog's last-second flip of the toggle costs a rescan, never a
     /// transfer that writes what the person asked it not to. `None` too once `stopped`.
     pub(crate) fn take_cached_transfer_scan(
         &self,
         preview_id: &str,
         requested_sources: &[PathBuf],
-        os_junk: OsJunkFiles,
+        leaves_out: impl Into<LeftOutFiles>,
         stopped: &dyn Fn() -> bool,
     ) -> Option<ScanResult> {
-        self.take_native(preview_id, requested_sources, None, os_junk, stopped)
+        self.take_native(preview_id, requested_sources, None, &leaves_out.into(), stopped)
     }
 
     /// [`Self::take_cached_transfer_scan`] for a caller holding its sources typed (the
@@ -471,9 +470,12 @@ impl ScanPreviews {
         &self,
         preview_id: &str,
         requested_sources: &[AppPathBuf],
-        os_junk: OsJunkFiles,
+        leaves_out: impl Into<LeftOutFiles>,
     ) -> Option<ScanResult<AppPathBuf>> {
-        Some(self.take_settled(preview_id, requested_sources, None, os_junk)?.scan)
+        Some(
+            self.take_settled(preview_id, requested_sources, None, &leaves_out.into())?
+                .scan,
+        )
     }
 
     /// A native door's take: `requested_sources` read back as the store keys them, and the
@@ -484,7 +486,7 @@ impl ScanPreviews {
         preview_id: &str,
         requested_sources: &[PathBuf],
         walked_for: Option<ScanPreviewPurpose>,
-        leaving_out: OsJunkFiles,
+        leaving_out: &LeftOutFiles,
         stopped: &dyn Fn() -> bool,
     ) -> Option<ScanResult> {
         // Each step is a pass over every source, so a stop lands between them.
@@ -507,7 +509,7 @@ impl ScanPreviews {
         preview_id: &str,
         requested_sources: &[AppPathBuf],
         walked_for: Option<ScanPreviewPurpose>,
-        leaving_out: OsJunkFiles,
+        leaving_out: &LeftOutFiles,
     ) -> Option<Taken> {
         let mut previews = self.write();
         let entry = previews.remove(preview_id)?;
@@ -553,13 +555,16 @@ impl ScanPreviews {
             );
             return None;
         }
-        if cached.os_junk != leaving_out {
+        if cached.leaves_out != *leaving_out {
+            // ❌ Never the filter itself: the person typed it, and it may hold a name of theirs.
             log::info!(
                 target: "cmdr_operations",
-                "scan preview {} left out {:?}, but the operation leaves out {:?}; ignoring the cache and rescanning",
+                "scan preview {} left out other files than the operation does (OS junk {:?} vs {:?}, same filter: {}); \
+                 ignoring the cache and rescanning",
                 preview_id,
-                cached.os_junk,
-                leaving_out
+                cached.leaves_out.os_junk,
+                leaving_out.os_junk,
+                cached.leaves_out.filter == leaving_out.filter
             );
             return None;
         }
@@ -654,10 +659,10 @@ impl ScanPreviews {
 
     /// Where a settled volume scan of this computer's own drive started, and what it left out; `None`
     /// once the preview is gone.
-    pub(crate) fn native_tops(&self, preview_id: &str) -> Option<(Vec<PathBuf>, OsJunkFiles)> {
+    pub(crate) fn native_tops(&self, preview_id: &str) -> Option<(Vec<PathBuf>, LeftOutFiles)> {
         let previews = self.read();
         let cached = settled_result(&previews, preview_id)?;
-        Some((cached.native_tops.clone(), cached.os_junk))
+        Some((cached.native_tops.clone(), cached.leaves_out.clone()))
     }
 
     /// Reads the cached totals for `preview_id` without consuming the entry. Keeps
@@ -706,7 +711,8 @@ impl ScanPreviews {
             per_path: Vec::new(),
             scanned_files: None,
             tree: None,
-            os_junk: OsJunkFiles::Include,
+            leaves_out: LeftOutFiles::default(),
+            left_out_by_filter: super::LeftOutByFilter::default(),
             loops_left_out: Vec::new(),
             native_tops: Vec::new(),
             found_stream: crate::stream_losses::FoundStream::default(),

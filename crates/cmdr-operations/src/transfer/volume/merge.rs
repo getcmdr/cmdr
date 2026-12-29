@@ -542,12 +542,10 @@ impl<'a> Walk<'a, '_> {
         }
         // An OS junk file the person asked to leave out is no part of the transfer:
         // never copied, and never in the tree or the totals the scan already left
-        // it out of. A move's sweep removes it with its folder (`source_sweep.rs`).
-        entries.retain(|entry| {
-            !state
-                .os_junk
-                .leaves_out_str(&entry.name.wire(), merges_as_a_directory(entry))
-        });
+        // it out of. A move's sweep removes it with its folder (`source_sweep.rs`). A file the
+        // person's filter leaves out of a copy goes the same way, and only a copy has one.
+        let leaves_out = state.leaves_out();
+        entries.retain(|entry| !leaves_out.leaves_out_str(&entry.name.wire(), merges_as_a_directory(entry)));
         // An agent's walk never takes a listing's word that an entry isn't a link: where the
         // source's listings may hide one (a Samba share lists a link as what it points to, a
         // folder or a file), each entry's own stat names it, so the per-entry check in `advance`

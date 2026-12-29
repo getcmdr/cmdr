@@ -24,11 +24,11 @@ use cmdr_fs::volume::Volume;
 use cmdr_s3::volume::testing::{FixtureService, GARAGE, S3Target, Seed, VERSITYGW, object, seed_once};
 
 use super::network_transfer_test_support::{
-    a_cancelled_upload_leaves_nothing_behind, a_directory_tree_lands_intact_off_the_server,
-    a_directory_tree_lands_intact_on_the_server, a_pre_existing_destination_still_probes_each_name,
-    a_seeded_tree_lands_intact_off_the_server, an_overwrite_answer_replaces_the_destination_bytes,
-    assert_no_staging_litter, awkward_names_survive_a_round_trip, read_all, run_copy, self_describing_bytes, sha256,
-    tree_files,
+    a_cancelled_upload_leaves_nothing_behind, a_copy_of_only_some_files_lands_only_those,
+    a_directory_tree_lands_intact_off_the_server, a_directory_tree_lands_intact_on_the_server,
+    a_pre_existing_destination_still_probes_each_name, a_seeded_tree_lands_intact_off_the_server,
+    an_overwrite_answer_replaces_the_destination_bytes, assert_no_staging_litter, awkward_names_survive_a_round_trip,
+    read_all, run_copy, self_describing_bytes, sha256, tree_files,
 };
 use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
@@ -349,6 +349,17 @@ async fn s3_integration_a_directory_tree_lands_intact_onto_a_bucket_on_versitygw
         &fixture(VERSITYGW),
         "a_directory_tree_lands_intact_on_the_server",
         a_directory_tree_lands_intact_on_the_server,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn s3_integration_a_copy_of_only_some_files_lands_only_those_on_versitygw() {
+    scenario(
+        &fixture(VERSITYGW),
+        "a_copy_of_only_some_files_lands_only_those",
+        a_copy_of_only_some_files_lands_only_those,
     )
     .await;
 }

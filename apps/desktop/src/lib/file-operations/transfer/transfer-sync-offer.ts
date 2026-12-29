@@ -9,6 +9,7 @@
  */
 
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
+import type { NameFilter } from '#lib/tauri-commands/index.js'
 import { capabilitiesForPane, paneRowsAreOsVisible } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
 import { beforeFirstDotDot, pathRelativeTo } from '#lib/path/grammar.js'
 import { ALL_FILTERS, DEFAULT_OPTIONS } from '#lib/sync/sync-options.js'
@@ -31,6 +32,8 @@ export interface SyncOfferFacts {
   homePath: string
   /** Whether the panes show hidden files: a mirror mustn't delete a dotfile nobody saw. */
   includeHidden: boolean
+  /** The copy's "Only some files", which the comparison goes on with: the person asked for those alone. */
+  onlyFiles?: NameFilter | null
 }
 
 interface Side {
@@ -57,7 +60,11 @@ export function syncOfferFor(facts: SyncOfferFacts): SyncDialogRequest | null {
     mode: 'mirrorRight',
     // Every knob, since one left out comes from the last sync: an old `*.jpg` filter would hide the
     // very files this is for, and "Size only" would leave a changed file of the same size behind.
-    options: { ...DEFAULT_OPTIONS, includeHidden: facts.includeHidden },
+    options: {
+      ...DEFAULT_OPTIONS,
+      includeHidden: facts.includeHidden,
+      ...(facts.onlyFiles ? { filter: facts.onlyFiles } : {}),
+    },
     // The whole list, or a mirror could delete files its own list doesn't show.
     filters: ALL_FILTERS,
     proposal: null,

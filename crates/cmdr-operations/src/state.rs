@@ -279,6 +279,10 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Which files this COPY takes, of the ones the person picked and the ones below them
+    /// (`cmdr_fs::copy_filter`, #707). ❗ Only a copy's start sets it, and nothing that removes a
+    /// file from a source ever reads it: kept apart from `os_junk`, which a move's sweep does.
+    pub(crate) copy_filter: cmdr_fs::copy_filter::CopyFilter,
     /// The person chose to go on where nobody can tell links from folders on a share
     /// (`WriteOperationConfig::accept_hidden_links`, `../share_links.rs`).
     accepts_hidden_links: AtomicBool,
@@ -480,6 +484,7 @@ impl WriteOperationState {
             expected_targets: None,
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            copy_filter: cmdr_fs::copy_filter::CopyFilter::default(),
             accepts_hidden_links: AtomicBool::new(false),
             remembers_originals: false,
             mounted_dates: Arc::default(),
@@ -721,11 +726,22 @@ impl WriteOperationState {
         self
     }
 
-    /// Set what this transfer does with OS junk files (see
-    /// [`os_junk`](Self::os_junk)). Chained before wrapping the state in an `Arc`.
-    pub(crate) fn leaving_out(mut self, os_junk: cmdr_fs::os_junk_files::OsJunkFiles) -> Self {
-        self.os_junk = os_junk;
+    /// Set which files this transfer leaves out (see [`os_junk`](Self::os_junk) and
+    /// [`copy_filter`](Self::copy_filter)). Chained before wrapping the state in an `Arc`.
+    pub(crate) fn leaving_out(mut self, leaves_out: impl Into<cmdr_fs::volume::LeftOutFiles>) -> Self {
+        let leaves_out = leaves_out.into();
+        self.os_junk = leaves_out.os_junk;
+        self.copy_filter = leaves_out.filter;
         self
+    }
+
+    /// What this transfer's scans leave out: [`os_junk`](Self::os_junk) and
+    /// [`copy_filter`](Self::copy_filter) together.
+    pub(crate) fn leaves_out(&self) -> cmdr_fs::volume::LeftOutFiles {
+        cmdr_fs::volume::LeftOutFiles {
+            os_junk: self.os_junk,
+            filter: self.copy_filter.clone(),
+        }
     }
 
     /// The person's answer about a share nobody can tell links from folders on.

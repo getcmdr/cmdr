@@ -21,6 +21,7 @@
 //! every caller keeps its `types::WriteProgressEvent` / `types::WriteOperationError`
 //! path.
 
+use cmdr_fs::name_filter::NameFilter;
 use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
@@ -497,6 +498,10 @@ pub struct WriteOperationConfig {
     /// the wire: no local start of its own takes one.
     #[serde(skip)]
     pub warned_of_lost_streams: bool,
+    /// [`VolumeCopyConfig::only_files`], which the copy's one door hands on. ❌ Never on the wire: a
+    /// move, a delete, and a trash take this config too, and none of them has a filter.
+    #[serde(skip)]
+    pub only_files: NameFilter,
     /// The person was told that folders here may be links to other folders, which nobody can tell
     /// apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
     /// is switched off: that one is refused either way.
@@ -524,6 +529,7 @@ impl Default for WriteOperationConfig {
             ask_finder_to_trash: false,
             packed_by: None,
             warned_of_lost_streams: false,
+            only_files: NameFilter::default(),
             accept_hidden_links: false,
             answers: None,
         }
@@ -657,6 +663,11 @@ pub struct VolumeCopyConfig {
     /// out of its destination. See `cmdr_fs::os_junk_files`.
     #[serde(default)]
     pub os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Copy only: which files go along, by name, the selected ones included ("Only some files").
+    /// Every folder goes. Empty takes everything. Any other start refuses one that isn't empty:
+    /// a move or a compress would lose sight of the files it left out.
+    #[serde(default)]
+    pub only_files: NameFilter,
     /// Compress only: remember how each source looked when it was read, so a
     /// permanent delete of the originals can keep the ones that changed
     /// (`WriteOperationConfig::packed_by`).
@@ -713,6 +724,7 @@ impl Default for VolumeCopyConfig {
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            only_files: NameFilter::default(),
             remember_originals: false,
             warned_of_lost_streams: false,
             accept_hidden_links: false,
@@ -737,6 +749,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             space_shortfall: config.space_shortfall,
             source_kinds: config.source_kinds,
             os_junk_files: config.os_junk_files,
+            only_files: config.only_files.clone(),
             remember_originals: false,
             warned_of_lost_streams: config.warned_of_lost_streams,
             accept_hidden_links: false,

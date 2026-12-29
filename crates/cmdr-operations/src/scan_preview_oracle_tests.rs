@@ -17,7 +17,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use super::scan_preview::run_oracle_aware_batch_scan;
 use crate::host::testing::PaneListings;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, InMemoryVolume, Volume, VolumeError, VolumeId, WatchCoverage};
+use cmdr_fs::volume::{
+    BatchScanResult, CopyScanResult, InMemoryVolume, LeftOutFiles, ScanLeavesOut, Volume, VolumeError, VolumeId,
+    WatchCoverage,
+};
 use cmdr_listing::testing::{TestListing, TestListingGuard};
 
 /// Wraps an `InMemoryVolume` and counts `list_directory` calls so tests can
@@ -238,6 +241,63 @@ async fn scan_preview_uses_authoritative_listing_for_top_level_files() {
     assert_eq!(result.per_path[0].0.as_str(), "/dcim/a.jpg");
     assert_eq!(result.per_path[1].0.as_str(), "/dcim/b.jpg");
     assert_eq!(result.per_path[2].0.as_str(), "/dcim/c.jpg");
+}
+
+/// "Only some files" over a warm listing (#707): picked files, picked folders' children, and a pick
+/// the listing doesn't know (so the volume answers for it) are all judged, counted once each.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_filter_judges_warm_and_cold_picks_alike() {
+    let panes = PaneListings::new();
+    let vid = unique("only_some");
+    let vol = Arc::new(CountingWatchedVolume::new("only-some-vol", true));
+    for unknown in ["/dcim/new.jpg", "/dcim/new.txt"] {
+        let path = AppPath::from_normalized(unknown).expect("a canonical path");
+        vol.inner.create_file(path, b"12345").await.unwrap();
+    }
+    panes.show_volume(&test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
+    let listed = vec![
+        make_file_entry("a.jpg", "/dcim", 1000),
+        make_file_entry("b.txt", "/dcim", 2000),
+        make_dir_entry("sub", "/dcim"),
+    ];
+    let _listing = insert_listing(&panes, "listing", &test_volume_id(&vid), "/dcim", listed);
+    let below = vec![
+        make_file_entry("c.JPG", "/dcim/sub", 300),
+        make_file_entry("d.txt", "/dcim/sub", 400),
+    ];
+    let _sub_listing = insert_listing(&panes, "listing", &test_volume_id(&vid), "/dcim/sub", below);
+
+    let sources = ["a.jpg", "b.txt", "sub", "new.jpg", "new.txt"].map(|name| {
+        AppPath::from_normalized(&format!("/dcim/{name}"))
+            .expect("a canonical path")
+            .to_owned()
+    });
+    let only_pictures = cmdr_fs::name_filter::NameFilter {
+        include: vec!["*.jpg".to_owned()],
+        exclude: Vec::new(),
+    };
+    let leaves_out = ScanLeavesOut::from(LeftOutFiles::of_copy(Default::default(), &only_pictures));
+    let result = run_oracle_aware_batch_scan(
+        panes.as_ref(),
+        vol.as_ref(),
+        &test_volume_id(&vid),
+        &sources,
+        &|| false,
+        None,
+        &|_| {},
+        None,
+        leaves_out.clone(),
+    )
+    .await
+    .expect("the scan answers");
+
+    let kept: Vec<_> = result.per_path.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(kept, ["/dcim/a.jpg", "/dcim/sub", "/dcim/new.jpg"]);
+    assert_eq!(result.aggregate.file_count, 3);
+    assert_eq!(result.aggregate.total_bytes, 1305);
+    assert_eq!(leaves_out.left_out_by_filter(), 3);
+    let selected: Vec<_> = leaves_out.selected_left_out();
+    assert_eq!(selected, [sources[1].clone(), sources[4].clone()]);
 }
 
 /// Test 2: when `listing_watch_coverage` returns false (watcher dead), the oracle

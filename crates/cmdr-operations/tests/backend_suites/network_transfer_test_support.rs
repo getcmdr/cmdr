@@ -22,6 +22,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::name_filter::NameFilter;
 use cmdr_fs::staging::is_staging_temp_name;
 use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_operation_log::types::OperationId;
@@ -586,6 +587,87 @@ pub(super) async fn a_seeded_tree_lands_intact_off_the_server(remote: Arc<dyn Vo
         expected,
         "the tree on local disk must match the one on the server, name for name and byte for byte"
     );
+}
+
+/// "Only some files" (#707) both ways over a live server, the picked files included: the backend's
+/// own scan finds out which picks are files, so only a real one proves its totals leave them out.
+pub(super) async fn a_copy_of_only_some_files_lands_only_those(remote: Arc<dyn Volume>, dir: PathBuf) {
+    let picked = ["loose.jpg", "loose.txt", "album"];
+    let files = [
+        "loose.jpg",
+        "loose.txt",
+        "album/in.JPG",
+        "album/in.txt",
+        "album/deep/more.txt",
+    ];
+    let landing = ["album", "album/deep", "album/in.JPG", "loose.jpg"];
+    let local_dir = TestDir::new("network_only_some_files");
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+        "Local",
+        &*local_dir,
+        super::suite_host::volume_host(),
+    ));
+    std::fs::create_dir_all(local_dir.join("off/album/deep")).expect("mkdir");
+    for file in files {
+        std::fs::write(local_dir.join("off").join(file), self_describing_bytes(5_000, file)).expect("seed");
+    }
+
+    let takes = |include: &[&str]| VolumeCopyConfig {
+        only_files: NameFilter {
+            include: include.iter().map(|pattern| (*pattern).to_owned()).collect(),
+            exclude: Vec::new(),
+        },
+        ..VolumeCopyConfig::default()
+    };
+    // Whole onto the server, then only the pictures off it, then those onto it again.
+    let seed = dir.join("seed");
+    let again = dir.join("again");
+    for folder in [&seed, &again] {
+        remote
+            .create_directory(&place_on(&*remote, folder))
+            .await
+            .expect("make a folder on the server");
+    }
+    std::fs::create_dir(local_dir.join("back")).expect("mkdir");
+    let legs = [
+        (&local, PathBuf::from("off"), &remote, seed.clone(), None),
+        (&remote, seed, &local, PathBuf::from("back"), Some("*.jpg")),
+        (&local, PathBuf::from("off"), &remote, again.clone(), Some("*.jpg")),
+    ];
+    for (from, folder, to, into, include) in legs {
+        let running = start_copy(
+            "only-some-files",
+            Arc::clone(from),
+            picked.iter().map(|name| folder.join(name)).collect::<Vec<_>>(),
+            Arc::clone(to),
+            into,
+            takes(include.as_slice()),
+        )
+        .await;
+        running.settle().await;
+        running.assert_no_errors();
+        let complete = running.events.complete.lock().expect("collector mutex")[0].clone();
+        let left_out = if include.is_some() { 3 } else { 0 };
+        assert_eq!(complete.left_out_by_filter, left_out);
+        assert_eq!(complete.files_processed, files.len() - left_out);
+        assert_eq!(complete.files_skipped, 0);
+    }
+
+    for (volume, folder) in [(&local, PathBuf::from("back")), (&remote, again)] {
+        for path in landing {
+            assert!(
+                volume.exists(&place_on(&**volume, &folder.join(path))).await,
+                "{path} landed"
+            );
+        }
+        for path in ["loose.txt", "album/in.txt", "album/deep/more.txt"] {
+            assert!(
+                !volume.exists(&place_on(&**volume, &folder.join(path))).await,
+                "{path} stayed"
+            );
+        }
+    }
+    clean_deep(remote.as_ref(), &dir).await;
 }
 
 /// A copy stopped mid-upload leaves the destination exactly as it found it.

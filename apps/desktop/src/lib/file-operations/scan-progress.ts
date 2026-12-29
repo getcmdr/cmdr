@@ -23,10 +23,13 @@ export interface ScanFileTotalInput {
    *  (the setup and progress dialogs do; a queue row doesn't). */
   fileCount?: number
   folderCount?: number
+  /** A copy that takes only some files: both counts above cover every file, so neither is its total. */
+  onlySome?: boolean
 }
 
 /** How many files the walk will find, or `null` when nothing honest says. */
-export function scanFileTotal({ indexed, fileCount, folderCount }: ScanFileTotalInput): number | null {
+export function scanFileTotal({ indexed, fileCount, folderCount, onlySome }: ScanFileTotalInput): number | null {
+  if (onlySome) return null
   if (indexed != null) return indexed
   if (folderCount === 0 && fileCount !== undefined && fileCount > 0) return fileCount
   return null

@@ -168,7 +168,7 @@ async fn start_copy_with_a_real_scan(engine: &TestOperations, label: &str) -> Ru
         // the counts it reports are the walk's real progress rather than a
         // 200 ms sample of it.
         progress_interval: Duration::ZERO,
-        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+        leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
     });
     engine
         .stores()

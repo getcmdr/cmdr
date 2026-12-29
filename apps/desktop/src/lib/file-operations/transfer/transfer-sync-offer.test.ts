@@ -63,6 +63,11 @@ describe('syncOfferFor', () => {
     })
   })
 
+  it('goes on with the copy’s “Only some files”', () => {
+    const onlyFiles = { include: ['*.jpg'], exclude: [] }
+    expect(syncOfferFor({ ...wholeFolder, onlyFiles })?.options?.filter).toEqual(onlyFiles)
+  })
+
   it('takes hidden files along when the panes show them', () => {
     expect(syncOfferFor({ ...wholeFolder, includeHidden: true })?.options?.includeHidden).toBe(true)
   })

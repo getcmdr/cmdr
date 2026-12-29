@@ -37,6 +37,7 @@ import {
   scanVolumeForConflicts,
   cancelConflictCheck,
   type KnownClash,
+  type NameFilter,
   type SourceItemInput,
   type VolumeConflictInfo,
 } from '#lib/tauri-commands/index.js'
@@ -65,6 +66,8 @@ export interface TransferConflictCheckDeps {
   getSourceIsDirectory?: () => boolean
   /** Real source volume id, forwarded so the backend resolves real per-item types + sizes. */
   getSourceVolumeId: () => string
+  /** The copy's "Only some files", `null` when it takes everything: a file it leaves out clashes with nothing. */
+  getOnlyFiles: () => NameFilter | null
   /** Whether the dialog is being destroyed (the check no-ops once torn down). */
   getDestroyed: () => boolean
   /** Logger for the found-conflicts / failure diagnostics. */
@@ -174,6 +177,7 @@ export function createTransferConflictCheck(deps: TransferConflictCheckDeps) {
           deps.getEditedPath(),
           deps.getSourceVolumeId(),
           sourcePaths,
+          deps.getOnlyFiles(),
         ),
         CONFLICT_CHECK_TIMEOUT_MS,
         null,

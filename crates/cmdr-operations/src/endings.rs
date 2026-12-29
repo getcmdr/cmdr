@@ -17,6 +17,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::{ExecutionStatus, SkipReason};
 
 use super::mutation_error::MutationError;
+use super::scan_cache::LeftOutByFilter;
 use super::types::{
     AttributeSkip, SkipReasonCount, TopLevelSkipped, Unpackable, WriteCompleteEvent, WriteOperationError,
     WriteOperationType,
@@ -228,6 +229,8 @@ struct Totals {
     /// [`Endings::something_unaccounted`].
     unaccounted: bool,
     deletes_unanswered: usize,
+    /// [`Endings::left_out_by_filter`].
+    left_out_by_filter: usize,
 }
 
 impl Totals {
@@ -420,6 +423,18 @@ impl Endings {
         self.0.lock_ignore_poison().landed
     }
 
+    /// The person asked for only some files, and `left_out` are the others. ❌ Not
+    /// [`ItemEnding::LeftOut`], which counts an item the operation was asked to carry: these were
+    /// never part of it, so they're in no count but their own, and the ones that were picked are
+    /// taken off the selection.
+    pub(crate) fn left_out_by_filter<K>(&self, left_out: &LeftOutByFilter<K>) {
+        self.0.lock_ignore_poison().left_out_by_filter = left_out.files;
+        self.sources_left_out(TopLevelSkipped {
+            files: left_out.selected.len(),
+            ..TopLevelSkipped::default()
+        });
+    }
+
     /// Nothing at all landed for these of the items the person picked.
     pub(crate) fn sources_left_out(&self, sources: TopLevelSkipped) {
         let mut totals = self.0.lock_ignore_poison();
@@ -560,6 +575,7 @@ impl Endings {
             skip_reasons: reasons.collect(),
             top_level_skipped: Some(totals.top_level),
             folders_removed: totals.folders_removed,
+            left_out_by_filter: totals.left_out_by_filter,
             ..WriteCompleteEvent::counted(
                 operation_id,
                 operation_type,

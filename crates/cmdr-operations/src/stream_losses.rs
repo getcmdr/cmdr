@@ -174,7 +174,7 @@ impl crate::Operations {
     /// scan left out.
     fn first_walked(&self, preview_id: &str, holds: &impl Fn(&Path) -> bool) -> Option<PathBuf> {
         let previews = self.stores().previews();
-        let (tops, os_junk) = previews.native_tops(preview_id)?;
+        let (tops, leaves_out) = previews.native_tops(preview_id)?;
         // A selected link goes along as the link, and a walk from one goes through it.
         let (links, tops): (Vec<PathBuf>, Vec<PathBuf>) = tops
             .into_iter()
@@ -182,7 +182,7 @@ impl crate::Operations {
         let walked = tops.iter().flat_map(|top| {
             cmdr_fs::dir_read::walk(top)
                 .filter_entry(|entry| {
-                    entry.depth() == 0 || !os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir())
+                    entry.depth() == 0 || !leaves_out.leaves_out(entry.file_name(), entry.file_type().is_dir())
                 })
                 .flatten()
                 .map(cmdr_fs::dir_read::WalkEntry::into_path)

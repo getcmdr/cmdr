@@ -10,7 +10,7 @@
 
 import type { QueuedConfirmKey } from '#lib/file-operations/write-operation-types.js'
 import type { TagRenameRequest } from '#lib/ipc/bindings.js'
-import type { Initiator, OsJunkFiles, ProgressAtStop } from '#lib/tauri-commands/index.js'
+import type { Initiator, NameFilter, OsJunkFiles, ProgressAtStop } from '#lib/tauri-commands/index.js'
 import type {
   AlreadyGone,
   AttributeChangeRequest,
@@ -62,6 +62,8 @@ export interface TransferConfirmPayload {
   /** Whether to leave OS junk files out, as the dialog's toggle said. Absent from a
    *  confirm the dialog never showed: the setting's default then decides. */
   osJunkFiles?: OsJunkFiles
+  /** A plain copy only: the files to take along, by name ("Only some files"). Absent takes every file. */
+  onlyFiles?: NameFilter
   /** Compress only: the password the new zip is locked with, set only when the
    *  person ticked "Protect with a password". Local state of the dialog until this
    *  one payload: ❌ never logged, stored, or mirrored to MCP. */
@@ -221,6 +223,8 @@ export interface TransferCompletePayload {
   foldersRemoved: number
   /** Every item had left while the operation waited, and a notice said so already. */
   nothingLeft: boolean
+  /** How many files a copy left out because the person asked for only some. In no count above. */
+  leftOutByFilter: number
 }
 
 /**
@@ -256,6 +260,8 @@ export interface TransferProgressPropsData {
   preKnownConflicts?: string[]
   /** Copy, move, compress: the dialog's "skip system clutter files" answer, if it showed. */
   osJunkFiles?: OsJunkFiles
+  /** A plain copy only: the dialog's "Only some files". A retry keeps it. */
+  onlyFiles?: NameFilter
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** The person chose to go on where nobody can tell a share's links from its folders. */

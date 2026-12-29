@@ -259,6 +259,7 @@
             conflictResolution={transferProgressProps.conflictResolution}
             preKnownConflicts={transferProgressProps.preKnownConflicts}
             osJunkFiles={transferProgressProps.osJunkFiles}
+            onlyFiles={transferProgressProps.onlyFiles}
             warnedOfLostStreams={transferProgressProps.warnedOfLostStreams}
             firstStartedByAgent={transferProgressProps.firstStartedByAgent}
             compressPassword={transferProgressProps.compressPassword}

@@ -13,7 +13,7 @@ use crate::event_sinks::OperationEventSink;
 use crate::routed_writes::unanswered_archive;
 use crate::routing::{
     ResolvedDestination, RetryRecipe, RetryStart, attach_retry, destination_takes_no_writes, landing_parent,
-    source_volume_missing,
+    refuse_a_filter_here, source_volume_missing,
 };
 use crate::transfer::volume::{SourcesAtTurn, failed_path_text};
 use crate::types::{
@@ -49,6 +49,7 @@ impl Operations {
         config: VolumeCopyConfig,
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        refuse_a_filter_here(&config.only_files, "an extract")?;
         let config = VolumeCopyConfig {
             preview_id: None,
             pre_known_conflicts: Vec::new(),

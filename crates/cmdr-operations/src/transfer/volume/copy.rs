@@ -437,6 +437,10 @@ pub async fn copy_volumes_with_progress(
         &HashSet::new(),
     )
     .await?;
+    // What the person's filter left out is no part of anything below: no conflict, no row, no count.
+    state.endings.left_out_by_filter(&preflight.left_out_by_filter);
+    let sources_that_go = preflight.left_out_by_filter.left_of(source_paths);
+    let source_paths = sources_that_go.as_slice();
     state
         .transfer_tree
         .install(preflight.tree.take(), TreeLanding::under(dest_path, &config.leaves));

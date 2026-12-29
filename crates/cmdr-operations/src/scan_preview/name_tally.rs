@@ -14,6 +14,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::copy_filter::CopyFilter;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::validation::{PortabilityWarning, windows_portability};
 use cmdr_fs::volume::{CopyScanResult, ScanRecorder};
@@ -28,6 +29,7 @@ pub(crate) const NAME_TALLY_EXAMPLES: usize = 3;
 pub(crate) struct NameTally {
     tally: Mutex<NamePortabilityTally>,
     inner: Option<Arc<dyn ScanRecorder>>,
+    filter: CopyFilter,
 }
 
 impl NameTally {
@@ -36,6 +38,19 @@ impl NameTally {
         Self {
             tally: Mutex::new(NamePortabilityTally::default()),
             inner,
+            filter: CopyFilter::default(),
+        }
+    }
+
+    /// Says nothing about a file `filter` leaves out. Only a SELECTED one is ever recorded, by a
+    /// backend that walks every source it's given.
+    pub(crate) fn leaving_out(self, filter: CopyFilter) -> Self {
+        Self { filter, ..self }
+    }
+
+    fn note_file(&self, path: &AppPath) {
+        if !self.filter.leaves_out_item(path) {
+            self.note_path(path);
         }
     }
 
@@ -81,14 +96,14 @@ impl NameTally {
 
 impl ScanRecorder for NameTally {
     fn file(&self, path: &AppPath, size: u64) {
-        self.note_path(path);
+        self.note_file(path);
         if let Some(inner) = &self.inner {
             inner.file(path, size);
         }
     }
 
     fn file_of_unknown_size(&self, path: &AppPath) {
-        self.note_path(path);
+        self.note_file(path);
         if let Some(inner) = &self.inner {
             inner.file_of_unknown_size(path);
         }

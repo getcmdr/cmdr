@@ -38,6 +38,8 @@ use super::types::{
 };
 use super::wire_paths::{distinct_sources, start_key};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::copy_filter::CopyFilter;
+use cmdr_fs::name_filter::NameFilter;
 use cmdr_fs::volume::{RoutedKind, Volume, VolumeId};
 use cmdr_operation_log::types::Initiator;
 pub(crate) use destination::ResolvedDestination;
@@ -168,6 +170,19 @@ fn route_cannot_hold_a_binding(route: &str) -> WriteOperationError {
     }
 }
 
+/// The refusal for "Only some files" on any start but a copy out to a folder (#707). The dialog
+/// never offers it there, and an engine that can't hold one must say so, ❌ never drop it: a copy
+/// into a zip would pack what the person left out, and a move would take it along.
+pub(crate) fn refuse_a_filter_here(filter: &NameFilter, route: &str) -> Result<(), WriteOperationError> {
+    if CopyFilter::of(filter).takes_everything() {
+        return Ok(());
+    }
+    Err(WriteOperationError::IoError {
+        path: String::new(),
+        message: format!("Only a copy to a folder can take only some files, and this is {route}.").into(),
+    })
+}
+
 /// The refusal for a batch whose source volume isn't registered, named by its
 /// first source (`unregistered_volume_error`).
 pub(crate) async fn source_volume_missing(
@@ -233,6 +248,9 @@ impl crate::Operations {
         } = self.resolve_destination(&dest_volume_id, dest_path).await?;
 
         let into_zip = dest_routed == Some(RoutedKind::Archive);
+        if into_zip {
+            refuse_a_filter_here(&config.only_files, "a copy into a zip")?;
+        }
         if into_zip && expected_sources.is_some() {
             return Err(route_cannot_hold_a_binding("copy into a zip"));
         }
@@ -317,6 +335,7 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // As `route_volume_copy` does.
         let config = config.held_to_its_answers();
+        refuse_a_filter_here(&config.only_files, "a move")?;
         let typed_sources = source_paths;
         // Never the person's own home folder, nor a folder holding it: a move onto
         // another volume is copy-then-delete (`home_folder.rs`).
@@ -598,6 +617,7 @@ impl crate::Operations {
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let config = config.held_to_its_answers();
+        refuse_a_filter_here(&config.only_files, "a compress")?;
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
         // Each path at the root its share answers at now (`serving_root.rs`).
         let source_paths = distinct_sources(self.serving_root(&source_volume_id).await.places(source_paths));

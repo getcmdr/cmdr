@@ -108,7 +108,7 @@ pub(crate) use item_identity::same_item_key;
 /// Whether an extract's own folder can keep its name.
 pub(crate) use landing::refuses_folder_name;
 /// Whether a synchronize run's replacement would clear a place for nothing.
-pub(crate) use link_carry::{OtherCopies, copy_would_land_nothing};
+pub(crate) use link_carry::{OtherCopies, copy_would_land_nothing, links_among};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
 pub(crate) use merge_ctx::LeftInside;

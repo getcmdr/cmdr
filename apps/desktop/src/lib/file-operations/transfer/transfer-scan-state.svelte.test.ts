@@ -59,6 +59,7 @@ describe('createTransferScanState', () => {
   let unlistens: Array<() => void>
   let destroyed: boolean
   const move = $state({ sameVolume: false })
+  const filter = $state<{ onlyFiles: commands.NameFilter | null }>({ onlyFiles: null })
   let scan: ReturnType<typeof createTransferScanState>
   let destroyRoot: () => void
 
@@ -68,6 +69,7 @@ describe('createTransferScanState', () => {
     unlistens = []
     destroyed = false
     move.sameVolume = false
+    filter.onlyFiles = null
     vi.mocked(commands.startScanPreview).mockResolvedValue({ previewId: 'preview-1' })
     for (const register of [
       commands.onScanPreviewProgress,
@@ -95,6 +97,7 @@ describe('createTransferScanState', () => {
         getDestroyed: () => destroyed,
         getScanPurpose: () => 'transfer',
         getOsJunkFiles: () => 'include',
+        getOnlyFiles: () => filter.onlyFiles,
       })
     })
     // The toggle effect's first run is the one it skips; get it out of the way.
@@ -155,6 +158,7 @@ describe('createTransferScanState', () => {
           500,
           'root',
           'include',
+          null,
         )
       })
       const minted = vi.mocked(commands.startScanPreview).mock.calls[0][0]
@@ -212,6 +216,59 @@ describe('createTransferScanState', () => {
 
       expect(commands.cancelScanPreview).not.toHaveBeenCalledWith(currentId)
       expect(scan.previewId).toBe(currentId)
+    })
+  })
+
+  describe('"Only some files" (#707)', () => {
+    const JPG = { include: ['*.jpg'], exclude: [] }
+    const walked = () => vi.mocked(commands.startScanPreview).mock.calls.map((call) => call[6])
+
+    function setFilter(onlyFiles: commands.NameFilter | null): void {
+      filter.onlyFiles = onlyFiles
+      flushSync()
+    }
+
+    it('walks again for other patterns, and not for the same ones', async () => {
+      registrations.resolve(undefined)
+      scan.start()
+      await settle()
+      setFilter(JPG)
+      await settle()
+      setFilter({ include: ['*.jpg'], exclude: [] })
+      setFilter({ include: ['*.jpg'] })
+      await settle()
+      expect(walked()).toEqual([null, JPG])
+      setFilter(null)
+      await settle()
+      expect(walked()).toEqual([null, JPG, null])
+    })
+
+    it('keeps the first walk when a confirm finds nothing new, and names the new preview when it does', async () => {
+      registrations.resolve(undefined)
+      scan.start()
+      await scan.scanStarted
+      const first = scan.previewId
+      scan.followOnlyFiles()
+      expect(scan.previewId).toBe(first)
+
+      filter.onlyFiles = JPG
+      scan.followOnlyFiles()
+      await scan.scanStarted
+      expect(scan.previewId).not.toBe(first)
+      expect(scan.walkedOnlyFiles).toEqual(JPG)
+      expect(commands.cancelScanPreview).toHaveBeenCalledWith(first)
+    })
+
+    it('starts nothing before the first scan, or for a same-volume move', async () => {
+      registrations.resolve(undefined)
+      setFilter(JPG)
+      await settle()
+      expect(commands.startScanPreview).not.toHaveBeenCalled()
+      scan.start()
+      setSameVolumeMove(true)
+      setFilter(null)
+      await settle()
+      expect(walked()).not.toContain(null)
     })
   })
 

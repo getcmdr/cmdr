@@ -150,7 +150,9 @@ pub(crate) fn copy_files_with_progress_inner(
         let previews = state.scope().stores().previews();
         before.carry_on()?;
         if let Some(cached) = previews
-            .take_cached_transfer_scan(preview_id, sources, state.os_junk, &|| state.intent().is_cancelled())
+            .take_cached_transfer_scan(preview_id, sources, state.leaves_out(), &|| {
+                state.intent().is_cancelled()
+            })
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -177,6 +179,10 @@ pub(crate) fn copy_files_with_progress_inner(
         fresh_scan()?
     };
     before.carry_on()?;
+    // What the person's filter left out is no part of anything below: no clash, no row, no count.
+    state.endings.left_out_by_filter(&scan_result.left_out_by_filter);
+    let sources = scan_result.left_out_by_filter.left_of(sources);
+    let sources = sources.as_slice();
     log::debug!(
         "copy_files_with_progress: scan complete for operation_id={}, files={}, bytes={}",
         operation_id,

@@ -14,6 +14,10 @@ describe('scanFileTotal', () => {
     expect(scanFileTotal({ indexed: null, fileCount: 10, folderCount: 1 })).toBeNull()
   })
 
+  it('has none for a copy that takes only some of the files', () => {
+    expect(scanFileTotal({ indexed: 5_000, fileCount: 3, folderCount: 0, onlySome: true })).toBeNull()
+  })
+
   it('has none without a selection count either', () => {
     expect(scanFileTotal({ indexed: null })).toBeNull()
     expect(scanFileTotal({ indexed: null, fileCount: 0, folderCount: 0 })).toBeNull()

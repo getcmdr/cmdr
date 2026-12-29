@@ -733,7 +733,7 @@ impl Volume for InMemoryVolume {
         Box::pin(async move {
             // A device breathes at every call (`with_yielding`; a no-op otherwise).
             self.breathe().await;
-            self.scan_subtree(path, crate::os_junk_files::OsJunkFiles::Include)
+            self.scan_subtree(path, &crate::volume::ScanLeavesOut::default())
         })
     }
 
@@ -753,9 +753,9 @@ impl Volume for InMemoryVolume {
             let mut per_path = Vec::with_capacity(paths.len());
             for path in paths {
                 boundary.check().await?;
-                let scan = self.scan_subtree(path, boundary.os_junk())?;
+                let scan = self.scan_subtree(path, &boundary.left_out())?;
                 if let Some(recorder) = boundary.recorder() {
-                    self.record_subtree(path, recorder.as_ref(), boundary.os_junk());
+                    self.record_subtree(path, recorder.as_ref(), &boundary.left_out().untallied());
                 }
                 boundary.counted(&scan).await?;
                 per_path.push((path.clone(), scan));

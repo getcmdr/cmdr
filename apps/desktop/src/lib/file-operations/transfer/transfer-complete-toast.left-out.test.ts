@@ -3,7 +3,11 @@
 
 import { describe, expect, it } from 'vitest'
 import type { SkipReasonCount } from '#lib/ipc/bindings.js'
-import { composeTransferCompleteToast, planCompletionToasts } from './transfer-complete-toast'
+import {
+  composeTransferCompleteToast,
+  planCompletionToasts,
+  type TransferCompleteToastInput,
+} from './transfer-complete-toast'
 
 describe('items that were gone before the operation started (#2528)', () => {
   const gone = (count: number): SkipReasonCount[] => [{ reason: 'sourceGone', count }]
@@ -83,4 +87,55 @@ it('leaves what “Move into the archive” kept to its own toast, and out of th
   const input = { filesProcessed: 5, filesSkipped: 1, skipReasons }
   expect(composeTransferCompleteToast({ operationType: 'delete', ...input })).toBe('Delete complete: 4 files')
   expect(composeTransferCompleteToast({ operationType: 'trash', ...input })).toBe('Moved 4 items to trash')
+})
+
+describe('a copy of only some files (#707)', () => {
+  const copied = { operationType: 'copy' as const, filesSkipped: 0, fileCount: 100, folderCount: 0 }
+  const plan = (input: Partial<TransferCompleteToastInput>, keptOpen = false, doneToasts = true) =>
+    planCompletionToasts({ ...copied, filesProcessed: 12, ...input }, { keptOpen, doneToasts })
+  const LEFT_OUT = 'Your filter left out 88 files.'
+
+  it('counts what landed, and says how many files the filter left out', () => {
+    const topLevelSkipped = { files: 88, folders: 0, kindUnknown: 0 }
+    expect(plan({ topLevelSkipped, leftOutByFilter: 88 })).toMatchObject({
+      level: 'success',
+      message: `Copied 12 files.\n${LEFT_OUT}`,
+    })
+    expect(plan({ topLevelSkipped: { ...topLevelSkipped, files: 1 }, fileCount: 13, leftOutByFilter: 1 }).message).toBe(
+      'Copied 12 files.\nYour filter left out 1 file.',
+    )
+  })
+
+  it('counts files alone when nobody says which picked ones it left out', () => {
+    expect(plan({ topLevelSkipped: null, leftOutByFilter: 88 }).message).toBe(
+      `Copy complete: copied 12 files.\n${LEFT_OUT}`,
+    )
+  })
+
+  it('names the folders too, whatever was left out inside them', () => {
+    const input = { fileCount: 0, folderCount: 1, leftOutByFilter: 1234 }
+    expect(plan(input).message).toBe('Copied 1 folder.\nYour filter left out 1,234 files.')
+  })
+
+  it('keeps apart what was already there', () => {
+    const topLevelSkipped = { files: 90, folders: 0, kindUnknown: 0 }
+    const message = plan({ filesSkipped: 2, topLevelSkipped, leftOutByFilter: 88 }).message
+    expect(message?.split('\n')).toEqual([expect.stringMatching(/10 files.*skipped 2/i), LEFT_OUT])
+  })
+
+  it('speaks where clean completions are silenced, and leaves it to a done state that says it', () => {
+    const input = { topLevelSkipped: { files: 88, folders: 0, kindUnknown: 0 }, leftOutByFilter: 88 }
+    expect(plan(input, false, false).message).toContain(LEFT_OUT)
+    expect(plan({ ...input, leftOutByFilter: 0 }, false, false).message).toBeNull()
+    expect(plan(input, true).message).toBeNull()
+  })
+
+  it('says that nothing was copied when it left out every file', () => {
+    for (const topLevelSkipped of [{ files: 88, folders: 0, kindUnknown: 0 }, null]) {
+      expect(plan({ filesProcessed: 0, fileCount: 88, topLevelSkipped, leftOutByFilter: 88 })).toMatchObject({
+        level: 'info',
+        message: `Nothing copied\n${LEFT_OUT}`,
+      })
+    }
+  })
 })

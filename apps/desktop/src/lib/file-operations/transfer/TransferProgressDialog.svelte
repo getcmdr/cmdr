@@ -9,6 +9,7 @@
     } from '#lib/file-explorer/types.js'
     import type {
         AttributeChangeRequest,
+        NameFilter,
         OsJunkFiles,
         OpKind,
         RollbackSupport,
@@ -100,6 +101,8 @@
         preKnownConflicts?: string[]
         /** Copy, move, compress: the setup dialog's "skip system clutter files" answer. */
         osJunkFiles?: OsJunkFiles
+        /** A plain copy only: the setup dialog's "Only some files". */
+        onlyFiles?: NameFilter
         /** Move only: the person was told what the move loses at the destination. */
         warnedOfLostStreams?: boolean
         /** Move only: a Retry of a move that an agent started. */
@@ -174,6 +177,7 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        onlyFiles,
         warnedOfLostStreams,
         firstStartedByAgent,
         spaceShortfall,
@@ -277,6 +281,7 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        onlyFiles,
         warnedOfLostStreams,
         firstStartedByAgent,
         spaceShortfall,
@@ -717,7 +722,7 @@
                     {currentFile}
                     paused={isPaused}
                     {waitLine}
-                    fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, fileCount, folderCount })}
+                    fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, fileCount, folderCount, onlySome: onlyFiles !== undefined })}
                     countsItems={operationType === 'attributes' || operationType === 'tag'}
                 />
             </div>

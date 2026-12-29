@@ -16,6 +16,7 @@ import { attributeSkipSentences } from '../attributes/attributes-outcome'
 import { askedAboutArchiveSentences } from './asked-about-archive'
 import { landedMoveHeadline } from './cancel-rollback-toast'
 import { leftOutSentences } from './compress-left-out'
+import { leftOutByFilterSentences } from './left-out-by-filter'
 import { lockedKeptSentences } from './locked-kept'
 import { deletedFolders, itemsDone, trashedPhrase } from './transfer-complete-toast'
 import { countsWithinReach } from './out-of-reach-toast'
@@ -108,6 +109,7 @@ export function doneSkippedLines(event: WriteCompleteEvent): string[] {
   const counted = countedSkips(event)
   return [
     ...(counted === null ? [] : [counted]),
+    ...leftOutByFilterSentences(event.leftOutByFilter),
     ...lockedKeptSentences(event.lockedKept),
     ...skipReasonSentences(event.skipReasons),
   ]

@@ -29,10 +29,10 @@ use super::network_dates_test_support::{
     copied_folders_off_the_server_keep_their_dates, copied_folders_onto_the_server_keep_their_dates,
 };
 use super::network_transfer_test_support::{
-    a_cancelled_upload_leaves_nothing_behind, a_directory_tree_lands_intact_off_the_server,
-    a_directory_tree_lands_intact_on_the_server, a_pre_existing_destination_still_probes_each_name,
-    an_overwrite_answer_replaces_the_destination_bytes, awkward_names_survive_a_round_trip, clean_deep, read_all,
-    run_copy, self_describing_bytes, sha256,
+    a_cancelled_upload_leaves_nothing_behind, a_copy_of_only_some_files_lands_only_those,
+    a_directory_tree_lands_intact_off_the_server, a_directory_tree_lands_intact_on_the_server,
+    a_pre_existing_destination_still_probes_each_name, an_overwrite_answer_replaces_the_destination_bytes,
+    awkward_names_survive_a_round_trip, clean_deep, read_all, run_copy, self_describing_bytes, sha256,
 };
 use super::sftp_test_support::{SftpFixture, fixture, fixture_on};
 use cmdr_fs::testing::TestDir;
@@ -162,6 +162,13 @@ async fn sftp_integration_copying_a_directory_tree_onto_a_server_lands_it_intact
 async fn sftp_integration_copying_a_directory_tree_off_a_server_lands_it_intact() {
     let (remote, dir) = fixture("app-tree-from").await;
     a_directory_tree_lands_intact_off_the_server(remote, dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
+async fn sftp_integration_a_copy_of_only_some_files_lands_only_those() {
+    let (remote, dir) = fixture("app-only-some").await;
+    a_copy_of_only_some_files_lands_only_those(remote, dir).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

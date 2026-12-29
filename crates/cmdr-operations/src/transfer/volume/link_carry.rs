@@ -69,6 +69,23 @@ pub(super) struct LinkCarry {
     /// The selected sources that are links this copy follows, where a link could lead to a folder
     /// around the destination (`preflight::refuse_destination_behind_a_link`).
     selected_followed: Vec<AppPathBuf>,
+    /// The selected links whose own name "Only some files" leaves out (#707): in none of the
+    /// lists above, so nothing here lands, follows, or counts one.
+    filtered_out: HashSet<AppPathBuf>,
+}
+
+/// The links among `paths`, items the person selected, with their targets. One whose target can't
+/// be read isn't among them: the scan and the copy report a real failure in their own words.
+pub(crate) async fn links_among(volume: &dyn Volume, paths: Vec<AppPathBuf>) -> HashMap<AppPathBuf, PathBuf> {
+    let read: Vec<Option<(AppPathBuf, PathBuf)>> = stream::iter(paths)
+        .map(|path| async move {
+            let target = volume.read_link_target(&path).await.ok().flatten();
+            target.map(|target| (path, target))
+        })
+        .buffer_unordered(SELECTED_READS_AT_ONCE.min(volume.max_concurrent_ops().max(1)))
+        .collect()
+        .await;
+    read.into_iter().flatten().collect()
 }
 
 /// What a destination answered when a link was tried on it.
@@ -115,23 +132,22 @@ impl LinkCarry {
             dest_root: Some(dest_root.to_owned()),
             ..Self::default()
         };
+        // Asked wherever the copy goes: a destination without links would have the scan follow one,
+        // and take the folder behind it along.
+        let (left_out, goes) = source_paths
+            .iter()
+            .cloned()
+            .partition(|path| state.copy_filter.leaves_out_item(path));
+        carry.filtered_out = links_among(source_volume.as_ref(), left_out)
+            .await
+            .into_keys()
+            .collect();
         // A selected link of an archive isn't asked about here: the driver sets it aside
         // whole, for the pass at the end (`links_last.rs`).
         if source_volume.links_land_last() || !(carry.possible || share_one_namespace(source_volume, dest_volume)) {
             return carry;
         }
-        let read: Vec<Option<(AppPathBuf, PathBuf)>> = stream::iter(source_paths.to_vec())
-            .map(|path| {
-                let source_volume = Arc::clone(source_volume);
-                async move {
-                    let target = source_volume.read_link_target(&path).await.ok().flatten();
-                    target.map(|target| (path, target))
-                }
-            })
-            .buffer_unordered(SELECTED_READS_AT_ONCE.min(source_volume.max_concurrent_ops().max(1)))
-            .collect()
-            .await;
-        let selected: HashMap<AppPathBuf, PathBuf> = read.into_iter().flatten().collect();
+        let selected = links_among(source_volume.as_ref(), goes).await;
         if !carry.possible {
             carry.selected_followed = selected.into_keys().collect();
         } else if !selected.is_empty() {
@@ -142,6 +158,12 @@ impl LinkCarry {
             }
         }
         carry
+    }
+
+    /// The selected links the person's filter leaves out, wherever they lead: a link is judged by
+    /// its own name, as Synchronize folders does, ❌ never by the folder behind it.
+    pub(super) fn filtered_out(&self) -> &HashSet<AppPathBuf> {
+        &self.filtered_out
     }
 
     /// The target of a SELECTED source this copy lands as a link.
@@ -208,7 +230,7 @@ impl LinkCarry {
     /// selected source and carried link meets it at its native spelling
     /// (`AppPath::native_if_any`). A carried link with none (a remote source) is counted by
     /// no file list, so it disagrees, and the source is scanned afresh.
-    pub(super) fn disagrees_with_preview<K>(&self, cached: &ScanResult<K>, source_paths: &[AppPathBuf]) -> bool {
+    pub(super) fn disagrees_with_preview(&self, cached: &ScanResult<AppPathBuf>, source_paths: &[AppPathBuf]) -> bool {
         let selected: HashSet<PathBuf> = source_paths
             .iter()
             .filter_map(|path| crate::wire_paths::os_key(path))
@@ -226,6 +248,11 @@ impl LinkCarry {
             || carried
                 .iter()
                 .any(|link| link.as_deref().is_none_or(|link| !counted_as_links.contains(link)))
+            // One the preview took for the folder behind it counts what this copy leaves out.
+            || !self
+                .filtered_out
+                .iter()
+                .all(|link| cached.left_out_by_filter.selected.contains(link))
     }
 
     /// What `link` would come to. `Err` when that can't be told: the copy would stop on it.
@@ -670,7 +697,7 @@ async fn nothing_to_land(
                     Descending::Into(at) => pending.push((path.into_owned(), at)),
                     Descending::LoopsBack => why = why.or(Some(SkipReason::NoContent)),
                 }
-            } else if !state.os_junk.leaves_out_str(&entry.name.wire(), false) {
+            } else if !state.leaves_out().leaves_out_str(&entry.name.wire(), false) {
                 return opens(state, source_volume, &path, PathRole::Source)
                     .await
                     .map(|()| None);

@@ -34,6 +34,7 @@ use std::sync::Mutex;
 
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::out_of_reach::or_picked_out_of_reach;
+use super::super::super::scan_cache::LeftOutByFilter;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeModel, TreeOrder, TreeRecorder, from_per_path, sort_sources};
 use super::super::super::types::{
@@ -51,7 +52,8 @@ use super::transfer_error::{
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
-    EntryKind, ListingProgress, ScanBoundary, ScanRecorder, ScanStop, ScanStopSignal, Volume, VolumeError,
+    EntryKind, ListingProgress, ScanBoundary, ScanLeavesOut, ScanRecorder, ScanStop, ScanStopSignal, Volume,
+    VolumeError,
 };
 
 /// Per-source hint collected during the scan: whether the top-level path is a
@@ -201,6 +203,9 @@ pub(super) struct VolumePreflight {
     /// the caller to install with where its sources land. `None` after a tree
     /// bug (`transfer_tree::built`).
     pub tree: Option<TreeModel>,
+    /// What "Only some files" left out (#707), in none of the totals. ❗ The caller goes on without
+    /// its `selected` ones.
+    pub left_out_by_filter: LeftOutByFilter<AppPathBuf>,
 }
 
 impl VolumePreflight {
@@ -281,7 +286,7 @@ pub(super) async fn scan_volume_sources(
     if let Some(mut cached) = config
         .preview_id
         .as_deref()
-        .and_then(|preview_id| previews.take_cached_transfer_scan_at(preview_id, source_paths, config.os_junk_files))
+        .and_then(|preview_id| previews.take_cached_transfer_scan_at(preview_id, source_paths, state.leaves_out()))
         .filter(|cached| {
             let describes_another_transfer = links.disagrees_with_preview(cached, source_paths);
             if describes_another_transfer {
@@ -300,6 +305,7 @@ pub(super) async fn scan_volume_sources(
             cached.total_bytes,
             cached.per_path.len(),
         );
+        let left_out_by_filter = std::mem::take(&mut cached.left_out_by_filter);
         // The cache keys each source typed, as the tree and the hints take it.
         let per_path: Vec<(AppPathBuf, cmdr_fs::volume::CopyScanResult)> = std::mem::take(&mut cached.per_path);
         // A transfer's preview built the tree; anything else said only what
@@ -308,7 +314,7 @@ pub(super) async fn scan_volume_sources(
         let tree = cached
             .tree
             .take()
-            .or_else(|| from_per_path(source_paths, &per_path, &TreeOrder::active(state.scope().host())));
+            .or_else(|| from_per_path(&left_out_by_filter.left_of(source_paths), &per_path, &TreeOrder::active(state.scope().host())));
         let mut source_hints = HashMap::with_capacity(per_path.len());
         for (path, scan) in per_path {
             source_hints.insert(
@@ -330,6 +336,7 @@ pub(super) async fn scan_volume_sources(
             unknown_length_files,
             source_hints,
             tree,
+            left_out_by_filter,
         });
     }
 
@@ -388,8 +395,20 @@ pub(super) async fn scan_volume_sources(
     // as it matters. `ScanStop` is `Arc`-held so a backend walking inside
     // `spawn_blocking` (the local one) can carry it across the closure.
     let stop = ScanStop::new(Arc::clone(state) as Arc<dyn ScanStopSignal>);
+    let leaves_out = ScanLeavesOut::from(state.leaves_out());
+    let without_filtered_links = |sources: &[AppPathBuf]| -> Vec<AppPathBuf> {
+        let left_out = links.filtered_out();
+        sources
+            .iter()
+            .filter(|path| !left_out.contains(*path))
+            .cloned()
+            .collect()
+    };
     // Every entry the scan counts also lands in the transfer's tree.
-    let recorder = Arc::new(TreeRecorder::new(source_paths, TreeOrder::active(state.scope().host())));
+    let recorder = Arc::new(TreeRecorder::new(
+        &without_filtered_links(source_paths),
+        TreeOrder::active(state.scope().host()),
+    ));
     // A read the dropped share cut off waits for it and runs again, from the
     // directory it was listing (`scan_wait.rs`).
     let outages = ScanWait::new(
@@ -405,17 +424,20 @@ pub(super) async fn scan_volume_sources(
         .stopping_at(stop)
         .recording_to(Arc::clone(&recorder) as Arc<dyn ScanRecorder>)
         .waiting_out(&outages)
-        .leaving_out(state.os_junk);
+        .leaving_out(leaves_out.clone());
     // A carried link is one leaf with no bytes: nothing to walk, and walking what
     // it points at would count (and reserve room for) a tree this copy never writes.
     let to_walk: Vec<AppPathBuf> = source_paths
         .iter()
-        .filter(|path| !links.is_selected(path) && !staying.contains(*path))
+        .filter(|path| !links.is_selected(path) && !links.filtered_out().contains(*path) && !staying.contains(*path))
         .cloned()
         .collect();
     let scanned = volume.scan_for_copy_batch_with_boundary(&to_walk, &boundary).await;
     let batch = match scanned {
-        Ok(batch) => batch,
+        Ok(mut batch) => {
+            leaves_out.take_out_selected(&mut batch);
+            batch
+        }
         Err(e) => {
             // ❗ A stopped scan takes the operation's own cancel exit, so the
             // frontend gets the one `write-cancelled` it closes its dialog on.
@@ -438,6 +460,14 @@ pub(super) async fn scan_volume_sources(
             return Err(failure);
         }
     };
+
+    let mut left_out_by_filter = LeftOutByFilter {
+        files: leaves_out.left_out_by_filter(),
+        selected: leaves_out.selected_left_out(),
+    };
+    recorder.leaving_out(&left_out_by_filter.selected);
+    left_out_by_filter.files += links.filtered_out().len();
+    left_out_by_filter.selected.extend(links.filtered_out().iter().cloned());
 
     for link in links.selected() {
         recorder.file(link, 0);
@@ -512,6 +542,7 @@ pub(super) async fn scan_volume_sources(
         unknown_length_files,
         source_hints,
         tree,
+        left_out_by_filter,
     })
 }
 

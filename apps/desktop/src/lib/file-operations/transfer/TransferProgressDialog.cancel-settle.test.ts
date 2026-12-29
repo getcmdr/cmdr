@@ -380,6 +380,7 @@ describe('TransferProgressDialog cancel-settle gate', () => {
           sourceUnchecked: false,
           foldersRemoved: 0,
           nothingLeft: false,
+          leftOutByFilter: 0,
         },
         { keptOpen: false },
       )

@@ -258,6 +258,11 @@ pub struct WriteCompleteEvent {
     /// (`NothingLeft`) said so already.
     #[serde(default)]
     pub nothing_left: bool,
+    /// How many files a copy left out because the person asked for only some
+    /// (`VolumeCopyConfig::only_files`). In none of the counts above: they were never part of the
+    /// copy. Zero, the ordinary case, says nothing.
+    #[serde(default)]
+    pub left_out_by_filter: usize,
 }
 
 impl WriteCompleteEvent {
@@ -294,6 +299,7 @@ impl WriteCompleteEvent {
             source_unchecked: false,
             folders_removed: 0,
             nothing_left: false,
+            left_out_by_filter: 0,
         }
     }
 }
@@ -1115,6 +1121,10 @@ pub struct ScanPreviewCompleteEvent {
     /// the dialog shows the size as a floor ("at least …") when there are any.
     #[serde(default)]
     pub unknown_length_files: usize,
+    /// How many files the copy leaves out because the person asked for only some, in none of the
+    /// totals above. Zero without a filter.
+    #[serde(default)]
+    pub left_out_by_filter: usize,
 }
 
 /// Error event for scan preview.

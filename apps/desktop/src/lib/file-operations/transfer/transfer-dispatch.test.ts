@@ -519,3 +519,26 @@ describe('startTransferOperation', () => {
     expect(result).toMatchObject({ started: false, error: { type: 'io_error', path: '/src/file.txt' } })
   })
 })
+
+describe('"Only some files" (#707)', () => {
+  const onlyFiles = { include: ['*.jpg'], exclude: ['*.tmp'] }
+  const EXTRACT = { archivePath: '/src/photos.zip', landing: 'loose' } as const
+
+  it('goes with a copy, and is left out of the config when there is none', async () => {
+    await dispatchTransferOperation(makeConfig({ onlyFiles }))
+    expect(vi.mocked(copyBetweenVolumes).mock.calls[0][4]).toMatchObject({ onlyFiles })
+    await dispatchTransferOperation(makeConfig())
+    expect(vi.mocked(copyBetweenVolumes).mock.calls[1][4]).not.toHaveProperty('onlyFiles')
+  })
+
+  it('never reaches a start that would refuse it', async () => {
+    await dispatchTransferOperation(makeConfig({ operationType: 'move', onlyFiles }))
+    await dispatchTransferOperation(makeConfig({ operationType: 'compress', onlyFiles }))
+    await dispatchTransferOperation(makeConfig({ extract: EXTRACT, onlyFiles }))
+    const sent = [moveBetweenVolumes, compressFiles, extractArchive].map((start) => {
+      expect(start).toHaveBeenCalledOnce()
+      return vi.mocked(start).mock.calls[0]
+    })
+    expect(JSON.stringify(sent)).not.toContain('onlyFiles')
+  })
+})

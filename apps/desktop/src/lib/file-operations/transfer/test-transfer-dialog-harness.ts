@@ -7,7 +7,7 @@ import * as commands from '#lib/tauri-commands/index.js'
 import type { ArchiveExamination } from '#lib/ipc/bindings.js'
 import type { DialogOperation } from '../write-operation-types'
 import type { ExtractableRows } from './extract-types'
-import type { VolumeConflictInfo } from '#lib/tauri-commands/index.js'
+import type { NameFilter, VolumeConflictInfo } from '#lib/tauri-commands/index.js'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
 export const startScanPreviewMock = vi.mocked(commands.startScanPreview)
@@ -29,6 +29,7 @@ interface ScanCompleteEvent {
   bytesTotal: number
   dedupBytesTotal: number
   unknownLengthFiles?: number
+  leftOutByFilter?: number
 }
 
 // `scanVolumeForConflicts`'s real signature (`mtp.ts`) is positional all the way down to
@@ -42,6 +43,7 @@ export const scanVolumeForConflictsMock = vi.fn<
     destPath: string
     sourceVolumeId?: string
     sourcePaths?: string[]
+    onlyFiles?: NameFilter | null
   }) => Promise<VolumeConflictInfo[]>
 >(() => Promise.resolve([]))
 
@@ -151,7 +153,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
     destPath: string,
     sourceVolumeId?: string,
     sourcePaths?: string[],
-  ) => scanVolumeForConflictsMock({ volumeId, sourceItems, destPath, sourceVolumeId, sourcePaths }),
+    onlyFiles?: NameFilter | null,
+  ) => scanVolumeForConflictsMock({ volumeId, sourceItems, destPath, sourceVolumeId, sourcePaths, onlyFiles }),
   destinationExists: (path: string, volumeId?: string) => destinationExistsMock({ path, volumeId }),
   examineArchive: (volumeId: string, archivePath: string) => examineArchiveMock({ volumeId, archivePath }),
   freeArchivePath: (path: string, volumeId: string) => freeArchivePathMock({ path, volumeId }),

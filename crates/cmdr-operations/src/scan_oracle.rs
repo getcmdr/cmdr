@@ -8,9 +8,8 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use std::collections::HashSet;
 
-use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanRecorder, Volume, VolumeError, VolumeId};
+use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanLeavesOut, ScanRecorder, Volume, VolumeError, VolumeId};
 
 /// Totals returned by `scan_subtree_with_oracle`.
 ///
@@ -75,7 +74,7 @@ pub(super) async fn scan_subtree_with_oracle(
     on_progress: Option<&(dyn Fn(ListingProgress) + Sync)>,
     recorder: Option<&dyn ScanRecorder>,
     seen_inodes: &mut HashSet<u64>,
-    os_junk: OsJunkFiles,
+    leaves_out: &ScanLeavesOut,
 ) -> Result<SubtreeTotals, VolumeError> {
     let scan = OracleScan {
         listings,
@@ -85,7 +84,7 @@ pub(super) async fn scan_subtree_with_oracle(
         pause,
         on_progress,
         recorder,
-        os_junk,
+        leaves_out,
     };
     let mut inside = vec![scan.open(path, ListingProgress::default()).await?];
     loop {
@@ -115,7 +114,7 @@ struct OracleScan<'s> {
     pause: Option<&'s super::scan_bridge::ScanPause>,
     on_progress: Option<&'s (dyn Fn(ListingProgress) + Sync)>,
     recorder: Option<&'s dyn ScanRecorder>,
-    os_junk: OsJunkFiles,
+    leaves_out: &'s ScanLeavesOut,
 }
 
 /// One folder the scan is inside: what is left of its listing, its totals so
@@ -219,9 +218,9 @@ impl OracleScan<'_> {
     ) -> Result<Option<AppPathBuf>, VolumeError> {
         while let Some(entry) = level.entries.next() {
             self.cancelled()?;
-            // An OS junk file the transfer leaves out is no part of it (#314, #1305).
+            // A file the transfer leaves out is no part of it (#314, #707, #1305).
             if self
-                .os_junk
+                .leaves_out
                 .leaves_out_str(&entry.name.wire(), entry.is_directory && !entry.is_symlink)
             {
                 continue;

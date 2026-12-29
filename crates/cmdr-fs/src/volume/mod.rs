@@ -1922,7 +1922,8 @@ pub trait Volume: Send + Sync {
     /// ❗ **Ask `boundary.leaves_out(name, is_directory)` of every LISTED child
     /// first**, and skip one it answers `true` for: neither counted, recorded, nor
     /// walked. That's how a transfer that skips OS junk files (`.DS_Store`, `Thumbs.db`,
-    /// `crate::os_junk_files`) gets totals that match what it writes. A selected
+    /// `crate::os_junk_files`), or a copy of "Only some files" (`crate::copy_filter`), gets
+    /// totals that match what it writes. Ask once per child: the answer is tallied. A selected
     /// top-level path is never asked. The per-path default below can't honor it
     /// (it sees only totals), so a backend with directories overrides this.
     ///
@@ -3100,6 +3101,7 @@ mod retirement;
 mod root_echo;
 mod routed;
 mod scan_boundary;
+mod scan_leaves_out;
 mod scan_listing_clock;
 mod scan_outages;
 mod scan_recorder;
@@ -3195,6 +3197,7 @@ pub use retirement::{Retirement, Retires, SelfHandle};
 pub use root_echo::{RootEcho, root_echo};
 pub use routed::{FolderRoutes, ResolvedVolume, RoutedKind};
 pub use scan_boundary::{ScanBoundary, stopped as scan_stopped};
+pub use scan_leaves_out::{LeftOutFiles, ScanLeavesOut};
 pub use scan_listing_clock::{ScanListingClock, ScanListingClockPause};
 pub use scan_outages::{ScanOutages, ScanReadJudge, ScanReadNext};
 pub use scan_recorder::ScanRecorder;

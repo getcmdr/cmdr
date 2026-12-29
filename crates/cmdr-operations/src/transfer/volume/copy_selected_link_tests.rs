@@ -51,6 +51,7 @@ fn publish_local_preview(engine: &TestOperations, preview_id: &str, sources: &[P
         online_only: None,
         sidecars: &sidecars,
         os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+        filter: None,
     };
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     let (mut total_bytes, mut dedup_bytes) = (0u64, 0u64);

@@ -107,6 +107,7 @@ const ONE_FILE: TransferCompletePayload = {
   sourceUnchecked: false,
   foldersRemoved: 0,
   nothingLeft: false,
+  leftOutByFilter: 0,
 }
 
 const ADOPTED: AdoptedOperationData = {

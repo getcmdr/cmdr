@@ -149,8 +149,9 @@ impl SmbVolume {
 
                 let mut subfolders = Vec::new();
                 for entry in &listing.rows {
-                    // An OS junk file the transfer leaves out is no part of it (#314, #1305).
-                    if boundary.leaves_out(&entry.name.wire(), entry.is_directory) {
+                    // An OS junk file the transfer leaves out is no part of it (#314, #1305), nor a file
+                    // the person's filter does. A junction is judged as the link it is, as the merge does.
+                    if boundary.leaves_out(&entry.name.wire(), entry.is_directory && !entry.is_symlink) {
                         continue;
                     }
                     let child_caller = child_of(&folder, &entry.name.wire())?;

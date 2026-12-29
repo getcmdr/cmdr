@@ -10,6 +10,7 @@
 
 use crate::rt::Instant;
 use cmdr_fs::disk as fs;
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -18,10 +19,12 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::apple_double::SidecarRule;
+use cmdr_fs::copy_filter::CopyFilter;
 use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 
+use super::scan_cache::LeftOutByFilter;
 use super::state::FileInfo;
 use super::validation::is_symlink_loop;
 use cmdr_fs::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place};
@@ -66,6 +69,43 @@ impl OnlineOnlyWatch<'_> {
         if (self.probe)(path, metadata) {
             self.seen.store(true, Ordering::Relaxed);
         }
+    }
+}
+
+/// "Only some files" on one walk (#707): the filter, and what it left out so far.
+pub(super) struct FilterWatch {
+    filter: CopyFilter,
+    left_out: RefCell<LeftOutByFilter>,
+}
+
+impl FilterWatch {
+    pub(super) fn new(filter: CopyFilter) -> Self {
+        Self {
+            filter,
+            left_out: RefCell::default(),
+        }
+    }
+
+    /// Whether the walk leaves out the file or link at `path`, noting it. ❗ Asked once per file,
+    /// and never for a folder: the count is what the person is told.
+    fn leaves_out(&self, path: &Path, is_selected: bool) -> bool {
+        let leaves_out = path.file_name().is_some_and(|name| self.filter.leaves_out(name, false));
+        if leaves_out {
+            let mut left_out = self.left_out.borrow_mut();
+            left_out.files += 1;
+            if is_selected {
+                left_out.selected.push(path.to_path_buf());
+            }
+        }
+        leaves_out
+    }
+
+    fn selected_so_far(&self) -> usize {
+        self.left_out.borrow().selected.len()
+    }
+
+    pub(super) fn into_left_out(self) -> LeftOutByFilter {
+        self.left_out.into_inner()
     }
 }
 
@@ -123,6 +163,9 @@ pub(super) struct WalkContext<'a, E> {
     /// skips them won't write (#314). Like `sidecars`, asked of every LISTED
     /// entry and never of a selected source.
     pub(super) os_junk: OsJunkFiles,
+    /// The files a copy's own filter leaves out, a SELECTED one included, unlike `os_junk`
+    /// (`cmdr_fs::copy_filter`). `None` for every walk but a copy's.
+    pub(super) filter: Option<&'a FilterWatch>,
     /// Leaves out a protected entry (an agent's copy only, `host::ProtectedEntries`)
     /// and names it in the operation's skip list: asked of every LISTED entry with
     /// its full path and the listing's own "is a folder" (a link is a leaf), and
@@ -168,6 +211,8 @@ pub(super) fn walk_sources_with_per_path<E>(
         let dirs_before = dirs.len();
         let total_bytes_before = *total_bytes;
         let dedup_bytes_before = *dedup_bytes;
+        let selected_left_out = || ctx.filter.map_or(0, FilterWatch::selected_so_far);
+        let selected_left_out_before = selected_left_out();
 
         walk_dir_recursive(
             source,
@@ -182,6 +227,11 @@ pub(super) fn walk_sources_with_per_path<E>(
             volume_id,
             ctx,
         )?;
+
+        // Left out by the person's filter: no part of the copy, so it has no result of its own.
+        if selected_left_out() > selected_left_out_before {
+            continue;
+        }
 
         // `walk_dir_recursive` pushes a directory onto `dirs` before it
         // descends, so the slot at `dirs_before` holds this source itself
@@ -382,6 +432,16 @@ impl<E> Walk<'_, '_, E> {
         let metadata = stat.metadata();
         let device = device_of(metadata);
 
+        // Here, once what stands at the path is known: a selected item's name says nothing about
+        // whether it's a folder, and a folder always goes.
+        if (metadata.is_symlink() || metadata.is_file())
+            && let Some(filter) = ctx.filter
+            && filter.leaves_out(path, path.parent() == Some(self.source_root))
+        {
+            self.tick_after(path);
+            return Ok(None);
+        }
+
         if metadata.is_symlink() {
             // Symlinks contribute their own (tiny) target-string length, never
             // the target's bytes. No hardlink dedup: symlinks have distinct inodes.
@@ -540,6 +600,10 @@ impl<E> Walk<'_, '_, E> {
                     let unread = entry.size.is_none() && !entry.is_symlink && !native_name.is_ascii();
                     if is_folder(&entry) || unread {
                         return Ok(Some(child_path));
+                    }
+                    // Listed, so never a selected item: `visit` meets those.
+                    if ctx.filter.is_some_and(|filter| filter.leaves_out(&child_path, false)) {
+                        continue;
                     }
                     self.record_cached_file(&entry, child_path);
                 }

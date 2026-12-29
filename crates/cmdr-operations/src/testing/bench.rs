@@ -187,7 +187,7 @@ impl BenchEngine {
         let state = Arc::new(ScanPreviewState {
             cancelled: AtomicBool::new(false),
             progress_interval: Duration::from_millis(WriteOperationConfig::default().progress_interval_ms),
-            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
         });
         let events: Arc<dyn ScanPreviewEventSink> = Arc::new(DiscardPreviewEvents);
         let watchdog = ScanWatchdog::start(

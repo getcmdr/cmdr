@@ -32,6 +32,18 @@ export interface ConfirmDialogsDeps extends DialogStateDeps {
   startAllInBackground: (starts: TransferProgressPropsData[]) => void
 }
 
+/** "Only some files", for the one start that takes it: the backend refuses a filter on any other. */
+function filterOfPlainCopy({
+  operationType,
+  extract,
+  onlyFiles,
+}: Pick<TransferConfirmPayload, 'operationType' | 'extract' | 'onlyFiles'>): Pick<
+  TransferProgressPropsData,
+  'onlyFiles'
+> {
+  return operationType === 'copy' && !extract && onlyFiles ? { onlyFiles } : {}
+}
+
 export function createConfirmDialogs(deps: ConfirmDialogsDeps) {
   // `$state.raw`, like every `*Props` slot: `dialog-state.svelte.ts` has the why (#1948).
   let showTransferDialog = $state(false)
@@ -115,6 +127,7 @@ export function createConfirmDialogs(deps: ConfirmDialogsDeps) {
     operationType,
     preKnownConflicts,
     osJunkFiles,
+    onlyFiles,
     compressPassword,
     compressEncryptFilenames,
     compressMovesSources,
@@ -153,6 +166,7 @@ export function createConfirmDialogs(deps: ConfirmDialogsDeps) {
       conflictResolution,
       preKnownConflicts,
       osJunkFiles,
+      ...filterOfPlainCopy({ operationType, extract, onlyFiles }),
       // Only a compress the person protected carries one (absent key otherwise).
       ...(operationType === 'compress' && compressPassword
         ? { compressPassword, ...(compressEncryptFilenames ? { compressEncryptFilenames } : {}) }

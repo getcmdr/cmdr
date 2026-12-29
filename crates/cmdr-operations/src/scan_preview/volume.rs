@@ -10,11 +10,11 @@ use std::time::Duration;
 use super::super::Operations;
 use super::super::event_sinks::ScanPreviewEventSink;
 use super::super::scan_bridge::{ScanCounts, ScanPause, forward_scan_progress};
-use super::super::scan_cache::ScanOutcome;
+use super::super::scan_cache::{LeftOutByFilter, ScanOutcome};
 use super::super::scan_oracle::{SubtreeTotals, scan_subtree_with_oracle};
 use super::super::scan_watchdog::{ScanTally, ScanWatchdog};
 use super::super::state::{CachedScanResult, ScanPreviewState};
-use super::super::transfer::volume::{PathRole, label_of, listed_path, map_volume_error};
+use super::super::transfer::volume::{PathRole, label_of, links_among, listed_path, map_volume_error};
 use super::super::transfer_tree::{TreeOrder, TreeRecorder};
 use super::super::types::{
     ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewProgressEvent, ScanPreviewPurpose,
@@ -26,7 +26,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, EntryKind, ScanRecorder, Volume, VolumeId};
+use cmdr_fs::volume::{BatchScanResult, CopyScanResult, EntryKind, ScanLeavesOut, ScanRecorder, Volume, VolumeId};
 
 /// The path a volume scan's failure names when the backend's error carries none
 /// of its own (a `NotFound` does): the one source, or the folder a multi-item
@@ -142,17 +142,20 @@ pub(crate) async fn run_volume_scan_preview(
     let pause_for_cancel = Arc::clone(&pause);
     let is_cancelled = move || pause_for_cancel.told_to_stop();
 
+    let leaves_out = ScanLeavesOut::from(state.leaves_out.clone());
+
     // A transfer's walk also records every entry for the operation's live tree,
     // and counts the names Windows can't use (`name_tally.rs`), forwarding each
     // entry on to the tree.
     let recorder = (purpose == ScanPreviewPurpose::Transfer)
         .then(|| Arc::new(TreeRecorder::new(&sources, TreeOrder::active(host))));
     let names = (purpose == ScanPreviewPurpose::Transfer).then(|| {
-        Arc::new(NameTally::forwarding_to(
+        let forwarding = NameTally::forwarding_to(
             recorder
                 .as_ref()
                 .map(|recorder| Arc::clone(recorder) as Arc<dyn ScanRecorder>),
-        ))
+        );
+        Arc::new(forwarding.leaving_out(state.leaves_out.filter.clone()))
     });
 
     let result: Result<BatchScanResult, WriteOperationError> = async {
@@ -171,7 +174,7 @@ pub(crate) async fn run_volume_scan_preview(
             Some(&pause),
             &on_progress,
             names.as_ref().map(|names| Arc::clone(names) as Arc<dyn ScanRecorder>),
-            state.os_junk,
+            leaves_out.clone(),
         )
         .await
         // The backend's typed error, kept typed: a `NotFound` names its own
@@ -229,7 +232,9 @@ pub(crate) async fn run_volume_scan_preview(
             // Cache results: volume scans don't produce per-file FileInfo, but
             // the cache stores aggregate stats AND per-path scan results so
             // copy_between_volumes can reuse both without re-statting.
-            let tree = recorder.and_then(|recorder| recorder.finish());
+            // A selected file the filter left out is no row of the copy's tree.
+            let selected_left_out = leaves_out.selected_left_out();
+            let tree = recorder.and_then(|recorder| recorder.leaving_out(&selected_left_out).finish());
             let name_portability = names.map(|names| names.finish());
             // What the batch counted as nothing (a single `.gz`), so the dialog
             // shows its size as the floor it is. Off what the volume holds, no I/O.
@@ -240,6 +245,7 @@ pub(crate) async fn run_volume_scan_preview(
             // Another disk of this computer (`D:`, a stick): the items are native paths too.
             let native_tops = volume.local_path().map_or_else(Vec::new, |root| {
                 (sources.iter())
+                    .filter(|source| !selected_left_out.contains(source))
                     .filter_map(|source| crate::wire_paths::os_key_under(&root, source))
                     .collect()
             });
@@ -258,7 +264,11 @@ pub(crate) async fn run_volume_scan_preview(
                     .keeping_files(batch.files)
                     .with_tree(tree)
                     .on_this_computer_at(native_tops)
-                    .leaving_out(state.os_junk),
+                    .leaving_out(state.leaves_out.clone())
+                    .filtering_out(LeftOutByFilter {
+                        files: leaves_out.left_out_by_filter(),
+                        selected: selected_left_out,
+                    }),
                 ),
             );
 
@@ -278,6 +288,7 @@ pub(crate) async fn run_volume_scan_preview(
                 blocked_sources: Vec::new(),
                 name_portability,
                 unknown_length_files,
+                left_out_by_filter: leaves_out.left_out_by_filter(),
             });
         }
         Err(error) => settle_failed_preview(engine.stores().previews(), &*events, &watchdog, preview_id, error),
@@ -308,11 +319,13 @@ pub(crate) async fn run_oracle_aware_batch_scan(
     pause: Option<&Arc<ScanPause>>,
     on_progress: &(dyn Fn(cmdr_fs::volume::ListingProgress) + Sync),
     recorder: Option<Arc<dyn ScanRecorder>>,
-    os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    leaves_out: impl Into<ScanLeavesOut>,
 ) -> Result<BatchScanResult, cmdr_fs::volume::VolumeError> {
     use cmdr_fs::entry::FileEntry;
     use cmdr_fs::volume::ListingProgress;
     use std::collections::HashMap;
+
+    let leaves_out = leaves_out.into();
 
     // Group sources by parent dir, preserving the input order of paths within
     // each group. The merged result puts the per-path entries back in original
@@ -374,6 +387,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             .get(parent)
             .expect("group_order tracks every parent inserted into groups");
 
+        // What the volume itself has to answer for.
+        let mut cold: Vec<usize> = Vec::new();
         if let Some(cached_entries) = listings.authoritative_listing(&pane_id, parent) {
             files = None;
             log::debug!(
@@ -399,22 +414,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                 let Some(entry) = by_name.get(&name) else {
                     // Cache doesn't know this child. Could be a stale selection
                     // (entry deleted out-of-band) or a name encoding mismatch.
-                    // Either way, fall through to a real stat for safety.
-                    let scan = volume.scan_for_copy(source).await?;
-                    if let Some(recorder) = &recorder {
-                        recorder.subtree(source, &scan);
-                    }
-                    aggregate.file_count += scan.file_count;
-                    aggregate.dir_count += scan.dir_count;
-                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(scan.total_bytes);
-                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(scan.dedup_bytes);
-                    per_path_unordered.insert(source.clone(), scan);
-                    on_progress(ListingProgress {
-                        files: aggregate.file_count,
-                        dirs: aggregate.dir_count,
-                        bytes: aggregate.dedup_bytes,
-                        ..ListingProgress::default()
-                    });
+                    // Either way, the volume itself answers for it below.
+                    cold.push(index);
                     continue;
                 };
 
@@ -450,7 +451,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         Some(&shifted),
                         recorder.as_deref(),
                         &mut seen_inodes,
-                        os_junk,
+                        &leaves_out,
                     )
                     .await?;
                     aggregate.file_count += subtree.file_count;
@@ -470,6 +471,9 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         },
                     );
                 } else {
+                    if leaves_out.leaves_out_selected(source) {
+                        continue;
+                    }
                     let size = entry.size.unwrap_or(0);
                     if let Some(recorder) = &recorder {
                         recorder.file(source, size);
@@ -505,7 +509,18 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                 }
             }
         } else {
-            // Cold cache for this parent. Delegate to the volume's own batch
+            cold.clone_from(paths_in_group);
+        }
+        // A link the filter leaves out by its own name, which the volume's scan would follow into
+        // the folder behind it: the copy asks the same way (`LinkCarry::for_copy`).
+        let by_name = (cold.iter())
+            .filter(|&&index| leaves_out.choice().filter.leaves_out_item(&sources[index]))
+            .map(|&index| sources[index].clone())
+            .collect();
+        let links = links_among(volume, by_name).await;
+        cold.retain(|&index| !(links.contains_key(&sources[index]) && leaves_out.leaves_out_selected(&sources[index])));
+        if !cold.is_empty() {
+            // Cold cache for these sources. Delegate to the volume's own batch
             // scan: it preserves the MTP parent-grouping and SMB pipelined-stat
             // optimizations for cold paths.
             //
@@ -546,16 +561,14 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             if let Some(recorder) = &recorder {
                 group_boundary = group_boundary.recording_to(Arc::clone(recorder));
             }
-            group_boundary = group_boundary.leaving_out(os_junk);
-            let group_result = volume
+            group_boundary = group_boundary.leaving_out(leaves_out.clone());
+            let mut group_result = volume
                 .scan_for_copy_batch_with_boundary(
-                    &paths_in_group
-                        .iter()
-                        .map(|&index| sources[index].clone())
-                        .collect::<Vec<_>>(),
+                    &cold.iter().map(|&index| sources[index].clone()).collect::<Vec<_>>(),
                     &group_boundary,
                 )
                 .await?;
+            leaves_out.take_out_selected(&mut group_result);
             aggregate.file_count += group_result.aggregate.file_count;
             aggregate.dir_count += group_result.aggregate.dir_count;
             aggregate.total_bytes = aggregate.total_bytes.saturating_add(group_result.aggregate.total_bytes);

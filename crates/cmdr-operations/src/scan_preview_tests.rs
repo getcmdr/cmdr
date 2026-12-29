@@ -232,7 +232,7 @@ fn a_live_preview_id_is_never_registered_twice() {
         Arc::new(ScanPreviewState {
             cancelled: AtomicBool::new(false),
             progress_interval: std::time::Duration::from_millis(50),
-            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
         })
     };
     let first = state();

@@ -37,7 +37,7 @@ fn in_flight_preview(engine: &TestOperations) -> (String, Arc<ScanPreviewState>)
     let state = Arc::new(ScanPreviewState {
         cancelled: AtomicBool::new(false),
         progress_interval: Duration::from_millis(50),
-        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+        leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
     });
     engine
         .stores()
@@ -247,7 +247,7 @@ async fn a_preview_that_finishes_before_its_first_tick_still_reports_what_it_wal
         // Far longer than the walk, so no progress tick can fire: the production
         // shape this covers.
         progress_interval: Duration::from_secs(600),
-        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+        leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
     });
     engine
         .stores()

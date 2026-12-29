@@ -521,7 +521,7 @@ pub struct BatchScanResult {
 }
 
 /// One file a scan walked past, as a cost estimate needs it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ScannedFile {
     /// Logical size in bytes.
     pub size: u64,

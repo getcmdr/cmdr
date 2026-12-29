@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::name_fold::fold_name;
 
-/// Which names a comparison looks at: whole-name patterns with `*` and `?` (the Filter
+/// Which names a comparison looks at, or a copy takes: whole-name patterns with `*` and `?` (the Filter
 /// field's `*.jpg, !*.tmp`). An empty `include` takes every name; `exclude` wins over it.
 // DEFAULT-OK: no filter at all is the state before the user types one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -56,13 +56,27 @@ impl NamePatterns {
 
     /// Whether the filter takes `name`.
     pub fn takes(&self, name: &str) -> bool {
-        if self.is_empty() {
-            return true;
-        }
-        let name: Vec<char> = fold_name(name).chars().collect();
-        let matches = |pattern: &Vec<char>| wildcard_match(pattern, &name);
-        (self.include.is_empty() || self.include.iter().any(matches)) && !self.exclude.iter().any(matches)
+        self.is_empty() || (self.includes(name) && !self.excludes(name))
     }
+
+    /// Whether the taking half takes `name`: no pattern to take takes every name.
+    pub(crate) fn includes(&self, name: &str) -> bool {
+        self.include.is_empty() || any_matches(&self.include, name)
+    }
+
+    /// Whether a pattern leaves `name` out.
+    pub(crate) fn excludes(&self, name: &str) -> bool {
+        any_matches(&self.exclude, name)
+    }
+}
+
+/// Whether any of the folded `patterns` matches the whole of `name`.
+fn any_matches(patterns: &[Vec<char>], name: &str) -> bool {
+    if patterns.is_empty() {
+        return false;
+    }
+    let name: Vec<char> = fold_name(name).chars().collect();
+    patterns.iter().any(|pattern| wildcard_match(pattern, &name))
 }
 
 /// `*` / `?` matching, linear-ish: backtracks only to the last `*`.

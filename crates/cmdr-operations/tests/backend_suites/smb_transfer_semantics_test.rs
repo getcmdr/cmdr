@@ -33,6 +33,7 @@ use super::network_semantics_test_support::{
     a_same_server_move_replaces_the_clashing_files, a_same_server_move_without_a_clash_moves_the_folder_whole,
     many_files_at_full_concurrency_land_intact, overwrite_smaller_replaces_only_the_smaller_destination,
 };
+use super::network_transfer_test_support::a_copy_of_only_some_files_lands_only_those;
 use super::smb_test_support::*;
 use super::suite_host::suite_engine;
 use cmdr_operation_log::types::OperationId;
@@ -127,6 +128,13 @@ async fn smb_integration_same_share_nonconflicting_move_no_subtree_walk() {
 async fn smb_integration_a_same_share_copy_duplicates_a_tree() {
     let (remote, dir) = fixture().await;
     a_same_server_copy_duplicates_a_tree(remote, dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_copy_of_only_some_files_lands_only_those() {
+    let (remote, dir) = fixture().await;
+    a_copy_of_only_some_files_lands_only_those(remote, dir).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

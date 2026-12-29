@@ -11,8 +11,9 @@
 use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::file_identity::{SeenNodes, device_of};
-use cmdr_fs::os_junk_files::OsJunkFiles;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, ScanStop, VolumeError};
+use cmdr_fs::volume::{
+    BatchScanResult, CopyScanResult, ScanBoundary, ScanLeavesOut, ScanRecorder, ScanStop, VolumeError,
+};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -50,13 +51,13 @@ pub(crate) struct Subtree {
 /// Handed in directly because the walk can't await the boundary from in here (see
 /// `ScanBoundary::counted`).
 ///
-/// `os_junk` leaves out the OS junk files a transfer won't write (#314, #1305),
-/// below the selection only, like the sidecars.
+/// `leaves_out` leaves out the files a transfer won't write (OS junk, #314, and what "Only
+/// some files" doesn't take, #707), below the selection only, like the sidecars.
 pub(crate) fn scan_subtree<'a>(
     subtree: Subtree,
     stop: ScanStop,
     recorder: Option<Arc<dyn ScanRecorder>>,
-    os_junk: OsJunkFiles,
+    leaves_out: ScanLeavesOut,
 ) -> Boxed<'a, CopyScanResult> {
     let Subtree {
         os: abs_path,
@@ -95,7 +96,7 @@ pub(crate) fn scan_subtree<'a>(
             let mut walk = cmdr_fs::dir_read::walk_sizes(&abs_path).filter_entry(|entry| {
                 entry.depth() == 0
                     || !(is_walked_sidecar(&sidecars, entry)
-                        || os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir()))
+                        || leaves_out.leaves_out(entry.file_name(), entry.file_type().is_dir()))
             });
             for entry in walk.by_ref() {
                 if stop.should_stop_blocking() {
@@ -151,7 +152,8 @@ pub(crate) fn scan_subtree<'a>(
             file_count += walk.loops_left_out();
 
             // One entry worth no bytes each, which the copy then skips
-            // (`transfer/volume/unreached_rows.rs`).
+            // (`transfer/volume/unreached_rows.rs`). ❌ Never asked of `leaves_out`: any of them
+            // may be a folder, and one of those is never left behind without a word.
             file_count += walk.unreached().len();
 
             // The top-level stat also counts a selected file the walk met as a link and the
@@ -226,7 +228,7 @@ pub(crate) fn scan_batch<'a>(
                 subtree(path)?,
                 boundary.stop(),
                 boundary.recorder().cloned(),
-                boundary.os_junk(),
+                boundary.left_out(),
             )
             .await?;
             boundary.counted(&scan).await?;

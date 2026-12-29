@@ -1020,7 +1020,7 @@ impl Volume for LocalPosixVolume {
                 subtree,
                 cmdr_fs::volume::ScanStop::none(),
                 None,
-                cmdr_fs::os_junk_files::OsJunkFiles::Include,
+                cmdr_fs::volume::ScanLeavesOut::default(),
             ),
             Err(e) => Box::pin(async move { Err(e) }),
         }

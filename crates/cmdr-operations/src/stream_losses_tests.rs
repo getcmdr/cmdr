@@ -373,7 +373,7 @@ mod on_ntfs {
         let state = Arc::new(ScanPreviewState {
             cancelled: std::sync::atomic::AtomicBool::new(false),
             progress_interval: Duration::from_millis(200),
-            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            leaves_out: cmdr_fs::volume::LeftOutFiles::default(),
         });
         let events = Arc::new(CollectorScanPreviewSink::new());
         let watchdog = ScanWatchdog::start(

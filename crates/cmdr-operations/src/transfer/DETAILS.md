@@ -1544,7 +1544,7 @@ always goes.
 - **It's a LISTING filter, applied to every listed child and ❌ never to a selected source.** A junk file the person
   picked goes, the same stance the AppleDouble sidecar rule takes (`cmdr_fs::apple_double`), and no per-source verdict
   ever goes missing for a source that silently vanished. The walks: the local scan (`scan_walker.rs`
-  `WalkContext::os_junk`), every backend's copy scan (`ScanBoundary::leaves_out`, `cmdr_fs` `Volume` docs), the oracle
+  `WalkContext::os_junk`), every backend's copy scan (`ScanBoundary::leaving_out`, `cmdr_fs` `Volume` docs), the oracle
   walk (`scan_oracle.rs`), the cross-volume merge level (`volume/merge.rs`), and the compress plan
   (`archive_edit/fresh_plan.rs`). A left-out file is never counted, so it's not a skip either: the totals and the bars
   simply don't include it.
@@ -1571,6 +1571,41 @@ always goes.
   (cross-filesystem, cross-volume) filters like a copy.
 - **Not yet: copying INTO an existing zip** (`archive_edit/copy_into.rs`, the mutator's own walk) carries what it lists
   whatever the choice. Its op state never hears it (`archive_edit/driver.rs` builds it from the routed config).
+
+## A copy of only some files
+
+A copy can take only the files whose names match ("Only some files", #707): `VolumeCopyConfig::only_files`, a
+`cmdr_fs::name_filter::NameFilter`, the syntax Synchronize folders speaks. On the op it's
+`WriteOperationState::copy_filter`; `state.leaves_out()` hands a walk both that and the OS junk choice as one
+`LeftOutFiles`.
+
+- **Its own type, ❌ never the OS junk choice.** What that leaves out, a move's sweep DELETES with the folder it sat in.
+  A `CopyFilter` therefore reaches a state only through `LeftOutFiles::of_copy`, in the two copy starts. Every start
+  that can't hold one (move, compress, extract, copy into a zip) refuses it before touching anything
+  (`routing.rs::refuse_a_filter_here`), since dropping it silently would pack or move what the person left out.
+- **It judges a selected file too**, unlike the junk choice: selecting everything and typing `*.jpg` is the main case.
+  Folders always go, even with nothing in them. A link is judged by its own name, wherever it leads
+  (`LinkCarry::for_copy`, asked before the scan and for every destination, since a scan follows a link the destination
+  can't hold), and a `._photo.jpg` follows `photo.jpg`.
+- **A folder over a destination FILE still replaces it on Overwrite between volumes**, even when nothing in the folder
+  matches: the person said Overwrite, and folders always land. The local engine keeps the file, as it does for any empty
+  folder (`copy/scanned_dirs.rs`).
+- **Who knows a selected source is a file**: the local walk after its lstat (`scan_walker.rs::FilterWatch`, before the
+  hard link count, so the kept name of a file carries its bytes); a cached listing (`scan_preview/volume.rs`); and
+  otherwise only the backend's finished scan, whose answer `ScanLeavesOut::take_out_selected` corrects. The tree and the
+  name tally then drop those files too.
+- **The scan counts, and only the scan** (`LeftOutByFilter`: how many, and which selected ones). The volume merge lists
+  each folder again and applies the same filter without counting. The number ends up in
+  `WriteCompleteEvent::left_out_by_filter`, ❌ never in `files_skipped`: a skip is something the copy was asked to
+  carry.
+- **After the scan, both engines go on without the selected files left out** (`LeftOutByFilter::left_of`), so they get
+  no clash, no row, and no per-item result, and the pane keeps them selected.
+- **The conflict check forgets them too** (`CopyFilter::conflicts_it_meets`), so nobody is asked about a file that won't
+  land.
+- A log line never prints the patterns: they're the person's text.
+
+Pinned by `only_some_files_tests.rs` (on the disk and between volumes) and the server suites'
+`a_copy_of_only_some_files_lands_only_those`.
 
 ## Processing order
 

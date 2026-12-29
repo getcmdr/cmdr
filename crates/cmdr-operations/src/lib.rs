@@ -633,6 +633,8 @@ mod named_leaves_volume_tests;
 #[cfg(test)]
 mod one_move_door_tests;
 #[cfg(test)]
+mod only_some_files_tests;
+#[cfg(test)]
 mod repeated_sources_tests;
 #[cfg(test)]
 mod trailing_separator_tests;

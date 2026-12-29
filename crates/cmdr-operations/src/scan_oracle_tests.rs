@@ -2,7 +2,6 @@
 //! preview really runs on (#1541): the host runtime's 2 MiB tokio worker. A scan
 //! that nests a future (or a progress closure) per level aborts this test binary.
 
-use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::ListingProgress;
 use std::collections::HashSet;
@@ -42,7 +41,7 @@ fn a_chain_thousands_of_levels_deep_scans_on_a_scan_workers_stack() {
                 Some(&on_progress),
                 None,
                 &mut HashSet::new(),
-                OsJunkFiles::Include,
+                &cmdr_fs::volume::ScanLeavesOut::default(),
             )
             .await;
             (totals, *last.lock().unwrap())

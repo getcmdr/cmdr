@@ -54,6 +54,7 @@ import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import { askedAboutArchiveSentences } from './asked-about-archive'
 import { leftOutSentences } from './compress-left-out'
 import { composeExtractOutcome } from './extract-complete-toast'
+import { leftOutByFilterSentences } from './left-out-by-filter'
 import { lockedKeptSentences } from './locked-kept'
 import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence, trashRefusedReasons } from './trash-refused-messages'
@@ -128,6 +129,8 @@ export interface TransferCompleteToastInput {
   /** Every item had left while the operation waited its turn. The notice about that
    *  (`../sources-gone.svelte.ts`) is the whole story, so the completion toast stays quiet. */
   nothingLeft?: boolean
+  /** How many files a copy left out because the person asked for only some. In no count above. */
+  leftOutByFilter?: number
 }
 
 /**
@@ -153,6 +156,7 @@ export function composeTransferCompleteToast(input: TransferCompleteToastInput):
   return [
     outcome,
     ...(ownLine ? unlisted : []),
+    ...leftOutByFilterSentences(input.leftOutByFilter),
     ...skipReasonSentences(input.skipReasons),
     ...(input.keptAside ?? []).map(keptAsideLine),
   ].join('\n')
@@ -210,7 +214,7 @@ export function planCompletionToasts(
   const quiet =
     input.nothingLeft === true ||
     (keptOpen && saysOnlyCounts) ||
-    (!doneToasts && level === 'success' && saysOnlyCounts && !saysWhyItSkipped(input)) ||
+    (!doneToasts && level === 'success' && saysOnlyCounts && !saysWhatStayedOut(input)) ||
     nothingWent(input, kept, outOfReach)
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
@@ -233,7 +237,8 @@ function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: 
   if ((input.keptAside?.length ?? 0) > 0 || input.sourceUnchecked) return 'info'
   const { filesSkipped } = countsWithinReach(input)
   const didNothing = itemsDone(input) === 0 && (input.foldersRemoved ?? 0) === 0
-  return didNothing && (filesSkipped > 0 || input.extractedArchive !== undefined) ? 'info' : 'success'
+  const stayedOut = filesSkipped + (input.leftOutByFilter ?? 0)
+  return didNothing && (stayedOut > 0 || input.extractedArchive !== undefined) ? 'info' : 'success'
 }
 
 /** How many items the operation carried out: what it settled, less what it left out. */
@@ -244,11 +249,12 @@ export function itemsDone(
   return Math.max(0, filesProcessed - filesSkipped)
 }
 
-/** Whether the toast has a sentence on why something was skipped. */
-function saysWhyItSkipped(
-  input: Pick<TransferCompleteToastInput, 'attributeSkips' | 'lockedKept' | 'skipReasons'>,
+/** Whether the toast has a sentence on why something was skipped, or on what a copy's filter left out. */
+function saysWhatStayedOut(
+  input: Pick<TransferCompleteToastInput, 'attributeSkips' | 'lockedKept' | 'skipReasons' | 'leftOutByFilter'>,
 ): boolean {
   return (
+    leftOutByFilterSentences(input.leftOutByFilter).length > 0 ||
     attributeSkipSentences(input.attributeSkips).length > 0 ||
     lockedKeptSentences(input.lockedKept).length > 0 ||
     skipReasonSentences(input.skipReasons).length > 0
@@ -282,6 +288,7 @@ function nothingWent(
     | 'keptAside'
     | 'topLevelSkipped'
     | 'skipReasons'
+    | 'leftOutByFilter'
   >,
   kept: string | null,
   outOfReach: string | null,
@@ -289,7 +296,7 @@ function nothingWent(
   // The completion toast is the only one that says where a part was kept.
   if ((input.keptAside?.length ?? 0) > 0) return false
   // Nor does anything else say why an item was left out.
-  if (skipReasonSentences(input.skipReasons).length > 0) return false
+  if (skipReasonSentences(input.skipReasons).length > 0 || (input.leftOutByFilter ?? 0) > 0) return false
   const nothingDone = itemsDone(input) === 0
   return (
     (kept !== null && nothingDone) ||
@@ -635,6 +642,14 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   const filesProcessed = input.filesProcessed - (input.filesSkipped - filesSkipped)
   if (filesProcessed === 0 && input.filesProcessed > 0) return nothingLanded(operationType)
   const verb = verbParam(operationType)
+  const leftSomeOut = (input.leftOutByFilter ?? 0) > 0
+  /** File counts alone. A filter that left out every file did what it was asked: that's no "0 files". */
+  const fileOnly = () =>
+    leftSomeOut && filesProcessed === 0
+      ? nothingLanded(operationType)
+      : composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+  // Picked files a filter left out are in no count but `topLevelSkipped`: without it, the pick can't be split.
+  const splitIsKnown = !leftSomeOut || Boolean(topLevelSkipped) || fileCount === 0
 
   // Selection split: report the top-level items the user picked, so each count
   // is reduced by the skips of ITS OWN kind.
@@ -650,7 +665,12 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   // doesn't report (in-archive, a same-volume rename) is one whose skips ARE top-level
   // files today, so it keeps the wording it has rather than silently switching
   // to "nothing was skipped".
-  if (fileCount !== undefined && folderCount !== undefined && canSplit(fileCount, folderCount, topLevelSkipped)) {
+  if (
+    splitIsKnown &&
+    fileCount !== undefined &&
+    folderCount !== undefined &&
+    canSplit(fileCount, folderCount, topLevelSkipped)
+  ) {
     const phrase = describeCounts(
       topLevelFilesDone(fileCount, folderCount, filesSkipped, topLevelSkipped),
       topLevelFoldersDone(folderCount, topLevelSkipped) - (input.outOfReach?.foldersKept ?? 0),
@@ -660,7 +680,7 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
       // Nothing landed at all: every selected item was skipped. The flat
       // wording is the only one that can say that without naming a count of
       // zero, so it takes over.
-      return composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+      return fileOnly()
     }
 
     if (filesSkipped === 0) {
@@ -675,7 +695,7 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   }
 
   // Fallback (clipboard paste): no selection split available, report file counts.
-  return composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+  return fileOnly()
 }
 
 /** Whether each kind's count can be told: an item that left before anyone looked was a file or a folder,

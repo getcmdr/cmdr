@@ -62,6 +62,8 @@ import CompressEstimateLine from './CompressEstimateLine.svelte'
 import CompressLevelControl from './CompressLevelControl.svelte'
 import CompressEncryptionControl from './CompressEncryptionControl.svelte'
 import CompressSection from './CompressSection.svelte'
+import CopyFilterSection from './CopyFilterSection.svelte'
+import { createCopyFilter } from './copy-filter.svelte'
 import CompressMoveToggle from './CompressMoveToggle.svelte'
 import ExtractSection from './ExtractSection.svelte'
 import ExtractLandingToggle from './ExtractLandingToggle.svelte'
@@ -237,6 +239,33 @@ describe('CompressSection a11y', () => {
           onSubmit: () => {},
         },
       })
+      await tick()
+      await expectNoA11yViolations(target)
+    }
+  })
+})
+
+/**
+ * Tier 3 a11y tests for `CopyFilterSection.svelte`.
+ *
+ * The copy dialog's "Only some files…": folded and empty, folded with patterns, open, and open with
+ * patterns nothing matches.
+ */
+describe('CopyFilterSection a11y', () => {
+  it('has no a11y violations folded or open, with or without patterns, or when nothing matches', async () => {
+    for (const [text, expanded, nothingMatches] of [
+      ['', false, false],
+      ['*.jpg', false, false],
+      ['*.jpg', false, true],
+      ['', true, false],
+      ['*.jpg', true, true],
+    ] as const) {
+      const filter = createCopyFilter({ getApplies: () => true })
+      filter.text = text
+      filter.settle()
+      if (expanded) filter.toggle()
+      const target = container()
+      mount(CopyFilterSection, { target, props: { filter, locked: false, nothingMatches, onkeydown: () => {} } })
       await tick()
       await expectNoA11yViolations(target)
     }

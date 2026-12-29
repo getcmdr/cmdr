@@ -282,6 +282,7 @@ pub fn cancel_write_operation(operation_id: String, rollback: bool) {
 ///
 /// When `source_volume_id` is provided and is not "root", the scan uses the Volume trait
 /// (enabling MTP and other non-local volumes). Otherwise, uses `std::fs` for local scanning.
+#[allow(clippy::too_many_arguments, reason = "Tauri commands require top-level arguments")]
 #[tauri::command]
 #[specta::specta]
 pub async fn start_scan_preview(
@@ -297,6 +298,8 @@ pub async fn start_scan_preview(
     // What the transfer will leave out, so the totals match what it writes
     // (`cmdr_fs::os_junk_files`). `None` (a delete) is `Include`.
     os_junk_files: Option<cmdr_fs::os_junk_files::OsJunkFiles>,
+    // The files a copy takes, by name ("Only some files"). `None` takes all.
+    only_files: Option<cmdr_fs::name_filter::NameFilter>,
 ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
     let (received, count) = (std::time::Instant::now(), sources.len()); // after the IPC hop (#1952)
     let volume_id = source_volume_id.map_or_else(root_volume_id, VolumeId::from_wire);
@@ -320,7 +323,7 @@ pub async fn start_scan_preview(
             volume_id,
             progress_interval,
             purpose,
-            os_junk_files.unwrap_or_default(),
+            cmdr_fs::volume::LeftOutFiles::of_copy(os_junk_files.unwrap_or_default(), &only_files.unwrap_or_default()),
         )
         .await;
     let took = received.elapsed();

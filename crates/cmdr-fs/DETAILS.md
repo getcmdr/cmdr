@@ -151,7 +151,7 @@ the next section.
 - Leaves: `apple_double.rs` (whether a listed `._name` is the AppleDouble sidecar the kernel serves as `name`'s xattrs
   on a volume with none of its own, so a copy walk leaves it out), `os_junk_files.rs` (`OsJunkFiles`: whether a transfer
   leaves OS junk FILES out, one merged set on every OS, the person's per-operation choice; every copy-scan walk asks it
-  of each listed child through `ScanBoundary::leaves_out`; the sets: § "OS junk files"; what a transfer does with them:
+  of each listed child through `ScanBoundary::leaving_out`; the sets: § "OS junk files"; what a transfer does with them:
   `crates/cmdr-operations/src/transfer/DETAILS.md` § "OS junk files a transfer leaves out"), `archive_format.rs` (sole
   source of truth for archive detection, and the extension-only split of a path at its archive component) with
   `archive_extensions.rs` (the person's added and removed extensions it reads: § "Archive extensions the person edits")
@@ -188,8 +188,9 @@ the next section.
   `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule, and edits, plus
   `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't ask": § "Finder tag
   names"), `name_filter.rs` (the house `*.jpg, !*.tmp` filter: Synchronize folders and a copy's "Only some files" ask
-  it), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs` (the
-  ONE "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the SMB
+  it), `copy_filter.rs` (`CopyFilter`: that filter as a copy asks it, files only, a `._name` following `name`),
+  `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs` (the ONE
+  "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the SMB
   spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's own key, which
   the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS, lowercase on
   Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper a log site
