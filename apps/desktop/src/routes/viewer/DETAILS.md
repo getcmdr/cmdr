@@ -75,7 +75,8 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
   the Go menu's enabled push) over **`viewer-history.ts`** (pure history with scroll positions). See § "Links and
   history".
 - The folder's other files: **`viewer-stepping.svelte.ts`** (`createViewerStepping`: N / P, which steps win, the Go
-  menu's enabled push). See § "Next and previous file".
+  menu's enabled push) over **`viewer-step-open.ts`** (the open, in the view the user picked). See § "Next and previous
+  file".
 - Presentational: **`ViewerToolbar`** (title-bar overlay, owns `data-tauri-drag-region`, disabled-not-hidden in media;
   its "Search" button toggles the current view's find bar, `aria-pressed` while open: it opens it as ⌘F does, for people
   who don't know the shortcut, and closes it as Escape does, focus back on the view (`toggleFindBar`)),
@@ -266,8 +267,12 @@ the ordinary `viewer_open`, reason `step`.
 - **Quick steps overlap.** Moves run one at a time, and so do the page's swaps, but opens overlap: the backend abandons
   the older one (`Cancelled`, which the page ignores), and one that got through anyway is closed (`discard`). Only the
   newest is shown.
-- **Quiet while the page is on its way elsewhere** (`isBusy`): the first open, a link, a cloud download, an open dialog.
-  A view switch and a link wait for a step in turn (`stepping.openingPath`), since either would abandon its open.
+- **Quiet while the page is on its way elsewhere** (`isBusy`): the first open, a link, a cloud download, an open dialog,
+  and a copy or save still reading the file, which leaving would stop halfway. A view switch and a link are refused in
+  turn from the key press until the file shows (`stepping.stepping`), since either would abandon its open.
+- **`.file-content` stays mounted from one text file to the next**, so `leaveFile` runs `scroll.forgetFile()`: back to
+  the top, no wrapped-row heights or width off the last file, and a row fetch still out is dropped. An answer that
+  outlives its file checks `sessionId` before it touches the page.
 - **A picked view stays** (`pickedMode`): Hex or Binary over any file, Text over a picture, a PDF, or Markdown.
   Following a link or picking the file's own view drops it. Raw views apply in `applyOpenResult`, so a file never
   flashes its own view first. A picture picked as text opens its natural way and then as text: only the first says it is

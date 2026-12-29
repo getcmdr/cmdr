@@ -129,6 +129,16 @@ export function createViewerRowFetch(deps: RowFetchDeps) {
     noRowsBeyond = null
   }
 
+  /**
+   * The window went on to another file: a fetch still out answers for the last one, so its rows,
+   * its row count, and its failure (that session is closing) are nobody's.
+   */
+  function forgetFile() {
+    currentFetchId++
+    if (fetchDebounceTimer) clearTimeout(fetchDebounceTimer)
+    forgetFileEnd()
+  }
+
   function scheduleFetch(from: number, to: number) {
     if (fetchDebounceTimer) {
       clearTimeout(fetchDebounceTimer)
@@ -326,6 +336,7 @@ export function createViewerRowFetch(deps: RowFetchDeps) {
   return {
     needsFetch,
     forgetFileEnd,
+    forgetFile,
     runFetchEffect,
     fetchVisibleNow,
     destroy,

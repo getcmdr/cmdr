@@ -195,6 +195,23 @@ describe('createViewerStepping', () => {
     expect(stepping.openingPath).toBeNull()
   })
 
+  it('is on its way from the press until the file shows, so nothing else opens meanwhile', async () => {
+    const { stepping, show } = setup()
+    answer('/photos/b.jpg')
+    show.mockImplementationOnce(() => {
+      expect(stepping.stepping).toBe(true)
+      return Promise.resolve()
+    })
+
+    const step = stepping.step('next')
+    // Before the backend even answered which file is next.
+    expect(stepping.stepping).toBe(true)
+    await step
+
+    expect(show).toHaveBeenCalledOnce()
+    expect(stepping.stepping).toBe(false)
+  })
+
   it('doesn’t move while the page is on its way elsewhere', async () => {
     const { stepping } = setup({ isBusy: () => true })
 

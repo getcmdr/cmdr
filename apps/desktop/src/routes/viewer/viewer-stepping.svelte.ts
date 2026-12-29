@@ -63,6 +63,8 @@ export function createViewerStepping<Opened>(deps: ViewerSteppingDeps<Opened>) {
   let canStep = $state<ViewerCanStep>(NOWHERE)
   /** The file being opened, `null` while none is. */
   let openingPath = $state<string | null>(null)
+  /** Steps on their way, from the key press until the page shows the file. */
+  let underway = $state(0)
   /** Counts the moves, so an open knows whether it's still the newest. */
   let latest = 0
   // Moves one at a time, so the file a step gets is the one after the step before it, and
@@ -116,6 +118,34 @@ export function createViewerStepping<Opened>(deps: ViewerSteppingDeps<Opened>) {
     }
   }
 
+  async function takeStep(direction: ViewerStepDirection): Promise<void> {
+    const moving = moves.then(() => move(direction))
+    moves = moving.catch(() => {})
+    let moved: Awaited<ReturnType<typeof move>>
+    try {
+      moved = await moving
+    } catch (error) {
+      deps.log.warn('Stepping to the {direction} file didn’t work: {error}', { direction, error })
+      return
+    }
+    if (!moved) return
+
+    const { path, turn } = moved
+    const isNewest = () => turn === latest
+    openingPath = path
+    const outcome = await openAt(path)
+    if (isNewest()) openingPath = null
+    // A newer open in this window took over.
+    if (outcome.kind === 'refused' && asViewerError(outcome.error)?.kind === 'cancelled') return
+
+    const showing = shows.then(async () => {
+      if (isNewest()) await deps.show({ path, outcome })
+      else if (outcome.kind === 'opened') deps.discard(outcome.opened)
+    })
+    shows = showing.catch(() => {})
+    await showing
+  }
+
   return {
     get canStep() {
       return canStep
@@ -133,34 +163,23 @@ export function createViewerStepping<Opened>(deps: ViewerSteppingDeps<Opened>) {
       }
     },
 
+    /**
+     * A step is on its way, from the press until its file shows. Whatever else opens a file in
+     * this window waits: two opens at once would abandon each other.
+     */
+    get stepping() {
+      return underway > 0
+    },
+
     /** Next or previous file. Quiet while the page is busy. */
     async step(direction: ViewerStepDirection): Promise<void> {
       if (deps.isBusy()) return
-      const moving = moves.then(() => move(direction))
-      moves = moving.catch(() => {})
-      let moved: Awaited<ReturnType<typeof move>>
+      underway += 1
       try {
-        moved = await moving
-      } catch (error) {
-        deps.log.warn('Stepping to the {direction} file didn’t work: {error}', { direction, error })
-        return
+        await takeStep(direction)
+      } finally {
+        underway -= 1
       }
-      if (!moved) return
-
-      const { path, turn } = moved
-      const isNewest = () => turn === latest
-      openingPath = path
-      const outcome = await openAt(path)
-      if (isNewest()) openingPath = null
-      // A newer open in this window took over, a view switch or a link included.
-      if (outcome.kind === 'refused' && asViewerError(outcome.error)?.kind === 'cancelled') return
-
-      const showing = shows.then(async () => {
-        if (isNewest()) await deps.show({ path, outcome })
-        else if (outcome.kind === 'opened') deps.discard(outcome.opened)
-      })
-      shows = showing.catch(() => {})
-      await showing
     },
   }
 }

@@ -290,6 +290,26 @@ export function createViewerScroll(deps: ScrollDeps) {
   }
 
   /**
+   * The window goes on to another file, which starts at its top with its own rows. ❗ The scroll
+   * box stays mounted from one text file to the next, so its position, and everything measured
+   * off the last file's rows, would carry over.
+   */
+  function forgetFile() {
+    rowFetch.forgetFile()
+    rowCache.clear()
+    heightMap.cancel()
+    if (reflowDebounceTimer) clearTimeout(reflowDebounceTimer)
+    avgWrappedLineHeight = getLineHeight()
+    contentWidth = 0
+    followsEnd = false
+    scrollTop = 0
+    if (contentRef) {
+      contentRef.scrollTop = 0
+      contentRef.scrollLeft = 0
+    }
+  }
+
+  /**
    * Drops cached rows far from the viewport, keeping a generous margin around what's
    * rendered. Runs after a fetch, since that's the only thing that grows the cache.
    *
@@ -727,6 +747,7 @@ export function createViewerScroll(deps: ScrollDeps) {
     },
     cacheRows,
     clearCache,
+    forgetFile,
     estimatedTotalRows,
     renderedRowText,
     getRowTop,

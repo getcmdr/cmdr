@@ -63,6 +63,16 @@ describe('createViewerTail', () => {
     expect(toasts[0].props?.failureKey).toBe('viewer.reloadToast.gone')
   })
 
+  it('leaving the file takes its reload toast down, since Reload would act on a closed session', () => {
+    const { tail } = makeTail({ tailMode: false })
+    tail.testOnlyDispatch({ kind: 'rotated' })
+    expect(getToasts()).toHaveLength(1)
+
+    tail.destroy()
+
+    expect(getToasts()).toHaveLength(0)
+  })
+
   it('grew event with tail off pushes a persistent reload toast', () => {
     const { tail, onAppendDetected } = makeTail({ tailMode: false })
     tail.testOnlyDispatch({ kind: 'grew', newSize: 4096 })

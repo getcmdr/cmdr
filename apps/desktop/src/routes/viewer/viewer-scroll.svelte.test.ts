@@ -645,3 +645,64 @@ describe('createViewerScroll on a backend that owns the row numbering', () => {
     expect(seeks.slice(1).every((s) => s.targetType === 'byte')).toBe(true)
   })
 })
+
+describe('createViewerScroll going on to another file', () => {
+  function setup() {
+    const scroll = createViewerScroll({
+      getSessionId: () => 'sess-1',
+      getTotalRows: () => 1000,
+      setTotalRows: () => {},
+      getEstimatedRows: () => 1000,
+      getBackendType: () => 'lineIndex',
+      onReadStopped: () => {},
+      getAllRowTexts: () => null,
+      getTextWidth: () => 800,
+    })
+    const box = document.createElement('div')
+    scroll.contentRef = box
+    return { scroll, box }
+  }
+
+  it('starts at the top, with nothing measured off the last file', () => {
+    const { scroll, box } = setup()
+    box.scrollTop = 5000
+    box.scrollLeft = 300
+    scroll.handleScroll()
+    scroll.contentWidth = 4000
+    scroll.cacheRows(0, plainRows(0, 3))
+
+    scroll.forgetFile()
+
+    expect(box.scrollTop).toBe(0)
+    expect(box.scrollLeft).toBe(0)
+    expect(scroll.scrollTop).toBe(0)
+    expect(scroll.visibleFrom).toBe(0)
+    expect(scroll.contentWidth).toBe(0)
+    expect(scroll.rowCache.size).toBe(0)
+    scroll.destroy()
+  })
+
+  it('drops the rows still on their way for the last file', async () => {
+    const ipc = installIpcMock()
+    let answer: (value: LineChunk) => void = () => {}
+    ipc.mock(
+      'viewer_get_lines',
+      () =>
+        new Promise<LineChunk>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const { scroll } = setup()
+    scroll.fetchVisibleNow()
+    await vi.waitFor(() => {
+      expect(ipc.callCount('viewer_get_lines')).toBe(1)
+    })
+
+    scroll.forgetFile()
+    answer(rowChunk({ rows: plainRows(0, 5) }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(scroll.rowCache.size).toBe(0)
+    scroll.destroy()
+  })
+})

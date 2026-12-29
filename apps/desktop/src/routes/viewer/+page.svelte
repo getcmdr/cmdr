@@ -85,6 +85,7 @@
     import type { ByteRange, RawByteViewAPI, RawViewMode } from './raw-byte-view'
     import { modeForKey, pickOverNatural, type PickedMode, type ViewerDisplayMode } from './viewer-view-mode'
     import { createViewerStepping, stepForKey, type StepOutcome } from './viewer-stepping.svelte'
+    import { openStepped, type SteppedOpen } from './viewer-step-open'
     import { focusQuietly, focusWhenFree } from './quiet-focus'
     import { initializeShortcuts } from '#lib/shortcuts/index.js'
     import { availableMediaKind } from './media-view'
@@ -94,7 +95,7 @@
     import MediaStage from './MediaStage.svelte'
     import MediaMarkdownView from './MediaMarkdownView.svelte'
     import ViewerBinaryWarning from './ViewerBinaryWarning.svelte'
-    import type { EncodingChoice, FileEncoding, OpenReason, ViewerContentKind } from '#lib/ipc/bindings.js'
+    import type { EncodingChoice, FileEncoding, OpenReason } from '#lib/ipc/bindings.js'
     import { viewerSetEncoding, viewerGetBytes, viewerSetTailMode, viewerGetEncodingOptions } from '#lib/tauri-commands/index.js'
     import { categorizeForViewerWarning } from '#lib/file-viewer/binary-warning.js'
     import { isMediaKind } from './media-view'
@@ -306,10 +307,18 @@
             loading ||
             navigation.navigating ||
             pull.cloud !== null ||
+            // Leaving the file would stop a copy or a save halfway.
+            copy.busy ||
             copyFlow.isConfirmOpen ||
             copyFlow.isRefuseOpen ||
             viewerUnlock.prompt !== null,
-        open: openStepped,
+        open: (path) =>
+            openStepped(path, {
+                picked: pickedMode,
+                request: requestOpen,
+                opens: () => latestOpen,
+                close: (id) => void viewerClose(id).catch(() => {}),
+            }),
         show: showStepped,
         discard: ({ result }) => {
             viewerClose(result.sessionId).catch(() => {})
@@ -801,7 +810,7 @@
 
     /** The page is opening a file: its own, or the one a step landed on. */
     function isOpeningFile(): boolean {
-        return loading || stepping.openingPath !== null
+        return loading || stepping.stepping
     }
 
     async function switchViewMode(next: ViewerDisplayMode): Promise<void> {
@@ -858,7 +867,7 @@
         if (!isTextView && media.kind === 'image' && imageViewRef?.handleKey(e)) return
         if (handleHistoryKey(e)) return
         const target = e.target
-        const editing = target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"], [role="combobox"]')
+        const editing = target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"], [role="combobox"], [role="listbox"]')
         if (!editing && handleStepKey(e)) return
         const mode = modeForKey(e, availableMediaKind(media.kind, media.lastMediaKind) !== null)
         if (mode && !editing && !loading && sessionId) {
@@ -911,13 +920,6 @@
 
     type OpenResult = Awaited<ReturnType<typeof viewerOpen>>
 
-    /** A file a step opened, with the view to show it in and the media kind a text view hides. */
-    interface SteppedOpen {
-        result: OpenResult
-        view: RawViewMode | null
-        naturalKind: ViewerContentKind | null
-    }
-
     /** Counts the opens, so one a newer open overtook leaves the pull bar to it. */
     let latestOpen = 0
 
@@ -935,24 +937,6 @@
         } finally {
             if (turn === latestOpen) pull.finish()
             log.debug('viewer_open IPC took {ms}ms', { ms: Math.round(performance.now() - t0) })
-        }
-    }
-
-    /**
-     * Opens the file a step landed on, in the view the user picked. ❗ A picture picked as text
-     * opens its natural way first: only that says it is a picture, which is what lets the
-     * toolbar offer it as one again, and a text file has nothing to reopen.
-     */
-    async function openStepped(path: string): Promise<SteppedOpen> {
-        const picked = pickedMode
-        const result = await requestOpen(path, false, 'step')
-        if (picked !== 'text' || !isMediaKind(result.kind)) {
-            return { result, view: picked === 'text' ? null : picked, naturalKind: null }
-        }
-        try {
-            return { result: await requestOpen(path, true, 'step'), view: null, naturalKind: result.kind }
-        } finally {
-            viewerClose(result.sessionId).catch(() => {})
         }
     }
 
@@ -985,7 +969,7 @@
         if (!openedAsMedia) {
             void viewerGetEncodingOptions(result.sessionId)
                 .then((res) => {
-                    if (res.status === 'ok') {
+                    if (res.status === 'ok' && sessionId === result.sessionId) {
                         encodingChoices = res.data.all
                         detectedEncoding = res.data.detected
                         currentEncoding = res.data.current
@@ -1011,6 +995,10 @@
         // to index, cache, or tail-follow, so skip all of it; the image / PDF renders
         // from `mediaToken` instead.
         if (!openedAsMedia) {
+            // Before anything is awaited, so going on from another file never draws a blank one.
+            scroll.clearCache()
+            scroll.cacheRows(result.initialLines.firstRowNumber, result.initialLines.rows)
+
             if (result.isIndexing) {
                 indexingPoll.start()
             }
@@ -1018,9 +1006,6 @@
             // Subscribe to the watcher event stream. Tail mode itself starts off on
             // every open; the user re-enables it per session.
             await viewerTail.init()
-
-            scroll.clearCache()
-            scroll.cacheRows(result.initialLines.firstRowNumber, result.initialLines.rows)
 
             log.debug('Initial cache: {count} {rowsNoun} loaded', {
                 count: result.initialLines.rows.length,
@@ -1041,6 +1026,8 @@
                 const tFetch = performance.now()
                 viewerGetLines(result.sessionId, 'row', startRow, remaining)
                     .then((chunk) => {
+                        // The window may have gone on to another file since.
+                        if (sessionId !== result.sessionId) return
                         log.debug('FullLoad fetch remaining {count} {rowsNoun} took {ms}ms', {
                             count: chunk.rows.length,
                             rowsNoun: pluralize(chunk.rows.length, 'row'),
@@ -1202,6 +1189,8 @@
         search.closeSearch()
         byteSearch.closeSearch()
         selection.clear()
+        scroll.forgetFile()
+        mediaLoad.finish()
         tailMode = false
         bannerDismissed = false
         rawByteOffset = 0
@@ -1273,7 +1262,6 @@
         estimatedRows = 1
         totalLines = null
         isIndexing = false
-        scroll.clearCache()
         navigation.pushHistoryState()
         // The other listeners stay: this window still steps, and its menus still answer.
         unlistenMcpClose?.()
@@ -1569,7 +1557,7 @@
             {fileName}
             landing={navigation.landing}
             onFollowLink={(href: string) => {
-                if (stepping.openingPath === null) void navigation.followLink(href)
+                if (!stepping.stepping) void navigation.followLink(href)
             }}
         />
     {:else}

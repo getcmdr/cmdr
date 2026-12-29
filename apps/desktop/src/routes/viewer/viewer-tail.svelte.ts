@@ -38,6 +38,7 @@ export interface CreateViewerTailDeps {
 
 export interface ViewerTail {
   init: () => Promise<void>
+  /** Stops listening, and takes down what it said about this file. */
   destroy: () => void
   /** Test-only: hands a fake event to the dispatcher. */
   testOnlyDispatch: (payload: FileChangedPayload) => void
@@ -49,6 +50,8 @@ function toastIdFor(sessionId: string, kind: FileChangedKind): string {
 
 export function createViewerTail(deps: CreateViewerTailDeps): ViewerTail {
   let unlisten: UnlistenFn | undefined
+  /** The session whose reload toast may be up: it stays until dismissed, and its Reload needs the session. */
+  let toldAbout: string | null = null
 
   /**
    * Raises (or re-raises, by id) the reload toast. `failureKey` is why the last reload didn't go
@@ -56,6 +59,7 @@ export function createViewerTail(deps: CreateViewerTailDeps): ViewerTail {
    */
   function showReloadToast(sessionId: string, kind: FileChangedKind, failureKey: MessageKey | null = null): void {
     const id = toastIdFor(sessionId, kind)
+    toldAbout = sessionId
     // On rotation, supersede any open "grew" toast: the older message is no
     // longer accurate because the file's been replaced.
     if (kind === 'rotated') {
@@ -103,6 +107,10 @@ export function createViewerTail(deps: CreateViewerTailDeps): ViewerTail {
     destroy: (): void => {
       unlisten?.()
       unlisten = undefined
+      if (toldAbout === null) return
+      dismissToast(toastIdFor(toldAbout, 'grew'))
+      dismissToast(toastIdFor(toldAbout, 'rotated'))
+      toldAbout = null
     },
     testOnlyDispatch: dispatch,
   }
