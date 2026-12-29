@@ -3113,7 +3113,12 @@ export const commands = {
       // Leave every listed junk file, whichever OS's, out of the destination.
       | 'skip'
       | null,
-    onlyFiles: NameFilter | null,
+    onlyFiles: {
+      // Patterns a name must match one of; empty takes every name.
+      include?: string[]
+      // Patterns that leave a name out.
+      exclude?: string[]
+    } | null,
   ) =>
     typedError<ScanPreviewStartResult, ScanPreviewRefusal>(
       __TAURI_INVOKE('start_scan_preview', {
@@ -3831,7 +3836,12 @@ export const commands = {
     destPath: string,
     sourceVolumeId: string | null,
     sourcePaths: string[] | null,
-    onlyFiles: NameFilter | null,
+    onlyFiles: {
+      // Patterns a name must match one of; empty takes every name.
+      include?: string[]
+      // Patterns that leave a name out.
+      exclude?: string[]
+    } | null,
   ) =>
     typedError<ScanConflict[], VolumeScanError>(
       __TAURI_INVOKE('scan_volume_for_conflicts', {
