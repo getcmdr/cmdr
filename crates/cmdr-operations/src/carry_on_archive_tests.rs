@@ -235,28 +235,34 @@ async fn a_tar_gz_broken_halfway_lists_everything_left_and_isnt_finished() {
             .collect();
         let path = tar_gz(&dir, &files, &[]);
         // A tar that was cut off has no listing at all, so what a person meets is one that broke after it
-        // was listed: the same size and date.
-        let index = archive(&path, ArchiveFormat::Tar(TarCodec::Gzip));
-        let listed = index.list_directory(&app_path_of(&path), None).await;
-        listed.expect("it lists while it's whole");
-        let modified = std::fs::metadata(&path).expect("stat").modified().expect("a date");
+        // was listed: the same size and date, which is all a server says. A disk of this computer also
+        // says when a file last changed, so it would be listed anew.
         let mut bytes = std::fs::read(&path).expect("read");
+        let (parent, at) = (Arc::new(InMemoryVolume::new("parent")), app_path_buf("/box.tar.gz"));
+        let imported = parent.import_file_at(&at, bytes.clone(), Some(1_600_000_000)).await;
+        imported.expect("import");
+        let index: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
+            Arc::clone(&parent) as Arc<dyn Volume>,
+            at.clone(),
+            ArchiveFormat::Tar(TarCodec::Gzip),
+            VolumeHost::detached(),
+        ));
+        let listed = index.list_directory(&at, None).await;
+        listed.expect("it lists while it's whole");
         let header = bytes
             .windows(7)
             .position(|window| window == b"d/4.bin")
             .expect("a header");
         bytes[header + past_the_header..].fill(garbage);
-        std::fs::write(&path, bytes).expect("write");
-        let file = std::fs::File::options().write(true).open(&path).expect("open");
-        file.set_modified(modified).expect("the same date");
+        parent.replace_file_from_outside(&at, bytes, 1_600_000_000);
 
         let engine = TestOperations::new();
         let state = Arc::new(engine.new_operation_state(Duration::ZERO).carrying_on());
         let events = Arc::new(CollectorEventSink::new());
         let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000_000, 10_000_000));
         let picked: Vec<PathBuf> = match folders {
-            true => ["d", "e"].map(|name| path.join(name)).to_vec(),
-            false => members.iter().map(|name| path.join(name)).collect(),
+            true => ["d", "e"].map(|name| Path::new("/box.tar.gz").join(name)).to_vec(),
+            false => members.iter().map(|name| Path::new("/box.tar.gz").join(name)).collect(),
         };
         let ended = crate::copy_volumes_with_progress(
             events.clone(),

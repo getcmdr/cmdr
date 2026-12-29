@@ -219,6 +219,12 @@ pub(super) fn copy_file_with_strategy(
     progress_callback: Option<ChunkedCopyProgressFn>,
 ) -> Result<StrategyCopyOutcome, WriteOperationError> {
     let strategy = select_local_copy_strategy(source, dest.path());
+    // Test seam: another disk than the destination's shares no blocks with it, so nothing is cloned.
+    #[cfg(all(test, target_os = "macos"))]
+    let strategy = match state.scope().host().is_on_another_disk(source) {
+        true => LocalCopyStrategy::Chunked,
+        false => strategy,
+    };
     log::debug!(
         "copy_file_with_strategy: {strategy:?} (src={}, dest={})",
         LogPrivate::file_path(source),
