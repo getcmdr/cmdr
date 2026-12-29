@@ -43,9 +43,11 @@ use cmdr_fs::entry::is_hidden_by_name;
 use cmdr_fs::name_filter::NamePatterns;
 use cmdr_fs::name_fold::fold_name;
 
+#[cfg(cmdr_host)]
+use crate::model::NameFilter;
 use crate::model::{
-    ChildState, CompareBy, CompareOptions, ContentOutcome, ItemId, NameFilter, NodeId, NodeKind, PlanAction, SyncItem,
-    SyncMode, SyncNode, SyncPairs, SyncTree, Verdict,
+    ChildState, CompareBy, CompareOptions, ContentOutcome, ItemId, NodeId, NodeKind, PlanAction, SyncItem, SyncMode,
+    SyncNode, SyncPairs, SyncTree, Verdict,
 };
 use crate::plan::default_action;
 

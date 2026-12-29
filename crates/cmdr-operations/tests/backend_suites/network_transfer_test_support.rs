@@ -624,7 +624,7 @@ pub(super) async fn a_copy_of_only_some_files_lands_only_those(remote: Arc<dyn V
     let again = dir.join("again");
     for folder in [&seed, &again] {
         remote
-            .create_directory(&place_on(&*remote, folder))
+            .create_directory_all(&place_on(&*remote, folder))
             .await
             .expect("make a folder on the server");
     }
