@@ -4138,7 +4138,8 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
   - The local engines have it on a share the OS mounted, where the rename that gives the item its name ends in what
     `unanswered_rename.rs::may_have_happened` can't call a refusal (`asked_to_land`, `is_landing_in_doubt`). ❗ Once in
     doubt it stays so, whatever a later look at the disk says. A rename of an old entry to or from its aside goes
-    through plain `asked`: it's no item's landing.
+    through plain `asked`: it's no item's landing. A link onto a free name goes through a scratch name there too
+    (`copy/single_item.rs`), so a rename names it.
   - A phone that took every byte and never confirmed them (`WriteNotConfirmed`) counts too: the person is told to look.
 - **A refused name goes on the list without a question** (§ "A name the destination refuses" is for an engine that
   stops): asking about each would hold up the rest.

@@ -150,6 +150,12 @@ fn find_landing(
     })
 }
 
+/// Whether an operation that lists what it isn't sure of is about to land at a `dest` on a share the OS
+/// mounted. One that stops at its first failure keeps no such list, and nothing is asked.
+fn lands_where_an_answer_can_get_lost(state: &WriteOperationState, dest: &Path) -> bool {
+    state.carry_on.is_on() && dest.parent().is_some_and(crate::mounted_dates::is_on_a_mounted_share)
+}
+
 /// Copies a single file or symlink to its destination.
 /// Ensures parent directories exist before copying.
 /// Used by both copy and cross-filesystem move operations.
@@ -538,9 +544,10 @@ pub(in crate::transfer) fn copy_single_item(
                 let landing = state.scope().host().announce(target);
                 stage_and_land_link(state, landing, Onto::FreeName, create_symlink).map_err(NotMade::Refused)
             })
-        } else if onto != Onto::FreeName {
+        } else if onto != Onto::FreeName || lands_where_an_answer_can_get_lost(state, &actual_dest) {
             // Over a file or a link, or on a held name: made beside it, then renamed
-            // onto it, so a refused link leaves the person's file as it was.
+            // onto it, so a refused link leaves the person's file as it was. On a mounted share
+            // the rename is also what says that nobody knows whether it landed (`not_sure.rs`).
             stage_and_land_link(state, state.scope().host().announce(&actual_dest), onto, create_symlink)
         } else {
             // Nothing there: a link is made in one step, so it can't be partial.

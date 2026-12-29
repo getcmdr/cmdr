@@ -309,3 +309,56 @@ fn an_overwrite_with_a_link_lands_the_link_and_leaves_no_temp() {
     assert_eq!(fs::read_link(&landed).unwrap(), dir.join("target.txt"));
     assert_eq!(names_in(&dst), ["note.txt"], "no temp is left beside it");
 }
+
+/// ❗ On a share the OS mounted, a link onto a free name can lose its answer like any landing. A copy
+/// that carries on past failures stops there and names it, whether the server made it or not.
+#[test]
+fn a_new_link_nobody_answered_for_on_a_share_is_listed_as_not_sure() {
+    use crate::unanswered_rename::lost::LostAnswer;
+    use cmdr_fs::os_error::OsErrorClass;
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
+    for (happened, reads_as) in [
+        (true, OsErrorClass::TimedOut),
+        (false, OsErrorClass::TimedOut),
+        (true, OsErrorClass::Io),
+        (true, OsErrorClass::Stale),
+    ] {
+        let what = format!("happened: {happened}, {reads_as:?}");
+        let engine = TestOperations::new();
+        let dir = temp("unanswered");
+        let link = plant_source_link(&dir);
+        let dst = dir.join("dst");
+        fs::create_dir_all(&dst).unwrap();
+        let _mount = crate::mounted_dates::played::PlayedMount::at(&dst);
+        let state = Arc::new(engine.new_operation_state(Duration::ZERO).carrying_on());
+        let place = dst.join("note.txt");
+        let lands_on = place.clone();
+        let loses = move |_: &Path, to: &Path| (to == lands_on).then_some(LostAnswer { happened, reads_as });
+        state.scope().lost_answers().set(loses);
+
+        copy_files_with_progress_inner(
+            &CollectorEventSink::new(),
+            &OperationId::from_wire("op-link-unanswered"),
+            &state,
+            std::slice::from_ref(&link),
+            &dst,
+            &WriteOperationConfig::default(),
+        )
+        .expect_err("nobody knows whether it landed, so the copy stops");
+
+        assert_eq!(place.is_symlink(), happened, "{what}");
+        let list = state.carry_on.not_transferred().expect("a list");
+        assert_eq!(
+            (list.files, list.items.len()),
+            (0, 0),
+            "it didn't fail, {what}: {list:?}"
+        );
+        let [unsure] = &list.not_sure[..] else {
+            panic!("{what}: {list:?}");
+        };
+        assert_eq!(unsure.path, crate::wire_paths::engine_text(&link), "{what}");
+        assert_eq!(unsure.place, crate::wire_paths::engine_text(&place), "{what}");
+    }
+}
