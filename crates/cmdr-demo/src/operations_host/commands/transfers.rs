@@ -158,7 +158,7 @@ impl DemoOperations {
                         volume_id,
                         a.progress_interval_ms.unwrap_or(500),
                         a.purpose,
-                        LeftOutFiles::of_copy(a.os_junk_files, &a.only_files),
+                        LeftOutFiles::of_copy(a.os_junk_files.unwrap_or_default(), &a.only_files.unwrap_or_default()),
                     )
                     .await,
                 )
@@ -195,7 +195,7 @@ impl DemoOperations {
                         a.source_paths.and_then(|texts| self.wire_paths(&texts).ok()),
                     )
                     .await
-                    .map(|conflicts| CopyFilter::of(&a.only_files).conflicts_it_meets(conflicts)),
+                    .map(|conflicts| CopyFilter::of(&a.only_files.unwrap_or_default()).conflicts_it_meets(conflicts)),
                 )
             }
             // The desktop's `edited_destination`: the box's text back to its address.
@@ -330,10 +330,9 @@ struct ScanPreviewArgs {
     source_volume_id: Option<VolumeId>,
     progress_interval_ms: Option<u64>,
     purpose: ScanPreviewPurpose,
-    #[serde(default)]
-    os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
-    #[serde(default)]
-    only_files: NameFilter,
+    // The page sends `null` for a choice nobody made, as the desktop's commands take it.
+    os_junk_files: Option<cmdr_fs::os_junk_files::OsJunkFiles>,
+    only_files: Option<NameFilter>,
 }
 
 #[derive(Deserialize)]
@@ -362,8 +361,7 @@ struct ConflictScanArgs {
     #[serde(default, with = "cmdr_fs::volume::stored_volume_id::option")]
     source_volume_id: Option<VolumeId>,
     source_paths: Option<Vec<String>>,
-    #[serde(default)]
-    only_files: NameFilter,
+    only_files: Option<NameFilter>,
 }
 
 #[derive(Deserialize)]

@@ -181,6 +181,36 @@ async fn the_preview_picks_its_volume_in_the_engine() {
     assert_eq!(done["filesTotal"], 1, "{done}");
 }
 
+/// The page's bindings send `null` for a choice nobody made, where a missing key is what serde's
+/// `default` covers: the dialogs' preview and clash check have to read both as "leaves out nothing".
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dialogs_checks_take_null_for_a_choice_nobody_made() {
+    let (demo, events) = demo();
+    for (purpose, os_junk_files) in [("transfer", json!("include")), ("delete", Value::Null)] {
+        let args = json!({
+            "previewId": purpose, "sources": ["/Users/you/a.txt"], "sourceVolumeId": "root", "purpose": purpose,
+            "progressIntervalMs": null, "osJunkFiles": os_junk_files, "onlyFiles": null,
+        });
+        call(&demo, "start_scan_preview", args).await;
+        let done = events
+            .wait_for("scan-preview-complete", |p| p["previewId"] == purpose)
+            .await;
+        assert_eq!(done["filesTotal"], 1, "{done}");
+    }
+
+    let check = |only_files: Value| {
+        json!({
+            "checkId": "check", "volumeId": "root", "destPath": "/Users/you",
+            "sourceItems": [{ "name": "a.txt", "size": 1, "modified": null, "isDirectory": false }],
+            "sourceVolumeId": null, "sourcePaths": null, "onlyFiles": only_files,
+        })
+    };
+    for (only_files, clashes) in [(Value::Null, 1), (json!({ "include": ["*.jpg"], "exclude": [] }), 0)] {
+        let found = call(&demo, "scan_volume_for_conflicts", check(only_files)).await;
+        assert_eq!(found.as_array().map(Vec::len), Some(clashes), "{found}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_copy_lands_every_file_and_the_open_pane_sees_it() {
     let (demo, events) = demo();
