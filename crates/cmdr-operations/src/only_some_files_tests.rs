@@ -22,7 +22,7 @@ use crate::types::{
     ConflictResolution, ScanPreviewCompleteEvent, ScanPreviewPurpose, VolumeCopyConfig, WriteCompleteEvent,
     WriteOperationError,
 };
-use crate::undo_test_support::Journaled;
+use crate::undo_test_support::{Journaled, Overwrites};
 
 /// What a person selects: a file that matches, one that doesn't, a Mac companion of each, and
 /// folders holding both, neither, and nothing.
@@ -177,6 +177,7 @@ impl Rig {
         sink.complete.lock_ignore_poison()[0].clone()
     }
 
+    /// Copies `names` to its end, answering any clash it asks about with Overwrite.
     async fn copy(&self, names: &[&str], config: VolumeCopyConfig) -> (OperationId, WriteCompleteEvent) {
         let events = &self.engine.events;
         events.settled.lock_ignore_poison().clear();
@@ -185,7 +186,7 @@ impl Rig {
             .engine
             .engine
             .start_volume_copy(
-                Arc::clone(events) as _,
+                Overwrites::on(&self.engine) as _,
                 self.from.0.clone(),
                 self.selected(names),
                 self.to.0.clone(),
@@ -435,6 +436,33 @@ async fn a_move_and_a_compress_refuse_a_filter() {
         }
         assert_eq!(rig.tree(&rig.from).await, before);
         assert_eq!(rig.tree(&rig.to).await, BTreeSet::new());
+    }
+}
+
+/// A folder with nothing to land, meeting a FILE of its name. An Overwrite for everything leaves the
+/// file, as it does whenever the two are of different kinds. An Overwrite answered for this very
+/// clash gives the name to the folder between volumes; the disk never asks about an empty folder,
+/// so the file stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_nothing_matches_in_replaces_a_file_only_when_that_clash_was_answered() {
+    for (policy, on_the_disk, between_volumes) in [
+        (ConflictResolution::Overwrite, "notes", "notes"),
+        (ConflictResolution::Stop, "notes", "notes/"),
+    ] {
+        for (rig, landed) in Rig::both().await.into_iter().zip([on_the_disk, between_volumes]) {
+            rig.write(&rig.to, "notes", "a file of theirs").await;
+            let config = VolumeCopyConfig {
+                conflict_resolution: policy,
+                ..taking(&only("*.jpg"))
+            };
+            let (_, complete) = rig.copy(&["notes"], config).await;
+            assert_eq!(
+                rig.tree(&rig.to).await,
+                BTreeSet::from([landed.to_owned()]),
+                "{policy:?}"
+            );
+            assert_eq!(complete.left_out_by_filter, 1);
+        }
     }
 }
 
