@@ -4135,8 +4135,10 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
   - ❗ A server lost while a scratch file was still filling leaves no doubt: that file isn't there, and it's the job's
     own failure as ever.
   - A move that renames takes the original itself, so there it's at one end or the other, and the item names both.
-  - The local engines have it on a share the OS mounted, by the class of the rename's error (`note_unanswered_rename`).
-    Over a lost connection a look at the old name proves nothing, since the OS may answer it from memory.
+  - The local engines have it on a share the OS mounted, where the rename that gives the item its name ends in what
+    `unanswered_rename.rs::may_have_happened` can't call a refusal (`asked_to_land`, `is_landing_in_doubt`). ❗ Once in
+    doubt it stays so, whatever a later look at the disk says. A rename of an old entry to or from its aside goes
+    through plain `asked`: it's no item's landing.
   - A phone that took every byte and never confirmed them (`WriteNotConfirmed`) counts too: the person is told to look.
 - **A refused name goes on the list without a question** (§ "A name the destination refuses" is for an engine that
   stops): asking about each would hold up the rest.

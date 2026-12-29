@@ -522,12 +522,7 @@ impl Rig {
             ..VolumeCopyConfig::default()
         };
         self.moments.arm(&self.engine, step.cancel);
-        // An engine that stops takes the item it finds at the name for a clash, and says it left it out.
-        let fault = match step.fault {
-            Fault::LostDone(k) if !self.carries_on => Fault::LostUndone(k),
-            fault => fault,
-        };
-        self.moments.arm_fault(fault, before);
+        self.moments.arm_fault(step.fault, before);
         if let Fault::ClosedFolder(k) = step.fault {
             // The side's own folder is no item of it.
             let folders = self.disk.folders(step.from);
