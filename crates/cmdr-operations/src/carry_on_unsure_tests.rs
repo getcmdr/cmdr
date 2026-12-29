@@ -412,11 +412,6 @@ async fn local_cell(carries_on: bool, did_it: bool, is_move: bool, staged: bool)
         .transfer(route, sources, &app_path_of(&to), skip, events)
         .await;
 
-    if !carries_on && did_it && is_move && !staged {
-        // An engine that stops takes the item at the name for a clash, and leaves it out.
-        assert!(to.join("b.txt").exists(), "❗ {cell}");
-        return;
-    }
     assert!(journaled.events.complete.lock_ignore_poison().is_empty(), "{cell}");
     let failed = journaled.events.errors.lock_ignore_poison();
     let list = failed.first().expect("it stops").not_transferred.clone();

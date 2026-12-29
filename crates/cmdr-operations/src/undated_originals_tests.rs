@@ -12,8 +12,9 @@ use std::time::Duration;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::MetadataAsk;
 use cmdr_fs::testing::test_volume_id;
-use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError, VolumeReadStream};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState, SkipReason};
 use tokio_util::sync::CancellationToken;
 
@@ -46,6 +47,8 @@ struct Camera {
     dated: Mutex<HashSet<AppPathBuf>>,
     /// It doesn't answer for these.
     silent: Mutex<HashSet<AppPathBuf>>,
+    /// It has no right to read these.
+    unreadable: Mutex<HashSet<AppPathBuf>>,
     /// It says no size for these.
     sizeless: Mutex<HashSet<AppPathBuf>>,
     /// When it took these photos, which some cameras say though they date no file.
@@ -72,6 +75,7 @@ impl Camera {
             inner: Arc::new(InMemoryVolume::new("Camera").with_space_info(10_000_000, 10_000_000)),
             dated: Mutex::default(),
             silent: Mutex::default(),
+            unreadable: Mutex::default(),
             sizeless: Mutex::default(),
             captured: Mutex::default(),
             numbers,
@@ -134,6 +138,16 @@ impl Camera {
         Ok(told)
     }
 
+    fn reads(&self, path: &AppPath) -> Result<(), VolumeError> {
+        match self.unreadable.lock_ignore_poison().contains(path) {
+            true => Err(VolumeError::PermissionDenied {
+                path: path.wire().into_owned(),
+                raw_os_error: None,
+            }),
+            false => Ok(()),
+        }
+    }
+
     async fn has(&self, path: &str) -> bool {
         self.inner.exists(at(path)).await
     }
@@ -193,6 +207,33 @@ crate::forward_volume_methods!(impl Volume for Camera, inner => every_other_meth
     fn fresh_metadata<'a>(&'a self, path: &'a AppPath) -> Answering<'a, FileEntry> {
         Box::pin(self.look(path))
     }
+    fn open_read_stream<'a>(&'a self, path: &'a AppPath) -> Answering<'a, Box<dyn VolumeReadStream>> {
+        Box::pin(async move {
+            self.reads(path)?;
+            self.inner.open_read_stream(path).await
+        })
+    }
+    fn open_read_stream_with_hint<'a>(
+        &'a self,
+        path: &'a AppPath,
+        size_hint: Option<u64>,
+    ) -> Answering<'a, Box<dyn VolumeReadStream>> {
+        Box::pin(async move {
+            self.reads(path)?;
+            self.inner.open_read_stream_with_hint(path, size_hint).await
+        })
+    }
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a AppPath,
+        size_hint: Option<u64>,
+        ask: MetadataAsk,
+    ) -> Answering<'a, Box<dyn VolumeReadStream>> {
+        Box::pin(async move {
+            self.reads(path)?;
+            self.inner.open_read_stream_for_copy(path, size_hint, ask).await
+        })
+    }
     fn stat_lists_the_parent(&self) -> bool {
         self.remembered.lock_ignore_poison().is_some()
     }
@@ -250,7 +291,10 @@ impl Rig {
 
     /// `/dcim` with [`FILES`] in it, none of them dated.
     async fn with(camera: Arc<Camera>) -> Self {
-        let engine = Journaled::new();
+        Self::on(Journaled::new(), camera).await
+    }
+
+    async fn on(engine: Journaled, camera: Arc<Camera>) -> Self {
         let drive = Arc::new(InMemoryVolume::new("Drive").with_space_info(10_000_000, 10_000_000));
         let volumes = engine.engine.volumes();
         volumes.register(&test_volume_id("camera"), Arc::clone(&camera) as Arc<dyn Volume>);
@@ -401,6 +445,58 @@ async fn originals_that_match_their_copies_go_and_so_do_the_folders_they_leave_e
                 .await
         );
     }
+}
+
+/// ❗ A move that carries on past failures (`carry_on.rs`): an original whose copy failed is the only one
+/// there is. Nobody is asked about it, and the delete of the others leaves it, with every folder above it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_original_whose_copy_failed_is_never_offered_and_never_goes() {
+    // What's picked, the original that won't read, and how many others wait for an answer.
+    let cells = [
+        ("/dcim", FILES[0], 2),
+        ("/dcim", FILES[2], 2),
+        ("/dcim/100", FILES[1], 1),
+    ];
+    for (source, failed, others) in cells {
+        let engine = Journaled::with(|engine| engine.carrying_on_past_failures());
+        let rig = Rig::on(engine, Camera::new(true)).await;
+        rig.camera.unreadable.lock_ignore_poison().insert(at(failed).to_owned());
+
+        let (moved, done) = rig.move_as(source, Initiator::User, VolumeCopyConfig::default()).await;
+        let list = done.not_transferred.as_ref().expect("a list");
+        assert_eq!(list.files, 1, "{failed}: {list:?}");
+        assert_eq!(list.items[0].path, failed);
+        assert_eq!(asked_about(&done), others, "❗ {failed} isn't one of them");
+        assert_eq!(rig.left_on_the_camera().await.len(), 3, "the move itself takes none");
+
+        let (_, deleted) = rig.delete(&moved).await;
+
+        assert_eq!(deleted.files_processed, others as usize, "{failed}");
+        assert!(
+            rig.camera.has(failed).await,
+            "❗ {failed} is gone, and it was the only one"
+        );
+        let asked_to_delete = rig.camera.asked_to_delete.lock_ignore_poison().clone();
+        assert!(
+            !asked_to_delete.iter().any(|path| path.as_app_path() == at(failed)),
+            "❗ {failed}"
+        );
+        assert_eq!(rig.left_on_the_camera().await.len(), 3 - others as usize, "{failed}");
+    }
+    // One picked by itself leaves nothing to ask about at all.
+    let engine = Journaled::with(|engine| engine.carrying_on_past_failures());
+    let rig = Rig::on(engine, Camera::new(true)).await;
+    rig.camera
+        .unreadable
+        .lock_ignore_poison()
+        .insert(at(FILES[2]).to_owned());
+    let (moved, done) = rig
+        .move_as(FILES[2], Initiator::User, VolumeCopyConfig::default())
+        .await;
+    assert_eq!(asked_about(&done), 0);
+    let outcome = rig.answer(&moved, Answer::Delete);
+    assert!(!matches!(outcome, Outcome::Deleting { .. }), "❗ {outcome:?}");
+    assert!(rig.camera.has(FILES[2]).await);
 }
 
 /// ❗ Everything somebody may have done between the move and the answer that makes one original, or its

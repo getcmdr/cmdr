@@ -31,6 +31,17 @@ impl Share {
         share
     }
 
+    /// [`Self::new`], for an engine told to go on past an item that fails.
+    fn carrying_on() -> Self {
+        let mut share = Self::new();
+        let state = share
+            .engine
+            .new_operation_state(std::time::Duration::ZERO)
+            .carrying_on();
+        share.state = Arc::new(state);
+        share
+    }
+
     fn a_disk() -> Self {
         let dir = TestDir::new("move-unanswered");
         let engine = TestOperations::new();
@@ -378,6 +389,64 @@ fn an_item_that_took_a_free_name_unanswered_is_no_clash() {
                 events.inner.source_items_done.lock_ignore_poison().is_empty(),
                 "{answer:?}"
             );
+        }
+    }
+}
+
+/// ❗ A move that carries on past failures doesn't take it for one: it stops, and names the one item
+/// nobody can tell about, at both its places. "Not found" is the dangerous answer, since a file that
+/// left by itself is one it goes on without.
+#[test]
+fn a_move_that_carries_on_stops_at_a_rename_in_doubt_and_names_the_item() {
+    // (what's picked, the item in doubt, the moved file, one that's there already, if any)
+    let cells = [
+        ("it", "it", "it", None),
+        ("it", "it", "it/inside", None),
+        ("it", "it", "it", Some("it/inside")),
+        ("it", "it", "it/inside", Some("it")),
+        ("both", "both/it", "both/it", Some("both/other")),
+        ("both", "both/it", "both/it", Some("both/it/inside")),
+        ("both", "both/it", "both/it/inside", Some("both/it")),
+    ];
+    let read_as = [
+        OsErrorClass::TimedOut,
+        OsErrorClass::NotFound,
+        OsErrorClass::Io,
+        OsErrorClass::Stale,
+    ];
+    for (picked, item, moved, there) in cells {
+        for (reads_as, happened) in read_as.into_iter().flat_map(|class| [(class, true), (class, false)]) {
+            // With nothing at the name, "not found" says that it didn't happen.
+            if reads_as == OsErrorClass::NotFound && !happened {
+                continue;
+            }
+            let what = format!("{moved} over {there:?}, {reads_as:?}, happened: {happened}");
+            let share = Share::carrying_on();
+            share.file(&format!("from/{moved}"), "the moved");
+            if let Some(there) = there {
+                share.file(&format!("to/{there}"), "the old");
+            }
+            share.loses(&format!("to/{item}"), happened, reads_as);
+            share.moves(picked, ConflictResolution::Overwrite);
+
+            let side = if happened { "to" } else { "from" };
+            assert_eq!(share.at("the moved"), format!("{side}/{moved}"), "❗ {what}");
+            if there.is_some() {
+                share.at("the old");
+            }
+            let list = share.state.carry_on.not_transferred();
+            let list = list.unwrap_or_else(|| panic!("{what}: a list"));
+            assert_eq!(
+                (list.files, list.items.len()),
+                (0, 0),
+                "it didn't fail, {what}: {list:?}"
+            );
+            let [unsure] = &list.not_sure[..] else {
+                panic!("{what}: {list:?}");
+            };
+            let text = |path: String| crate::wire_paths::engine_text(&share.dir.join(path));
+            assert_eq!(unsure.path, text(format!("from/{item}")), "{what}");
+            assert_eq!(unsure.place, text(format!("to/{item}")), "{what}");
         }
     }
 }
