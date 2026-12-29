@@ -557,6 +557,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Csak bizonyos fájlok…",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Másolandó fájlok",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "A mintákat vesszővel válaszd el; a ! jellel kezdődő mintára illeszkedő fájlok kimaradnak. A * tetszőleges karaktersorozatra illeszkedik, a ? pontosan egy karakterre. A mappák mind átmásolódnak.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "Egyik fájl sem illeszkedik, így nincs mit másolni.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} fájl kimarad} other {{countText} fájl kimarad}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "Választás megjegyzése",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"

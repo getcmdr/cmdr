@@ -560,6 +560,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Seulement certains fichiers…",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Fichiers à copier",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "Séparez les motifs par des virgules, et commencez-en un par « ! » pour exclure ces fichiers. « * » correspond à n’importe quelle suite de caractères, « ? » à un seul caractère. Tous les dossiers sont aussi copiés.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "Aucun fichier ne correspond, il n’y a donc rien à copier.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} fichier exclu} many {{countText} fichiers exclus} other {{countText} fichiers exclus}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "Mémoriser ce choix",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"

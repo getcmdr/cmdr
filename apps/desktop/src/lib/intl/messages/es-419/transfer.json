@@ -75,6 +75,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "e1f40c0"
   },
+  "transfer.leftOutByFilter": "{count, plural, one {Tu filtro dejó fuera {countText} archivo.} many {Tu filtro dejó fuera {countText} archivos.} other {Tu filtro dejó fuera {countText} archivos.}}",
+  "@transfer.leftOutByFilter": {
+    "sourceHash": "1ccab1b"
+  },
   "transfer.skipReason.changed": "{count, plural, one {{countText} elemento cambió después de la revisión.} many {{countText} elementos cambiaron después de la revisión.} other {{countText} elementos cambiaron después de la revisión.}}",
   "@transfer.skipReason.changed": {
     "sourceHash": "7f9bfd9"

@@ -557,6 +557,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Alleen bepaalde bestanden…",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Te kopiëren bestanden",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "Scheid patronen met komma''s, en begin er een met ! om die bestanden weg te laten. * staat voor elke reeks tekens, ? voor precies één teken. Alle mappen gaan mee.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "Geen enkel bestand voldoet, dus er valt niets te kopiëren.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} bestand weggelaten} other {{countText} bestanden weggelaten}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "Deze keuze onthouden",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"

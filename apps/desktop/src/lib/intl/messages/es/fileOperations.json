@@ -556,6 +556,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Solo algunos archivos…",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Archivos que se copiarán",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "Separa los patrones con comas y empieza uno con ! para dejar fuera esos archivos. * coincide con cualquier serie de caracteres, ? con un solo carácter. Todas las carpetas se copian también.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "Ningún archivo coincide, así que no hay nada que copiar.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} archivo se queda fuera} many {{countText} archivos se quedan fuera} other {{countText} archivos se quedan fuera}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "Recordar esta opción",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"

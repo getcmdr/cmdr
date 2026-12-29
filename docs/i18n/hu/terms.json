@@ -1465,7 +1465,7 @@
   "exclude": {
     "chosen": "kizár",
     "accept": ["kizárva", "kizárt", "kizárás"],
-    "forms": "Excluded folders → Kizárt mappák; a badge for a folder out of indexing → kizárva",
+    "forms": "Excluded folders → Kizárt mappák; a badge for a folder out of indexing → kizárva; files a copy's name patterns leave out → kimarad / kimaradt (transfer.leftOutByFilter), never kihagyva",
     "avoid": [
       {
         "form": "kihagy",

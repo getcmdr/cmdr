@@ -123,6 +123,10 @@
   "@transfer.metadataLeftBehindAfterMove": {
     "sourceHash": "a381a24"
   },
+  "transfer.leftOutByFilter": "{count, plural, one {Ditt filter uteslöt {countText} fil.} other {Ditt filter uteslöt {countText} filer.}}",
+  "@transfer.leftOutByFilter": {
+    "sourceHash": "be3a4a1"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} låst objekt stannade där det var.} other {{countText} låsta objekt stannade där de var.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

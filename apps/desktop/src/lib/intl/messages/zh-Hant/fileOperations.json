@@ -555,6 +555,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "只複製部分檔案⋯",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "要複製的檔案",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "用逗號分隔樣式，在樣式前面加 ! 就能排除那些檔案。* 代表任意數量的字元，? 代表任意一個字元。所有資料夾都會一起複製。",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "沒有檔案符合，所以沒有東西可以複製。",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, other {已排除 {countText} 個檔案}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "記住這個選項",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"

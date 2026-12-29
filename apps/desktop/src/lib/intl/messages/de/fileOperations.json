@@ -558,6 +558,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Nur bestimmte Dateien …",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Zu kopierende Dateien",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "Trenne Muster durch Kommas und setze ! vor ein Muster, um diese Dateien auszuschließen. * steht für beliebig viele Zeichen, ? für genau ein Zeichen. Alle Ordner werden mitkopiert.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "Es gibt keine passenden Dateien, also auch nichts zu kopieren.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} Datei ausgeschlossen} other {{countText} Dateien ausgeschlossen}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "Diese Auswahl merken",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"

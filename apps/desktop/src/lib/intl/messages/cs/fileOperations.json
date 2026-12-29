@@ -557,6 +557,26 @@
   "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
+  "fileOperations.transferDialog.onlySomeFiles.toggle": "Jen některé soubory…",
+  "@fileOperations.transferDialog.onlySomeFiles.toggle": {
+    "sourceHash": "bf5a236"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.fieldLabel": "Soubory ke zkopírování",
+  "@fileOperations.transferDialog.onlySomeFiles.fieldLabel": {
+    "sourceHash": "2013f9d"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.hint": "Vzory oddělte čárkami a vzor začněte znakem !, když chcete takové soubory vynechat. * odpovídá libovolnému řetězci znaků, ? jednomu libovolnému znaku. Složky se zkopírují všechny.",
+  "@fileOperations.transferDialog.onlySomeFiles.hint": {
+    "sourceHash": "25267a7"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.nothingMatches": "Žádný soubor neodpovídá, takže není co kopírovat.",
+  "@fileOperations.transferDialog.onlySomeFiles.nothingMatches": {
+    "sourceHash": "76062bf"
+  },
+  "fileOperations.transferDialog.onlySomeFiles.leftOut": "{count, plural, one {{countText} soubor vynechán} few {{countText} soubory vynechány} many {{countText} souboru vynecháno} other {{countText} souborů vynecháno}}",
+  "@fileOperations.transferDialog.onlySomeFiles.leftOut": {
+    "sourceHash": "ccfc76e"
+  },
   "fileOperations.transferDialog.rememberChoice": "Zapamatovat si tuto volbu",
   "@fileOperations.transferDialog.rememberChoice": {
     "sourceHash": "4208548"
