@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDialogState } from './dialog-state.svelte'
-import type { DeleteDialogPropsData } from './dialog-props'
+import type { DeleteDialogPropsData, TransferProgressPropsData } from './dialog-props'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import type { WriteOperationError } from '../../types'
 import type { FilePaneAPI } from '../types'
@@ -21,6 +21,21 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: vi.fn() }))
 vi.mock('#lib/search/snapshot-store.svelte.js', () => ({ removeEntryFromAllSnapshots: vi.fn() }))
 vi.mock('#lib/file-operations/mkdir/new-folder-operations.js', () => ({ moveCursorToNewFolder: vi.fn() }))
+
+const { startInBackground } = vi.hoisted(() => ({
+  startInBackground: vi.fn<(props: TransferProgressPropsData) => Promise<void>>(() => Promise.resolve()),
+}))
+vi.mock('../file-operations/background-operations.svelte', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../file-operations/background-operations.svelte')>()
+  return {
+    createBackgroundOperations: (deps: Parameters<typeof original.createBackgroundOperations>[0]) => {
+      onStartRefused = deps.onStartRefused
+      return { ...original.createBackgroundOperations(deps), start: startInBackground }
+    },
+  }
+})
+/** What the background module calls when the backend turns a start down. */
+let onStartRefused: (props: TransferProgressPropsData, error: WriteOperationError) => void = () => {}
 
 const { connectDirectly } = vi.hoisted(() => ({
   connectDirectly: vi.fn<(target: { volumeId: string; shareName: string; onConnected?: () => void }) => void>(),
@@ -226,6 +241,35 @@ describe('a start refused because folders may be links', () => {
     expect(dialogs.showTransferDialog).toBe(true)
     expect(dialogs.transferDialogProps?.queuedKey).toBeUndefined()
     expect(dialogs.transferDialogProps?.queuedOperations).toBeUndefined()
+  })
+
+  // A paste asks nothing first, so there's no question to go back to: it starts, where it was started.
+  it('starts a paste sent to the background there again once connected, with no progress dialog', () => {
+    const dialogs = makeState()
+    const paste: TransferProgressPropsData = {
+      initiator: 'user',
+      operationType: 'copy',
+      sourcePaths: ['/mnt/share/album'],
+      sourceFolderPath: '/mnt/share',
+      sourcePaneSide: 'left',
+      destinationPath: '/Users/me/backup',
+      direction: 'right',
+      previewId: null,
+      sourceVolumeId: 'smb-1',
+      destVolumeId: 'root',
+      duplicateFollowUp: 'openRenameEditor',
+      startInBackground: true,
+    }
+    onStartRefused(paste, refused('switchedOffForShare'))
+    expect(dialogs.showTransferErrorDialog).toBe(true)
+    dialogs.handleTransferErrorConnectDirectly()
+    expect(startInBackground).not.toHaveBeenCalled()
+
+    connectDirectly.mock.lastCall?.[0].onConnected?.()
+    expect(startInBackground).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sourcePaths: ['/mnt/share/album'], startInBackground: true }),
+    )
+    expect(dialogs.showTransferProgressDialog).toBe(false)
   })
 
   it('starts nothing when no connection comes of it', () => {

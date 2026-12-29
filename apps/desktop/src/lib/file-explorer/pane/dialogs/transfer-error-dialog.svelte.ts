@@ -134,7 +134,9 @@ export function createTransferErrorDialog(deps: TransferErrorDialogDeps) {
     deps.onRefocus()
     deps.connectAndAskAgain(error, () => {
       if (retry?.askedIn) deps.reopen(retry.askedIn)
-      // Nothing asked before this one started (a paste), so what the person pressed for is the start.
+      // Nothing asked before this one started (a paste), so what the person pressed for is the start,
+      // out of sight again if it was.
+      else if (retry?.startInBackground) deps.startInBackground(retry)
       else if (retry) deps.startBirthOperation(retry)
     })
   }
