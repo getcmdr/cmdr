@@ -644,7 +644,7 @@ mcp_tools! {
     "operations_get" => {
         id: OperationsGet,
         brief: "Read one past operation's header and a page of its items.",
-        desc: "One operation's header plus a page of its item rows (source/dest paths, per-item outcome). Poll it to watch a rollback settle (rollbackState leaves 'rollingBack').",
+        desc: "One operation's header plus a page of its item rows (source/dest paths, per-item outcome). A partlyDone one has notTransferred: which files stayed and why. Poll it to watch a rollback settle (rollbackState leaves 'rollingBack').",
         schema: cmdr_agent_tools::schemas::operations_get(),
         subject: SubjectSpec::Custom,
         access: Access::Read,
@@ -987,7 +987,7 @@ mcp_tools! {
     "operation_status" => {
         id: OperationStatus,
         brief: "Check an operation by id, or wait for it.",
-        desc: "One operation's state by id: queued, running, paused, settled, or unknown, with its progress (sizes spoken too), any question it's stopped on (pendingQuestion), how it ended (outcome), and rollbackState from the journal (pending until it settles). waitSeconds (up to 55) waits until it settles or stops on a question; a wait that runs out answers waited: timedOut. Ids come from operations_list or cmdr://state operations.",
+        desc: "One operation's state by id: queued, running, paused, settled, or unknown, with its progress (sizes spoken too), any question it's stopped on (pendingQuestion), how it ended (outcome; partlyDone: some files stayed, see its notTransferred), and rollbackState from the journal (pending until it settles). waitSeconds (up to 55) waits until it settles or stops on a question; a wait that runs out answers waited: timedOut. Ids come from operations_list or cmdr://state operations.",
         schema: cmdr_agent_tools::schemas::operation_status(),
         subject: SubjectSpec::Operation("operationId"),
         access: Access::Read,

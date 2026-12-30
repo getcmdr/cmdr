@@ -134,7 +134,9 @@ fn app_answers(
     .index(Arc::new(index::AppOperationIndex))
     .kept_originals(Arc::new(kept_originals))
     .pacing(Arc::new(pacing::AppPacing))
-    .name_order(Arc::new(name_order::AppNameOrder));
+    .name_order(Arc::new(name_order::AppNameOrder))
+    // The dialog, the queue, and the operation log all show what stayed behind (#261).
+    .carrying_on_past_failures();
     let builder = match protected {
         Some(protected) => builder.protected_entries(protected),
         None => builder,
@@ -206,6 +208,57 @@ mod tests {
             super::test_engine().host().pacing().rollback_pace(),
             Some(std::time::Duration::from_millis(25))
         );
+    }
+
+    /// ❗ The app shows people what a copy left behind (`#lib/file-operations/partly-done/`), so its engine
+    /// goes on past a file it can't read. An engine built without that stops at the first one.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_apps_copy_goes_on_past_a_file_it_cant_read() {
+        use crate::volume_registry::test_support::TestVolumeRegistration;
+        use cmdr_fs::app_path;
+        use cmdr_fs::testing::{TestDir, test_volume_id, unique_test_id, wait_until_async};
+        use cmdr_fs::volume::{InMemoryVolume, Volume};
+        use cmdr_operations::testing::CollectorEventSink;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = TestDir::new("app-carries-on");
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(dir.join(name), name).expect("a file");
+        }
+        std::fs::set_permissions(dir.join("b.txt"), std::fs::Permissions::from_mode(0o0)).expect("no rights");
+        let from = test_volume_id(&unique_test_id("carries-on-from"));
+        let to = test_volume_id(&unique_test_id("carries-on-to"));
+        let root = dir.to_str().expect("a plain path");
+        let source = cmdr_local::LocalVolume::local_folder("From", root, crate::volume_host::host());
+        let dest = Arc::new(InMemoryVolume::new("To"));
+        let _from = TestVolumeRegistration::install(&from, Arc::new(source));
+        let _to = TestVolumeRegistration::install(&to, Arc::clone(&dest) as Arc<dyn Volume>);
+        let events = Arc::new(CollectorEventSink::new());
+
+        let sources = ["a.txt", "b.txt", "c.txt"].map(|name| cmdr_operations::testing::app_path_of(&dir.join(name)));
+        super::test_engine()
+            .start_volume_copy(
+                events.clone(),
+                from,
+                sources.to_vec(),
+                to,
+                "/".to_owned(),
+                Default::default(),
+                Initiator::User,
+                None,
+            )
+            .await
+            .expect("it starts");
+        wait_until_async(std::time::Duration::from_secs(5), "the copy settles", || {
+            !events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+
+        let complete = events.complete.lock_ignore_poison().first().cloned();
+        let complete = complete.unwrap_or_else(|| panic!("it goes on: {:?}", events.errors.lock_ignore_poison()));
+        assert_eq!(complete.not_transferred.expect("and says what stayed").files, 1);
+        assert!(dest.entry_kind(app_path!("/c.txt")).await.is_ok(), "the rest came");
     }
 
     /// The test binary's shared engine journals into `operation_log()`, the app's

@@ -86,6 +86,7 @@ fn every_filter_token_is_the_engines_own_wire_spelling() {
         ("queued", ExecutionStatusFilter::Queued),
         ("running", ExecutionStatusFilter::Running),
         ("done", ExecutionStatusFilter::Done),
+        ("partlyDone", ExecutionStatusFilter::PartlyDone),
         ("failed", ExecutionStatusFilter::Failed),
         ("canceled", ExecutionStatusFilter::Canceled),
     ] {

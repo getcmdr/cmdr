@@ -1940,6 +1940,7 @@
               "queued",
               "running",
               "done",
+              "partlyDone",
               "failed",
               "canceled"
             ]
@@ -1978,7 +1979,7 @@
     },
     {
       "name": "operations_get",
-      "description": "One operation's header plus a page of its item rows (source/dest paths, per-item outcome). Poll it to watch a rollback settle (rollbackState leaves 'rollingBack').",
+      "description": "One operation's header plus a page of its item rows (source/dest paths, per-item outcome). A partlyDone one has notTransferred: which files stayed and why. Poll it to watch a rollback settle (rollbackState leaves 'rollingBack').",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2942,7 +2943,7 @@
     },
     {
       "name": "operation_status",
-      "description": "One operation's state by id: queued, running, paused, settled, or unknown, with its progress (sizes spoken too), any question it's stopped on (pendingQuestion), how it ended (outcome), and rollbackState from the journal (pending until it settles). waitSeconds (up to 55) waits until it settles or stops on a question; a wait that runs out answers waited: timedOut. Ids come from operations_list or cmdr://state operations.",
+      "description": "One operation's state by id: queued, running, paused, settled, or unknown, with its progress (sizes spoken too), any question it's stopped on (pendingQuestion), how it ended (outcome; partlyDone: some files stayed, see its notTransferred), and rollbackState from the journal (pending until it settles). waitSeconds (up to 55) waits until it settles or stops on a question; a wait that runs out answers waited: timedOut. Ids come from operations_list or cmdr://state operations.",
       "inputSchema": {
         "type": "object",
         "properties": {

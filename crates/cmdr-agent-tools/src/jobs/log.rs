@@ -114,8 +114,6 @@ pub(crate) enum ExecutionStatusFilter {
     Queued,
     Running,
     Done,
-    // ❗ Not in the schema an agent reads: the app stops at a failure, so no operation of its ends like this.
-    #[schemars(skip)]
     PartlyDone,
     Failed,
     Canceled,

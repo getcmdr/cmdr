@@ -4131,10 +4131,10 @@ so naming `cmdr_agent::` fails to compile instead of costing every session a lin
 
 ## Carrying on past a file that fails
 
-A copy or a move can go on without an item that fails for good, and list it in its result. **Off unless the engine is
-built with `OperationsBuilder::carrying_on_past_failures`, which the app doesn't call** (it has nothing to show the list
-yet): without it the first failure ends the operation. `carry_on.rs` holds the switch, the list, and the decision;
-`src/state/carrying_on.rs` asks it, adding what only the whole state knows (a stop, a drive that left).
+A copy or a move can go on without an item that fails for good, and list it in its result. **Only an engine built with
+`OperationsBuilder::carrying_on_past_failures` does**, which the app's is: without it the first failure ends the
+operation, which is what the browser demo and a test engine get. `carry_on.rs` holds the switch, the list, and the
+decision; `src/state/carrying_on.rs` asks it, adding what only the whole state knows (a stop, a drive that left).
 
 - **Only a copy, a move, and a move out of a zip take the switch** (`state.carrying_on_like_its_engine()` at the start).
   Compress, delete, synchronize, and a rename that runs as a move stop at the first failure.
@@ -4148,7 +4148,7 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
   (`OsErrorClass::Io`: `EIO`, Windows' `ERROR_CRC` and `ERROR_IO_DEVICE`). It goes on the list while the file and its
   folder still answer on a mount that's listed. ❗ The third in a row (`BAD_SPOTS_IN_A_ROW`) is a drive that's dying,
   and stops the job whatever it answers: only a file read whole since then starts the count over, ❌ not an empty one,
-  nor one a second worker began before. A stopped job never makes this type, so nothing the app shows today changed.
+  nor one a second worker began before. Without the switch nothing makes this type.
   - The local engines read the source once more, from where the copy got to (`transfer/bad_spot.rs`): one call copies
     from one drive to another, so its `EIO` can be either's. A read that goes through the second time is unclear, and
     stops. The volume engines have the read apart from the write already (`source_reads.rs`).
