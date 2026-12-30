@@ -415,8 +415,10 @@ impl Tool for OperationsGetTool {
         let returned = fitted.items.len();
         detail.items = fitted.items;
         let mut value = wire(&detail);
-        // Only of an operation that has a list. ❗ Before anything joins, while it's the last field.
+        // No agent gets the Retry's link, and the list only of an operation that has one. ❗ Before anything
+        // joins, last field first: a removed one's place goes to the last.
         if let Some(fields) = value.as_object_mut() {
+            fields.remove("retriedAs");
             fields.remove("notTransferred");
         }
         value["operation"] = operation_as_a_tool_says_it(&detail.operation);
