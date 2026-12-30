@@ -171,6 +171,25 @@ async fn a_bad_spot_deep_in_a_big_file_leaves_nothing_of_it_behind() {
     assert!(holds(&rig.dir.join("from/photos/big.bin"), &big));
 }
 
+/// ❗ A name the app spells another way than the disk does (here a character that stands for a raw byte in
+/// app paths) is still that file's: the failure carries the app's spelling, the copy holds the disk's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bad_spot_in_a_file_whose_name_the_app_spells_its_own_way_is_listed_too() {
+    let odd = "photos/odd\u{10FE80}.txt";
+    for (is_move, staged) in [(false, false), (true, true)] {
+        let rig = OnDisk::new(true, staged, &[odd]);
+        let source = rig.dir.join("from").join(odd);
+        write(&source, odd.as_bytes());
+        assert_ne!(crate::wire_paths::engine_text(&source), source.to_string_lossy());
+        rig.run(is_move).await;
+        let list = finished(&rig.journaled);
+        assert_eq!((list.files, list.items.len()), (1, 1), "{list:?}");
+        assert!(is_damaged(&list.items[0].reason), "{list:?}");
+        assert!(rig.at_source(odd) && !rig.at_dest(odd), "❗ move: {is_move}");
+        assert!(FILES.iter().all(|path| rig.at_dest(path)), "move: {is_move}");
+    }
+}
+
 /// ❗ The third file in a row that can't be read is a drive that's dying: the job stops there, and a move
 /// deletes nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

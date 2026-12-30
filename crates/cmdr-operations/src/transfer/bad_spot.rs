@@ -28,7 +28,7 @@ pub(super) fn told_apart(
 ) -> WriteOperationError {
     let message = match &error {
         WriteOperationError::ReadError { path, message } | WriteOperationError::IoError { path, message }
-            if cmdr_fs::native_text::os_path(path) == source =>
+            if is_about(path, source) =>
         {
             message.clone()
         }
@@ -41,6 +41,12 @@ pub(super) fn told_apart(
         path: engine_text(source),
         message,
     }
+}
+
+/// Whether a failure's `path` is `source`. ❗ In either spelling: the app has one of its own for a name that
+/// isn't text (`cmdr_fs::app_path::escape`), and the chunked copy names its source as the disk does.
+fn is_about(path: &str, source: &Path) -> bool {
+    cmdr_fs::native_text::os_path(path) == source || path == engine_text(source)
 }
 
 /// Whether the drive answers a read of `source` from the byte `from` on with an I/O failure of its own.
