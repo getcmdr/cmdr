@@ -127,18 +127,18 @@ mod tests {
         write_index();
         tauri::async_runtime::block_on(forget_drive_index(volume_id.clone())).expect("an agent's forget");
         assert!(!index_db.exists(), "the index went");
-        assert_eq!(visits.counts(&volume_id)["/photos"], 1);
+        assert_eq!(visits.visits(&volume_id)["/photos"].0, 1);
 
         write_index();
         tauri::async_runtime::block_on(crate::commands::indexing::clear_drive_index()).expect("Clear index");
         assert!(!index_db.exists(), "the index went");
-        assert_eq!(visits.counts(&volume_id)["/photos"], 1);
+        assert_eq!(visits.visits(&volume_id)["/photos"].0, 1);
 
         write_index();
         tauri::async_runtime::block_on(crate::commands::indexing::forget_drive_index(id.to_string()))
             .expect("the person's forget");
         assert!(!index_db.exists(), "the index went");
-        assert!(visits.counts(&volume_id).is_empty(), "and the visits with it");
-        assert_eq!(visits.counts(&other)["/photos"], 1, "another drive keeps its own");
+        assert!(visits.visits(&volume_id).is_empty(), "and the visits with it");
+        assert_eq!(visits.visits(&other)["/photos"].0, 1, "another drive keeps its own");
     }
 }

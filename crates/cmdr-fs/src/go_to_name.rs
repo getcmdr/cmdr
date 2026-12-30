@@ -1,0 +1,504 @@
+//! "Go to folder" (⌘G) by name: which folders a typed name offers, and in what order.
+//!
+//! Pure: the visits, the recents, what the text names in the current folder, and the time
+//! all come in as arguments ([`Known`]), so the whole ranking is one table test
+//! (`go_to_name_test.rs`). Two hosts call [`rank`]: the desktop
+//! (`apps/desktop/src-tauri/src/go_to_path/by_name.rs`) and the browser demo
+//! (`crates/cmdr-demo/src/go_to.rs`). A PATH never comes here; `crate::go_to_path` has those.
+//!
+//! ❗ **Tuning the order means changing [`FADES`] and [`Tier`], and nothing else.**
+//!
+//! What counts as a match: the text as typed inside the folder's own name, or, for several
+//! words, every word somewhere in the name or the path above it, at least one of them in the
+//! name. Case and accents don't count.
+
+use std::collections::HashSet;
+
+use serde::Serialize;
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
+use crate::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use crate::name_fold::normalize_for_comparison;
+
+const HOUR: u64 = 3_600;
+const DAY: u64 = 24 * HOUR;
+
+/// How much a visit count is worth by the age of the last visit: younger than the first
+/// number (seconds), times the second.
+const FADES: [(u64, f64); 3] = [(HOUR, 4.0), (DAY, 2.0), (7 * DAY, 0.5)];
+
+/// What a count is worth once its last visit is older than every row of [`FADES`].
+const FADED: f64 = 0.25;
+
+/// The groups the list is made of, in the order they show. Inside one, visited folders go by
+/// their faded count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Tier {
+    /// The recent whose number was typed.
+    Digit,
+    /// What the text names in the current folder.
+    Relative,
+    /// Visited, and matching from the start of a word.
+    Visited,
+    /// Visited, and matching only mid-word.
+    VisitedMidWord,
+    /// The folder the person is already in.
+    Here,
+}
+
+/// The most rows an answer holds.
+pub const MAX_ROWS: usize = 60;
+
+/// One folder the person opened before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Visited {
+    /// The folder.
+    pub path: AppPathBuf,
+    /// How often it was opened.
+    pub count: u32,
+    /// When it was last opened, in Unix seconds.
+    pub last_secs: u64,
+}
+
+/// What the text names in the current folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedHere {
+    /// The folder or file.
+    pub path: AppPathBuf,
+    /// Which of the two.
+    pub kind: PlaceKind,
+}
+
+/// Everything a ranking reads besides the text.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Known<'a> {
+    /// The focused pane's folder, `None` when the pane shows no real one.
+    pub here: Option<&'a AppPath>,
+    /// The home folder as an app path: what a shown path starts with `~` for.
+    pub home: Option<&'a AppPath>,
+    /// What the text names under `here`.
+    pub named_here: Option<&'a NamedHere>,
+    /// The dialog's recents, newest first: row 1 is the digit `1`.
+    pub recents: &'a [AppPathBuf],
+    /// The visited folders on drives that are connected now.
+    pub visited: &'a [Visited],
+    /// The time, in Unix seconds.
+    pub now_secs: u64,
+}
+
+/// What a row leads to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum PlaceKind {
+    /// A folder to go into.
+    Folder,
+    /// A file to put the cursor on.
+    File,
+}
+
+/// A stretch of shown text, and whether the typed text matched it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TextPart {
+    /// The text.
+    pub text: String,
+    /// Whether to emphasize it.
+    pub matched: bool,
+}
+
+/// One row of the list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundPlace {
+    /// Where the row leads, as an app path.
+    pub path: String,
+    /// A folder or a file.
+    pub kind: PlaceKind,
+    /// Its own name, as a person reads it.
+    pub name: Vec<TextPart>,
+    /// The folder it's in, as a person reads it, the home folder as `~`. Empty at a root.
+    pub parent: Vec<TextPart>,
+    /// The number that picked it, for a recent.
+    pub digit: Option<u8>,
+    /// Whether it's here for its visits, which the person can have forgotten.
+    pub visited: bool,
+    /// Whether the person is in it already.
+    pub here: bool,
+}
+
+/// The answer to one typed name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ranked {
+    /// Best first, at most [`MAX_ROWS`].
+    pub rows: Vec<FoundPlace>,
+    /// Whether more matched than fit.
+    pub more: bool,
+}
+
+/// The places `text` offers, best first.
+///
+/// `is_gone` says a visited folder isn't there any more, and leaves it out. It's asked in
+/// ranking order and only for rows that would show, so a host can afford to look.
+pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> bool) -> Ranked {
+    let query = Query::parse(text);
+    if query.phrase.is_empty() {
+        return Ranked::default();
+    }
+    let mut candidates = candidates(text, &query, known);
+    candidates.sort_by(|a, b| {
+        a.tier
+            .cmp(&b.tier)
+            .then(b.score.total_cmp(&a.score))
+            .then(a.quality.cmp(&b.quality))
+            .then_with(|| a.path.as_str().cmp(b.path.as_str()))
+    });
+
+    let here_key = known.here.map(key);
+    let mut seen = HashSet::new();
+    let mut ranked = Ranked::default();
+    for candidate in candidates {
+        let key = key(candidate.path);
+        if seen.contains(&key) {
+            continue;
+        }
+        let only_visited = matches!(candidate.tier, Tier::Visited | Tier::VisitedMidWord);
+        if ranked.rows.len() == MAX_ROWS {
+            ranked.more = true;
+            break;
+        }
+        if only_visited && is_gone(candidate.path) {
+            continue;
+        }
+        ranked.rows.push(candidate.row(here_key.as_ref() == Some(&key)));
+        seen.insert(key);
+    }
+    ranked
+}
+
+/// How much a folder's visits count for now.
+fn score(visited: &Visited, now_secs: u64) -> f64 {
+    let age = now_secs.saturating_sub(visited.last_secs);
+    let worth = FADES.iter().find(|(younger_than, _)| age < *younger_than);
+    f64::from(visited.count) * worth.map_or(FADED, |(_, worth)| *worth)
+}
+
+/// What makes two paths one row.
+fn key(path: &AppPath) -> String {
+    normalize_for_comparison(path.as_str())
+}
+
+/// A row before the order is known.
+struct Candidate<'a> {
+    path: &'a AppPath,
+    kind: PlaceKind,
+    tier: Tier,
+    score: f64,
+    quality: Quality,
+    shown: Shown,
+    matched: Matched,
+    digit: Option<u8>,
+    visited: bool,
+}
+
+impl Candidate<'_> {
+    fn row(self, here: bool) -> FoundPlace {
+        FoundPlace {
+            path: self.path.wire().into_owned(),
+            kind: self.kind,
+            name: self.shown.name.parts(&self.matched.in_name),
+            parent: self.shown.parent.parts(&self.matched.in_parent),
+            digit: self.digit,
+            visited: self.visited,
+            here,
+        }
+    }
+}
+
+fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate<'a>> {
+    let mut found = Vec::new();
+    let place = |path: &'a AppPath, tier: Tier| {
+        let shown = Shown::of(path, known.home);
+        let matched = query.matches(&shown).unwrap_or_default();
+        Candidate {
+            path,
+            kind: PlaceKind::Folder,
+            tier,
+            score: 0.0,
+            quality: matched.quality,
+            shown,
+            matched,
+            digit: None,
+            visited: false,
+        }
+    };
+
+    if let Some((digit, recent)) = recent_by_digit(text, known.recents) {
+        found.push(Candidate {
+            digit: Some(digit),
+            ..place(recent, Tier::Digit)
+        });
+    }
+
+    let here = known.here.map(key);
+    let named_here = known.named_here.filter(|named| Some(key(&named.path)) != here);
+    let named_key = named_here.map(|named| key(&named.path));
+    let visited_keys: HashSet<String> = known
+        .visited
+        .iter()
+        .map(|visited| key(&visited.path))
+        .filter(|key| here.as_ref() == Some(key) || named_key.as_ref() == Some(key))
+        .collect();
+    if let Some(named) = named_here {
+        found.push(Candidate {
+            kind: named.kind,
+            visited: named_key.is_some_and(|key| visited_keys.contains(&key)),
+            ..place(&named.path, Tier::Relative)
+        });
+    }
+
+    for visited in known.visited {
+        if Some(key(&visited.path)) == here {
+            continue;
+        }
+        let shown = Shown::of(&visited.path, known.home);
+        let Some(matched) = query.matches(&shown) else {
+            continue;
+        };
+        found.push(Candidate {
+            path: &visited.path,
+            kind: PlaceKind::Folder,
+            tier: if matched.starts_a_word {
+                Tier::Visited
+            } else {
+                Tier::VisitedMidWord
+            },
+            score: score(visited, known.now_secs),
+            quality: matched.quality,
+            shown,
+            matched,
+            digit: None,
+            visited: true,
+        });
+    }
+
+    if let Some(path) = known.here {
+        let row = place(path, Tier::Here);
+        if row.quality != Quality::None {
+            found.push(Candidate {
+                visited: here.is_some_and(|key| visited_keys.contains(&key)),
+                ..row
+            });
+        }
+    }
+    found
+}
+
+/// The recent a lone digit stands for: `1` to `9`, then `0` for the tenth.
+fn recent_by_digit<'a>(text: &str, recents: &'a [AppPathBuf]) -> Option<(u8, &'a AppPath)> {
+    let mut chars = text.trim().chars();
+    let (Some(typed), None) = (chars.next(), chars.next()) else {
+        return None;
+    };
+    let digit = u8::try_from(typed.to_digit(10)?).ok()?;
+    let index = if digit == 0 { 9 } else { usize::from(digit) - 1 };
+    recents.get(index).map(|path| (digit, &**path))
+}
+
+/// How well a name matches: a tiebreak between folders visited alike.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum Quality {
+    /// The whole name.
+    Exact,
+    /// The name starts with it.
+    Start,
+    /// A word in the name starts with it.
+    WordStart,
+    /// It's in the middle of a word.
+    MidWord,
+    /// The words are apart in the name.
+    WordsApart,
+    /// Some words are only in the folders above.
+    WordsAbove,
+    /// No match at all: a row that's here for another reason.
+    #[default]
+    None,
+}
+
+/// Where the typed text matched, as character positions.
+#[derive(Debug, Default)]
+struct Matched {
+    quality: Quality,
+    starts_a_word: bool,
+    in_name: HashSet<usize>,
+    in_parent: HashSet<usize>,
+}
+
+/// The typed text, folded.
+struct Query {
+    phrase: Vec<char>,
+    words: Vec<Vec<char>>,
+}
+
+impl Query {
+    /// Words come apart at spaces and `/`; quotes keep them together.
+    fn parse(text: &str) -> Self {
+        let folded = Text::new(text.trim()).folded;
+        if let Some(('"', quoted)) = folded.split_first() {
+            let end = quoted.iter().position(|c| *c == '"').unwrap_or(quoted.len());
+            let phrase = quoted[..end].to_vec();
+            return Self {
+                words: vec![phrase.clone()],
+                phrase,
+            };
+        }
+        Self {
+            words: folded
+                .split(|c| c.is_whitespace() || *c == '/')
+                .filter(|word| !word.is_empty())
+                .map(<[char]>::to_vec)
+                .collect(),
+            phrase: folded,
+        }
+    }
+
+    fn matches(&self, shown: &Shown) -> Option<Matched> {
+        let name = &shown.name;
+        let mut spots = name.find_all(&self.phrase).peekable();
+        if let Some(first) = spots.peek().copied() {
+            let at_a_word = spots.find(|at| name.starts_a_word(*at));
+            let at = at_a_word.unwrap_or(first);
+            return Some(Matched {
+                quality: match at_a_word {
+                    Some(0) if name.folded.len() == self.phrase.len() => Quality::Exact,
+                    Some(0) => Quality::Start,
+                    Some(_) => Quality::WordStart,
+                    None => Quality::MidWord,
+                },
+                starts_a_word: at_a_word.is_some(),
+                in_name: (at..at + self.phrase.len()).collect(),
+                in_parent: HashSet::new(),
+            });
+        }
+        if self.words.len() < 2 {
+            return None;
+        }
+        let mut matched = Matched::default();
+        for word in &self.words {
+            if let Some(at) = name.find_all(word).next() {
+                matched.starts_a_word |= name.starts_a_word(at);
+                matched.in_name.extend(at..at + word.len());
+            } else {
+                // The last spot: the closest folder above is the one a person means.
+                let at = shown.parent.find_all(word).last()?;
+                matched.in_parent.extend(at..at + word.len());
+            }
+        }
+        if matched.in_name.is_empty() {
+            return None;
+        }
+        matched.quality = if matched.in_parent.is_empty() {
+            Quality::WordsApart
+        } else {
+            Quality::WordsAbove
+        };
+        Some(matched)
+    }
+}
+
+/// A place's two texts, as the row shows them.
+struct Shown {
+    name: Text,
+    parent: Text,
+}
+
+impl Shown {
+    fn of(path: &AppPath, home: Option<&AppPath>) -> Self {
+        // A root has no name of its own, so it goes by its path.
+        let name = path.shown_name().unwrap_or_else(|| path.shown());
+        let parent = path.parent().map(|parent| with_tilde(parent, home)).unwrap_or_default();
+        Self {
+            name: Text::new(&name),
+            parent: Text::new(&parent),
+        }
+    }
+}
+
+/// `path` as a person reads it, a leading home folder as `~`.
+fn with_tilde(path: &AppPath, home: Option<&AppPath>) -> String {
+    let shown = path.shown();
+    let below = home
+        .filter(|home| !home.is_root())
+        .and_then(|home| shown.strip_prefix(&*home.shown()).map(str::to_owned));
+    match below {
+        Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => format!("~{rest}"),
+        _ => shown.into_owned(),
+    }
+}
+
+/// A text and its folded twin, character for character, so a match in one is a stretch of
+/// the other.
+struct Text {
+    shown: Vec<char>,
+    folded: Vec<char>,
+}
+
+impl Text {
+    fn new(text: &str) -> Self {
+        let shown: Vec<char> = text.nfc().collect();
+        let folded = shown.iter().map(|c| fold(*c)).collect();
+        Self { shown, folded }
+    }
+
+    /// Every place `needle` starts at, first one first.
+    fn find_all<'a>(&'a self, needle: &'a [char]) -> impl Iterator<Item = usize> + 'a {
+        self.folded
+            .windows(needle.len().max(1))
+            .enumerate()
+            .filter(move |(_, window)| *window == needle)
+            .map(|(at, _)| at)
+    }
+
+    /// Whether a word starts at `at`: at the front, after a separator, at a camelCase hump,
+    /// or where letters and digits meet.
+    fn starts_a_word(&self, at: usize) -> bool {
+        let Some(before) = at.checked_sub(1).map(|before| self.shown[before]) else {
+            return true;
+        };
+        let first = self.shown[at];
+        !before.is_alphanumeric()
+            || (before.is_lowercase() && first.is_uppercase())
+            || before.is_numeric() != first.is_numeric()
+    }
+
+    fn parts(&self, matched: &HashSet<usize>) -> Vec<TextPart> {
+        let mut parts: Vec<TextPart> = Vec::new();
+        for (at, c) in self.shown.iter().enumerate() {
+            let matched = matched.contains(&at);
+            match parts.last_mut() {
+                Some(part) if part.matched == matched => part.text.push(*c),
+                _ => parts.push(TextPart {
+                    text: c.to_string(),
+                    matched,
+                }),
+            }
+        }
+        parts
+    }
+}
+
+/// `c` without its accent and in lowercase, when that's still one character.
+fn fold(c: char) -> char {
+    let mut bare = std::iter::once(c)
+        .nfd()
+        .filter(|part| !is_combining_mark(*part))
+        .flat_map(char::to_lowercase);
+    match (bare.next(), bare.next()) {
+        (Some(only), None) => only,
+        _ => c,
+    }
+}
+
+#[cfg(test)]
+#[path = "go_to_name_test.rs"]
+mod tests;

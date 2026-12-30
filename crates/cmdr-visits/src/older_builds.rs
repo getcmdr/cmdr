@@ -143,6 +143,35 @@ pub(crate) fn delete_combined_store(data_dir: &Path, volume_id: &VolumeId) -> Re
     Ok(aside?)
 }
 
+/// Delete the visits to the folder keyed `path_folded` from `volume_id`'s combined store, if
+/// one is still here: the half of forgetting a folder that keeps the next move from bringing
+/// them back. A damaged store is left to the next move, which sets it aside unread.
+pub(crate) fn forget_in_combined_store(
+    data_dir: &Path,
+    volume_id: &VolumeId,
+    path_folded: &str,
+) -> Result<(), VisitStoreError> {
+    let db = combined_store(data_dir, volume_id);
+    if !db.try_exists()? {
+        return Ok(());
+    }
+    let mut conn = match open_old(&db) {
+        Ok(Some(conn)) => conn,
+        Ok(None) => return Ok(()),
+        Err(e) if e.is_corruption() => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    conn.execute_batch("PRAGMA secure_delete = ON;")?;
+    let tx = conn.transaction()?;
+    // By the verbatim path, which every schema had (as `read_old_visits`).
+    for (path, _, _) in read_old_visits(&tx)? {
+        if normalize_for_comparison(&path) == path_folded {
+            tx.execute("DELETE FROM visits WHERE path = ?1", [path])?;
+        }
+    }
+    Ok(tx.commit()?)
+}
+
 /// Move the visits out of every older build's combined store in `data_dir`.
 /// `index_shares_the_dir`: this build's index keeps its caches there too.
 pub(crate) fn move_visits(data_dir: &Path, index_shares_the_dir: bool) -> Moved {

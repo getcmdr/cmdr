@@ -149,17 +149,39 @@ pub(crate) fn bump(conn: &Connection, path: &str, visits: Visits) -> Result<(), 
     Ok(())
 }
 
-/// Every folder's visit count by verbatim path. Empty when there's no file.
-pub(crate) fn read_counts(db: &Path) -> Result<HashMap<String, u32>, VisitStoreError> {
+/// Every folder's visit count and last visit (Unix seconds) by verbatim path. Empty when
+/// there's no file.
+pub(crate) fn read_visits(db: &Path) -> Result<HashMap<String, (u32, u64)>, VisitStoreError> {
     if !db.try_exists()? {
         return Ok(HashMap::new());
     }
     let conn = sqlite_util::open_read_only(db)?;
     conn.execute_batch("PRAGMA busy_timeout = 5000;")?;
     sqlite_util::apply_page_cache(&conn, true)?;
-    let mut stmt = conn.prepare("SELECT path, visit_count FROM visits")?;
-    let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get::<_, i64>(1)? as u32)))?;
+    let mut stmt = conn.prepare("SELECT path, visit_count, last_visit_secs FROM visits")?;
+    let rows = stmt.query_map([], |row| {
+        let visits = (row.get::<_, i64>(1)? as u32, row.get::<_, i64>(2)?.max(0) as u64);
+        Ok((row.get(0)?, visits))
+    })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Delete the row keyed `path_folded` from the file at `db`, and what the ledger says older
+/// files contributed to it. Rows and no more, so every build that opens the file still can.
+/// Creates no file.
+pub(crate) fn forget(db: &Path, path_folded: &str) -> Result<(), VisitStoreError> {
+    if !db.try_exists()? {
+        return Ok(());
+    }
+    or_afresh(db, || {
+        let mut conn = try_open_for_writing(db)?;
+        // Without it the path stays readable in the file's free space.
+        conn.execute_batch("PRAGMA secure_delete = ON;")?;
+        let tx = conn.transaction()?;
+        tx.execute("DELETE FROM visits WHERE path_folded = ?1", [path_folded])?;
+        tx.execute("DELETE FROM split_rows WHERE path_folded = ?1", [path_folded])?;
+        Ok(tx.commit()?)
+    })
 }
 
 /// Rename the unsound database at `db` out of the way, its log with it, so what's left

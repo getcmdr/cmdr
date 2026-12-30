@@ -466,6 +466,120 @@ fn a_visit_is_written_through_the_drives_cache() {
     }
 }
 
+// ── Forgetting one folder ────────────────────────────────────────────────────
+
+/// The row goes for good: a restart doesn't bring it back, the other folders keep theirs, and
+/// the file keeps the format 0.66.0 opens.
+#[test]
+fn a_forgotten_folder_stays_forgotten_and_the_file_keeps_its_format() {
+    let dir = data_dir_from_0_66_0();
+    let db = path_of(dir.path(), &root());
+    let shape = shape_of(&db);
+    VisitStore::new(dir.path())
+        .forget_folder(&root(), PROJECTS)
+        .expect("forget");
+
+    let restarted = VisitStore::new(dir.path());
+    assert_eq!(all_visits(&db), known_to_0_66_0()[..2]);
+    assert_eq!(shape_of(&db), shape);
+    assert_eq!(names_in(dir.path()), ["visits-root.db"], "the log is folded in");
+    // 0.66.0's own read of the counts.
+    let seen: i64 = sqlite_util::open_read_only(&db)
+        .expect("read-only")
+        .query_row("SELECT COUNT(*) FROM (SELECT path, visit_count FROM visits)", [], |r| {
+            r.get(0)
+        })
+        .expect("0.66.0 reads the counts");
+    assert_eq!(seen, 2);
+
+    restarted.record(&root(), PROJECTS, 9_000).expect("visit");
+    assert_eq!(
+        restarted.visits(&root())[PROJECTS],
+        (1, 9_000),
+        "it counts from one again"
+    );
+}
+
+/// Its name leaves the file too, not only the table.
+#[test]
+fn a_forgotten_folder_leaves_no_trace_in_the_file() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = VisitStore::new(dir.path());
+    store.record(&root(), "/a/kept", 1).expect("visit");
+    store.record(&root(), "/a/embarrassing", 1).expect("visit");
+    let holds = |needle: &[u8]| {
+        let bytes = std::fs::read(path_of(dir.path(), &root())).expect("file");
+        bytes.windows(needle.len()).any(|window| window == needle)
+    };
+    assert!(holds(b"embarrassing"));
+
+    store.forget_folder(&root(), "/a/embarrassing").expect("forget");
+
+    assert!(!holds(b"embarrassing"));
+    assert!(holds(b"kept"));
+}
+
+/// Folders below it, another drive's folder at the same path, and a drive with no visits.
+#[test]
+fn forgetting_a_folder_touches_nothing_else() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let other = test_volume_id("smb-testnas");
+    let store = VisitStore::new(dir.path());
+    for path in ["/a", "/a/b", "/ab"] {
+        store.record(&root(), path, 1).expect("visit");
+    }
+    store.record(&other, "/a", 1).expect("visit");
+
+    store.forget_folder(&root(), "/a").expect("forget");
+    store
+        .forget_folder(&root(), "/never/visited")
+        .expect("nothing to forget");
+    store
+        .forget_folder(&test_volume_id("never-visited"), "/a")
+        .expect("no file");
+
+    assert_eq!(
+        all_visits(&path_of(dir.path(), &root())),
+        [("/a/b".to_string(), 1, 1), ("/ab".to_string(), 1, 1)]
+    );
+    assert_eq!(names_in(dir.path()), ["visits-root.db", "visits-smb-testnas.db"]);
+    assert_eq!(store.counts(&other)["/a"], 1);
+}
+
+/// A visit told and not saved yet would bring the folder back with the next save.
+#[test]
+fn forgetting_a_folder_drops_its_visits_that_were_still_waiting() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = VisitStore::new(dir.path());
+    assert!(store.note(&root(), "/a", 1));
+    assert!(!store.note(&root(), "/b", 1));
+
+    store.forget_folder(&root(), "/a").expect("forget");
+    store.save().expect("save");
+
+    assert_eq!(store.counts(&root()), HashMap::from([("/b".to_string(), 1)]));
+}
+
+/// An older build's store whose move hasn't worked yet still holds the folder: the next
+/// launch's move must not bring it back.
+#[test]
+fn the_next_move_does_not_bring_a_forgotten_folder_back() {
+    for (name, schema) in [("3", SCHEMA_3), ("2", SCHEMA_2)] {
+        let dir = data_dir_from_0_66_0();
+        write_combined(dir.path(), schema);
+        VisitStore::new(dir.path())
+            .forget_folder(&root(), PROJECTS)
+            .expect("forget");
+
+        let store = Arc::new(VisitStore::new(dir.path()));
+        store.move_older_builds_visits_in(Path::new("/a/folder/of/its/own"));
+
+        let counts = store.counts(&root());
+        assert!(!counts.contains_key(PROJECTS), "schema {name}");
+        assert_eq!(counts.len(), 2, "schema {name}");
+    }
+}
+
 // ── Nothing but a person's request deletes ───────────────────────────────────
 
 /// A damaged file is kept beside the fresh one, log included, and reading it doesn't

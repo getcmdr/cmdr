@@ -33,7 +33,9 @@ struct CountsOnly(Option<Arc<VisitStore>>);
 
 impl VisitCounts for CountsOnly {
     fn counts(&self, volume_id: &VolumeId) -> HashMap<String, u32> {
-        self.0.as_ref().map(|store| store.counts(volume_id)).unwrap_or_default()
+        let Some(store) = &self.0 else { return HashMap::new() };
+        let visits = store.visits(volume_id).into_iter();
+        visits.map(|(path, (count, _))| (path, count)).collect()
     }
 
     fn wait_until_settled(&self) {

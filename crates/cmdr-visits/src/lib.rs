@@ -15,8 +15,8 @@
 //! opens, and deletes the files; the drive index is handed the counts and no more
 //! (`cmdr_index::importance::VisitCounts`).
 //!
-//! ❗ [`VisitStore::forget_drive`] is the only thing here that deletes visits, and
-//! only a person's own request may call it.
+//! ❗ [`VisitStore::forget_folder`] and [`VisitStore::forget_drive`] are the only things
+//! here that delete visits, and only a person's own request may call them.
 //!
 //! Depth: `DETAILS.md`.
 
@@ -29,6 +29,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::name_fold::normalize_for_comparison;
 use cmdr_fs::volume::VolumeId;
 
 /// Why a visit couldn't be kept, or a drive's visits couldn't be deleted.
@@ -212,16 +213,47 @@ impl VisitStore {
         self.save()
     }
 
-    /// How often each folder of `volume_id` was opened. Empty for a drive with no
-    /// visits, and for a file that can't be read right now (which only logs: a missing
-    /// signal, not a failure). Creates nothing. Blocking.
-    pub fn counts(&self, volume_id: &VolumeId) -> HashMap<String, u32> {
+    /// How often each folder of `volume_id` was opened, and when last (Unix seconds), by
+    /// its path in the drive's index path space. Empty for a drive with no visits, and for a
+    /// file that can't be read right now (which only logs: a missing signal, not a failure).
+    /// Creates nothing. Blocking.
+    pub fn visits(&self, volume_id: &VolumeId) -> HashMap<String, (u32, u64)> {
         self.wait_until_settled();
         let _turn = self.turn.lock_ignore_poison();
-        file::read_counts(&file::path_of(&self.data_dir, volume_id)).unwrap_or_else(|e| {
+        file::read_visits(&file::path_of(&self.data_dir, volume_id)).unwrap_or_else(|e| {
             log::warn!(target: "visits", "the visits of '{volume_id}' can't be read: {e}");
             HashMap::new()
         })
+    }
+
+    /// [`visits`](Self::visits) without the times.
+    #[cfg(test)]
+    pub(crate) fn counts(&self, volume_id: &VolumeId) -> HashMap<String, u32> {
+        let visits = self.visits(volume_id).into_iter();
+        visits.map(|(path, (count, _))| (path, count)).collect()
+    }
+
+    /// Delete everything kept about how often `path` on `volume_id` was opened: its row, its
+    /// row in an older build's combined store that hasn't moved yet, and visits still waiting
+    /// to be written. `path` is as [`note`](Self::note) takes it. The folders below it keep
+    /// theirs, and the next visit counts from one.
+    ///
+    /// ❗ Only for a person who asked to forget this folder. ❌ Never for an agent's request.
+    ///
+    /// `Ok` means it's gone from the disk. Nothing to forget is `Ok` too. Blocking.
+    pub fn forget_folder(&self, volume_id: &VolumeId, path: &str) -> Result<(), VisitStoreError> {
+        if !self.settled() {
+            return Err(VisitStoreError::StillMoving);
+        }
+        let _turn = self.turn.lock_ignore_poison();
+        let key = normalize_for_comparison(path);
+        if let Some(waiting) = self.waiting.lock_ignore_poison().visits.get_mut(volume_id) {
+            waiting.retain(|path, _| normalize_for_comparison(path) != key);
+        }
+        // The older store first: were it to refuse after the row went, its next move would
+        // bring the row back.
+        older_builds::forget_in_combined_store(&self.data_dir, volume_id, &key)?;
+        file::forget(&file::path_of(&self.data_dir, volume_id), &key)
     }
 
     /// Delete everything kept about which folders of `volume_id` the person opened: the

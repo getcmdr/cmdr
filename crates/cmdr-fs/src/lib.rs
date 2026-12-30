@@ -63,6 +63,7 @@ pub mod finder_automation;
 pub mod finder_tags;
 pub mod firmlinks;
 pub mod git_meta;
+pub mod go_to_name;
 pub mod go_to_path;
 pub mod held_folder;
 pub mod icons;
