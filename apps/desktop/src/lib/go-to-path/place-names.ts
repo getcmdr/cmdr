@@ -44,6 +44,7 @@ function unlisted(path: string, root: string): PlaceName {
   const mtp = parseMtpPath(path)
   // A phone's storage is part of its root (`mtp://0-5/65537`).
   if (mtp) return { root: constructMtpPath(mtp.deviceId, mtp.storageId), name: tString('mtp.deviceFallbackName') }
+  if (root.startsWith('mtp://')) return { root, name: tString('mtp.deviceFallbackName') }
   if (root.startsWith('adb://')) return { root, name: tString('adb.unnamedPhone') }
   const host = /^[^:]+:\/\/(?:.*@)?(.*?)(?::\d+)?\/?$/.exec(root)?.[1]
   return { root, name: host ?? root }

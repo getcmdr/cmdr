@@ -7,7 +7,9 @@
      * goes away when the command is unbound.
      */
 
-    import type { Snippet } from 'svelte'
+    import { untrack, type Snippet } from 'svelte'
+    import { namedPlaces } from './place-names'
+    import { shownPlace } from './place-text'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
     import Trans from '#lib/intl/Trans.svelte'
     import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
@@ -20,6 +22,9 @@
     }
 
     const { requested, landed }: Props = $props()
+    /** A phone's or server's path starts with its name, read once: the phone may be gone before the toast is. */
+    const places = untrack(() => namedPlaces([requested, landed]))
+    const shown = (path: string): string => shownPlace(path, '', places)
     const backBound = $derived(commandHasShortcut('nav.back'))
 </script>
 
@@ -37,7 +42,7 @@
         <Trans
             key="goToPath.toast.landedOnAncestor"
             snippets={{ req: pathCode, land: pathCode }}
-            params={{ requested, landed }}
+            params={{ requested: shown(requested), landed: shown(landed) }}
         />
     </span>
     {#if backBound}

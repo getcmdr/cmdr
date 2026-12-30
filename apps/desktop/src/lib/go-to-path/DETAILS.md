@@ -157,8 +157,8 @@ over a tilde-expanded, base-dir-joined path). A scheme input joins onto the pane
 
 **What each scheme means.**
 
-- `adb://`, `mtp://`: a device path already resolves, so it navigates. The pane's own scheme guards then decide
-  reachability.
+- `adb://`, `mtp://`: a device path already resolves, so it navigates, and the line under the box has the phone's name
+  (`place-names.ts`), as the "doesn't exist" toast does. The pane's own scheme guards then decide reachability.
 - `search-results://`: refused, with a preview line saying so and an `invalid` outcome that keeps the dialog open. A
   snapshot id names an in-memory result set only the Search dialog can open (it claims the refcount), and the local
   resolver would answer `nearestAncestor` for it — walking the pane somewhere nobody asked for and calling it a jump.

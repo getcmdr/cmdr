@@ -17,6 +17,10 @@ vi.mock('#lib/ipc/bindings.js', () => ({
   commands: { updateMenuAccelerator: vi.fn(() => Promise.resolve({ status: 'ok' })) },
 }))
 
+vi.mock('#lib/stores/volume-store.svelte.js', () => ({
+  getVolumes: () => [{ id: 'mtp-0-5:65537', name: 'Test phone', path: 'mtp://0-5/65537', category: 'mobile_device' }],
+}))
+
 import GoToPathAncestorToastContent from './GoToPathAncestorToastContent.svelte'
 import { getEffectiveShortcuts, removeShortcut, resetShortcut, setShortcut } from '#lib/shortcuts/shortcuts-store.js'
 
@@ -43,6 +47,16 @@ describe('GoToPathAncestorToastContent', () => {
     const text = target.textContent
     expect(text).toContain('/tmp/nope/a.txt')
     expect(text).toContain('/tmp')
+    cleanup()
+  })
+
+  it('names the phone, never its address', async () => {
+    const { target, cleanup } = setup({ requested: 'mtp://0-5/65537/DCIM/nope', landed: 'mtp://0-5/65537/DCIM' })
+    await tick()
+    expect([...target.querySelectorAll('code')].map((path) => path.textContent)).toEqual([
+      'Test phone/DCIM/nope',
+      'Test phone/DCIM',
+    ])
     cleanup()
   })
 

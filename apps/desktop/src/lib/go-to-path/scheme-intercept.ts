@@ -24,6 +24,7 @@ import { openAddServerSheet, type ConnectedPlace, type SmbHandOff } from '#lib/s
 import { listSavedServers } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { namedPlaces, placeOf } from './place-names'
 import type { GoToPathResolution } from '#lib/ipc/bindings.js'
 
 const log = getAppLogger('go-to-path')
@@ -162,9 +163,7 @@ async function savedPlaceFor(path: string): Promise<string | null> {
   return null
 }
 
-/** What to call a device in the preview: the serial or id the path names. */
+/** What to call a phone in the preview: its name, ❌ never the number or serial in its path. */
 function deviceLabel(path: string): string {
-  const rest = path.slice(path.indexOf('://') + 3)
-  const slash = rest.indexOf('/')
-  return slash === -1 ? rest : rest.slice(0, slash)
+  return placeOf(path, namedPlaces([path]))?.name ?? path
 }

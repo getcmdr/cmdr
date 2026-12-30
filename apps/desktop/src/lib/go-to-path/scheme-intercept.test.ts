@@ -15,6 +15,9 @@ vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }))
 
+const volumes = vi.hoisted((): { id: string; name: string; path: string; category: string }[] => [])
+vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: () => volumes }))
+
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { actOnSchemeInput, previewSchemeInput, readSchemeInput } from './scheme-intercept'
 import { closeSignInSheet, currentSignInRequest } from '#lib/servers/sign-in-sheet-state.svelte.js'
@@ -37,6 +40,7 @@ let ipc: IpcRecorder
 beforeEach(() => {
   _setLocaleForTests('en-US')
   warn.mockClear()
+  volumes.length = 0
   ipc = installIpcMock()
   ipc.mock('list_saved_servers', () => [SAVED_SERVER])
 })
@@ -134,13 +138,23 @@ describe('readSchemeInput: which scheme means what', () => {
     expect(await readSchemeInput(`${root}/photos`)).toEqual({ kind: 'place', path: `${root}/photos`, label: 'Data' })
   })
 
-  it('navigates straight to a device', async () => {
-    expect(await readSchemeInput('adb://ABC123/sdcard')).toEqual({
+  it('navigates straight to a phone, by the name a person knows it by', async () => {
+    volumes.push(
+      { id: 'mtp-0-5:65537', name: 'Test phone', path: 'mtp://0-5/65537', category: 'mobile_device' },
+      { id: 'adb-1', name: 'Test tablet', path: 'adb://TESTSERIAL1/', category: 'mobile_device' },
+    )
+    expect(await readSchemeInput('mtp://0-5/65537/DCIM')).toEqual({
       kind: 'place',
-      path: 'adb://ABC123/sdcard',
-      label: 'ABC123',
+      path: 'mtp://0-5/65537/DCIM',
+      label: 'Test phone',
     })
-    expect(await readSchemeInput('mtp://PIXEL7')).toMatchObject({ kind: 'place', label: 'PIXEL7' })
+    expect(await readSchemeInput('adb://TESTSERIAL1/sdcard')).toMatchObject({ label: 'Test tablet' })
+  })
+
+  it('calls a phone that isn’t there what it is, never by its number', async () => {
+    expect(await readSchemeInput('mtp://0-5/65537')).toMatchObject({ kind: 'place', label: 'MTP device' })
+    expect(await readSchemeInput('mtp://0-5')).toMatchObject({ kind: 'place', label: 'MTP device' })
+    expect(await readSchemeInput('adb://TESTSERIAL1/sdcard')).toMatchObject({ label: 'Android phone' })
   })
 
   it.each([
