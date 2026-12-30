@@ -512,7 +512,7 @@ async fn roots_that_overlap_on_a_phone_refuse_the_run_in_either_spelling() {
     let rig = Rig::with(phone, in_memory("Right")).await;
     rig.file(Left, "a.txt", b"a").await;
     let step = rig.copy(Left, "a.txt", false).await;
-    let at = |text: &str| cmdr_fs::app_path::AppPathBuf::from_wire(text).expect("an app path");
+    let at = cmdr_fs::testing::app_path_of_wire;
     let refused = async |left: &str, right: &str| {
         let mut run = rig.plan(vec![step.clone()]);
         run.right_volume_id = test_volume_id(rig.left_id);

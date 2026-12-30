@@ -30,7 +30,7 @@ const POLICIES: [ConflictResolution; 4] = [
 ];
 
 fn at(text: &str) -> AppPathBuf {
-    AppPathBuf::from_wire(text).expect("an app path")
+    cmdr_fs::testing::app_path_of_wire(text)
 }
 
 /// `inner` as a row spells it, and as the root does.
