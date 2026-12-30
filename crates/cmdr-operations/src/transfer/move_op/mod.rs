@@ -30,6 +30,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::{ItemResult, ItemsInUse, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
 
+mod both_places;
 mod cross_fs;
 mod dispatch;
 mod local_merge;
@@ -567,6 +568,9 @@ mod move_vanished_tests;
 #[cfg(test)]
 #[path = "move_journal_tests.rs"]
 mod journal_tests;
+/// The rest of a stopped move, which finishes what's in both places (#261).
+#[cfg(test)]
+mod move_both_places_tests;
 #[cfg(test)]
 mod move_empty_folder_tests;
 /// The undo of a file a stopped move left in both places (#2547).

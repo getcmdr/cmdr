@@ -139,6 +139,8 @@ pub async fn move_volumes_with_progress(
     state.picked.start_on_volume(&[]);
     // Two volumes can still be one place, which every clash asks about (`same_place.rs`).
     state.same_places.ask_from_here();
+    // What a stopped move left in both places goes at the end, once it's compared (`both_places.rs`).
+    state.both_places.finish_from_here();
 
     // Phase 0: Ensure the destination directory exists, creating it and any
     // missing ancestors on the dest volume (local, SMB, MTP, in-memory), so a
@@ -803,7 +805,7 @@ pub async fn move_volumes_with_progress(
     // retried, so what it reports stays true.
     match &outcome.intent {
         PostLoopIntent::Completed => {
-            if let Err(e) = held_sweeps.sweep_the_rest().await {
+            if let Err(e) = held_sweeps.sweep_everything_left(source_paths).await {
                 outcome.intent = PostLoopIntent::stopped_by(e);
             }
         }

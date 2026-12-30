@@ -56,6 +56,17 @@ impl SkipList {
         }
     }
 
+    /// Takes back [`Self::record`] for `path`, which the operation went on to carry out after all.
+    pub(crate) fn forget(&self, path: &str) {
+        let mut named = self.named.lock_ignore_poison();
+        if let Some(at) = named.iter().position(|item| item.path == path) {
+            named.remove(at);
+        }
+        // Every writer holds the lock above.
+        let total = self.total.load(Ordering::Relaxed);
+        self.total.store(total.saturating_sub(1), Ordering::Relaxed);
+    }
+
     /// What it has recorded so far.
     pub(crate) fn snapshot(&self) -> SkippedItems {
         let named = self.named.lock_ignore_poison();

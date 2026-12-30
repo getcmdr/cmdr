@@ -84,6 +84,9 @@ use criterion as _;
 mod archive_edit;
 mod attributes;
 mod attributes_request;
+mod both_places;
+#[cfg(test)]
+mod both_places_tests;
 mod brought_before;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
@@ -187,6 +190,7 @@ mod name_rules;
 #[cfg(test)]
 mod non_utf8_name_tests;
 mod not_sure;
+mod one_file;
 mod operation_intent;
 mod out_of_reach;
 mod outage_slot;

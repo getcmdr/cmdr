@@ -27,14 +27,17 @@ use cmdr_operation_log::types::OperationId;
 use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::apple_double::SidecarRule;
+use cmdr_fs::log_error::LogError;
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_operation_log::store::FileLook;
 use cmdr_operation_log::types::SkipReason;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::both_places::{ComparingProgress, Finished, InBoth};
 use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
@@ -54,6 +57,7 @@ use crate::validation::is_real_directory;
 
 use super::super::left_in_source::LeftInSource;
 use super::super::originals_progress::{OriginalsProgress, SweptFiles};
+use super::both_places::{Compared, InBothPlaces, compare, journal_finished};
 use super::read_as::ReadAs;
 use cmdr_fs::file_identity::device_of;
 
@@ -61,6 +65,8 @@ use cmdr_fs::file_identity::device_of;
 /// read it.
 pub(super) struct LandedOriginal {
     pub(super) path: PathBuf,
+    /// Where the copy put it, in the staging folder.
+    pub(super) staged: PathBuf,
     /// `None` when the stat before the copy failed: nothing proves the original
     /// is still what landed, so the sweep keeps it.
     pub(super) read_as: Option<ReadAs>,
@@ -97,6 +103,10 @@ pub(super) struct SourceSweep {
     /// Where the move landed, when nobody was warned about extra data streams its
     /// drive can't store: an original that would lose some stays.
     streams_unwarned_at: Option<PathBuf>,
+    /// What a stopped move left in both places, each still in `skipped`, and those of them this sweep
+    /// finished (`both_places.rs`).
+    in_both: InBothPlaces,
+    finished: RefCell<HashSet<PathBuf>>,
 }
 
 impl SourceSweep {
@@ -165,7 +175,15 @@ impl SourceSweep {
                 .cloned()
                 .collect(),
             streams_unwarned_at: None,
+            in_both: InBothPlaces::default(),
+            finished: RefCell::default(),
         }
+    }
+
+    /// Finishes these too, each once it's compared with its copy.
+    pub(super) fn finishing(mut self, in_both: InBothPlaces) -> Self {
+        self.in_both = in_both.without_kept_folders(&self.skipped);
+        self
     }
 
     /// Keeps every original that would lose extra data streams at `destination`, asked
@@ -225,7 +243,7 @@ impl SourceSweep {
         shared_reason(
             self.skipped
                 .iter()
-                .filter(|(kept, _)| kept.starts_with(source))
+                .filter(|(kept, _)| kept.starts_with(source) && !self.finished.borrow().contains(*kept))
                 .map(|(_, &why)| why),
         )
     }
@@ -374,6 +392,8 @@ pub(super) fn delete_sources_after_move(
     };
     let files_total: usize = sweep.per_source.iter().map(|source| source.landed_files.len()).sum();
     let progress = OriginalsProgress::open(events, state, (operation_id, WriteOperationType::Move), 0, files_total);
+    let comparing = ComparingProgress::new(events, state, operation_id, sweep.in_both.totals());
+    let finish_in = |source: &Path| finish_in_both(sweep, source, state, &drive, locked, &comparing);
 
     for (index, source) in sources.iter().enumerate() {
         // The cooperative boundary, like every other loop in the engine. The
@@ -390,6 +410,24 @@ pub(super) fn delete_sources_after_move(
         // event is the operation's real verdict on it, which is why the LAST
         // event a source gets is the one that counts (`SourceItemOutcome`).
         if sweep.skipped.contains_key(source) {
+            // One that's in both places goes after all, once it's compared.
+            let finished = finish_in(source).map_err(|error| stop(error, originals_removed))?;
+            if finished.stopped {
+                return Err(cancelled(sources_total - sources_done + originals_spared));
+            }
+            if finished.moved > 0 {
+                state.endings.source_moved_after_all(false);
+                events.emit_source_item_done(WriteSourceItemDoneEvent {
+                    operation_id: operation_id.to_string(),
+                    source_path: crate::wire_paths::engine_text(source),
+                    source_removed: true,
+                    outcome: SourceItemOutcome::Done,
+                    skip_reason: None,
+                });
+                originals_removed += 1;
+                sources_done += 1;
+                continue;
+            }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
                 source_path: crate::wire_paths::engine_text(source),
@@ -423,6 +461,14 @@ pub(super) fn delete_sources_after_move(
                 files.note(went);
                 progress.tick(files.dealt.get(), || name_of(original));
             };
+            let finish_pairs = || {
+                let finished = finish_in(source)?;
+                // Nothing else of it landed, so it was counted as left out whole.
+                if finished.moved > 0 && landed.landed_files.is_empty() {
+                    state.endings.source_moved_after_all(true);
+                }
+                Ok(finished.stopped)
+            };
             let kept = match remove_landed(
                 landed,
                 &drive,
@@ -431,6 +477,7 @@ pub(super) fn delete_sources_after_move(
                 &stops,
                 &spares,
                 &dealt_with,
+                &finish_pairs,
                 &state.mounted_dates,
             ) {
                 Ok(Emptied::Through(kept)) => kept,
@@ -493,6 +540,90 @@ pub(super) fn delete_sources_after_move(
     Ok(leftovers)
 }
 
+/// How finishing the files in both places went, in one source.
+struct FinishedIn {
+    moved: usize,
+    stopped: bool,
+}
+
+/// Finishes the files that are `source` or in it, and that a stopped move left in both places.
+fn finish_in_both(
+    sweep: &SourceSweep,
+    source: &Path,
+    state: &Arc<WriteOperationState>,
+    drive: &SourceDrive<'_>,
+    locked: &LockedPlan,
+    comparing: &ComparingProgress<'_>,
+) -> Result<FinishedIn, WriteOperationError> {
+    let mut finished = FinishedIn {
+        moved: 0,
+        stopped: false,
+    };
+    for pair in sweep.in_both.take_in(source) {
+        match finish_one(sweep, &pair, state, drive, locked, comparing)? {
+            Finished::BothStay => {}
+            Finished::Stopped => {
+                finished.stopped = true;
+                break;
+            }
+            Finished::Moved => {
+                finished.moved += 1;
+                journal_finished(state, &pair);
+                state.endings.finished_from_both_places();
+                state.skips.forget(&crate::wire_paths::engine_text(&pair.original));
+                sweep.finished.borrow_mut().insert(pair.original);
+            }
+        }
+    }
+    Ok(finished)
+}
+
+/// Compares one file that's in both places, and removes its original when the two are the same, by what
+/// every original here is asked before it goes.
+fn finish_one(
+    sweep: &SourceSweep,
+    pair: &InBoth<PathBuf>,
+    state: &Arc<WriteOperationState>,
+    drive: &SourceDrive<'_>,
+    locked: &LockedPlan,
+    comparing: &ComparingProgress<'_>,
+) -> Result<Finished, WriteOperationError> {
+    match compare(state, pair, comparing) {
+        Compared::Same => {}
+        Compared::KeepBoth => return Ok(Finished::BothStay),
+        Compared::Stopped => return Ok(Finished::Stopped),
+    }
+    // With its drive gone, the copy that was just read is out of reach.
+    if let Some(sides) = state.sides.as_ref()
+        && sides.destination.has_left()
+    {
+        return Err(WriteOperationError::DeviceDisconnected {
+            path: crate::wire_paths::engine_text(&sides.destination.root),
+            side: None,
+        });
+    }
+    if sweep.spares(state, &pair.original) {
+        return Ok(Finished::BothStay);
+    }
+    let unlocked = locked.unlock(&pair.original);
+    match remove_landed_file(&pair.original, drive) {
+        Ok(()) => {
+            unlocked.gone();
+            Ok(Finished::Moved)
+        }
+        Err(gone @ WriteOperationError::DeviceDisconnected { .. }) => Err(gone),
+        Err(e) => {
+            log::warn!(
+                target: "move",
+                "in both places: {} stays, it can't be removed: {}",
+                LogPrivate::file_path(&pair.original),
+                LogError(&e)
+            );
+            Ok(Finished::BothStay)
+        }
+    }
+}
+
 fn name_of(path: &Path) -> Option<String> {
     path.file_name().map(|name| name.to_string_lossy().into_owned())
 }
@@ -522,6 +653,9 @@ enum Emptied {
 ///
 /// `dealt_with` hears of each file once the sweep is through with it, and whether it went.
 ///
+/// `finish_pairs` finishes what a stopped move left in both places in here, once this move's own files
+/// went, and answers whether a Cancel stopped it. The folders come after it, since those files hold them.
+///
 /// What the person agreed to unlock (`locked`) is unlocked right before it goes:
 /// a Locked folder first, so its children can leave it (and locked again if it
 /// stays), a Locked file right before its unlink. Its copy already landed
@@ -538,6 +672,7 @@ fn remove_landed(
     stops: &dyn Fn() -> bool,
     spares: &dyn Fn(&Path) -> bool,
     dealt_with: &dyn Fn(&Path, bool),
+    finish_pairs: &dyn Fn() -> Result<bool, WriteOperationError>,
     dates: &MountedDates,
 ) -> Result<Emptied, WriteOperationError> {
     let opened: Vec<_> = swept
@@ -574,6 +709,9 @@ fn remove_landed(
         original.gone.set(true);
         unlocked.gone();
         dealt_with(&original.path, true);
+    }
+    if finish_pairs()? {
+        return Ok(Emptied::Stopped);
     }
     for dir in &swept.scanned_dirs {
         if spares(dir) {

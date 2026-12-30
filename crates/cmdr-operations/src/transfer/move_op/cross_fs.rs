@@ -26,13 +26,14 @@ use cmdr_fs::metadata::{LandedMetadata, apply_landed};
 
 use super::super::copy::{
     JournalDestUnder, LoopTotals, apply_created_dirs_metadata, apply_dir_remap, copy_single_item,
-    create_scanned_dirs_at_destination, leave_out_failed,
+    create_scanned_dirs_at_destination, leave_out_brought, leave_out_failed,
 };
 use super::super::failed_local::{FailedLocal, Place, leave_out_unreadable};
 use super::super::headed_folders;
 use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
+use super::both_places::InBothPlaces;
 use super::merge_move_directory;
 use super::move_resolved_into_place;
 use super::read_as::stamp_original;
@@ -298,6 +299,9 @@ pub(in crate::transfer) fn move_with_staging(
         .map(|folder| (folder.path.clone(), NotLanded::FAILED))
         .collect();
 
+    // What a stopped move left in both places: not staged again, and finished by Phase 4.
+    let in_both = InBothPlaces::default();
+
     let copy_result: Result<(), WriteOperationError> = (|| {
         for file_info in &scan_result.files {
             // Pause gate at the file boundary. This is the phase that actually
@@ -331,55 +335,77 @@ pub(in crate::transfer) fn move_with_staging(
                     // allowed-std-join: the local move's native paths
                     .map(|under| destination.join(under))
             });
-            let verdict = copy_single_item(
-                &file_info.path,
-                staged_at.file(file_info, &staging_dir),
-                write_root,
-                // Phase 3 renames the staging tree into place, so the journal
-                // records where each file will live, not where it's written.
-                Some(JournalDestUnder {
+            let brought_to = (final_landings.of(&file_info.path))
+                .filter(|final_place| in_both.note(state, &file_info.path, final_place));
+            let copied = if let Some(final_place) = brought_to {
+                let totals = LoopTotals {
+                    events,
+                    state,
+                    operation_id,
+                    operation_type: WriteOperationType::Move,
+                    files_total: scan_result.file_count,
+                    bytes_total: scan_result.total_bytes,
+                };
+                Ok(leave_out_brought(
+                    totals,
+                    file_info,
+                    &final_place,
+                    &row,
+                    &mut files_done,
+                    &mut bytes_done,
+                ))
+            } else {
+                copy_single_item(
+                    &file_info.path,
+                    staged_at.file(file_info, &staging_dir),
                     write_root,
-                    final_root: destination,
-                }),
-                file_info.is_symlink,
-                // Write footprint: a cross-FS move stages a full copy of every
-                // file (including hardlink dupes) before deleting the sources.
-                file_info.size,
-                &mut files_done,
-                &mut bytes_done,
-                scan_result.file_count,
-                scan_result.total_bytes,
-                state,
-                events,
-                operation_id,
-                WriteOperationType::Move,
-                &state.progress_interval,
-                config,
-                &mut transaction,
-                &mut apply_to_all_resolution,
-                &mut created_dirs,
-                &mut dir_remap,
-                &mut skipped_subtrees,
-                &mut data_covered,
-                Some(&mut deferred_landed),
-                &mut links,
-                &row,
-            )
-            // ❗ Only with nothing of it in the ledger, which is what Phase 4 deletes by.
-            .or_else(|error| match transaction.created_files().len() == staged_before {
-                true => {
-                    let totals = LoopTotals {
-                        events,
-                        state,
-                        operation_id,
-                        operation_type: WriteOperationType::Move,
-                        files_total: scan_result.file_count,
-                        bytes_total: scan_result.total_bytes,
-                    };
-                    leave_out_failed(totals, file_info, &place, &row, &mut files_done, &mut bytes_done, error)
-                }
-                false => Err(error),
-            })?;
+                    // Phase 3 renames the staging tree into place, so the journal
+                    // records where each file will live, not where it's written.
+                    Some(JournalDestUnder {
+                        write_root,
+                        final_root: destination,
+                    }),
+                    file_info.is_symlink,
+                    // Write footprint: a cross-FS move stages a full copy of every
+                    // file (including hardlink dupes) before deleting the sources.
+                    file_info.size,
+                    &mut files_done,
+                    &mut bytes_done,
+                    scan_result.file_count,
+                    scan_result.total_bytes,
+                    state,
+                    events,
+                    operation_id,
+                    WriteOperationType::Move,
+                    &state.progress_interval,
+                    config,
+                    &mut transaction,
+                    &mut apply_to_all_resolution,
+                    &mut created_dirs,
+                    &mut dir_remap,
+                    &mut skipped_subtrees,
+                    &mut data_covered,
+                    Some(&mut deferred_landed),
+                    &mut links,
+                    &row,
+                )
+            };
+            let verdict = copied
+                // ❗ Only with nothing of it in the ledger, which is what Phase 4 deletes by.
+                .or_else(|error| match transaction.created_files().len() == staged_before {
+                    true => {
+                        let totals = LoopTotals {
+                            events,
+                            state,
+                            operation_id,
+                            operation_type: WriteOperationType::Move,
+                            files_total: scan_result.file_count,
+                            bytes_total: scan_result.total_bytes,
+                        };
+                        leave_out_failed(totals, file_info, &place, &row, &mut files_done, &mut bytes_done, error)
+                    }
+                    false => Err(error),
+                })?;
 
             // ❗ The LEDGER is the witness here, ❌ never `verdict`. Deleting an
             // original is destructive, so what authorizes it is what actually
@@ -392,6 +418,7 @@ pub(in crate::transfer) fn move_with_staging(
             if transaction.created_files().len() > staged_before {
                 landed_files.push(LandedOriginal {
                     path: file_info.path.clone(),
+                    staged: transaction.created_files()[staged_before].path.clone(),
                     read_as,
                     gone: Cell::new(false),
                 });
@@ -699,33 +726,6 @@ pub(in crate::transfer) fn move_with_staging(
         Ok(())
     })();
 
-    if let Err(e) = rename_result {
-        let unlanded = staged_move.unlanded(StoppedLanding {
-            taken_up,
-            staged: &landed_files,
-            merged: &merged_staged,
-            landings: &landings,
-            skipped: skipped_source_paths,
-        });
-        let e = staged_move.end(e, &Reached::Landing(unlanded));
-        discard_staging_tree(transaction, staging_dir);
-        return Err(e);
-    }
-
-    // Everything is where it stays, so this is how each item ended, however the originals fare.
-    settle_landed(state, sources, &scan_result, &locked, &mut skipped_source_paths);
-    headed_folders::look_again(state);
-
-    // Durability MUST run BEFORE Phase 4's source delete, and Phases 4 and 5 run
-    // only once it answers `Ok`. The originals are the only other copy of the
-    // data: on power loss or a pulled drive before the new directory entries are
-    // on disk, the moved files can be missing from the destination, and FAT/exFAT
-    // keep no journal to replay them. So the flush syncs the data the copy didn't
-    // already sync AND fsyncs every final directory that gained an entry, Phase
-    // 3's renames included, whether or not its files' data was already synced.
-    // A failure keeps every source and everything that landed. Emits a
-    // `Flushing`-phase event first so the FE shows "Writing the last piece…".
-    //
     // Map each staged path to where Phase 3 put it: the nearest ancestor a
     // conflict resolution or merge renamed decides (a `name (N)` included), one a
     // Skip discarded drops the path (nothing of it landed), and otherwise the
@@ -758,6 +758,48 @@ pub(in crate::transfer) fn move_with_staging(
         }
         Some(remap(p))
     };
+    // Where each file is now, for a run that takes the rest: Phase 2 only knew where it was staged.
+    let note_landings = |stays: &dyn Fn(&Path) -> bool| {
+        for original in landed_files.iter().filter(|original| !stays(&original.path)) {
+            if let Some(landed) = landed_at(&original.staged) {
+                state.placed.note_from(&original.path, &landed);
+            }
+        }
+    };
+
+    if let Err(e) = rename_result {
+        let unlanded = staged_move.unlanded(StoppedLanding {
+            taken_up,
+            staged: &landed_files,
+            merged: &merged_staged,
+            landings: &landings,
+            skipped: skipped_source_paths,
+        });
+        note_landings(&|original| unlanded.holds(original));
+        let e = staged_move.end(e, &Reached::Landing(unlanded));
+        discard_staging_tree(transaction, staging_dir);
+        return Err(e);
+    }
+
+    // Everything is where it stays, so this is how each item ended, however the originals fare.
+    settle_landed(state, sources, &scan_result, &locked, &mut skipped_source_paths);
+    headed_folders::look_again(state);
+    note_landings(&|original| {
+        original
+            .ancestors()
+            .any(|above| skipped_source_paths.contains_key(above))
+    });
+
+    // Durability MUST run BEFORE Phase 4's source delete, and Phases 4 and 5 run
+    // only once it answers `Ok`. The originals are the only other copy of the
+    // data: on power loss or a pulled drive before the new directory entries are
+    // on disk, the moved files can be missing from the destination, and FAT/exFAT
+    // keep no journal to replay them. So the flush syncs the data the copy didn't
+    // already sync AND fsyncs every final directory that gained an entry, Phase
+    // 3's renames included, whether or not its files' data was already synced.
+    // A failure keeps every source and everything that landed. Emits a
+    // `Flushing`-phase event first so the FE shows "Writing the last piece…".
+    //
     // Every staged item is in its final place now, so what would have refused
     // its rename goes on: a folder's mode, the ACL, then the flags
     // (`apply_landed`). Deepest first, so a folder's own mode can't refuse the
@@ -844,7 +886,8 @@ pub(in crate::transfer) fn move_with_staging(
             .collect(),
         &scan_result,
         skipped_source_paths,
-    );
+    )
+    .finishing(in_both);
     // Nobody saw the dialog's line about the extra data this drive can't store.
     let sweep = if config.warned_of_lost_streams {
         sweep

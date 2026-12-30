@@ -16,7 +16,8 @@ use std::sync::Arc;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::types::{NotRollbackableReason, SkipReason};
 
-use crate::endings::NotLanded;
+use crate::conflict::note_clash_skip;
+use crate::endings::{LeftOut, NotLanded};
 use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
 use crate::refused_name::{RefusedItem, RefusedNameAnswer, ask_blocking, refusal_reason};
@@ -159,6 +160,20 @@ pub(in crate::transfer) struct LoopTotals<'a> {
     pub(in crate::transfer) bytes_total: u64,
 }
 
+impl<'a> LoopTotals<'a> {
+    fn with_row(self, row: &'a TreeLeaf) -> PerFileCtx<'a> {
+        PerFileCtx {
+            events: self.events,
+            state: self.state,
+            operation_id: self.operation_id,
+            operation_type: self.operation_type,
+            files_total: self.files_total,
+            bytes_total: self.bytes_total,
+            row,
+        }
+    }
+}
+
 /// `file`'s copy failed with `error`: counted as left out when the operation carries on past it
 /// (`crate::carry_on`), else the failure it was. `place` is where it was to land.
 ///
@@ -183,18 +198,39 @@ pub(in crate::transfer) fn leave_out_failed(
     if !failed.is_left_out(totals.state, &error) {
         return Err(error);
     }
-    let ctx = PerFileCtx {
-        events: totals.events,
-        state: totals.state,
-        operation_id: totals.operation_id,
-        operation_type: totals.operation_type,
-        files_total: totals.files_total,
-        bytes_total: totals.bytes_total,
-        row,
-    };
     let verdict = FileVerdict::Skipped(NotLanded::FAILED);
-    record_file_done(&ctx, &file.path, file.size, files_done, bytes_done, verdict);
+    record_file_done(
+        &totals.with_row(row),
+        &file.path,
+        file.size,
+        files_done,
+        bytes_done,
+        verdict,
+    );
     Ok(verdict)
+}
+
+/// `file` is where it was headed already, since a stopped move brought it (`crate::brought_before`):
+/// counted as left out, with nothing of it staged. `place` is what it was headed for.
+pub(in crate::transfer) fn leave_out_brought(
+    totals: LoopTotals<'_>,
+    file: &FileInfo,
+    place: &Path,
+    row: &TreeLeaf,
+    files_done: &mut usize,
+    bytes_done: &mut u64,
+) -> FileVerdict {
+    let verdict = FileVerdict::Skipped(NotLanded::LeftOut(LeftOut::BroughtBefore));
+    note_clash_skip(totals.state, &file.path, place);
+    record_file_done(
+        &totals.with_row(row),
+        &file.path,
+        file.size,
+        files_done,
+        bytes_done,
+        verdict,
+    );
+    verdict
 }
 
 /// A FOLDER on the way to `source`'s destination whose name the destination

@@ -394,6 +394,8 @@ pub struct WriteOperationState {
     /// Whether the folders a move runs between are one, by two routes:
     /// [`super::same_places::SamePlaces`].
     pub(crate) same_places: super::same_places::SamePlaces,
+    /// The files a stopped move left in both places, which this one finishes: [`super::both_places`].
+    pub(crate) both_places: super::both_places::BothPlaces,
     /// What this operation couldn't carry of its sources' metadata, per class,
     /// for the note on its completion: [`super::metadata_losses`].
     pub(crate) metadata_losses: super::metadata_losses::MetadataLosses,
@@ -514,6 +516,7 @@ impl WriteOperationState {
             placed: Arc::default(),
             picked: super::picked_items::PickedItems::default(),
             same_places: super::same_places::SamePlaces::default(),
+            both_places: super::both_places::BothPlaces::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
             out_of_reach: Arc::default(),
             barriers,

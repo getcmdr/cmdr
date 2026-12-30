@@ -168,6 +168,13 @@ pub(super) struct Unlanded {
     recorded: HashSet<PathBuf>,
 }
 
+impl Unlanded {
+    /// Whether `original` is one of them, or in one.
+    pub(super) fn holds(&self, original: &Path) -> bool {
+        original.ancestors().any(|above| self.paths.contains_key(above))
+    }
+}
+
 /// A staged move, as its Phases 2 and 3 hold it when they stop.
 pub(super) struct StagedMove<'a> {
     pub(super) events: &'a dyn OperationEventSink,

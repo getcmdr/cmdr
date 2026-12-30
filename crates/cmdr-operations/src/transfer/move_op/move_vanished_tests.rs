@@ -160,6 +160,7 @@ fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
     };
     let landed = LandedOriginal {
         path: src.join("a.txt"),
+        staged: PathBuf::new(),
         read_as: None,
         gone: std::cell::Cell::new(false),
     };

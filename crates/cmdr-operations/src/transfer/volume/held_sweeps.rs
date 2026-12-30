@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::super::super::both_places::{ComparingProgress, Finished, InBoth};
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal::{self, TransferRoots};
 use super::super::super::ledger::WrittenFile;
@@ -26,7 +27,8 @@ use super::super::super::types::{TransferRole, WriteOperationError, WriteOperati
 use super::super::super::volume_streams::leaves_streams_behind;
 use super::super::left_in_source::LeftInSource;
 use super::super::originals_progress::OriginalsProgress;
-use super::super::transfer_driver::emit_source_outcome;
+use super::super::transfer_driver::{SourceVerdict, emit_source_outcome};
+use super::both_places::{Compared, compare};
 use super::displaced_destination::DisplacedLedger;
 use super::held_source::HeldSource;
 use super::listed_name::label_of;
@@ -40,7 +42,7 @@ use crate::rt::Instant;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeId};
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 
 /// The move's held sweeps, and the context every sweep runs in.
 pub(super) struct HeldSweeps {
@@ -159,7 +161,21 @@ impl HeldSweeps {
     /// barrier started.
     pub(super) async fn sweep_if_due(&self) -> Result<(), WriteOperationError> {
         let due = crate::rt::since(*self.last_barrier.lock_ignore_poison()) >= self.interval;
-        if due { self.sweep_held().await } else { Ok(()) }
+        if !due {
+            return Ok(());
+        }
+        // ❗ One with files to compare waits for the end: a comparison takes as long as a copy, and has a
+        // stage of its own.
+        let compares = |held: &HeldSource| held.is_dir && self.state.both_places.any_in(&held.source);
+        let waits = {
+            let mut held = self.held.lock_ignore_poison();
+            let (waits, goes): (Vec<_>, Vec<_>) = std::mem::take(&mut *held).into_iter().partition(compares);
+            *held = goes;
+            waits
+        };
+        let swept = self.sweep_held().await;
+        self.put_back(waits);
+        swept
     }
 
     /// One barrier, then every held source swept in copy order. Whatever this
@@ -176,6 +192,104 @@ impl HeldSweeps {
     pub(super) async fn sweep_the_rest(&self) -> Result<(), WriteOperationError> {
         let landed = self.swept_files.load(Ordering::Relaxed) + self.unswept_files();
         self.sweep_batch(Some(landed)).await
+    }
+
+    /// [`Self::sweep_the_rest`], and then the files among `picked` that a stopped move left in both
+    /// places (`crate::both_places`). The ones in a folder go with their folder's sweep.
+    pub(super) async fn sweep_everything_left(&self, picked: &[AppPathBuf]) -> Result<(), WriteOperationError> {
+        self.sweep_the_rest().await?;
+        let picked: HashSet<&AppPathBuf> = picked.iter().collect();
+        // A folder the move left out whole keeps what's in it.
+        let mut pairs = self.state.both_places.take_all();
+        pairs.retain(|pair| picked.contains(&pair.original));
+        let progress = self.comparing(&pairs);
+        for pair in &pairs {
+            match Box::pin(self.finish(pair, &progress)).await? {
+                Finished::Stopped => return Err(cancelled()),
+                Finished::BothStay => {}
+                Finished::Moved => {
+                    self.state.endings.source_moved_after_all(false);
+                    self.gone.fetch_add(1, Ordering::Relaxed);
+                    let (events, id) = (&*self.events, &self.operation_id);
+                    emit_source_outcome(events, id, &pair.original, SourceVerdict::Done, true);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn comparing(&self, pairs: &[InBoth<AppPathBuf>]) -> ComparingProgress<'_> {
+        let totals = (pairs.len(), pairs.iter().map(|pair| pair.size).sum());
+        ComparingProgress::new(&*self.events, &self.state, &self.operation_id, totals)
+    }
+
+    /// Compares one file that's in both places, and takes its original if the two are the same: a move
+    /// of its own, whose copy was there already.
+    async fn finish(
+        &self,
+        pair: &InBoth<AppPathBuf>,
+        progress: &ComparingProgress<'_>,
+    ) -> Result<Finished, WriteOperationError> {
+        let compared = compare(&self.state, &self.source_volume, &self.dest_volume, pair, progress).await;
+        progress.end(pair.size);
+        let (look, modified_at) = match compared {
+            Compared::Same { look, modified_at } => (look, modified_at),
+            Compared::KeepBoth => return Ok(Finished::BothStay),
+            Compared::Stopped => return Ok(Finished::Stopped),
+        };
+        // With its drive gone, the copy that was just read is out of reach, and "already gone" says nothing.
+        if let Some(error) = self.mounts.left(TransferRole::Destination) {
+            return Err(error);
+        }
+        let held = HeldSource {
+            source: pair.original.clone(),
+            is_dir: false,
+            carried: CarriedSource::File(Some(look)),
+            skipped: HashSet::new(),
+            landed: pair.copy.clone(),
+            verdict: SourceVerdict::Done,
+            created_files: Vec::new(),
+            created_dirs: Vec::new(),
+            landed_from: journal::LandedFrom::default(),
+            bytes: pair.size,
+            source_modified: modified_at,
+            overwrote: false,
+            files_gone: 0,
+        };
+        let removals = Removals::default();
+        let swept = self.sweep_source(&held, &removals).await;
+        if let Some(error) = self.mounts.left(TransferRole::Source) {
+            return Err(error);
+        }
+        match swept {
+            Ok(Swept::Through(_)) if removals.took(&held.source) => {}
+            Ok(Swept::Through(_)) => return Ok(Finished::BothStay),
+            Ok(Swept::Stopped) if !removals.took(&held.source) => return Ok(Finished::Stopped),
+            // Someone else took it right then, and its copy is here.
+            Err(e) if matches!(e.error, VolumeError::NotFound(_)) => {}
+            Err(e) if !removals.took(&held.source) => {
+                log::warn!(
+                    target: "move",
+                    "in both places: {} stays, its volume refused to remove it: {}",
+                    LogPrivate::path(&held.source),
+                    LogError(&e.error)
+                );
+                return Ok(Finished::BothStay);
+            }
+            // Nobody knows whether it went, so the history has it, as for any other.
+            Ok(Swept::Stopped) => {
+                self.journal(&held).await;
+                return Ok(Finished::Stopped);
+            }
+            Err(e) => {
+                self.journal(&held).await;
+                return Err(source_not_removed(&e.path, &held.landed, e.error));
+            }
+        }
+        self.journal(&held).await;
+        self.state.endings.finished_from_both_places();
+        self.state.skips.forget(&failed_path_text(&held.source));
+        Ok(Finished::Moved)
     }
 
     /// The two above. `stage`: how many files the closing stage counts to.
@@ -266,21 +380,42 @@ impl HeldSweeps {
     /// Removes one held source from what its copy carried, then runs the steps
     /// that follow a swept source.
     async fn sweep_one(&self, held: &mut HeldSource, removals: &Removals<'_>) -> Result<(), WriteOperationError> {
-        let swept = sweep_carried_source(
-            &self.state,
-            &self.source_volume,
-            &held.source,
-            &held.carried,
-            Sparing {
-                held: None,
-                keeps_streams: self.keeps_streams,
-                undated: None,
-                skipped: &held.skipped,
-                locked: &self.locked,
-            },
-            removals,
-        )
-        .await;
+        let mut swept = self.sweep_source(held, removals).await;
+        // After what this move copied, which a Cancel during a long comparison then finds moved.
+        let pairs = match &swept {
+            Ok(Swept::Through(_)) if held.is_dir => self.state.both_places.take_in(&held.source),
+            _ => Vec::new(),
+        };
+        let progress = self.comparing(&pairs);
+        let mut any_moved = false;
+        for pair in &pairs {
+            match Box::pin(self.finish(pair, &progress)).await {
+                Ok(Finished::Moved) => {
+                    any_moved = true;
+                    held.skipped.remove(&pair.original);
+                }
+                Ok(Finished::BothStay) => {}
+                Ok(Finished::Stopped) => {
+                    swept = Ok(Swept::Stopped);
+                    break;
+                }
+                Err(e) => {
+                    self.journal_what_went(held, removals);
+                    held.files_gone = removals.files_gone(&held.source, &held.carried);
+                    return Err(e);
+                }
+            }
+        }
+        if any_moved {
+            if matches!(held.verdict, SourceVerdict::Skipped(_)) {
+                held.verdict = SourceVerdict::Done;
+                self.state.endings.source_moved_after_all(true);
+            }
+            if !matches!(swept, Ok(Swept::Stopped)) {
+                // The folders those were in may be empty now.
+                swept = self.sweep_source(held, removals).await;
+            }
+        }
         if !matches!(swept, Ok(Swept::Through(_))) {
             // It stopped partway through a folder: what went moved, and only its
             // rows let an undo bring it home.
@@ -350,6 +485,31 @@ impl HeldSweeps {
         );
         self.journal(held).await;
         Ok(())
+    }
+
+    /// Removes what `held`'s copy carried, but for what has to stay.
+    async fn sweep_source(
+        &self,
+        held: &HeldSource,
+        removals: &Removals<'_>,
+    ) -> Result<Swept, super::transfer_error::PathedVolumeError> {
+        let sparing = Sparing {
+            held: None,
+            keeps_streams: self.keeps_streams,
+            undated: None,
+            skipped: &held.skipped,
+            locked: &self.locked,
+        };
+        let (volume, source) = (&self.source_volume, &held.source);
+        Box::pin(sweep_carried_source(
+            &self.state,
+            volume,
+            source,
+            &held.carried,
+            sparing,
+            removals,
+        ))
+        .await
     }
 
     /// Notes the originals of `held` that stay for want of a date alone, for the person to decide about,

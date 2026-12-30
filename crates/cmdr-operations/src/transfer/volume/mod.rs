@@ -11,6 +11,7 @@
 //! Semantics, flows, and decisions: `../DETAILS.md` § "Volume copy + move".
 //! Must-know invariants: `../CLAUDE.md`.
 
+mod both_places;
 mod cleanup;
 #[cfg(test)]
 mod cleanup_test_support;

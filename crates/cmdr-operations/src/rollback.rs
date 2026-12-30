@@ -76,8 +76,6 @@ use in_place_acts::{write_attributes, write_xattr};
 
 mod link_placed;
 
-mod one_file;
-
 mod verified_removal;
 use verified_removal::delete_clearing_blockers;
 
@@ -293,7 +291,7 @@ impl RollbackRunner for ReversalRunner {
         follow: Follow,
     ) -> Pin<Box<dyn Future<Output = Sameness> + Send + 'a>> {
         let runtime = self.state.scope().host().runtime();
-        Box::pin(one_file::one_file(runtime, a, b, follow))
+        Box::pin(crate::one_file::one_file(runtime, a, b, follow))
     }
 
     fn link_placed_at<'a>(
@@ -502,7 +500,7 @@ impl RollbackRunner for ReversalRunner {
             match compare_files(copy, kept, size, &runtime, &self.state.stop_work, &on_bytes).await {
                 None => Err(VolumeError::Cancelled("the undo was stopped".into())),
                 // What they wear beyond their bytes goes with the copy, too.
-                Some(ContentVerdict::Same) => Ok(!one_file::wear_other_metadata(&runtime, copy, kept).await),
+                Some(ContentVerdict::Same) => Ok(!crate::one_file::wear_other_metadata(&runtime, copy, kept).await),
                 Some(ContentVerdict::Differs | ContentVerdict::Unreadable(CompareSide::Right)) => Ok(false),
                 // Its own answer tells one that's held from one that can't be read.
                 Some(ContentVerdict::Unreadable(CompareSide::Left)) => match copy.0.open_read_stream(copy.1).await {

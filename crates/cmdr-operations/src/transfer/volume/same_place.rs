@@ -40,17 +40,7 @@ pub(super) async fn is_one_place(
         return Ok(answer);
     }
 
-    let announced = state.scope().host().announce_app_on(&**dest_volume, dest);
-    let probe = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
-    let answer = match through_outages(state, &[dest_volume], || put_down(dest_volume, probe.target_app())).await {
-        Ok(true) => look_for(state, source_volume, source_folder, probe.target_app())
-            .await
-            .map(Some),
-        Ok(false) => Ok(None),
-        Err(e) => Err(e),
-    };
-    probe.abandon(dest_volume).await;
-    let Some(same) = answer? else {
+    let Some(same) = ask_the_server(state, (source_volume, source_folder), (dest_volume, dest)).await? else {
         return Ok(false);
     };
     if same {
@@ -62,6 +52,37 @@ pub(super) async fn is_one_place(
     }
     state.same_places.note(source_folder, dest_folder, same);
     Ok(same)
+}
+
+/// [`is_one_place`] asked again right now, for an original that's about to go because of the copy at
+/// `dest`: a folder may have become a link since the first answer, and one volume can hold one folder at
+/// two places. `None` when nothing can tell.
+pub(super) async fn is_one_place_right_now(
+    state: &Arc<WriteOperationState>,
+    (source_volume, source): (&Arc<dyn Volume>, &AppPath),
+    dest: (&Arc<dyn Volume>, &AppPath),
+) -> Option<bool> {
+    let asked = ask_the_server(state, (source_volume, source.parent()?), dest).await;
+    asked.ok().flatten()
+}
+
+/// Whether `source_folder` shows a scratch file put beside `dest`. `None` where that folder takes none.
+async fn ask_the_server(
+    state: &Arc<WriteOperationState>,
+    (source_volume, source_folder): (&Arc<dyn Volume>, &AppPath),
+    (dest_volume, dest): (&Arc<dyn Volume>, &AppPath),
+) -> Result<Option<bool>, PathedVolumeError> {
+    let announced = state.scope().host().announce_app_on(&**dest_volume, dest);
+    let probe = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
+    let answer = match through_outages(state, &[dest_volume], || put_down(dest_volume, probe.target_app())).await {
+        Ok(true) => look_for(state, source_volume, source_folder, probe.target_app())
+            .await
+            .map(Some),
+        Ok(false) => Ok(None),
+        Err(e) => Err(e),
+    };
+    probe.abandon(dest_volume).await;
+    answer
 }
 
 /// Puts the scratch file at `probe`. `false` where the folder takes no new file.

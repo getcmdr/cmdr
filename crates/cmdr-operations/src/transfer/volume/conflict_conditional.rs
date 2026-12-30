@@ -113,7 +113,8 @@ pub(super) async fn reduce_volume_conditional_resolution(
 }
 
 /// Whether the stopped job this one takes the rest of brought `source`, headed for the taken `dest`, over
-/// already, and neither side changed since (`../../brought_before.rs`).
+/// already, and neither side changed since (`../../brought_before.rs`). A move finishes it at its end
+/// (`both_places.rs`).
 pub(super) async fn was_brought_before(
     state: &Arc<WriteOperationState>,
     source: (&Arc<dyn Volume>, &AppPath),
@@ -129,7 +130,11 @@ pub(super) async fn was_brought_before(
     let (Some(from), Some(to)) = (from, to) else {
         return Ok(false);
     };
-    Ok(looks_like_its_copy(&from, &to))
+    if !looks_like_its_copy(&from, &to) {
+        return Ok(false);
+    }
+    state.both_places.note(source.1, landed, from.size.unwrap_or_default());
+    Ok(true)
 }
 
 /// One side of a conditional's comparison, stat'd for the facts it compares.

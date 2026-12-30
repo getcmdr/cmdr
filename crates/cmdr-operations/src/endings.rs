@@ -194,6 +194,18 @@ impl LeftOutCounts {
         }
     }
 
+    /// One item less for `why`. `false` when none is counted.
+    fn take_one(&mut self, why: LeftOut) -> bool {
+        let Some(at) = self.0.iter().position(|(known, _)| *known == why) else {
+            return false;
+        };
+        match self.0[at].1 {
+            0 | 1 => drop(self.0.remove(at)),
+            _ => self.0[at].1 -= 1,
+        }
+        true
+    }
+
     pub(crate) fn of(&self, why: LeftOut) -> usize {
         self.iter()
             .find(|(known, _)| *known == why)
@@ -248,6 +260,8 @@ struct Totals {
     top_level: TopLevelSkipped,
     /// It takes items away ([`Endings::plan_removal`]).
     is_removal: bool,
+    /// [`Endings::finished_from_both_places`].
+    finished: usize,
     /// [`Endings::something_unaccounted`].
     unaccounted: bool,
     deletes_unanswered: usize,
@@ -409,7 +423,27 @@ impl Endings {
     /// and the history written, which count what moved.
     pub(crate) fn only_went(&self, gone: usize) {
         let mut totals = self.0.lock_ignore_poison();
-        totals.originals_stayed = totals.landed.saturating_sub(gone);
+        totals.originals_stayed = totals.landed.saturating_sub(gone + totals.finished);
+    }
+
+    /// A file that was left as [`LeftOut::BroughtBefore`] is moved after all: its original went, since
+    /// it was compared with its copy (`both_places.rs`).
+    pub(crate) fn finished_from_both_places(&self) {
+        let mut totals = self.0.lock_ignore_poison();
+        if totals.left_out.take_one(LeftOut::BroughtBefore) {
+            totals.landed += 1;
+            totals.finished += 1;
+        }
+    }
+
+    /// Something of a source that [`Self::source_left_out`] counted is moved after all.
+    pub(crate) fn source_moved_after_all(&self, is_folder: bool) {
+        let mut totals = self.0.lock_ignore_poison();
+        let left_out = match is_folder {
+            true => &mut totals.top_level.folders,
+            false => &mut totals.top_level.files,
+        };
+        *left_out = left_out.saturating_sub(1);
     }
 
     /// How many items a stopped move took out of their old place: what its event and its history say.
