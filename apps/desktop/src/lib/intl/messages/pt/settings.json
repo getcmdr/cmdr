@@ -3705,6 +3705,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Histórico de visitas",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Não guardado",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Criptografia SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4051,6 +4059,58 @@
   "settings.updates.showSecurityLog.keywords": "segurança, registro, auditoria, eventos, arquivo, abrir, mostrar, exibir, pasta, local, localização",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Pastas que você abre",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Lembrar quais pastas você abre",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Assim, “Ir para pasta” as encontra por parte do nome. A lista fica neste Mac.} windows {Assim, “Ir para pasta” as encontra por parte do nome. A lista fica neste PC.} other {Assim, “Ir para pasta” as encontra por parte do nome. A lista fica neste computador.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "O Cmdr guarda onde uma pasta está, quantas vezes você a abriu e quando foi a última. “Ir para pasta” usa isso, e o Cmdr também, para saber quais pastas são importantes para você. Se você desativar, o Cmdr para de contar; o botão abaixo apaga o que ele guardou até agora. Quando a IA comenta uma pasta em “Fale sobre isto”, ela recebe quantas vezes você abriu essa pasta.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "visitas, visitadas, histórico, recentes, frequentes, contar, rastreamento, hábitos, privacidade",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Apagar histórico de visitas…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "visitas, pastas visitadas, limpar, esquecer, remover, redefinir, rastreamento, privacidade",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Apagar seu histórico de visitas?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "O Cmdr apaga a lista das pastas que você abriu, em todos os discos e servidores. As pastas em si e seus caminhos recentes ficam como estão.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Apagar histórico",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Cancelar",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Seu histórico de visitas foi apagado.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Parte do seu histórico de visitas ainda está aqui. Reinicie o Cmdr e tente de novo.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Mude o atalho em “Atalhos de teclado → Ir para o último download”.",
   "@settings.fileSystemWatching.globalShortcutHint": {

@@ -215,7 +215,8 @@
     "analytics.email": "Beta contact email",
     "updates.crashReports": "Send crash reports",
     "updates.errorReports": "Send error reports automatically",
-    "securityLog.enabled": "Record security events"
+    "securityLog.enabled": "Record security events",
+    "folderVisits.enabled": "Remember which folders you open"
   },
   "Viewer": {
     "viewer.wordWrap": "Word wrap",

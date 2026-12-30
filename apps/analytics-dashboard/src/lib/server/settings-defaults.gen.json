@@ -3910,6 +3910,7 @@
     "fileOperations.trashThroughFinder": false,
     "fileOperations.useTrash": true,
     "fileViewer.suppressBinaryWarning": false,
+    "folderVisits.enabled": true,
     "indexing.askForEachDrive": true,
     "indexing.enabled": true,
     "indexing.firstStaleDialogShown": false,

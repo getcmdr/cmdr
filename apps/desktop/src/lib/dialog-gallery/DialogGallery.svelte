@@ -66,6 +66,7 @@
     import QuitConfirmationDialog from '#lib/quit/QuitConfirmationDialog.svelte'
     import DeleteAiModelDialog from '#lib/settings/sections/DeleteAiModelDialog.svelte'
     import ForgetMemoryDialog from '#lib/settings/sections/ForgetMemoryDialog.svelte'
+    import DeleteFolderVisitsDialog from '#lib/settings/sections/DeleteFolderVisitsDialog.svelte'
     import SmbLinkConsentDialog from '#lib/file-explorer/network/SmbLinkConsentDialog.svelte'
     import TagRenameDialog from '#lib/file-explorer/tags/TagRenameDialog.svelte'
     import type { TagRenameFixture } from './fixtures/tag-rename'
@@ -110,6 +111,7 @@
         DeleteAiModelFixture,
         DeleteAllDataFixture,
         ForgetMemoryFixture,
+        DeleteFolderVisitsFixture,
         SmbLinkConsentFixture,
     } from './fixtures/ai-model'
     import type { SettingsFileFixture } from './fixtures/settings-file'
@@ -171,6 +173,7 @@
         | { kind: 'transfer-progress'; props: TransferProgressRun }
         | { kind: 'delete-ai-model'; props: DeleteAiModelFixture }
         | { kind: 'forget-memory'; props: ForgetMemoryFixture }
+        | { kind: 'delete-folder-visits'; props: DeleteFolderVisitsFixture }
         | { kind: 'smb-link-consent'; props: SmbLinkConsentFixture }
         | { kind: 'open-many-files'; props: OpenManyFixture }
         | { kind: 'tag-rename'; props: TagRenameFixture }
@@ -297,6 +300,11 @@
             withFixture(fixtureRecords['delete-ai-model'][id], (f) => ({ kind: 'delete-ai-model', props: f })),
         'forget-memory': (id) =>
             withFixture(fixtureRecords['forget-memory'][id], (f) => ({ kind: 'forget-memory', props: f })),
+        'delete-folder-visits': (id) =>
+            withFixture(fixtureRecords['delete-folder-visits'][id], (f) => ({
+                kind: 'delete-folder-visits',
+                props: f,
+            })),
         'smb-link-consent': (id) =>
             withFixture(fixtureRecords['smb-link-consent'][id], (f) => ({ kind: 'smb-link-consent', props: f })),
         'open-many-files': (id) =>
@@ -565,6 +573,8 @@
             <DeleteAiModelDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'forget-memory'}
             <ForgetMemoryDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        {:else if shown.kind === 'delete-folder-visits'}
+            <DeleteFolderVisitsDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'smb-link-consent'}
             <SmbLinkConsentDialog {...shown.props} onAllowed={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'open-many-files'}

@@ -73,8 +73,8 @@ const CONSENT_BEARING = [
   'onboarding.termsAcceptedAt',
 ] as const
 
-/** Data-sharing switches: a client may turn them off for someone, never on. */
-const OFF_ONLY = ['analytics.enabled', 'updates.crashReports', 'updates.errorReports'] as const
+/** Privacy switches: a client may turn them off for someone, never on. */
+const OFF_ONLY = ['analytics.enabled', 'updates.crashReports', 'updates.errorReports', 'folderVisits.enabled'] as const
 
 async function setOverMcp(settingId: string, value: unknown): Promise<unknown> {
   const handler = handlers.get('mcp-set-setting')

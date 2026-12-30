@@ -38,6 +38,16 @@ export const forgetMemoryFixtures: Record<string, ForgetMemoryFixture | undefine
   forgetting: { isForgetting: true },
 }
 
+/** Fixtures for `delete-folder-visits` (`#lib/settings/sections/DeleteFolderVisitsDialog.svelte`). Prop-driven. */
+export interface DeleteFolderVisitsFixture {
+  isDeleting: boolean
+}
+
+export const deleteFolderVisitsFixtures: Record<string, DeleteFolderVisitsFixture | undefined> = {
+  idle: { isDeleting: false },
+  deleting: { isDeleting: true },
+}
+
 /** Fixtures for `smb-link-consent` (`#lib/file-explorer/network/SmbLinkConsentDialog.svelte`). Prop-driven. */
 export interface SmbLinkConsentFixture {
   server: string

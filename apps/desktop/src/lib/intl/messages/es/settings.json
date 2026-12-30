@@ -3706,6 +3706,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Historial de visitas",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "No se guarda",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Cifrado SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4051,6 +4059,58 @@
   "settings.updates.showSecurityLog.keywords": "seguridad, registro, auditoría, eventos, archivo, abrir, mostrar, enseñar, carpeta, ubicación",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Carpetas que abres",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Recordar qué carpetas abres",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Así, “Ir a la carpeta” las encuentra por una parte de su nombre. La lista se queda en este Mac.} windows {Así, “Ir a la carpeta” las encuentra por una parte de su nombre. La lista se queda en este PC.} other {Así, “Ir a la carpeta” las encuentra por una parte de su nombre. La lista se queda en este ordenador.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr guarda dónde está una carpeta, cuántas veces la has abierto y cuándo fue la última. Lo usa “Ir a la carpeta”, y también Cmdr para saber qué carpetas te importan. Si lo desactivas, Cmdr deja de contar; el botón de abajo elimina lo que ha guardado hasta ahora. Cuando la IA comenta una carpeta en “Háblame de esto”, recibe cuántas veces la has abierto.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "visitas, visitadas, historial, recientes, frecuentes, contar, seguimiento, hábitos, privacidad",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Eliminar el historial de visitas…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "visitas, carpetas visitadas, borrar, limpiar, olvidar, quitar, restablecer, seguimiento, privacidad",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "¿Eliminar tu historial de visitas?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr elimina su lista de las carpetas que has abierto, en todos los discos y servidores. Las carpetas en sí y tus rutas recientes se quedan como están.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Eliminar historial",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Cancelar",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Tu historial de visitas se ha eliminado.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Parte de tu historial de visitas sigue aquí. Reinicia Cmdr y vuelve a intentarlo.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Cambia el atajo en “Atajos de teclado → Ir a la última descarga”.",
   "@settings.fileSystemWatching.globalShortcutHint": {

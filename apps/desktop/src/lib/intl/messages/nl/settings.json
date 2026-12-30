@@ -3716,6 +3716,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Bezoekgeschiedenis",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Niet bewaard",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "SMB-versleuteling",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4066,6 +4074,58 @@
   "settings.updates.showSecurityLog.keywords": "beveiliging, log, logboek, audit, gebeurtenissen, bestand, openen, tonen, laten zien, map, locatie",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Mappen die je opent",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Onthoud welke mappen je opent",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Zo vindt ‘Ga naar map’ ze op een deel van hun naam. De lijst blijft op deze Mac.} windows {Zo vindt ‘Ga naar map’ ze op een deel van hun naam. De lijst blijft op deze pc.} other {Zo vindt ‘Ga naar map’ ze op een deel van hun naam. De lijst blijft op deze computer.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr bewaart waar een map staat, hoe vaak je die hebt geopend en wanneer voor het laatst. ‘Ga naar map’ gebruikt dit, en Cmdr schat ermee in welke mappen belangrijk voor je zijn. Als je dit uitzet, stopt Cmdr met tellen; de knop hieronder verwijdert wat tot nu toe is bewaard. Als AI een map bespreekt in ‘Vertel me hierover’, krijgt die te horen hoe vaak je de map hebt geopend.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "bezoeken, bezocht, geschiedenis, recent, vaak, tellen, volgen, gewoontes, privacy",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Verwijder bezoekgeschiedenis…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "bezoeken, bezochte mappen, wissen, vergeten, weghalen, resetten, volgen, privacy",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Je bezoekgeschiedenis verwijderen?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr verwijdert zijn lijst met mappen die je hebt geopend, op alle schijven en servers. De mappen zelf en je recente paden blijven zoals ze zijn.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Verwijder geschiedenis",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Annuleer",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Je bezoekgeschiedenis is verwijderd.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Een deel van je bezoekgeschiedenis is er nog. Start Cmdr opnieuw en probeer het dan nog eens.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Wijzig de sneltoets onder ‘Sneltoetsen → Ga naar laatste download’.",
   "@settings.fileSystemWatching.globalShortcutHint": {

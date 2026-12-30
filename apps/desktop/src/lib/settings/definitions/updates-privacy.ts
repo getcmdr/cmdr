@@ -131,4 +131,19 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     // ❌ Not even off: an MCP client must not be able to switch off the record of what MCP clients do.
     mcpSettable: false,
   },
+  {
+    // The organization's `DisableFolderVisits` locks it off (`src-tauri/src/managed_policy/locked.rs`).
+    id: 'folderVisits.enabled',
+    section: ['Updates & privacy'],
+    cardKey: 'settings.updates.card.folderVisits',
+    labelKey: 'settings.folderVisits.enabled.label',
+    descriptionKey: 'settings.folderVisits.enabled.description',
+    descriptionInTip: { summaryKey: 'settings.folderVisits.enabled.summary' },
+    keywordsKey: 'settings.folderVisits.enabled.keywords',
+    type: 'boolean',
+    default: true,
+    component: 'switch',
+    // A privacy answer: an MCP client may help someone opt out, but only the person opts back in.
+    mcpSettable: 'offOnly',
+  },
 ]

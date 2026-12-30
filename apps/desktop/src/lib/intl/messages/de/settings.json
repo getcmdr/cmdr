@@ -3712,6 +3712,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Besuchsverlauf",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Wird nicht gespeichert",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "SMB-Verschlüsselung",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4061,6 +4069,58 @@
   "settings.updates.showSecurityLog.keywords": "Sicherheit, Protokoll, Prüfprotokoll, Audit, Ereignisse, Datei, öffnen, anzeigen, zeigen, Ordner, Speicherort, Ort",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Ordner, die du öffnest",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Merken, welche Ordner du öffnest",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {So findet „Gehe zu Ordner“ sie über einen Teil ihres Namens. Die Liste bleibt auf diesem Mac.} windows {So findet „Gehe zu Ordner“ sie über einen Teil ihres Namens. Die Liste bleibt auf diesem PC.} other {So findet „Gehe zu Ordner“ sie über einen Teil ihres Namens. Die Liste bleibt auf diesem Computer.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr speichert, wo ein Ordner liegt, wie oft du ihn geöffnet hast und wann zuletzt. „Gehe zu Ordner“ nutzt das, und Cmdr schätzt damit ein, welche Ordner dir wichtig sind. Wenn du das ausschaltest, hört Cmdr auf zu zählen; die Taste darunter löscht, was bisher gespeichert ist. Wenn die KI in „Erzähl mir etwas darüber“ einen Ordner kommentiert, erfährt sie, wie oft du ihn geöffnet hast.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "Besuche, besucht, Verlauf, zuletzt, häufig, zählen, Tracking, Gewohnheiten, Datenschutz, Privatsphäre",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Besuchsverlauf löschen …",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "Besuche, besuchte Ordner, leeren, entfernen, vergessen, zurücksetzen, Tracking, Datenschutz, Privatsphäre",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Deinen Besuchsverlauf löschen?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr löscht seine Liste der Ordner, die du geöffnet hast, auf allen Laufwerken und Servern. Die Ordner selbst und deine letzten Pfade bleiben, wie sie sind.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Verlauf löschen",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Abbrechen",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Dein Besuchsverlauf ist gelöscht.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Ein Teil deines Besuchsverlaufs ist noch da. Starte Cmdr neu und versuche es dann noch einmal.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Ändere den Kurzbefehl unter „Tastaturkurzbefehle → Zum neuesten Download gehen“.",
   "@settings.fileSystemWatching.globalShortcutHint": {

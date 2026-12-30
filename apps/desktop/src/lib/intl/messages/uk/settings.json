@@ -3700,6 +3700,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Історія відвідувань",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Не зберігається",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Шифрування SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4045,6 +4053,58 @@
   "settings.updates.showSecurityLog.keywords": "безпека, журнал, аудит, події, файл, відкрити, показати, папка, розташування",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Папки, які ви відкриваєте",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Запамʼятовувати, які папки ви відкриваєте",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Так «Перейти до папки» знаходить їх за частиною назви. Список залишається на цьому Mac.} windows {Так «Перейти до папки» знаходить їх за частиною назви. Список залишається на цьому ПК.} other {Так «Перейти до папки» знаходить їх за частиною назви. Список залишається на цьому компʼютері.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr зберігає, де розташована папка, скільки разів ви її відкривали й коли востаннє. Це використовує «Перейти до папки», а також сам Cmdr, щоб розуміти, які папки для вас важливі. Якщо це вимкнути, Cmdr припинить рахувати; кнопка нижче видаляє те, що вже збережено. Коли ШІ коментує папку у вікні «Розкажіть про це», він дізнається, скільки разів ви її відкривали.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "відвідування, відвідані, історія, недавні, часті, підрахунок, відстеження, звички, приватність",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Видалити історію відвідувань…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "відвідування, відвідані папки, очистити, стерти, забути, прибрати, скинути, відстеження, приватність",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Видалити історію відвідувань?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr видалить свій список папок, які ви відкривали, на всіх дисках і серверах. Самі папки й ваші недавні шляхи залишаться як є.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Видалити історію",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Скасувати",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Історію відвідувань видалено.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Частина історії відвідувань ще залишилася. Перезапустіть Cmdr і спробуйте знову.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Змінити скорочення можна в розділі «Клавіатурні скорочення → Перейти до останнього викачаного файлу».",
   "@settings.fileSystemWatching.globalShortcutHint": {

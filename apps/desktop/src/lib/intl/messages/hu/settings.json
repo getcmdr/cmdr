@@ -3705,6 +3705,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Látogatási előzmények",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Nem tárolja",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "SMB-titkosítás",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4051,6 +4059,58 @@
   "settings.updates.showSecurityLog.keywords": "biztonság, biztonsági napló, napló, audit, események, fájl, megnyitás, megjelenítés, mutatás, mappa, hely, helye",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Megnyitott mappák",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Megnyitott mappák megjegyzése",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Így az „Ugrás mappához” a nevük egy része alapján is megtalálja őket. A lista ezen a Macen marad.} windows {Így az „Ugrás mappához” a nevük egy része alapján is megtalálja őket. A lista ezen a gépen marad.} other {Így az „Ugrás mappához” a nevük egy része alapján is megtalálja őket. A lista ezen a számítógépen marad.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "A Cmdr eltárolja, hol van egy mappa, hányszor nyitottad meg, és mikor utoljára. Ezt használja az „Ugrás mappához”, és ebből becsüli meg a Cmdr, mely mappák fontosak neked. Ha kikapcsolod, a Cmdr abbahagyja a számolást; az alábbi gomb törli, amit eddig eltárolt. Amikor az AI véleményt ír egy mappáról a „Mesélj erről” ablakban, megkapja, hányszor nyitottad meg azt a mappát.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "látogatások, meglátogatott, előzmények, legutóbbi, gyakori, számolás, követés, szokások, adatvédelem",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Látogatási előzmények törlése…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "látogatások, meglátogatott mappák, kiürítés, elfelejtés, eltávolítás, visszaállítás, követés, adatvédelem",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Törlöd a látogatási előzményeidet?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "A Cmdr minden meghajtón és szerveren törli a megnyitott mappáid listáját. Maguk a mappák és a legutóbbi útvonalaid úgy maradnak, ahogy vannak.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Előzmények törlése",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Mégsem",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "A látogatási előzményeid törölve.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "A látogatási előzményeid egy része még megvan. Indítsd újra a Cmdrt, majd próbáld újra.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "A billentyűparancsot itt módosíthatod: „Billentyűparancsok → Ugrás a legutóbbi letöltéshez”.",
   "@settings.fileSystemWatching.globalShortcutHint": {

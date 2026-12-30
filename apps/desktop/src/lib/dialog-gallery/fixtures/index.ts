@@ -30,7 +30,13 @@ import { tagRenameFixtures } from './tag-rename'
 import { alertFixtures } from './alert'
 import { aboutThisFixtures } from './about-this'
 import { openManyFixtures } from './open-many'
-import { deleteAiModelFixtures, deleteAllDataFixtures, forgetMemoryFixtures, smbLinkConsentFixtures } from './ai-model'
+import {
+  deleteAiModelFixtures,
+  deleteAllDataFixtures,
+  deleteFolderVisitsFixtures,
+  forgetMemoryFixtures,
+  smbLinkConsentFixtures,
+} from './ai-model'
 import { archivePasswordFixtures } from './archive-password'
 import { changeAttributesFixtures } from './attributes'
 import { crashReportFixtures } from './crash-report'
@@ -83,6 +89,7 @@ export const fixtureRecords = {
   'extension-change': extensionChangeFixtures,
   feedback: feedbackFixtures,
   'forget-memory': forgetMemoryFixtures,
+  'delete-folder-visits': deleteFolderVisitsFixtures,
   'smb-link-consent': smbLinkConsentFixtures,
   'open-many-files': openManyFixtures,
   'tag-rename': tagRenameFixtures,

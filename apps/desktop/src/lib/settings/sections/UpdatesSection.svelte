@@ -15,6 +15,8 @@
     import ManagedPolicySummary from '#lib/managed-policy/ManagedPolicySummary.svelte'
     import DeleteAllDataDialog from './DeleteAllDataDialog.svelte'
     import { createDataWipeFlow } from './delete-all-data-flow.svelte'
+    import DeleteFolderVisitsDialog from './DeleteFolderVisitsDialog.svelte'
+    import { createFolderVisitsDelete } from './folder-visits-delete.svelte'
     import SettingsFileDialogs from '#lib/settings-file/SettingsFileDialogs.svelte'
     import {
         settingsFileFlow,
@@ -40,6 +42,8 @@
     const errorReportsDef = getSettingDefinition('updates.errorReports') ?? { label: '', description: '' }
     const securityLogDef = getSettingDefinition('securityLog.enabled') ?? { label: '', description: '' }
 
+    const folderVisitsDef = getSettingDefinition('folderVisits.enabled') ?? { label: '', description: '' }
+
     // Under the organization's `DisableUpdates` a check could only say so, so the button stays off and
     // the status line says why up front. A build already staged keeps its own line: it still applies.
     const updatesOff = $derived(getManagedPolicyView().updates.kind === 'disabled')
@@ -62,6 +66,7 @@
         }
     }
 
+    const folderVisits = createFolderVisitsDelete()
     const dataWipe = createDataWipeFlow()
     const dataWipeDescriptionId = 'data-wipe-description'
     const settingsFileDescriptionId = 'settings-file-description'
@@ -204,13 +209,53 @@
             {/if}
             <!-- Not a setting: a searchable row (`UpdatesSection.rows.ts`). -->
             {#if shouldShow('row:updates.showSecurityLog')}
-                <div class="security-log-row">
+                <div class="card-button-row">
                     <Button variant="secondary" size="mini" onclick={() => void handleShowSecurityLog()}>
                         {tString('settings.securityLog.showInFinder')}
                     </Button>
                 </div>
             {/if}
         </SectionCard>
+    {/if}
+
+    {#if anyVisible(shouldShow, 'folderVisits.enabled', 'row:updates.deleteFolderVisits')}
+        <SectionCard label={tString('settings.updates.card.folderVisits')}>
+            {#if shouldShow('folderVisits.enabled')}
+                <SettingRow
+                    id="folderVisits.enabled"
+                    label={folderVisitsDef.label}
+                    description={folderVisitsDef.description}
+                    {searchQuery}
+                >
+                    <SettingSwitch id="folderVisits.enabled" />
+                </SettingRow>
+            {/if}
+            <!-- Not a setting: a searchable row (`UpdatesSection.rows.ts`). It stays under a policy
+                 that locks the switch off: what Cmdr kept before is still the person's to delete. -->
+            {#if shouldShow('row:updates.deleteFolderVisits')}
+                <div class="card-button-row">
+                    <Button variant="secondary" size="mini" onclick={folderVisits.open}>
+                        {tString('settings.folderVisits.delete')}
+                    </Button>
+                </div>
+                {#if folderVisits.outcome === 'deleted'}
+                    <p class="type-small signup-feedback success" role="status">
+                        {tString('settings.folderVisits.deleted')}
+                    </p>
+                {:else if folderVisits.outcome === 'notAll'}
+                    <p class="type-small signup-feedback failure" role="status">
+                        {tString('settings.folderVisits.notAllDeleted')}
+                    </p>
+                {/if}
+            {/if}
+        </SectionCard>
+    {/if}
+    {#if folderVisits.asking}
+        <DeleteFolderVisitsDialog
+            isDeleting={folderVisits.deleting}
+            onConfirm={() => void folderVisits.confirm()}
+            onCancel={folderVisits.cancel}
+        />
     {/if}
 
     <!-- The settings file: two actions, not settings, so searchable rows (`UpdatesSection.rows.ts`). -->
@@ -306,7 +351,7 @@
         color: var(--color-text-primary);
     }
 
-    .security-log-row {
+    .card-button-row {
         margin-top: var(--spacing-sm);
     }
 

@@ -3701,6 +3701,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "造訪記錄",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "不儲存",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "SMB 加密",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4047,6 +4055,58 @@
   "settings.updates.showSecurityLog.keywords": "安全性, 記錄, 日誌, 稽核, 事件, 檔案, 開啟, 顯示, 資料夾, 位置",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "你打開的資料夾",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "記住你打開過哪些資料夾",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {這樣一來，「前往資料夾」只憑部分名稱就能找到它們。這份列表只留在這部 Mac 上。} windows {這樣一來，「前往資料夾」只憑部分名稱就能找到它們。這份列表只留在這台電腦上。} other {這樣一來，「前往資料夾」只憑部分名稱就能找到它們。這份列表只留在這台電腦上。}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr 會儲存資料夾的位置、你打開過幾次，以及上次打開的時間。「前往資料夾」會用到這些資訊，Cmdr 也靠它判斷哪些資料夾對你重要。關閉後，Cmdr 會停止計數；下方的按鈕可以刪除目前已儲存的內容。當 AI 在「告訴我這是什麼」中評論資料夾時，它會得知你打開過這個資料夾幾次。",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "造訪, 瀏覽, 歷史, 記錄, 最近, 常用, 計數, 追蹤, 習慣, 隱私",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "刪除造訪記錄⋯",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "造訪, 造訪過的資料夾, 清除, 抹除, 忘記, 移除, 重設, 追蹤, 隱私",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "要刪除你的造訪記錄嗎？",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr 會刪除你在所有磁碟和伺服器上打開過的資料夾列表。資料夾本身和最近的路徑都會保持原樣。",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "刪除記錄",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "取消",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "你的造訪記錄已刪除。",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "還有一部分造訪記錄沒有刪除。請重新啟動 Cmdr，然後再試一次。",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "在「鍵盤快速鍵 → 前往最新下載項目」底下更改這個快速鍵。",
   "@settings.fileSystemWatching.globalShortcutHint": {

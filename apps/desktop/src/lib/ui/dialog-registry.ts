@@ -244,6 +244,11 @@ export const SOFT_DIALOG_REGISTRY = [
     whileOpen: allowsOperations(NOT_IN_THE_MAIN_WINDOW),
   },
   {
+    id: 'delete-folder-visits',
+    description: 'Confirmation before deleting which folders the user opened in Cmdr, and how often',
+    whileOpen: allowsOperations(NOT_IN_THE_MAIN_WINDOW),
+  },
+  {
     id: 'delete-all-data',
     description: 'Confirmation before deleting all of Cmdr’s data on this Mac, then its outcome and the quit',
     // The wipe itself refuses while a file operation runs, so this gate doesn't need to.

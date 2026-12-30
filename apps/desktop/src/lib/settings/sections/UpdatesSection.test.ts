@@ -9,15 +9,17 @@ import { afterEach, beforeEach, describe, it, expect, onTestFinished, vi } from 
 import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick } from 'svelte'
 import type { BetaSignupResult } from '#lib/tauri-commands/index.js'
-import type { ManagedPolicyView } from '#lib/ipc/bindings.js'
+import type { DeleteVisitsError, ManagedPolicyView } from '#lib/ipc/bindings.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
-const { openErrorReportForMock, checkForUpdatesMock, betaSignupMock, revealSecurityLogMock } = vi.hoisted(() => ({
-  revealSecurityLogMock: vi.fn(() => Promise.resolve(null)),
-  openErrorReportForMock: vi.fn(),
-  checkForUpdatesMock: vi.fn(() => Promise.resolve()),
-  betaSignupMock: vi.fn((): Promise<BetaSignupResult> => Promise.resolve({ kind: 'subscribed' })),
-}))
+const { openErrorReportForMock, checkForUpdatesMock, betaSignupMock, revealSecurityLogMock, deleteVisitsMock } =
+  vi.hoisted(() => ({
+    deleteVisitsMock: vi.fn((): Promise<DeleteVisitsError | null> => Promise.resolve(null)),
+    revealSecurityLogMock: vi.fn(() => Promise.resolve(null)),
+    openErrorReportForMock: vi.fn(),
+    checkForUpdatesMock: vi.fn(() => Promise.resolve()),
+    betaSignupMock: vi.fn((): Promise<BetaSignupResult> => Promise.resolve({ kind: 'subscribed' })),
+  }))
 
 vi.mock('#lib/error-reporter/error-report-flow.svelte.js', () => ({
   openErrorReportFor: openErrorReportForMock,
@@ -28,7 +30,12 @@ vi.mock('#lib/error-reporter/error-report-flow.svelte.js', () => ({
 // 5 reactive graph; see `lib/ipc/CLAUDE.md` § Test-mock upkeep).
 vi.mock('#lib/tauri-commands/index.js', async () => {
   const real = await vi.importActual<typeof import('#lib/tauri-commands/index.js')>('#lib/tauri-commands/index.js')
-  return { ...real, betaSignup: betaSignupMock, revealSecurityLog: revealSecurityLogMock }
+  return {
+    ...real,
+    betaSignup: betaSignupMock,
+    revealSecurityLog: revealSecurityLogMock,
+    deleteAllFolderVisits: deleteVisitsMock,
+  }
 })
 
 // Stubs the updater module so this test isolates the section's UI logic. We use the real
@@ -291,7 +298,7 @@ describe('UpdatesSection card groups', () => {
     // matched only an Updates-card row would still paint the Privacy card as an
     // empty box. The fix gates each card on `anyVisible(shouldShow, ...memberIds)`,
     // the SAME predicate the rows use, so an all-filtered-out card hides too.
-    const target = renderWithQuery('what')
+    const target = renderWithQuery('upgrade')
     await tick()
     const labels = cardLabels(target)
     expect(labels).toContain('Updates')
@@ -322,20 +329,76 @@ describe('UpdatesSection card groups', () => {
   })
 })
 
-describe('UpdatesSection under an organization’s policy', () => {
-  const managedView = (overrides: Partial<ManagedPolicyView>): ManagedPolicyView => ({
-    managed: true,
-    usageStatsDisabled: false,
-    reportsDisabled: false,
-    securityLogRequired: false,
-    smbEncryptionRequired: false,
-    agentAccessDisabled: false,
-    updates: { kind: 'enabled', automaticChecks: true, ceiling: null },
-    ai: { mode: 'allowed', allowedCloudHosts: null },
-    lockedSettings: [],
-    ...overrides,
+const managedView = (overrides: Partial<ManagedPolicyView>): ManagedPolicyView => ({
+  managed: true,
+  usageStatsDisabled: false,
+  reportsDisabled: false,
+  securityLogRequired: false,
+  smbEncryptionRequired: false,
+  folderVisitsDisabled: false,
+  agentAccessDisabled: false,
+  updates: { kind: 'enabled', automaticChecks: true, ceiling: null },
+  ai: { mode: 'allowed', allowedCloudHosts: null },
+  lockedSettings: [],
+  ...overrides,
+})
+
+describe('UpdatesSection’s opened folders', () => {
+  beforeEach(() => {
+    _resetUpdaterStateForTest()
+    deleteVisitsMock.mockClear()
+  })
+  afterEach(() => {
+    managedPolicy.view = null
+    document.body.innerHTML = ''
   })
 
+  function clickButton(label: string) {
+    const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === label)
+    if (!button) throw new Error(`no "${label}" button`)
+    button.click()
+  }
+
+  it('asks before it deletes, and deletes nothing on Cancel', async () => {
+    render()
+    await tick()
+    clickButton('Delete visit history…')
+    await tick()
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Delete your visit history?')
+    clickButton('Cancel')
+    await tick()
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(deleteVisitsMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [null, 'Your visit history is deleted.'],
+    [{ kind: 'notAllDeleted' }, 'Some of your visit history is still here. Restart Cmdr, then try again.'],
+  ] as const)('says how the delete went (%o)', async (answer, line) => {
+    deleteVisitsMock.mockResolvedValueOnce(answer)
+    const target = render()
+    await tick()
+    clickButton('Delete visit history…')
+    await tick()
+    clickButton('Delete history')
+    await vi.waitFor(() => {
+      expect(target.textContent).toContain(line)
+    })
+    expect(deleteVisitsMock).toHaveBeenCalledOnce()
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+  })
+
+  it('keeps the delete button where the organization turned counting off', async () => {
+    managedPolicy.view = managedView({ folderVisitsDisabled: true })
+    render()
+    await tick()
+    clickButton('Delete visit history…')
+    await tick()
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
+  })
+})
+
+describe('UpdatesSection under an organization’s policy', () => {
   beforeEach(() => {
     _resetUpdaterStateForTest()
     checkForUpdatesMock.mockClear()

@@ -3703,6 +3703,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Historie návštěv",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Neukládá se",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Šifrování SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4049,6 +4057,58 @@
   "settings.updates.showSecurityLog.keywords": "bezpečnost, protokol, log, audit, události, soubor, otevřít, zobrazit, složka, umístění",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Složky, které otevíráte",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Pamatovat si, které složky otevíráte",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Díky tomu je „Otevřít složku“ najde podle části názvu. Seznam zůstává na tomto Macu.} windows {Díky tomu je „Otevřít složku“ najde podle části názvu. Seznam zůstává na tomto počítači.} other {Díky tomu je „Otevřít složku“ najde podle části názvu. Seznam zůstává na tomto počítači.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr si ukládá, kde složka je, jak často jste ji otevřeli a kdy naposledy. Používá to „Otevřít složku“ a také Cmdr, když odhaduje, na kterých složkách vám záleží. Když to vypnete, Cmdr přestane počítat; tlačítko níže smaže, co si zatím uložil. Když AI komentuje složku v „Povězte mi o tom“, dozví se, jak často jste ji otevřeli.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "návštěvy, navštívené, historie, nedávné, časté, počítání, sledování, zvyky, soukromí",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Smazat historii návštěv…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "návštěvy, navštívené složky, vymazat, zapomenout, odstranit, vyčistit, reset, sledování, soukromí",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Smazat historii návštěv?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr smaže svůj seznam složek, které jste otevřeli, na všech discích a serverech. Samotné složky a vaše poslední cesty zůstanou, jak jsou.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Smazat historii",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Zrušit",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Historie návštěv je smazaná.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Část historie návštěv tu pořád je. Restartujte Cmdr a zkuste to znovu.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Zkratku změníte v části „Klávesové zkratky → Přejít na poslední stažený soubor“.",
   "@settings.fileSystemWatching.globalShortcutHint": {

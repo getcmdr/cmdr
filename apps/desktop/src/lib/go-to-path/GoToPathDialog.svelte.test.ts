@@ -54,7 +54,7 @@ vi.mock('./recent-paths-state.svelte', () => ({
 }))
 
 import GoToPathDialog from './GoToPathDialog.svelte'
-import type { FoundPlace, GoToPathResolution, GoToText } from '#lib/ipc/bindings.js'
+import type { FoundPlace, GoToPathResolution, GoToText, PaneRows } from '#lib/ipc/bindings.js'
 
 type DialogProps = ComponentProps<typeof GoToPathDialog>
 type GoFn = (input: string, readAs: GoToText) => Promise<GoToPathResolution | undefined>
@@ -75,7 +75,7 @@ function goMock(resolution: GoToPathResolution): ReturnType<typeof vi.fn<GoFn>> 
 function setup(
   overrides: {
     baseDir?: string
-    getPaneRows?: DialogProps['getPaneRows']
+    getPaneRows?: () => PaneRows | null
     canSearchFiles?: boolean
     onGo?: ReturnType<typeof vi.fn<GoFn>>
     onCancel?: () => void

@@ -4631,6 +4631,15 @@
     "screenshot": "settings-updates.png",
     "screenshotNote": "Settings > Updates & privacy, pictured here with no policy. Your string is on a card at the top of this section, or under a locked row, while an organization manages this Mac’s Cmdr."
   },
+  "settings.managed.summary.folderVisits": "Visit history",
+  "@settings.managed.summary.folderVisits": {
+    "description": "Row label in the 'Managed by your organization' card (Settings > Updates & privacy): whether Cmdr counts which folders the person opens. The value beside it says what the organization set. Same word as in settings.folderVisits.delete. Short, sentence case."
+  },
+  "settings.managed.summary.folderVisitsOff": "Not kept",
+  "@settings.managed.summary.folderVisitsOff": {
+    "description": "Value beside the row label 'Visit history' in the 'Managed by your organization' card. The organization doesn't let Cmdr count which folders the person opens. One to three words.",
+    "agreesWith": "settings.managed.summary.folderVisits"
+  },
   "settings.managed.summary.smbEncryption": "SMB encryption",
   "@settings.managed.summary.smbEncryption": {
     "description": "Row label in the 'Managed by your organization' card: whether Cmdr's connections to network shares (SMB) must be encrypted. The value beside it says what the organization set. Short, sentence case. \"SMB\" is a protocol name; keep it.",
@@ -5101,6 +5110,58 @@
   "settings.updates.showSecurityLog.keywords": "security, log, audit, events, file, open, reveal, show, folder, location",
   "@settings.updates.showSecurityLog.keywords": {
     "description": "Search keywords for the “Show in Finder” row (settings.securityLog.showInFinder) in Settings > Updates & privacy. What it does: a button that shows the security log file in the file manager (Finder on macOS, File Explorer on Windows). Never shown. Search already matches its label, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.updates.card.folderVisits": "Folders you open",
+  "@settings.updates.card.folderVisits": {
+    "description": "Heading of the card in Settings > Updates & privacy with the switch for counting which folders the person opens, and the button that deletes what was counted. Sentence case."
+  },
+  "settings.folderVisits.enabled.label": "Remember which folders you open",
+  "@settings.folderVisits.enabled.label": {
+    "description": "Label for the switch that lets Cmdr keep count of the folders the person opens, on their own computer. \"Remember\" is Cmdr keeping a count, not a bookmark. In Settings > Updates & privacy, the card about the folders the person opens."
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {So “Go to folder” finds them by part of their name. The list stays on this Mac.} windows {So “Go to folder” finds them by part of their name. The list stays on this PC.} other {So “Go to folder” finds them by part of their name. The list stays on this computer.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "description": "Line under the switch settings.folderVisits.enabled.label: why Cmdr remembers opened folders, and where the list is kept. “Go to folder” is the dialog's name: match goToPath.dialog.title exactly. \"their\" is the folders'."
+  },
+  "settings.folderVisits.enabled.description": "Cmdr keeps where a folder is, how often you opened it, and when you last did. “Go to folder” uses this, and so does Cmdr’s sense of which folders matter to you. If you turn this off, Cmdr stops counting; the button below deletes what it kept so far. When AI comments on a folder in “Tell me about this”, it’s told how often you opened that folder.",
+  "@settings.folderVisits.enabled.description": {
+    "description": "The longer explanation behind the (i) next to settings.folderVisits.enabled.label. Says what is kept, what uses it, what turning it off does, and the one case where a count goes to the AI service the person picked. “Go to folder” matches goToPath.dialog.title and “Tell me about this” matches commands.fileTellMeAbout.label, both exactly. \"the button below\" is settings.folderVisits.delete."
+  },
+  "settings.folderVisits.enabled.keywords": "visits, visited, history, recent, frequent, count, tracking, habits, privacy",
+  "@settings.folderVisits.enabled.keywords": {
+    "description": "Search keywords for the setting “Remember which folders you open” (settings.folderVisits.enabled.label) in Settings > Updates & privacy. Never shown. Search already matches its label, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.folderVisits.delete": "Delete visit history…",
+  "@settings.folderVisits.delete": {
+    "description": "Button in Settings > Updates & privacy, the card about the folders the person opens. Opens a confirmation (settings.folderVisits.deleteDialog.title), then deletes the counts of how often each folder was opened. \"Visit history\" is that list, ❗ never the folders themselves. Short; keep the ellipsis."
+  },
+  "settings.updates.deleteFolderVisits.keywords": "visits, visited folders, clear, erase, forget, remove, reset, tracking, privacy",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "description": "Search keywords for the “Delete visit history…” button (settings.folderVisits.delete) in Settings > Updates & privacy. Never shown. Search already matches its label, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.folderVisits.deleteDialog.title": "Delete your visit history?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "description": "Title of the confirmation opened by settings.folderVisits.delete. \"Visit history\" is Cmdr's list of folders the person opened: use the same word as on that button."
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr deletes its list of the folders you opened, on every drive and server. The folders themselves and your recent paths stay as they are.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "description": "Body of the confirmation settings.folderVisits.deleteDialog.title. Says what goes (the list) and what stays. \"recent paths\" is the list in the “Go to folder” dialog: match goToPath.dialog.recentsAriaLabel's words."
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Delete history",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "description": "Button that confirms settings.folderVisits.deleteDialog.title and deletes the visit history. Short, a verb."
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Cancel",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "description": "Button that closes settings.folderVisits.deleteDialog.title and deletes nothing."
+  },
+  "settings.folderVisits.deleted": "Your visit history is deleted.",
+  "@settings.folderVisits.deleted": {
+    "description": "Line shown under the button settings.folderVisits.delete once everything is gone."
+  },
+  "settings.folderVisits.notAllDeleted": "Some of your visit history is still here. Restart Cmdr, then try again.",
+  "@settings.folderVisits.notAllDeleted": {
+    "description": "Line shown under the button settings.folderVisits.delete when part of the visit history couldn't be deleted. Calm; ❗ no word for \"error\" or \"failed\"."
   },
   "settings.fileSystemWatching.globalShortcutHint": "Change the shortcut under “Keyboard shortcuts → Go to latest download”.",
   "@settings.fileSystemWatching.globalShortcutHint": {

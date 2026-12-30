@@ -3712,6 +3712,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Besökshistorik",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Sparas inte",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "SMB-kryptering",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4058,6 +4066,58 @@
   "settings.updates.showSecurityLog.keywords": "säkerhet, logg, granskning, händelser, fil, öppna, visa, mapp, plats",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Mappar du öppnar",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Kom ihåg vilka mappar du öppnar",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Då hittar ”Gå till mapp” dem på en del av namnet. Listan stannar på den här Macen.} windows {Då hittar ”Gå till mapp” dem på en del av namnet. Listan stannar på den här datorn.} other {Då hittar ”Gå till mapp” dem på en del av namnet. Listan stannar på den här datorn.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr sparar var en mapp finns, hur ofta du har öppnat den och när du senast gjorde det. ”Gå till mapp” använder det, och Cmdr också, för att förstå vilka mappar som är viktiga för dig. Om du stänger av det här slutar Cmdr räkna; knappen nedanför raderar det som har sparats hittills. När AI kommenterar en mapp i ”Berätta om det här” får den veta hur ofta du har öppnat mappen.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "besök, besökta, historik, senaste, ofta, räkna, spårning, vanor, integritet",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Radera besökshistorik…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "besök, besökta mappar, rensa, glöm, ta bort, återställ, spårning, integritet",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Radera din besökshistorik?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr raderar sin lista över mappar du har öppnat, på alla enheter och servrar. Själva mapparna och dina senaste sökvägar förblir som de är.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Radera historik",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Avbryt",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Din besökshistorik är raderad.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "En del av din besökshistorik finns kvar. Starta om Cmdr och försök sedan igen.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Ändra genvägen under ”Tangentbordsgenvägar → Gå till senaste hämtning”.",
   "@settings.fileSystemWatching.globalShortcutHint": {

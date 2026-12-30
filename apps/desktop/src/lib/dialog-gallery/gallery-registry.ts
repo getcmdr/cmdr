@@ -699,6 +699,17 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     ],
   },
   {
+    dialogId: 'delete-folder-visits',
+    label: 'Delete the list of opened folders',
+    hostWindow: 'settings',
+    status: 'ready',
+    note: 'Deleting nothing: the delete lives in the onConfirm prop, which the gallery leaves empty. In the app this sits in the Settings window over Updates & privacy, under "Folders you open".',
+    states: [
+      { id: 'idle', label: 'Confirm' },
+      { id: 'deleting', label: 'Delete in flight', note: 'Both buttons go dead, and Enter with them.' },
+    ],
+  },
+  {
     dialogId: 'delete-all-data',
     label: 'Delete all Cmdr data',
     hostWindow: 'settings',

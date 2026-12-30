@@ -41,6 +41,7 @@ import {
   setMaxLogStorageMb,
   setErrorReportsEnabled,
   setSecurityLogEnabled,
+  setFolderVisitsEnabled,
   setRequireSmbEncryption,
   setShowVirtualGitPortal,
   setNetworkEnabled,
@@ -131,6 +132,9 @@ async function applyBackendSettings(): Promise<void> {
   // Security event log switch: read at startup too; a same-value push is no change backend-side.
   await setSecurityLogEnabled(getSetting('securityLog.enabled'))
 
+  // Counting opened folders: Rust reads it at launch itself (`host_wiring/visits.rs`).
+  await pushFolderVisitsToBackend()
+
   // "Always require SMB encryption": read at startup too, before any SMB session is built.
   await setRequireSmbEncryption(getSetting('network.requireSmbEncryption'))
 
@@ -151,6 +155,23 @@ async function applyBackendSettings(): Promise<void> {
     debounce: debounceMs,
     timeout: resolveTimeoutMs,
   })
+}
+
+/** The last push of `folderVisits.enabled`, settled once the backend applied it. */
+let folderVisitsPushed: Promise<unknown> = Promise.resolve()
+
+/**
+ * Pushes `folderVisits.enabled`, one push at a time and each reading the setting fresh. The backend
+ * answers an "off" only once a save under way is over, so an "on" sent beside it could overtake it and
+ * leave counting on.
+ */
+function pushFolderVisitsToBackend(): Promise<unknown> {
+  folderVisitsPushed = folderVisitsPushed
+    .then(() => setFolderVisitsEnabled(getSetting('folderVisits.enabled')))
+    .catch((error: unknown) => {
+      log.warn('Couldn’t switch counting opened folders: {error}', { error })
+    })
+  return folderVisitsPushed
 }
 
 /** The app appearance last sent to Tauri, so a repaint that changes nothing sends nothing. */
@@ -268,6 +289,7 @@ const passthroughBackendHandlers: Partial<Record<string, (value: unknown) => voi
   'network.shareCacheDuration': (v) => void setShareCacheDuration(v as number),
   'network.requireSmbEncryption': (v) => void setRequireSmbEncryption(v as boolean),
   'updates.errorReports': (v) => void setErrorReportsEnabled(v as boolean),
+  'folderVisits.enabled': () => void pushFolderVisitsToBackend(),
   'securityLog.enabled': (v) => void setSecurityLogEnabled(v as boolean),
   'fileExplorer.git.showVirtualGitPortal': (v) => void setShowVirtualGitPortal(v as boolean),
   // Either archive row's list: the helper re-reads all three, since the fold spans rows

@@ -3700,6 +3700,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "История посещений",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Не хранится",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Шифрование SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4045,6 +4053,58 @@
   "settings.updates.showSecurityLog.keywords": "безопасность, журнал, аудит, события, файл, открыть, показать, папка, расположение, где находится",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Папки, которые вы открываете",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Запоминать, какие папки вы открываете",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Так «Переход к папке» находит их по части имени. Список остается на этом Mac.} windows {Так «Переход к папке» находит их по части имени. Список остается на этом компьютере.} other {Так «Переход к папке» находит их по части имени. Список остается на этом компьютере.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr хранит, где находится папка, сколько раз вы ее открывали и когда в последний раз. Это использует «Переход к папке», а также сам Cmdr, чтобы понимать, какие папки для вас важны. Если это выключить, Cmdr перестанет считать; кнопка ниже удаляет то, что уже сохранено. Когда ИИ комментирует папку в окне «Расскажите об этом», он узнает, сколько раз вы ее открывали.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "посещения, посещенные, история, недавние, частые, подсчет, отслеживание, привычки, конфиденциальность",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Удалить историю посещений…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "посещения, посещенные папки, очистить, стереть, забыть, убрать, сброс, отслеживание, конфиденциальность",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Удалить историю посещений?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr удалит свой список папок, которые вы открывали, на всех дисках и серверах. Сами папки и недавние пути останутся как есть.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Удалить историю",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Отменить",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "История посещений удалена.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Часть истории посещений еще осталась. Перезапустите Cmdr и попробуйте снова.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Измените сочетание в разделе «Сочетания клавиш → Перейти к последней загрузке».",
   "@settings.fileSystemWatching.globalShortcutHint": {

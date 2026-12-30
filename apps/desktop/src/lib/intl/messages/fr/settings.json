@@ -3716,6 +3716,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Historique des visites",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Non conservé",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Chiffrement SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4062,6 +4070,58 @@
   "settings.updates.showSecurityLog.keywords": "sécurité, journal, audit, évènements, événements, fichier, ouvrir, afficher, montrer, dossier, emplacement",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Dossiers que vous ouvrez",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Mémoriser les dossiers que vous ouvrez",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Ainsi, « Aller au dossier » les trouve à partir d’une partie de leur nom. La liste reste sur ce Mac.} windows {Ainsi, « Aller au dossier » les trouve à partir d’une partie de leur nom. La liste reste sur ce PC.} other {Ainsi, « Aller au dossier » les trouve à partir d’une partie de leur nom. La liste reste sur cet ordinateur.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr conserve l’emplacement d’un dossier, le nombre de fois où vous l’avez ouvert et la date de la dernière ouverture. « Aller au dossier » s’en sert, et Cmdr aussi, pour savoir quels dossiers comptent pour vous. Si vous désactivez cette option, Cmdr cesse de compter ; le bouton ci-dessous supprime ce qu’il a conservé jusqu’ici. Quand l’IA commente un dossier dans « Parlez-moi de ceci », elle reçoit le nombre de fois où vous l’avez ouvert.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "visites, visités, historique, récents, fréquents, compter, suivi, habitudes, confidentialité, vie privée",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Supprimer l’historique des visites…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "visites, dossiers visités, effacer, oublier, retirer, vider, réinitialiser, suivi, confidentialité, vie privée",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Supprimer votre historique des visites ?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr supprime sa liste des dossiers que vous avez ouverts, sur tous les disques et serveurs. Les dossiers eux-mêmes et vos chemins récents restent tels quels.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Supprimer l’historique",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Annuler",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Votre historique des visites est supprimé.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Une partie de votre historique des visites est encore là. Redémarrez Cmdr, puis réessayez.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Modifiez le raccourci sous « Raccourcis clavier → Aller au dernier téléchargement ».",
   "@settings.fileSystemWatching.globalShortcutHint": {

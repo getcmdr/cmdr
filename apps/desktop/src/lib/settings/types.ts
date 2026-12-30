@@ -254,7 +254,7 @@ export interface SettingDefinition {
   /**
    * How far MCP `set_setting` may write this consent-bearing setting (`mcp-main-bridge.ts`), so an
    * AI client never undoes a person's answer. `false`: never (the terms acceptance, a held "no").
-   * `'offOnly'`: a data-sharing switch a client may turn off, never on. ❌ The bridge reads this
+   * `'offOnly'`: a privacy switch a client may turn off, never on. ❌ The bridge reads this
    * property, never an id list. Absent means settable, hidden settings included.
    */
   mcpSettable?: false | 'offOnly'
@@ -465,6 +465,8 @@ export interface SettingsValues {
   'updates.crashReports': boolean
   'updates.errorReports': boolean
   'securityLog.enabled': boolean
+  /** Whether Cmdr counts which folders the person opens, for "Go to folder" and folder importance. */
+  'folderVisits.enabled': boolean
   /** Sticky default for the report dialogs' attach-email checkbox; also a manual toggle in Advanced. */
   'updates.attachEmailToReports': boolean
   /** Show the "What's new" popup after Cmdr updates itself. */

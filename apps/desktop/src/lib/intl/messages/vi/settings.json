@@ -3703,6 +3703,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.folderVisits": "Lịch sử mở thư mục",
+  "@settings.managed.summary.folderVisits": {
+    "sourceHash": "bdec07d"
+  },
+  "settings.managed.summary.folderVisitsOff": "Không lưu",
+  "@settings.managed.summary.folderVisitsOff": {
+    "sourceHash": "a6a43d3"
+  },
   "settings.managed.summary.smbEncryption": "Mã hóa SMB",
   "@settings.managed.summary.smbEncryption": {
     "sourceHash": "059bf46"
@@ -4049,6 +4057,58 @@
   "settings.updates.showSecurityLog.keywords": "bảo mật, nhật ký, kiểm toán, sự kiện, tệp, mở, hiển thị, hiện, thư mục, vị trí",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
+  },
+  "settings.updates.card.folderVisits": "Thư mục bạn mở",
+  "@settings.updates.card.folderVisits": {
+    "sourceHash": "289c8a1"
+  },
+  "settings.folderVisits.enabled.label": "Ghi nhớ các thư mục bạn mở",
+  "@settings.folderVisits.enabled.label": {
+    "sourceHash": "6f68a85"
+  },
+  "settings.folderVisits.enabled.summary": "{platform, select, macos {Nhờ đó, “Đi tới thư mục” tìm được chúng theo một phần tên. Danh sách ở lại trên máy Mac này.} windows {Nhờ đó, “Đi tới thư mục” tìm được chúng theo một phần tên. Danh sách ở lại trên PC này.} other {Nhờ đó, “Đi tới thư mục” tìm được chúng theo một phần tên. Danh sách ở lại trên máy tính này.}}",
+  "@settings.folderVisits.enabled.summary": {
+    "sourceHash": "9c55759"
+  },
+  "settings.folderVisits.enabled.description": "Cmdr lưu vị trí của thư mục, số lần bạn đã mở và lần mở gần nhất. “Đi tới thư mục” dùng thông tin này, và Cmdr cũng dùng để biết thư mục nào quan trọng với bạn. Nếu bạn tắt mục này, Cmdr ngừng đếm; nút bên dưới xóa những gì đã lưu đến giờ. Khi AI nhận xét về một thư mục trong “Cho tôi biết về mục này”, AI được cho biết bạn đã mở thư mục đó bao nhiêu lần.",
+  "@settings.folderVisits.enabled.description": {
+    "sourceHash": "e4b6827"
+  },
+  "settings.folderVisits.enabled.keywords": "lượt mở, đã mở, lịch sử, gần đây, thường xuyên, đếm, theo dõi, thói quen, quyền riêng tư",
+  "@settings.folderVisits.enabled.keywords": {
+    "sourceHash": "0da4cc7"
+  },
+  "settings.folderVisits.delete": "Xóa lịch sử mở thư mục…",
+  "@settings.folderVisits.delete": {
+    "sourceHash": "cb295b1"
+  },
+  "settings.updates.deleteFolderVisits.keywords": "lượt mở, thư mục đã mở, dọn sạch, quên, gỡ bỏ, đặt lại, theo dõi, quyền riêng tư",
+  "@settings.updates.deleteFolderVisits.keywords": {
+    "sourceHash": "973eca4"
+  },
+  "settings.folderVisits.deleteDialog.title": "Xóa lịch sử mở thư mục của bạn?",
+  "@settings.folderVisits.deleteDialog.title": {
+    "sourceHash": "294f3b2"
+  },
+  "settings.folderVisits.deleteDialog.message": "Cmdr xóa danh sách các thư mục bạn đã mở, trên mọi ổ đĩa và máy chủ. Bản thân các thư mục và các đường dẫn gần đây của bạn vẫn giữ nguyên.",
+  "@settings.folderVisits.deleteDialog.message": {
+    "sourceHash": "9769e04"
+  },
+  "settings.folderVisits.deleteDialog.confirm": "Xóa lịch sử",
+  "@settings.folderVisits.deleteDialog.confirm": {
+    "sourceHash": "576ab1b"
+  },
+  "settings.folderVisits.deleteDialog.cancel": "Hủy",
+  "@settings.folderVisits.deleteDialog.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.folderVisits.deleted": "Đã xóa lịch sử mở thư mục của bạn.",
+  "@settings.folderVisits.deleted": {
+    "sourceHash": "1152990"
+  },
+  "settings.folderVisits.notAllDeleted": "Một phần lịch sử mở thư mục của bạn vẫn còn. Hãy khởi động lại Cmdr rồi thử lại.",
+  "@settings.folderVisits.notAllDeleted": {
+    "sourceHash": "f406a44"
   },
   "settings.fileSystemWatching.globalShortcutHint": "Đổi phím tắt trong “Phím tắt → Đi tới bản tải về mới nhất”.",
   "@settings.fileSystemWatching.globalShortcutHint": {

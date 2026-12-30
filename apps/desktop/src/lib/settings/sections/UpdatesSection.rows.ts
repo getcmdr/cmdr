@@ -27,6 +27,14 @@ export const updatesRows: SearchableRow[] = [
     terms: ['finder'],
   },
   {
+    // The delete button under the opened-folders switch.
+    id: 'row:updates.deleteFolderVisits',
+    section: ['Updates & privacy'],
+    labelKey: 'settings.folderVisits.delete',
+    cardKey: 'settings.updates.card.folderVisits',
+    keywordsKey: 'settings.updates.deleteFolderVisits.keywords',
+  },
+  {
     // The "Export settings" button, in its own card with the next one.
     id: 'row:updates.exportSettings',
     section: ['Updates & privacy'],
