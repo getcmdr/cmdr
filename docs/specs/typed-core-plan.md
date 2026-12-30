@@ -309,9 +309,9 @@ the refusal's "a whole number from 0 to 55" come from one number.
 
 - **Jobs**: one source, the engine's per-operation events at the host's sink, projected twice: the window's Tauri events
   (every event, unchanged) and the agents' settled record with its watch (M2). Live progress for agents comes from the
-  same projection, and it's [#1995](https://github.com/getcmdr/cmdr/issues/1995)'s feature (its `--wait`), scoped on
-  that card. One stream type isn't the goal: the window draws per-event detail (a clash to answer, an item done), an
-  agent wants state and progress, and both read the same events, so they can't disagree.
+  same projection, and it's [#1995](https://github.com/getcmdr/cmdr/issues/1995)'s feature (the wait its commands have),
+  scoped on that card. One stream type isn't the goal: the window draws per-event detail (a clash to answer, an item
+  done), an agent wants state and progress, and both read the same events, so they can't disagree.
 - **Listing**: one model, `cmdr-listing`. The pane's session stays as it is (`start`, `file_range` over 200,000 rows,
   diffs), with no layer and no copy. An agent's page stays a bounded query over the same engine read. ❌ An agent never
   opens a pane session: a session brings watchers, a cache entry, diffs, and a navigation's side effects

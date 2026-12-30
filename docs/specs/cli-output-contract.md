@@ -3,9 +3,11 @@
 What a script may rely on ([#1995](https://github.com/getcmdr/cmdr/issues/1995)), and how commands come out of the tool
 table. The plan around it: `docs/specs/agent-access-plan.md`.
 
-**Status**: written 2026-12-28 against `main` at `58b16dc1fc`; no verb is built. G6a, G9a, and G10 are milestones of
-`docs/specs/agent-grants-plan.md`, not on `main` yet. Until G6a, an agent with no grant keeps today's rule: reads of
-names and sizes run, and a person confirms each transfer, trash, rename, compress, extract, and rollback.
+**Status**: written 2026-12-28 against `main` at `58b16dc1fc`; no verb is built. David decided two things on 2026-12-28:
+the verbs are short (`cmdr copy`, not `cmdr copy-items`), and a change waits until it's done unless `--no-wait` says not
+to. G6a, G9a, and G10 are milestones of `docs/specs/agent-grants-plan.md`, not on `main` yet. Until G6a, an agent with
+no grant keeps today's rule: reads of names and sizes run, and a person confirms each transfer, trash, rename, compress,
+extract, and rollback.
 
 ## The promise
 
@@ -25,15 +27,16 @@ cli: Cli::Verbs(&[Verb { name: "copy", args: &["paths", "destination"], sets: &[
 ```
 
 - **Verb**: `name`. One tool can have several, each fixing a param through `sets`: `queue` becomes `pause`, `resume`,
-  `cancel`, `start-now`, `continue-without-gone`, `skip-locked`, `pause-all`, and `resume-all`.
+  `cancel`, `start-now`, `skip-missing` (`continue_without_gone`), `skip-locked`, `pause-all`, and `resume-all`.
 - **Arguments**: `args` names the schema fields taken by position (`rename`: `renames/0/path`, `renames/0/newName`); an
   array takes the rest.
 - **Flags**: every other field, camelCase to kebab-case (`onConflict` → `--on-conflict keepBoth`), values as in the
   schema. A nested field joins its path (`--left-volume-id`), an array repeats its flag. A bare flag means true;
   `=false` says false.
 - **`--params '<json>'`**, or `--params -` for stdin, gives the whole params object instead (many renames, say).
-- **On every verb**: `--json`, `--jsonl`, `--help`. On changes and `job`: `--wait`, `--timeout` (the last on
-  `request-access` too). A tool field with one of these names fails the check.
+- **On every verb**: `--json`, `--jsonl`, `--help`. On changes that start a job: `--no-wait`. On `job`, a read that
+  answers at once: `--wait`. Wherever something waits (those, `cancel`, `request-access`): `--timeout <seconds>`. A tool
+  field with one of these names fails the check.
 - **Paths**: tools refuse relative ones (`pathRelative`), so `cmdr` puts the shell's folder in front of a path that
   doesn't start with `/`, `~`, a scheme (`mtp://`), or a Windows drive or `\\`. It leaves every `..` for Cmdr to answer.
   Beside `--volume-id`, a relative path is a wrong command line. Which fields are paths: `agent_path.rs` `fields`.
@@ -44,7 +47,8 @@ The generator writes `crates/cmdr-cli/src/verbs.json`, which the binary embeds, 
 closed. A test regenerates and compares it, so no tool ships without its command, and a list of shipped verbs and flags
 may only grow.
 
-The verbs, each with its tool (`cmdr`'s own have none: `mcp`, `status`, `help`, `completions`, and #1996's `setup`):
+The verbs are the words people already type, not the tools' names. Each with its tool (`cmdr`'s own have none: `mcp`,
+`status`, `help`, `completions`, and #1996's `setup`):
 
 - **Reads**: `list` (`list_dir`), `search`, `sizes` (`folder_sizes`), `inspect` (`inspect_file`), `volumes`
   (`list_volumes`), `connect` (`connect_volume`).
@@ -70,7 +74,8 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
 
 **`--json`** prints exactly one JSON object and a newline, whatever happens (except when a signal ends the command):
 
-- **An answer** is the tool's result as MCP carries it, unwrapped. `cmdr` adds and renames nothing.
+- **An answer** is the tool's result as MCP carries it, unwrapped. `cmdr` adds and renames nothing. A change it waited
+  for prints the job's end, as `cmdr job <id>` answers it; with `--no-wait`, the tool's own `started`.
 - **A refusal** is the MCP error's `data` plus its sentence: `{ "refusal": "<token>", "message": "…", …facts }`.
   `refusal` is `null` when there's no token. No answer has a top-level `refusal`, and no fact is called `message`.
 - **A miss** (nothing at that path, a volume that isn't connected) is an answer with `miss`, as it is in the tools.
@@ -87,7 +92,7 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
 
 ### Exit codes
 
-- **0**: done, or, for a change that answers `started`, begun. Any answer no line below claims.
+- **0**: done, all of it. With `--no-wait`, begun. Any answer no line below claims.
 - **1**: something broke inside Cmdr: an error with no token (JSON-RPC -32603).
 - **2**: the command line is wrong, and nothing happened. `cmdr`'s parser, -32602 with no token, `invalidParams`,
   `invalidValue`, `badDate`, `badSize`, `queryRefused`, `scopeSpansVolumes`, `sourcesSpanVolumes`, `pathEmpty`,
@@ -101,9 +106,10 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
   `sourceUnavailable`, `parentNotFound`, `volumeNotFound`, `unknownOperation`, `notControllable`.
 - **7**: Cmdr can't be reached, or is too old. The seven `Unreachable` tokens, new `socketBlocked` and `unknownTool`.
 - **8**: **queued for a person, and nothing has changed.** `state: "queued"` with a `proposalId`.
-- **9**: it ended, and not everything was done. A settled job that failed, was cancelled, or left something out (a taken
-  name it skipped, too); a partial rollback or tag.
-- **10**: it isn't over. A job queued, running, paused, or waiting on a question; a rollback still going.
+- **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
+  skipped, too); a partial rollback or tag.
+- **10**: it isn't over. `--timeout` ran out, the job waits on a question, or `cmdr job` without `--wait` found it
+  queued, running, or paused. The job goes on: `cmdr job <id> --wait` picks it up.
 - **11**: nobody knows if it happened, so look before retrying. The connection broke after the call was sent
   (`outcomeUnknown`, new), or `outcome: "unknown"`.
 
@@ -114,18 +120,24 @@ MCP result's `_meta`, so `cmdr` never guesses.
 
 ## Changes, waiting, and people
 
-- **Started isn't done.** Copy, move, trash, compress, and extract answer `started` and an `operationId`, and exit 0.
-  `cmdr copy a b && rm a` is safe only with `--wait`. Creates (outside an archive), tags, and one rename are over when
-  they answer.
-- **`--wait`** stays until the job ends or needs someone, prints progress, and answers what `cmdr job <id>` answers. The
-  id goes to stderr first. Ctrl-C and `--timeout <seconds>` (code 10) end the wait, `cmdr cancel <id>` the job.
+- **A command ends when its work does**, as `cp` and `mv` do. Copy, move, trash, compress, extract, and `rollback` start
+  a job, print its id and progress on stderr, and stay until it ends. So `cmdr copy a b && rm a` is safe: only a copy
+  that left nothing out exits 0. Creates (outside an archive), tags, and one rename are over when the tool answers.
+- **`--no-wait`** answers `started` and an `operationId` at once, and exits 0: begun, ❌ not done. It's for an agent
+  whose shell ends long commands, and for several jobs side by side. `cmdr job <id> --wait` waits for one later.
+- **The wait ends early** when the job needs someone (10), after `--timeout <seconds>` (10), which counts from the job's
+  start, and on Ctrl-C (130). None of them stops the job: `cmdr cancel <id>` does, and stderr says so.
+- **On a job**: `cancel` stays until what it cancelled has stopped, so the files are free after it. `pause`, `resume`,
+  `start-now`, and the other queue verbs answer at once.
 - **How it waits**: `operation_status` gets `untilProgress` (boolean): a wait may also end on a progress tick, at most
   once per progress interval, with `waited: "progress"`. `cmdr` then asks again, past the 55 seconds one call may wait.
   MCP clients that send a progress token get the same ticks.
-- **Two things are called queued.** `state: "queued"` with an `operationId` is a job waiting for its turn (10). With a
-  `proposalId` it waits for a person in "AI suggestions" (8), and `--wait` returns at once.
+- **Two things are called queued.** `state: "queued"` with an `operationId` is a job waiting for its turn, which the
+  command waits out. With a `proposalId` it waits for a person in "AI suggestions" (8): that can take days, so the
+  command returns at once.
 - **A question in Cmdr's window** (a create outside the grant; until G6a every change but creates and tags) blocks the
-  command for up to five minutes. After two seconds stderr says so. Ctrl-C takes the question down.
+  command for up to five minutes, with `--no-wait` too, since nothing has started yet. After two seconds stderr says so.
+  Ctrl-C takes the question down.
 
 ### A new agent's first command
 
@@ -154,7 +166,8 @@ reachable. ❌ No fallback over TCP or files.
 ## Five commands
 
 Laid out by hand, since no verb exists. 1 to 3 hold what the tools on `main` answer (1: `list_dir`'s golden test; 2 and
-3: test runs on 2026-12-28, 3 over a made-up copy, path and starter changed). 4 and 5 follow the grants plan.
+3: test runs on 2026-12-28, 2 over a made-up copy, path and starter changed), and 2 and 3 show one copy both ways. 4 and
+5 follow the grants plan.
 
 ```console
 $ cmdr list ~/docs --sort-by size --limit 2                      # 1: exit 0
@@ -162,10 +175,10 @@ NAME   SIZE    MODIFIED
 b.txt  1000 B  2023-11-14
 a.txt  3 B     2023-11-14
 cmdr: 2 of 3 shown. Go on with --offset 2.                       # stderr
-$ cmdr copy a.txt b.txt ~/out --json                             # 2: exit 0, started
-{"started":"copy","operationId":"01a2ba38-f07d-712f-b3cc-9418dc0b34bd","sources":2,"reversibility":{"verdict":"fullyRollbackable"}}
-$ cmdr job 01a2ba38-f07d-712f-b3cc-9418dc0b34bd --wait --json    # 3: exit 9, b.txt was taken
+$ cmdr copy a.txt b.txt ~/out --json                             # 2: exit 9, waited, b.txt was taken
 {"operationId":"01a2ba38-f07d-712f-b3cc-9418dc0b34bd","state":"settled","kind":"copy","startedBy":"aiClient","outcome":{"ending":"completed","filesDone":1,"filesSkipped":1,"bytesDone":2048,"bytesDoneHuman":"2 KiB","leftOut":{"total":1,"items":[{"path":"/Users/test_user_1/out/b.txt","reason":{"kind":"conflict","destination":"file","destinationSize":null}}]},"next":"1 item not copied. Compare both places to see which, and tell the user."},"rollbackState":"rollbackable"}
+$ cmdr copy a.txt b.txt ~/out --no-wait --json                   # 3: exit 0, started
+{"started":"copy","operationId":"01a2ba38-f07d-712f-b3cc-9418dc0b34bd","sources":2,"reversibility":{"verdict":"fullyRollbackable"}}
 $ cmdr list ~/docs --json                                        # 4: exit 4, a new agent (G6a)
 {"refusal":"needsGrant","message":"You don't have access to files in Cmdr yet, so cmdr list can't run. Ask for access with cmdr request-access, and the person answers in Cmdr.","request":"pending"}
 $ cmdr move ~/docs/a.txt /Volumes/test_drive --json              # 5: exit 8, outside the grant (G9a)
@@ -177,12 +190,17 @@ $ cmdr move ~/docs/a.txt /Volumes/test_drive --json              # 5: exit 8, ou
 Each at most M and useful alone. **None ships before 1 to 5 are done**, since the promise starts with the first release.
 
 1. **`queue` answers `{ action, operationIds, changed }` (S)**, where today it's a sentence (`OK: Paused …`). Free.
-2. **The `cli` column, `verbs.json`, and its test (M).** Needs question 2.
+2. **The `cli` column, `verbs.json`, and its test (M).** Free. Think the MCP tools' names through here too, since a verb
+   and its tool are better off with one name, and `copy` means two things until then: today's `copy`, which opens a
+   dialog, to `initiate-copy`, and `copy-items` to `copy` (in today's spelling, `initiate_copy` and `copy_items`).
+   `move`, `compress`, and `rename` are the same pair. `tag` isn't: it acts at once on a pane, so it needs a name of its
+   own. Both halves of a pair have to change in one release, and an old client's call must be refused, never read as the
+   other tool. Nothing is renamed yet.
 3. **Run a verb (M)**: the parser, paths, the forward, `--json`, exit codes with their two sources, and the script
    handing verbs to the binary for old links. At most 5 ms over `cmdr mcp`'s start. Blocked by 1 and 2.
 4. **Plain output and help (S).** Blocked by 3.
-5. **`--wait`, `--timeout`, `--jsonl`, and `untilProgress` (M)**, MCP progress included. The tool half is free; the rest
-   needs 3 and question 1.
+5. **Waiting (M)**: the wait every change has, `--no-wait`, `job --wait`, `--timeout`, `--jsonl`, and `untilProgress`,
+   MCP progress included. The tool half is free; the rest needs 3.
 6. **The sandbox: `socketBlocked` and its sentence (S).** Free, and helps `cmdr mcp` today.
 7. **`status`, `request-access`, and the license in `initialize` (S).** The license is free; the rest needs 3 and G6a.
 8. **Queued changes: code 8 (S).** Blocked by 3 and #1994's G9a, and lands with it: a day later, queued reads as 0.
@@ -190,11 +208,3 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
 10. **Completions for zsh, bash, fish, and PowerShell, from `verbs.json` (S).** Blocked by 2.
 11. **The reference under `docs/`, generated where it can be (S).** Blocked by 4 and 5.
 12. **`cmdr <path>` moves from the `sh` script into the binary (M)**, held by the script's tests. Free.
-
-## Questions for David
-
-1. **Should a change wait by default?** (a) Yes, with `--no-wait` for the id at once. (b) No, with `--wait`, as #1995
-   says and as written here. **Recommendation: (a).** Everyone writes `cmdr move … && next`, and (b) runs `next` too
-   early. It can't change after the first release.
-2. **Which words?** (a) Short verbs, as listed above. (b) The tool names, `cmdr copy-items`, as
-   `docs/specs/agent-access-tools-plan.md` § 9 says. **Recommendation: (a)**, as #1995 says `jobs` and `pause`.

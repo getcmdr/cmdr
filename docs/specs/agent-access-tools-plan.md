@@ -887,4 +887,5 @@ All four went as recommended (David, 2026-12-19).
    aside for undo. Changes § 7 and M8a.
 3. **Move the existing path reads into the crate** (`list_dir`, `search`, `about_item`, `operations_*`, `queue`) instead
    of second tools. Changes M0, M2, M3b, M4, M6.
-4. **The tool names** in § 9, which `cmdr <verb>` inherits. Cheap to change only before #1995 ships.
+4. **The tool names** in § 9. `cmdr <verb>` doesn't inherit them: its verbs are short
+   (`docs/specs/cli-output-contract.md`, decided 2026-12-28). Cheap to change only before #1995 ships.
