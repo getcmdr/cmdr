@@ -1,7 +1,7 @@
 //! The failures the manager keeps after their operations settled, so a person can still read
 //! why: retaining one, and dismissing one or all. How a kept one starts again is `retry.rs`.
 
-use super::super::types::{LifecycleStatus, WriteOperationError, WriteOperationType};
+use super::super::types::{LifecycleStatus, NotTransferred, WriteOperationError, WriteOperationType};
 use super::retry::RetainedFailure;
 use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -34,6 +34,7 @@ impl OperationManager {
         operation_id: &OperationId,
         operation_type: WriteOperationType,
         error: &WriteOperationError,
+        not_transferred: Option<&NotTransferred>,
     ) {
         let is_told_elsewhere = match error {
             WriteOperationError::Cancelled { .. } => true,
@@ -43,7 +44,29 @@ impl OperationManager {
         if is_told_elsewhere {
             return;
         }
+        self.retain(operation_id, operation_type, Some(error), not_transferred);
+    }
 
+    /// Retains an operation that went through and left files behind, so its list is still there when a
+    /// person looks. On the same terms as a failure (cap, dismissal, when it's broadcast), except that it
+    /// offers no Retry: its recipe would transfer everything again.
+    pub(crate) fn retain_partly_done(
+        &self,
+        operation_id: &OperationId,
+        operation_type: WriteOperationType,
+        not_transferred: &NotTransferred,
+    ) {
+        self.retain(operation_id, operation_type, None, Some(not_transferred));
+    }
+
+    /// Keeps the row: `Failed` with an `error`, `PartlyDone` without one.
+    fn retain(
+        &self,
+        operation_id: &OperationId,
+        operation_type: WriteOperationType,
+        error: Option<&WriteOperationError>,
+        not_transferred: Option<&NotTransferred>,
+    ) {
         // Everything below runs inside this block so the lock is released before
         // the log call and the emit: the manager's critical sections stay tiny,
         // and a logger doing file I/O must never hold up admission.
@@ -78,7 +101,10 @@ impl OperationManager {
                 OperationSnapshot {
                     operation_id: operation_id.to_string(),
                     operation_type,
-                    status: LifecycleStatus::Failed,
+                    status: match error {
+                        Some(_) => LifecycleStatus::Failed,
+                        None => LifecycleStatus::PartlyDone,
+                    },
                     source: summary.source,
                     destination: summary.destination,
                     // A settled failure offers no rollback from this row: the op is over,
@@ -87,7 +113,8 @@ impl OperationManager {
                     // Kept from the live record: a reversal that stopped early is still
                     // a reversal, and the row that explains it must not rename itself.
                     reverses,
-                    error: Some(error.clone()),
+                    error: error.cloned(),
+                    not_transferred: not_transferred.cloned(),
                     // Filled in by `RetainedFailure::row` from the recipe it holds.
                     can_retry: false,
                     items: summary.items,
@@ -98,7 +125,7 @@ impl OperationManager {
             ));
             record_gone
         };
-        log::info!(target: "op_manager", "retain failure op={operation_id}");
+        log::info!(target: "op_manager", "retain ended op={operation_id} failed={}", error.is_some());
         // No record means no `on_settled` to carry the row out, so without this
         // there'd be no toast and no chip until the queue window next opens.
         if record_gone {

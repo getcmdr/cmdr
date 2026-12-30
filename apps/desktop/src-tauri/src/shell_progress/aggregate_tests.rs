@@ -19,6 +19,7 @@ fn typed_row(id: &str, operation_type: WriteOperationType, status: LifecycleStat
         rollback_support: RollbackSupport::Supported,
         reverses: None,
         error: None,
+        not_transferred: None,
         can_retry: false,
         items: None,
         conflict_policy: None,

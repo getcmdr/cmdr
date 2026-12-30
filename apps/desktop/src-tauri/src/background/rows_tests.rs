@@ -19,6 +19,7 @@ fn snapshot(
         rollback_support: RollbackSupport::Supported,
         reverses: None,
         error: None,
+        not_transferred: None,
         can_retry: false,
         items: None,
         conflict_policy: None,

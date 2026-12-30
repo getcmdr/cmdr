@@ -14,7 +14,7 @@ use cmdr_operation_log::types::{
 };
 use cmdr_operation_log::writer::{FinalizeOperation, OpenOperation, OperationLogWriter};
 use cmdr_operations::testing::{QueuedOperationFixture, TestOperations};
-use cmdr_operations::{SkipCause, SkippedItems, WriteOperationError, WriteOperationType};
+use cmdr_operations::{SkipCause, SkippedItems, WriteErrorEvent, WriteOperationError, WriteOperationType};
 use tokio::sync::watch;
 
 use super::*;
@@ -947,6 +947,43 @@ async fn a_job_that_left_files_behind_never_reads_as_completed_and_lists_them() 
     let detail = detail.expect("an answer");
     assert_eq!(detail["operation"]["executionStatus"], "partlyDone", "{detail}");
     assert_eq!(detail["notTransferred"], stayed_json(), "{detail}");
+}
+
+/// A host without a record of it still has the row the queue keeps, whose list is the engine's own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_kept_row_answers_with_its_list() {
+    let engine = TestOperations::new();
+    let mut event = WriteErrorEvent::new(
+        &OperationId::from_wire("op-kept"),
+        WriteOperationType::Copy,
+        WriteOperationError::ReadOnlyDevice {
+            path: "/dst".to_string(),
+            device_name: None,
+            side: cmdr_operations::ReadOnlySide::Destination,
+        },
+    );
+    event.not_transferred = serde_json::from_value(json!({
+        "files": 1,
+        "items": [{
+            "path": "/src/closed.txt", "isFolder": false, "files": 1, "holdsUncounted": false, "originalStands": false,
+            "reason": { "type": "source_not_found", "path": "/src/closed.txt" },
+        }],
+    }))
+    .expect("the engine's list");
+    engine.retain_unfinished(
+        &event.operation_id,
+        event.operation_type,
+        Some(&event.error),
+        event.not_transferred.as_ref(),
+    );
+    let host = host(&engine, &FakeSettled::new(), &FakeJournal::empty());
+    let answer = status_of(&host, json!({ "operationId": "op-kept" })).await;
+    assert_eq!(answer["outcome"]["ending"], "failed", "{answer}");
+    assert_eq!(answer["outcome"]["notTransferred"]["files"], 1, "{answer}");
+    assert_eq!(
+        answer["outcome"]["notTransferred"]["items"][0]["reason"], "sourceGone",
+        "{answer}"
+    );
 }
 
 /// Both count what stayed, and only one of them ran to its end.

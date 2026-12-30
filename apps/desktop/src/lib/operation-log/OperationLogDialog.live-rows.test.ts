@@ -114,6 +114,7 @@ function queued(operationId: string, over: Partial<OperationSnapshot> = {}): Ope
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

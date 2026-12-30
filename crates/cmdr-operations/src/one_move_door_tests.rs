@@ -105,10 +105,11 @@ impl OperationEventSink for TraceSink {
     fn emit_error(&self, event: WriteErrorEvent) {
         self.note(format!("error({:?})", event.error));
         if let Some(engine) = self.retaining_into.get() {
-            engine.retain_failure(
-                &OperationId::from_wire(event.operation_id.clone()),
+            engine.retain_unfinished(
+                &event.operation_id,
                 event.operation_type,
-                &event.error,
+                Some(&event.error),
+                event.not_transferred.as_ref(),
             );
         }
     }

@@ -38,6 +38,7 @@ function snapshot(over: Partial<OperationSnapshot> = {}): OperationSnapshot {
     rollbackSupport: 'settled',
     reverses: null,
     error: { type: 'read_only_device', path: '/Volumes/Backup', deviceName: 'Backup', side: 'destination' },
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

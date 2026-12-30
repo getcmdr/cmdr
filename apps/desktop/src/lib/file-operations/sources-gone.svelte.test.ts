@@ -57,6 +57,7 @@ function row(id: string, status: OperationSnapshot['status'] = 'running'): Opera
       rollbackSupport: 'crossVolumeMove',
       reverses: null,
       error: null,
+      notTransferred: null,
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,

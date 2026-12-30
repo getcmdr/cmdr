@@ -85,17 +85,19 @@ The four terminal emits carry app side effects in a pinned order (`terminal_effe
 `terminal_effects_tests.rs` with a recorder):
 
 - `write-complete`: completion analytics (`analytics.rs`), then the MCP terminal ring, then the emit.
+- `write-complete` of a job that left files behind (`not_transferred`) keeps its row too
+  (`Operations::retain_unfinished`), right before the emit.
 - `write-cancelled`: the ring, then the emit.
 - `write-error`: the ring, the failure `warn!` (target `write_operations`, the one place the technical reason is
   written down; `crates/cmdr-operations/DETAILS.md` has the WARN-not-error decision), the engine's
-  `Operations::retain_failure`, then the emit.
+  `Operations::retain_unfinished`, then the emit.
 - `write-settled`: the skip list into the terminal ring entry and the waiters woken (`note_settled`), the free-space hint (`cmdr_local::live_space::expect_space_change`, macOS), then the emit.
 
 - **Decision: the terminal side effects live in this sink, not behind an engine-level "operation ended" observer.** Why:
   the MCP ring, the completion analytics, the failure `warn!`, and the space hint are app concerns, and the sink is
   already the app's per-op voice. An engine observer would double-fire under archive move-out's `SuppressTerminalsSink`
   (which swallows the inner extract's terminals on purpose) and would make every collector-sink test retain failures.
-  So the engine keeps only the fact it owns, `retain_failure`, and test sinks stay side-effect-free.
+  So the engine keeps only the fact it owns, `retain_unfinished`, and test sinks stay side-effect-free.
 
 The ring and the retained failure land BEFORE the frontend hears: MCP's `await operation_complete` answers the instant
 the event arrives, and a backgrounded op that fails while the queue window is closed can still say why. Completion

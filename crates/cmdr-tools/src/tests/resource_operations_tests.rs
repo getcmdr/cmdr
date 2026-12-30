@@ -40,6 +40,7 @@ fn snapshot(id: &str, status: LifecycleStatus) -> OperationSnapshot {
         rollback_support: cmdr_operations::testing::RollbackSupport::Supported,
         reverses: None,
         error: None,
+        not_transferred: None,
         can_retry: false,
         items: None,
         conflict_policy: None,

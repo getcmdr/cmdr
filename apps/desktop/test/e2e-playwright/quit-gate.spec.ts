@@ -49,6 +49,7 @@ async function emitQuitRequested(main: TauriPage, countdownMs: number): Promise<
         rollbackSupport: 'supported',
         reverses: null,
         error: null,
+        notTransferred: null,
         canRetry: false,
         conflictPolicy: null,
         startedAt: null,

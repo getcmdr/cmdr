@@ -51,6 +51,7 @@ function failedRow(operationId: string): OperationRow {
     rollbackSupport: 'settled',
     reverses: null,
     error: { type: 'source_not_found', path: '/Users/me/Documents/report.pdf' },
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

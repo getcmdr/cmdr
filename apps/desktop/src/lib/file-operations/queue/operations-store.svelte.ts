@@ -60,7 +60,7 @@ export interface OperationRow {
 
 /** Lifecycle statuses that mean the op is finished and stops being actionable.
  *  Kept as a typed set, not a string-substring test. */
-const TERMINAL_STATUSES = new Set<OperationSnapshot['status']>(['done', 'cancelled', 'failed'])
+const TERMINAL_STATUSES = new Set<OperationSnapshot['status']>(['done', 'partly_done', 'cancelled', 'failed'])
 
 export function isTerminalStatus(status: OperationSnapshot['status']): boolean {
   return TERMINAL_STATUSES.has(status)
@@ -71,8 +71,9 @@ export function isTerminalStatus(status: OperationSnapshot['status']): boolean {
  *  it stopped is the one thing the user still needs, and only an explicit
  *  Dismiss takes it away. A separate set from `TERMINAL_STATUSES` on purpose:
  *  "finished" and "not worth showing" stopped meaning the same thing once
- *  failures were retained. */
-const HIDDEN_SETTLED_STATUSES = new Set<OperationSnapshot['status']>(['done', 'cancelled'])
+ *  failures were retained. `partly_done` is retained too, and hidden only until its row can list the
+ *  files that stayed behind (`snapshot.notTransferred`); no job ends like that yet. */
+const HIDDEN_SETTLED_STATUSES = new Set<OperationSnapshot['status']>(['done', 'partly_done', 'cancelled'])
 
 export function isHiddenSettledStatus(status: OperationSnapshot['status']): boolean {
   return HIDDEN_SETTLED_STATUSES.has(status)

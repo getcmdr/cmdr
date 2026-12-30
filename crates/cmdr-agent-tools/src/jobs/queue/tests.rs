@@ -18,6 +18,7 @@ fn row(operation_id: &str, status: LifecycleStatus) -> OperationSnapshot {
         rollback_support: cmdr_operations::testing::RollbackSupport::Supported,
         reverses: None,
         error: None,
+        not_transferred: None,
         can_retry: false,
         items: None,
         conflict_policy: None,
@@ -136,13 +137,14 @@ async fn queue_has_no_move_locked_action() {
 async fn a_retained_failure_is_refused_as_unknown() {
     let (host, engine) = host_with_engine();
     let id = OperationId::from_wire("crate-queue-retained");
-    engine.retain_failure(
-        &id,
+    engine.retain_unfinished(
+        id.as_str(),
         WriteOperationType::Copy,
-        &WriteOperationError::IoError {
+        Some(&WriteOperationError::IoError {
             path: "/test/photos/a.raw".to_string(),
             message: "disk went away".into(),
-        },
+        }),
+        None,
     );
     assert!(engine.list_operations().iter().any(|op| op.operation_id == id.as_str()));
 

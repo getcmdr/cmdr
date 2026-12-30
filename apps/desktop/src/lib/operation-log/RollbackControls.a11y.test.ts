@@ -59,6 +59,7 @@ function reversal(status: OperationSnapshot['status']): OperationSnapshot {
     rollbackSupport: 'isReversal',
     reverses: 'copy',
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

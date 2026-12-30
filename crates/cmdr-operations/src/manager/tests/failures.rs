@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::manager::failures::FAILURE_CAPACITY;
-use crate::types::{RetryOutcome, WriteOperationStartResult};
+use crate::types::{NotTransferred, NotTransferredItem, RetryOutcome, WriteOperationStartResult};
 
 /// A representative real failure.
 fn io_error(path: &str) -> WriteOperationError {
@@ -49,7 +49,7 @@ async fn retained_failure_stays_hidden_until_the_record_settles() {
     started_rx.await.expect("started");
 
     let emits_before = mgr.emit_count();
-    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/Users/me/photos/a.raw"));
+    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/Users/me/photos/a.raw"), None);
 
     let live = rows_for(mgr, op.as_str());
     assert_eq!(live.len(), 1, "the retained failure must not duplicate a live op's id");
@@ -109,11 +109,17 @@ fn a_second_failure_for_one_operation_keeps_the_first_error() {
         device_name: Some("stick".to_string()),
         side: crate::ReadOnlySide::Destination,
     };
-    mgr.retain_failure(&OperationId::from_wire("op-double"), WriteOperationType::Delete, &first);
+    mgr.retain_failure(
+        &OperationId::from_wire("op-double"),
+        WriteOperationType::Delete,
+        &first,
+        None,
+    );
     mgr.retain_failure(
         &OperationId::from_wire("op-double"),
         WriteOperationType::Delete,
         &io_error("/Volumes/stick/a.txt"),
+        None,
     );
 
     let rows = mgr.list();
@@ -144,6 +150,7 @@ fn cancels_and_password_prompts_are_not_retained_as_failures() {
         &WriteOperationError::Cancelled {
             message: "cancelled".into(),
         },
+        None,
     );
     mgr.retain_failure(
         &OperationId::from_wire("op-password"),
@@ -153,6 +160,7 @@ fn cancels_and_password_prompts_are_not_retained_as_failures() {
             container: cmdr_fs::volume::LockedContainer::Archive,
             wrong_attempt: false,
         },
+        None,
     );
     assert!(
         mgr.list().is_empty(),
@@ -165,6 +173,7 @@ fn cancels_and_password_prompts_are_not_retained_as_failures() {
         &OperationId::from_wire("op-real"),
         WriteOperationType::Copy,
         &io_error("/Users/me/a.txt"),
+        None,
     );
     assert_eq!(mgr.list().len(), 1);
     assert_eq!(mgr.list()[0].operation_id, "op-real");
@@ -185,6 +194,7 @@ fn a_synchronize_run_a_password_stopped_is_retained() {
             container: cmdr_fs::volume::LockedContainer::Archive,
             wrong_attempt: false,
         },
+        None,
     );
 
     assert_eq!(mgr.list().len(), 1);
@@ -203,6 +213,7 @@ fn a_failure_with_no_live_record_broadcasts_itself() {
         &OperationId::from_wire("op-orphan"),
         WriteOperationType::Copy,
         &io_error("/a"),
+        None,
     );
 
     assert!(
@@ -220,6 +231,7 @@ fn retained_failures_evict_the_oldest_past_capacity() {
             &OperationId::from_wire(format!("op-{i}")),
             WriteOperationType::Copy,
             &io_error("/x"),
+            None,
         );
     }
     let rows = mgr.list();
@@ -240,11 +252,13 @@ fn dismissing_one_failure_removes_exactly_it_and_re_emits() {
         &OperationId::from_wire("op-a"),
         WriteOperationType::Copy,
         &io_error("/a"),
+        None,
     );
     mgr.retain_failure(
         &OperationId::from_wire("op-b"),
         WriteOperationType::Move,
         &io_error("/b"),
+        None,
     );
 
     let emits_before = mgr.emit_count();
@@ -268,11 +282,13 @@ fn dismissing_all_failures_empties_the_list_and_re_emits() {
         &OperationId::from_wire("op-a"),
         WriteOperationType::Copy,
         &io_error("/a"),
+        None,
     );
     mgr.retain_failure(
         &OperationId::from_wire("op-b"),
         WriteOperationType::Trash,
         &io_error("/b"),
+        None,
     );
 
     let emits_before = mgr.emit_count();
@@ -311,7 +327,7 @@ async fn a_failed_op_frees_its_lane_and_admits_the_next_exactly_as_before() {
 
     engine
         .manager()
-        .retain_failure(&op_a, WriteOperationType::Copy, &io_error("/a"));
+        .retain_failure(&op_a, WriteOperationType::Copy, &io_error("/a"), None);
     let _ = a_rel_tx.send(());
 
     tokio::time::timeout(Duration::from_secs(2), b_started_rx)
@@ -422,8 +438,8 @@ fn only_a_failure_with_a_way_to_start_again_offers_retry() {
     let mgr = engine.manager();
     let with = OperationId::from_wire("retry-with");
     let without = OperationId::from_wire("retry-without");
-    mgr.retain_failure(&with, WriteOperationType::Copy, &io_error("/a"));
-    mgr.retain_failure(&without, WriteOperationType::Copy, &io_error("/b"));
+    mgr.retain_failure(&with, WriteOperationType::Copy, &io_error("/a"), None);
+    mgr.retain_failure(&without, WriteOperationType::Copy, &io_error("/b"), None);
     // The routing attaches the recipe right after the start returns, which can
     // be after an op that failed at once already settled.
     mgr.attach_retry(&with, FakeStart::starting("new"));
@@ -439,7 +455,7 @@ async fn a_retry_starts_again_and_drops_the_failed_row() {
     let mgr = engine.manager();
     let op = OperationId::from_wire("retry-start");
     let start = FakeStart::starting("op-again");
-    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
+    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"), None);
     mgr.attach_retry(&op, Arc::clone(&start) as Arc<dyn StartAgain>);
 
     let outcome = mgr.retry_failure(&engine, &op).await.expect("the start went through");
@@ -464,7 +480,7 @@ async fn a_refused_retry_keeps_the_row_and_its_retry() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
     let op = OperationId::from_wire("retry-refused");
-    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
+    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"), None);
     mgr.attach_retry(&op, FakeStart::refusing(io_error("/gone")));
 
     let refused = mgr.retry_failure(&engine, &op).await;
@@ -481,7 +497,7 @@ async fn a_retry_with_nothing_behind_it_says_so() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
     let op = OperationId::from_wire("retry-nothing");
-    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
+    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"), None);
 
     assert!(matches!(
         mgr.retry_failure(&engine, &op).await,
@@ -511,7 +527,7 @@ async fn a_live_operations_recipe_carries_onto_its_failure() {
     );
     started_rx.await.expect("started");
     mgr.attach_retry(&op, FakeStart::starting("again"));
-    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
+    mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"), None);
     rel_tx.send(()).expect("release");
     wait_until_async(WAIT, "the failed op to settle", || {
         rows_for(mgr, op.as_str())
@@ -521,4 +537,46 @@ async fn a_live_operations_recipe_carries_onto_its_failure() {
     .await;
 
     assert!(rows_for(mgr, op.as_str())[0].can_retry);
+}
+
+/// One file that couldn't go, of a job that went on.
+fn one_left() -> NotTransferred {
+    NotTransferred {
+        files: 1,
+        items: vec![NotTransferredItem {
+            path: "/a".to_string(),
+            is_folder: false,
+            files: 1,
+            holds_uncounted: false,
+            reason: io_error("/a"),
+            original_stands: false,
+        }],
+        not_sure: Vec::new(),
+    }
+}
+
+/// ❗ Its recipe is the whole transfer, which would copy again what landed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_partly_done_row_is_kept_like_a_failure_and_never_starts_the_whole_job_again() {
+    let engine = TestOperations::new();
+    let mgr = engine.manager();
+    let op = OperationId::from_wire("partly");
+    let start = FakeStart::starting("op-again");
+    let emits = mgr.emit_count();
+    mgr.retain_partly_done(&op, WriteOperationType::Copy, &one_left());
+    assert!(mgr.emit_count() > emits, "no record is left to broadcast it");
+    mgr.attach_retry(&op, Arc::clone(&start) as Arc<dyn StartAgain>);
+
+    let row = rows_for(mgr, op.as_str()).remove(0);
+    assert_eq!(row.status, LifecycleStatus::PartlyDone);
+    assert!(row.error.is_none() && !row.can_retry && !row.status.is_live());
+    assert_eq!(row.not_transferred.expect("the list").files, 1);
+    assert!(matches!(
+        mgr.retry_failure(&engine, &op).await,
+        Ok(RetryOutcome::NothingToRetry)
+    ));
+    assert_eq!(start.starts(), 0);
+
+    mgr.dismiss_all_failures();
+    assert!(rows_for(mgr, op.as_str()).is_empty());
 }

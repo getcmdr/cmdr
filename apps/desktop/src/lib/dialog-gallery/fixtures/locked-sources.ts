@@ -27,6 +27,7 @@ function fixture(lockedSample: string[], lockedCount: number, destination: strin
       rollbackSupport: 'crossVolumeMove',
       reverses: null,
       error: null,
+      notTransferred: null,
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,

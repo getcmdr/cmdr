@@ -19,6 +19,7 @@ function snapshot(error: WriteOperationError | null, over: Partial<OperationSnap
     rollbackSupport: 'settled',
     reverses: null,
     error,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

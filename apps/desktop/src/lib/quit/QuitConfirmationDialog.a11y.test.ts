@@ -27,6 +27,7 @@ function operation(operationId: string, operationType: OperationSnapshot['operat
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

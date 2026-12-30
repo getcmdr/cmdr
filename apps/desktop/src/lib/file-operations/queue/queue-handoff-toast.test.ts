@@ -29,6 +29,7 @@ function row(operationId: string, status: OperationRow['snapshot']['status']): O
       rollbackSupport: 'archiveRewrite',
       reverses: null,
       error: null,
+      notTransferred: null,
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,

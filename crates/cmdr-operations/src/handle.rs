@@ -332,17 +332,23 @@ impl Operations {
         Arc::new(self.new_operation_state(Duration::from_millis(super::types::DEFAULT_PROGRESS_INTERVAL_MS)))
     }
 
-    /// Keeps a failed operation's row readable after its record settles: what
-    /// the app's terminal side effects call when an operation's `write-error`
-    /// goes out. Not every error is a failure; see
-    /// [`OperationManager::retain_failure`].
-    pub fn retain_failure(
+    /// Keeps the row of an operation that didn't do all it was asked readable after its record settles: what
+    /// the app's terminal side effects call with a `write-error`'s `error` and list, and with a
+    /// `write-complete`'s list. One with neither isn't kept, nor is every error a failure; see
+    /// [`OperationManager::retain_failure`] and [`OperationManager::retain_partly_done`].
+    pub fn retain_unfinished(
         &self,
-        operation_id: &OperationId,
+        operation_id: &str,
         operation_type: super::types::WriteOperationType,
-        error: &super::types::WriteOperationError,
+        error: Option<&super::types::WriteOperationError>,
+        not_transferred: Option<&super::types::NotTransferred>,
     ) {
-        self.manager().retain_failure(operation_id, operation_type, error);
+        let (manager, operation_id) = (self.manager(), OperationId::from_wire(operation_id));
+        match (error, not_transferred) {
+            (Some(error), list) => manager.retain_failure(&operation_id, operation_type, error, list),
+            (None, Some(list)) => manager.retain_partly_done(&operation_id, operation_type, list),
+            (None, None) => {}
+        }
     }
 
     /// Gets the detailed status of a specific operation, or `None` once it's

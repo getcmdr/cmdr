@@ -625,7 +625,7 @@ fn sweep_own(
 fn is_controllable(operations: &[OperationSnapshot], operation_id: &OperationId) -> bool {
     operations
         .iter()
-        .any(|op| op.operation_id == operation_id.as_str() && op.status != LifecycleStatus::Failed)
+        .any(|op| op.operation_id == operation_id.as_str() && op.status.is_live())
 }
 
 #[cfg(test)]

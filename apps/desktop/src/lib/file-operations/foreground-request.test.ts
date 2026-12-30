@@ -20,6 +20,7 @@ function row(operationId: string, operationType: OperationSnapshot['operationTyp
       rollbackSupport: 'supported',
       reverses: null,
       error: null,
+      notTransferred: null,
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,

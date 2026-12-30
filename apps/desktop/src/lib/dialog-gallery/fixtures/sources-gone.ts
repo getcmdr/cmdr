@@ -35,6 +35,7 @@ function fixture(
         operationType === 'copy' ? 'supported' : operationType === 'move' ? 'crossVolumeMove' : 'nothingToPutBack',
       reverses: null,
       error: null,
+      notTransferred: null,
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,

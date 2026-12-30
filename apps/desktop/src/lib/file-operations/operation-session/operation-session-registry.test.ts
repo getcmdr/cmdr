@@ -36,6 +36,7 @@ function snapshot(id: string, status: OperationSnapshot['status'] = 'running'): 
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

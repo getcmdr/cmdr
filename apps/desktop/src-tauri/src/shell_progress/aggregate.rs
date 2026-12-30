@@ -69,10 +69,7 @@ pub(crate) fn is_instant(operation_type: WriteOperationType) -> bool {
 }
 
 pub(crate) fn is_live(status: LifecycleStatus) -> bool {
-    matches!(
-        status,
-        LifecycleStatus::Queued | LifecycleStatus::Running | LifecycleStatus::Paused
-    )
+    status.is_live()
 }
 
 impl Aggregate {
