@@ -240,3 +240,62 @@ async fn virtual_mtp_a_canceled_copy_leaves_nothing_and_the_phone_answers() {
     );
     phone.unplugged().await;
 }
+
+/// A cut within the phone that skipped a clash: the move's reports (`/Documents/…`) and
+/// the phone's own word say what's left of its `mtp://` paths. ❗ A file that has a moved one's name
+/// since isn't.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn virtual_mtp_a_cut_keeps_what_its_move_left_on_the_phone() {
+    use crate::clipboard::cut_paste::CutEnd;
+    use crate::commands::clipboard_rest::RemoteCut;
+
+    let _guard = device_lock().await;
+    let phone = Phone::connected().await;
+    std::fs::write(phone.on_disk("Music/movie.mp4"), b"theirs").expect("a clash");
+    rescan_virtual_device();
+    let root = get_volume_manager()
+        .get(&phone.id)
+        .expect("the phone")
+        .root()
+        .wire()
+        .into_owned();
+    let cut: Vec<String> = ["pack.zip", "movie.mp4", "album"]
+        .map(|name| format!("{root}/Documents/{name}"))
+        .to_vec();
+    let events = Arc::new(CollectorEventSink::new());
+    app_engine()
+        .start_volume_move(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            phone.id.clone(),
+            cut.iter()
+                .map(|path| AppPathBuf::from_wire(path).expect("an app path"))
+                .collect(),
+            phone.id.clone(),
+            "/Music".to_owned(),
+            VolumeCopyConfig {
+                conflict_resolution: ConflictResolution::Skip,
+                ..VolumeCopyConfig::default()
+            },
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("starts");
+    ended(&events).await;
+    std::fs::write(phone.on_disk("Documents/pack.zip"), b"new").expect("a newcomer");
+    rescan_virtual_device();
+
+    let gone = events
+        .source_items_done
+        .lock_ignore_poison()
+        .iter()
+        .filter(|item| item.source_removed)
+        .map(|item| item.source_path.clone())
+        .collect();
+    let left = |end| RemoteCut::new(phone.id.clone(), cut.clone()).left(end);
+    assert_eq!(left(CutEnd::Stopped { gone }).await, [cut[1].clone()]);
+    // Asked with no report at all, the phone still knows the folder went.
+    let gone = std::collections::HashSet::new();
+    assert_eq!(left(CutEnd::Stopped { gone }).await, cut[..2]);
+    phone.unplugged().await;
+}

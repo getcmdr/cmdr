@@ -20,7 +20,6 @@ const hoistedSpies = vi.hoisted(() => ({
   readClipboardFilesSpy:
     vi.fn<() => Promise<Pick<ClipboardReadResult, 'paths' | 'isCut'> & Partial<ClipboardReadResult>>>(),
   checkHomeFolderGuardSpy: vi.fn<() => Promise<null>>(),
-  clearClipboardCutStateSpy: vi.fn<() => Promise<void>>(),
   resolvePathVolumeSpy: vi.fn<(path: string) => Promise<{ volume: { id: string } | null }>>(),
   storedSpellingsSpy: vi.fn<(volumeId: string, paths: string[]) => Promise<string[]>>(),
   addToastSpy: vi.fn<(content: ToastContent, options?: ToastOptions) => string>(),
@@ -47,7 +46,6 @@ export const {
   cutRemotePathsToClipboardSpy,
   checkHomeFolderGuardSpy,
   readClipboardFilesSpy,
-  clearClipboardCutStateSpy,
   resolvePathVolumeSpy,
   storedSpellingsSpy,
   addToastSpy,
@@ -77,7 +75,6 @@ vi.mock('#lib/tauri-commands/index.js', async () => ({
   cutRemotePathsToClipboard: hoistedSpies.cutRemotePathsToClipboardSpy,
   checkHomeFolderGuard: hoistedSpies.checkHomeFolderGuardSpy,
   readClipboardFiles: hoistedSpies.readClipboardFilesSpy,
-  clearClipboardCutState: hoistedSpies.clearClipboardCutStateSpy,
   resolvePathVolume: hoistedSpies.resolvePathVolumeSpy,
   storedSpellings: hoistedSpies.storedSpellingsSpy,
 }))

@@ -1,6 +1,6 @@
 import { commands, type ClipboardFilesError, type PastedClipboardFile } from '#lib/ipc/bindings.js'
 import { TypedFailure } from '#lib/ipc/typed-failure.js'
-import { forwardIpc, unwrapIpc } from './ipc-types'
+import { unwrapIpc } from './ipc-types'
 import { awaitClipboardPaste, type MutationWaitOptions } from './mutation-reply'
 
 export type { ClipboardFilesError, ClipboardReadResult, PastedClipboardFile } from '#lib/ipc/bindings.js'
@@ -45,8 +45,6 @@ export const cutRemotePathsToClipboard = unwrapIpc(() => commands.cutRemotePaths
 export const readClipboardFiles = unwrapIpc(() => commands.readClipboardFiles, throwClipboardFilesError)
 
 export const readClipboardText = unwrapIpc(() => commands.readClipboardText)
-
-export const clearClipboardCutState = forwardIpc(() => commands.clearClipboardCutState)
 
 /**
  * Reads the highest-intent non-file clipboard flavor (image / PDF / text) and

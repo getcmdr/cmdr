@@ -9,7 +9,7 @@ use objc2::MainThreadMarker;
 use tauri::{AppHandle, Runtime};
 
 use super::super::remote::{CarriedFiles, EntryMark};
-use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, PasteClipboardReply};
+use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply};
 
 /// The OS's words as the typed error's log detail.
 fn unexpected(detail: String) -> ClipboardFilesError {
@@ -42,17 +42,18 @@ pub(crate) fn read_file_urls(app: AppHandle) -> Result<ClipboardFiles, Clipboard
     app.run_on_main_thread(move || {
         let mtm = MainThreadMarker::new().expect("run_on_main_thread runs on the main thread");
         let result = super::super::read_file_urls_from_clipboard(mtm);
-        let _ = tx.send(result);
+        let _ = tx.send(result.map(|paths| (paths, super::super::clipboard_write_count(mtm))));
     })
     .map_err(|e| unexpected(format!("Couldn't run on main thread: {e}")))?;
 
-    let paths = rx
+    let (paths, write_count) = rx
         .recv()
         .map_err(|e| unexpected(format!("Couldn't receive pasteboard result: {e}")))?
         .map_err(unexpected)?;
     Ok(ClipboardFiles {
         paths,
         marked_cut: false,
+        write_count: Some(write_count),
     })
 }
 
@@ -84,19 +85,53 @@ pub(crate) fn read_remote_entry(app: AppHandle) -> Result<Option<Vec<u8>>, Clipb
     on_main(&app, super::super::read_remote_entry_from_clipboard)
 }
 
-/// Clears the pasteboard on the main thread if it still holds that entry.
-pub(crate) fn clear_remote_entry(app: AppHandle, mark: EntryMark) {
-    let cleared = app.run_on_main_thread(move || {
+/// Runs `work` on the main thread, without waiting for it.
+fn later_on_main(app: &AppHandle, work: impl FnOnce(MainThreadMarker) -> Result<(), String> + Send + 'static) {
+    let sent = app.run_on_main_thread(move || {
         let mtm = MainThreadMarker::new().expect("run_on_main_thread runs on the main thread");
-        super::super::clear_remote_entry_from_clipboard(mtm, &mark);
+        if let Err(error) = work(mtm) {
+            log::warn!(target: "clipboard", "Couldn't put the rest of a cut on the clipboard: {error}");
+        }
     });
-    if let Err(error) = cleared {
-        log::warn!(target: "clipboard", "Couldn't take the used-up cut off the clipboard: {error}");
+    if let Err(error) = sent {
+        log::warn!(target: "clipboard", "Couldn't end the cut on the clipboard: {error}");
     }
 }
 
-/// Nothing to tell: the pasteboard never marks files cut, so no paste claims one.
-pub(crate) fn after_cut_paste(_paths: Vec<PathBuf>) {}
+/// Compares and writes in one turn of the main thread, so no write of Cmdr's lands in between.
+pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>) {
+    later_on_main(&app, move |mtm| {
+        let held = super::super::read_remote_entry_from_clipboard(mtm).map(|bytes| EntryMark::of(&bytes));
+        if held != Some(mark) {
+            return Ok(());
+        }
+        match left {
+            Some(files) => super::super::write_remote_entry_to_clipboard(mtm, &files.entry, files.names.join("\n")),
+            None => {
+                super::super::clear_clipboard(mtm);
+                Ok(())
+            }
+        }
+    });
+}
+
+/// As [`end_remote_cut`], by the pasteboard's count: the paths alone can't tell a copy of the same
+/// files made since. The rest is a cut by `state.rs`, set in the same turn.
+pub(crate) fn end_cut(app: AppHandle, was: ClipboardFiles, left: CutLeft) {
+    later_on_main(&app, move |mtm| {
+        if was.write_count != Some(super::super::clipboard_write_count(mtm)) {
+            return Ok(());
+        }
+        match left {
+            CutLeft::Files(rest) if !rest.is_empty() => {
+                super::super::write_file_urls_to_clipboard(mtm, &rest)?;
+                super::super::set_cut_state(rest);
+            }
+            CutLeft::Files(_) | CutLeft::UsedUp => super::super::clear_clipboard(mtm),
+        }
+        Ok(())
+    });
+}
 
 /// The file URL's path as an app path, or its lossy text when no app path holds it unescaped.
 pub(crate) fn app_text(native: &std::path::Path) -> Option<String> {

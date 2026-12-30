@@ -14,7 +14,6 @@ use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 
-use super::remote::EntryMark;
 use super::store;
 use super::store::ClipboardData;
 
@@ -55,9 +54,14 @@ pub fn read_remote_entry_from_clipboard(_mtm: MainThreadMarker) -> Option<Vec<u8
     store::read_remote()
 }
 
-/// Clears the store if it still holds the very entry `mark` names.
-pub fn clear_remote_entry_from_clipboard(_mtm: MainThreadMarker, mark: &EntryMark) {
-    store::clear_remote(mark);
+/// Empties the store.
+pub fn clear_clipboard(_mtm: MainThreadMarker) {
+    store::clear();
+}
+
+/// How many writes the store has seen.
+pub fn clipboard_write_count(_mtm: MainThreadMarker) -> isize {
+    store::write_count()
 }
 
 /// Returns the injected raw clipboard flavors. Mirrors

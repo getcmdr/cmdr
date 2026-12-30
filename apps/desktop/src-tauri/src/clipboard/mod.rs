@@ -31,7 +31,7 @@ pub(crate) mod remote;
 pub(crate) mod cut_paste;
 
 pub use state::{clear_cut_state, get_cut_state, set_cut_state};
-pub(crate) use state::{set_entry, still_holds_entry, use_up_entry};
+pub(crate) use state::{hand_entry_on, set_entry, still_holds_entry, use_up_entry};
 
 /// Whether files go on the clipboard to be copied or moved on paste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +49,19 @@ pub(crate) enum ClipboardIntent {
 pub(crate) struct ClipboardFiles {
     pub(crate) paths: Vec<std::path::PathBuf>,
     pub(crate) marked_cut: bool,
+    /// Which write to the clipboard these came from, where the OS counts them (macOS): a count that
+    /// moved on means somebody wrote since, the same files included.
+    pub(crate) write_count: Option<isize>,
+}
+
+/// What a paste-as-move left of a cut of local files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum CutLeft {
+    /// The move took every file.
+    UsedUp,
+    /// It stopped early or left some out: the ones still in their place, in the cut's order. Can be
+    /// empty.
+    Files(Vec<std::path::PathBuf>),
 }
 
 /// Why files couldn't go on, or come off, the clipboard. The frontend words each from the
@@ -207,14 +220,14 @@ pub(crate) use paste_file::write_payload_replying;
 
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
 pub use pasteboard::{
-    clear_remote_entry_from_clipboard, read_file_urls_from_clipboard, read_pasteboard_data,
+    clear_clipboard, clipboard_write_count, read_file_urls_from_clipboard, read_pasteboard_data,
     read_remote_entry_from_clipboard, read_text_from_clipboard, write_file_urls_to_clipboard,
     write_remote_entry_to_clipboard,
 };
 
 #[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
 pub use mock::{
-    clear_remote_entry_from_clipboard, read_file_urls_from_clipboard, read_pasteboard_data,
+    clear_clipboard, clipboard_write_count, read_file_urls_from_clipboard, read_pasteboard_data,
     read_remote_entry_from_clipboard, read_text_from_clipboard, write_file_urls_to_clipboard,
     write_remote_entry_to_clipboard, write_text_to_clipboard,
 };

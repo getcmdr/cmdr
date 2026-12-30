@@ -5,7 +5,6 @@ import {
   copyRemotePathsToClipboard,
   cutRemotePathsToClipboard,
   readClipboardFiles,
-  clearClipboardCutState,
   resolvePathVolume,
   storedSpellings,
   asClipboardFilesError,
@@ -523,11 +522,7 @@ export function createClipboardOperations(
       initiator: 'user',
     })
 
-    // A cut from a server or a phone is used up by the move that takes all of it, in Rust
-    // (`clipboard/cut_paste.rs`), so one that fails or is canceled can be pasted again.
-    if (result.isCut && !remoteSource) {
-      void clearClipboardCutState()
-    }
+    // The move that ends leaves the clipboard what's left of a cut, in Rust (`clipboard/cut_paste.rs`).
     return true
   }
 

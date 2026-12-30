@@ -26,7 +26,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSString, NSURL};
 
-use super::remote::{EntryMark, MAX_ENTRY_BYTES};
+use super::remote::MAX_ENTRY_BYTES;
 use super::store;
 use super::store::ClipboardData;
 
@@ -204,16 +204,21 @@ pub fn read_remote_entry_from_clipboard(_mtm: MainThreadMarker) -> Option<Vec<u8
     Some(data.to_vec())
 }
 
-/// Clears the pasteboard if it still holds the very entry `mark` names.
-pub fn clear_remote_entry_from_clipboard(mtm: MainThreadMarker, mark: &EntryMark) {
+/// Empties the pasteboard.
+pub fn clear_clipboard(_mtm: MainThreadMarker) {
     if use_mock() {
-        store::clear_remote(mark);
+        store::clear();
         return;
     }
-    let held = read_remote_entry_from_clipboard(mtm).map(|bytes| EntryMark::of(&bytes));
-    if held.as_ref() == Some(mark) {
-        NSPasteboard::generalPasteboard().clearContents();
+    NSPasteboard::generalPasteboard().clearContents();
+}
+
+/// The pasteboard's count of owners: it moves on with every write, ours and other apps' alike.
+pub fn clipboard_write_count(_mtm: MainThreadMarker) -> isize {
+    if use_mock() {
+        return store::write_count();
     }
+    NSPasteboard::generalPasteboard().changeCount()
 }
 
 /// Reads plain text from the system pasteboard.

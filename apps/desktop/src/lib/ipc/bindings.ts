@@ -7408,8 +7408,6 @@ export const commands = {
    */
   pasteClipboardAsFile: (volumeId: string | null, directory: string) =>
     typedError<PasteClipboardReply, MutationError>(__TAURI_INVOKE('paste_clipboard_as_file', { volumeId, directory })),
-  // Clears the in-process cut state without touching the system clipboard.
-  clearClipboardCutState: () => __TAURI_INVOKE<void>('clear_clipboard_cut_state'),
   /**
    *  How many distinct local calendar days Cmdr has been launched on.
    *

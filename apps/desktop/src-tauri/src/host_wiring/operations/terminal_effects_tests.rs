@@ -11,12 +11,13 @@ use std::time::Duration;
 
 use super::analytics::{CompletionCategory, completion_category};
 use super::terminal_effects::{self, AppTerminalEffects, TerminalEffects};
+use crate::clipboard::cut_paste::MoveEnding;
 use crate::test_support::wait_until_async;
 use cmdr_agent_tools::{SettledEnding, SettledOp};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::host::testing::{FakeVolumes, RecordingEngineEvents};
-use cmdr_operations::testing::{CancelRollback, QueuedOperationFixture};
+use cmdr_operations::testing::{CancelRollback, CancelRollbackOutcome, QueuedOperationFixture};
 use cmdr_operations::{
     LifecycleStatus, OperationSnapshot, Operations, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
     WriteOperationError, WriteOperationType, WriteSettledEvent,
@@ -34,8 +35,8 @@ enum Fired {
     VolumeGoneNoted,
     SpaceHint,
     DropReleased,
-    /// The clipboard cut's settle, and whether it reported everything moved.
-    CutSettled(bool),
+    /// The clipboard cut's settle, with how the move ended.
+    CutSettled(MoveEnding),
     Emitted,
 }
 
@@ -78,8 +79,8 @@ impl TerminalEffects for Recorder {
     fn release_drop_folder(&self, _operation_id: &OperationId) {
         self.push(Fired::DropReleased);
     }
-    fn settle_clipboard_cut(&self, _operation_id: &OperationId, moved_all: bool) {
-        self.push(Fired::CutSettled(moved_all));
+    fn settle_clipboard_cut(&self, _operation_id: &OperationId, ending: MoveEnding) {
+        self.push(Fired::CutSettled(ending));
     }
 }
 
@@ -166,7 +167,7 @@ fn complete_fires_its_category_then_the_ring_then_the_emit_for_every_progressed_
                 Fired::Analytics(Some(category)),
                 Fired::Terminal(SettledEnding::Completed),
                 Fired::DropReleased,
-                Fired::CutSettled(true),
+                Fired::CutSettled(MoveEnding::TookEverything),
                 Fired::Emitted
             ],
             "write-complete for {operation_type:?}"
@@ -234,10 +235,26 @@ fn cancel_fires_the_ring_and_the_drop_release_then_the_emit() {
         vec![
             Fired::Terminal(SettledEnding::Cancelled),
             Fired::DropReleased,
-            Fired::CutSettled(false),
+            Fired::CutSettled(MoveEnding::LeftSome),
             Fired::Emitted
         ]
     );
+}
+
+/// A rollback that undid everything put the cut back where it was; one that left something behind
+/// didn't.
+#[test]
+fn only_a_full_rollback_settles_the_cut_as_put_back() {
+    for (outcome, ending) in [
+        (CancelRollbackOutcome::RolledBack, MoveEnding::PutBack),
+        (CancelRollbackOutcome::PartiallyRolledBack, MoveEnding::LeftSome),
+    ] {
+        let fx = Recorder::default();
+        let mut event = cancelled_event("op-rolled-back");
+        event.rollback.outcome = outcome;
+        terminal_effects::cancelled(&fx, event, |_| fx.push(Fired::Emitted));
+        assert!(fx.fired().contains(&Fired::CutSettled(ending)), "{outcome:?}");
+    }
 }
 
 /// A move that skipped something on a conflict left part of the cut in its source: the source
@@ -248,7 +265,7 @@ fn a_complete_that_skipped_something_settles_the_cut_as_not_all_moved() {
     let mut event = complete_event("op-skipped", WriteOperationType::Move);
     event.files_skipped = 1;
     terminal_effects::complete(&fx, event, |_| fx.push(Fired::Emitted));
-    assert!(fx.fired().contains(&Fired::CutSettled(false)));
+    assert!(fx.fired().contains(&Fired::CutSettled(MoveEnding::LeftSome)));
 }
 
 #[test]
@@ -259,7 +276,7 @@ fn error_fires_the_ring_the_warning_and_the_retained_failure_before_the_emit_and
         fx.fired(),
         vec![
             Fired::Terminal(SettledEnding::Failed),
-            Fired::CutSettled(false),
+            Fired::CutSettled(MoveEnding::LeftSome),
             Fired::Warned,
             Fired::VolumeGoneNoted,
             Fired::Retained,

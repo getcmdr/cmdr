@@ -69,8 +69,35 @@ pastes nobody watches the clipboard: a cut put back before the next paste still 
 **On Linux a copy or cut of local files ends an entry** (`platform/linux.rs::write_file_urls`), though the files
 themselves can't go on the clipboard there yet: else the next paste would take the server's files in their place.
 
-**Using a cut up** goes through the ledger below: the move that takes every file empties the clipboard, if it still holds
-that very entry. A failure, a cancel, or a skip leaves the cut.
+**The end of a cut's move** goes through § "What a stopped move leaves". The rest is a new entry with a mark of its own.
+It counts as this run's only if the cut did (`state.rs::hand_entry_on`): ❌ else a move stopped right after F6's dialog
+would let an old entry somebody put back move the rest unasked.
+
+## What a stopped move leaves
+
+When the move of a pasted cut ends, the clipboard holds the items that stayed, as a cut, in the cut's order, so the next
+paste takes the rest. Nothing left, and it's empty. The same on every OS for an entry of `remote.rs`, on macOS and Windows for local files.
+
+1. **The read notes the cut** (`cut_paste.rs::note_read`), and the move that starts on exactly those paths claims it. Cmdr's
+   own cut state goes then: while the move runs, a second ⌘V copies those files (Windows' own mark stays).
+2. **The sink tells which sources left** (`terminal_effects::source_done`, on `source_removed`). ❗ Those are out for
+   good. A file that has such a name later is somebody else's, and a cut that named it would move it. A move within a phone
+   reports `/DCIM/x` for a cut's `mtp://…/DCIM/x`, so both spellings count (`RemoteCut`).
+3. **The terminal event settles** with a `MoveEnding`. A move that took everything uses the cut up. A cancel whose rollback
+   undid everything clears the list of step 2: the reversal puts a file back only where nothing took its place.
+4. **Every other item is asked for at its source** (`commands/clipboard_rest.rs`), off the terminal event: a stop can land
+   between the removal and its report. It stays only if it's there. ❗ No answer counts as gone, except when
+   nothing at all left: then the cut stays whole, since the server going away before the first file is no reason to lose it.
+   A local file is "gone" only from a folder that's still there (`moved_away`).
+5. **The clipboard changes only while it still holds that very cut** (`platform::end_cut`, `end_remote_cut`), compared and
+   written in one go: by the entry's mark, by `NSPasteboard.changeCount` on macOS (the paths can't tell a copy of the same files made since), and by the files
+   plus the cut mark under one open clipboard on Windows.
+
+A folder that merged, or kept files a Skip left in it, is still at its source, so it stays on the cut. On Windows the rest of
+an Explorer cut becomes Cmdr's: Explorer gets no word, since `Paste Succeeded` speaks for every file.
+
+Until step 5 lands, a paste reads the old cut. The questions of step 4 have no deadline (dropping a phone's answer wedges
+the phone); a late one finds the clipboard moved on and changes nothing.
 
 ## Windows
 
@@ -101,9 +128,8 @@ What goes on the clipboard (`platform/windows.rs`, the bytes in `platform/shell_
   formats through the real clipboard is pinned by `platform/windows.rs`'s test on the Windows CI lane. Explorer itself
   honoring a plain-API cut is unverified on a real machine as of 2026-11-24 (issue #942, task 42a's checklist).
 
-**The handshake after Cmdr pastes an Explorer cut** (`cut_paste.rs`): the read notes a marked cut and what its end owes, the move that
-starts on exactly those paths claims it (`move_between_volumes`), and `terminal_effects` settles it. A
-completion with nothing skipped (`files_skipped == 0`, no Locked item kept) runs `settle_cut` on its own thread:
+**The handshake after Cmdr pastes an Explorer cut**: a completion with nothing skipped (`files_skipped == 0`, no Locked
+item kept) runs `settle_cut` on its own thread:
 
 1. Confirm the clipboard still holds that very cut (a person who copied something since keeps their clipboard).
 2. `OleGetClipboard`, then the sequence number again (a new cut that took the clipboard since step 1 mustn't hear a
@@ -115,7 +141,7 @@ completion with nothing skipped (`files_skipped == 0`, no Locked item kept) runs
 3. If the clipboard is unchanged since step 1 (sequence number) and still holds the cut, empty it: a cut pastes once,
    as in Explorer, and a second Ctrl+V doesn't try to move files that are gone.
 
-A cancel, a failure, or a completion that skipped something forgets the claim. A one-file rename can finish before its
+Any other end puts the rest on the clipboard (§ "What a stopped move leaves"). A one-file rename can finish before its
 start returns, so the ledger remembers the last 64 unclaimed endings, as `drop_in/folders.rs` does.
 
 **The other way round, nobody tells Cmdr** (#1478): Explorer pasting a Cmdr cut moves the files, but it ends a cut

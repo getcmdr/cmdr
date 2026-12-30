@@ -7,7 +7,6 @@ import {
   addToastSpy,
   buildAccess,
   buildDialogs,
-  clearClipboardCutStateSpy,
   createClipboardOperations,
   dialogsStub,
   getCommonParentPathSpy,
@@ -72,7 +71,6 @@ describe.each(REMOTE_PANES)('pasting into a $kind pane', ({ kind, id, root, cate
     })
     // No policy of its own: the dispatch then asks on each clash, as "Ask for each" in F5's dialog does.
     expect(props.conflictResolution).toBeUndefined()
-    expect(clearClipboardCutStateSpy).toHaveBeenCalledTimes(isCut ? 1 : 0)
   })
 
   it.each([{ forceMove: false }, { forceMove: true }])(
@@ -102,7 +100,6 @@ describe.each(REMOTE_PANES)('pasting into a $kind pane', ({ kind, id, root, cate
       )
       expect(readClipboardFilesSpy).not.toHaveBeenCalled()
       expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
-      expect(clearClipboardCutStateSpy).not.toHaveBeenCalled()
     },
   )
 })

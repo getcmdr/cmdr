@@ -119,6 +119,7 @@ impl OperationEventSink for TauriEventSink {
         let _ = wire::WriteConflictResolved(event).emit(&self.app);
     }
     fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
+        terminal_effects::source_done(&event);
         let added = self.items.add(event);
         send_items(&self.app, added.send_now);
         if added.arm_flush {

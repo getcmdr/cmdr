@@ -14,13 +14,14 @@
 //! side-effect-free.
 
 use super::analytics::emit_completion_analytics;
+use crate::clipboard::cut_paste::MoveEnding;
 use crate::grants::agent_ops::agent_ops;
 use cmdr_agent_tools::{SettledEnding, SettledOp, SkipList};
 use cmdr_fs::volume::VolumeId;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     Operations, SkippedItems, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteSettledEvent,
+    WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 use cmdr_ui_state::terminal_ops;
 
@@ -45,9 +46,9 @@ pub(crate) trait TerminalEffects {
     fn expect_space_change(&self);
     /// A promised drop's folder the operation read from goes (`drop_in/folders.rs`).
     fn release_drop_folder(&self, operation_id: &OperationId);
-    /// A paste of a clipboard-marked cut (Explorer's Ctrl+X) settles: told to the source when the
-    /// move took everything (`moved_all`), forgotten otherwise (`clipboard/cut_paste.rs`).
-    fn settle_clipboard_cut(&self, operation_id: &OperationId, moved_all: bool);
+    /// A paste of a cut settles: the clipboard then holds what the move left of it
+    /// (`clipboard/cut_paste.rs`).
+    fn settle_clipboard_cut(&self, operation_id: &OperationId, ending: MoveEnding);
 }
 
 /// The production effects, retaining failures on `operations` (`None` only
@@ -130,8 +131,8 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         crate::drop_in::folders::release_for_operation(operation_id);
     }
 
-    fn settle_clipboard_cut(&self, operation_id: &OperationId, moved_all: bool) {
-        crate::clipboard::cut_paste::settle_for_operation(operation_id, moved_all);
+    fn settle_clipboard_cut(&self, operation_id: &OperationId, ending: MoveEnding) {
+        crate::clipboard::cut_paste::settle_for_operation(operation_id, ending);
     }
 }
 
@@ -195,12 +196,16 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
     );
     // The copy out of a promised drop's folder is done with it.
     fx.release_drop_folder(&operation_id);
-    // A paste of an Explorer cut tells Explorer, off this thread.
-    fx.settle_clipboard_cut(&operation_id, took_everything(&event));
+    let ending = if took_everything(&event) {
+        MoveEnding::TookEverything
+    } else {
+        MoveEnding::LeftSome
+    };
+    fx.settle_clipboard_cut(&operation_id, ending);
     emit(event);
 }
 
-/// `write-cancelled`: the ring, the drop-folder release, the clipboard cut forgotten, then the emit.
+/// `write-cancelled`: the ring, the drop-folder release, the clipboard cut's settle, then the emit.
 pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, emit: impl FnOnce(WriteCancelledEvent)) {
     let operation_id = OperationId::from_wire(event.operation_id.as_str());
     fx.record_terminal(
@@ -217,11 +222,16 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
         },
     );
     fx.release_drop_folder(&operation_id);
-    fx.settle_clipboard_cut(&operation_id, false);
+    let ending = if event.rollback.put_everything_back() {
+        MoveEnding::PutBack
+    } else {
+        MoveEnding::LeftSome
+    };
+    fx.settle_clipboard_cut(&operation_id, ending);
     emit(event);
 }
 
-/// `write-error`: the ring, the `warn!`, the retained failure, the clipboard cut forgotten, then
+/// `write-error`: the ring, the `warn!`, the retained failure, the clipboard cut's settle, then
 /// the emit. A failed copy KEEPS its drop folder, so the error dialog's Retry still finds the files.
 pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: impl FnOnce(WriteErrorEvent)) {
     let operation_id = OperationId::from_wire(event.operation_id.as_str());
@@ -240,7 +250,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
             skipped: SkipList::Pending,
         },
     );
-    fx.settle_clipboard_cut(&operation_id, false);
+    fx.settle_clipboard_cut(&operation_id, MoveEnding::LeftSome);
     fx.warn_failure(&event);
     fx.note_volume_gone(&event);
     // Retained so the failure outlives the record the manager is about to
@@ -248,6 +258,15 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
     // closed must still be able to say why.
     fx.retain_failure(&event);
     emit(event);
+}
+
+/// One finished source: the clipboard cut learns it left its place. ❗ Not a terminal event, but heard
+/// from the same operation right before one, and read by its settle.
+pub(crate) fn source_done(event: &WriteSourceItemDoneEvent) {
+    if event.source_removed {
+        let operation_id = OperationId::from_wire(event.operation_id.as_str());
+        crate::clipboard::cut_paste::note_gone(&operation_id, &event.source_path);
+    }
 }
 
 /// `write-settled`: the skip list into the ring and the waiters woken, the free-space hint, then the emit.

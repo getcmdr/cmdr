@@ -7,8 +7,11 @@
 //!
 //! One value, so each write replaces the other kind, as on the clipboard itself.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{LazyLock, RwLock};
+
+use cmdr_fs::app_path::AppPathBuf;
 
 use super::remote::EntryMark;
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -33,6 +36,18 @@ pub fn get_cut_state() -> Option<Vec<PathBuf>> {
     match &*LAST_WRITE.read_ignore_poison() {
         Some(LastWrite::CutFiles(paths)) => Some(paths.clone()),
         _ => None,
+    }
+}
+
+/// A move of `sources` took over the cut of exactly those files: while it runs, another paste copies
+/// them. A cut of other files stays.
+pub(super) fn hand_over_cut_files(sources: &[AppPathBuf]) {
+    let mut last = LAST_WRITE.write_ignore_poison();
+    if let Some(LastWrite::CutFiles(paths)) = &*last {
+        let cut: HashSet<Option<String>> = paths.iter().map(|path| super::platform::app_text(path)).collect();
+        if cut == sources.iter().map(|path| Some(path.wire().into_owned())).collect() {
+            *last = None;
+        }
     }
 }
 
@@ -61,5 +76,14 @@ pub(crate) fn use_up_entry(mark: &EntryMark) {
     let mut last = LAST_WRITE.write_ignore_poison();
     if matches!(&*last, Some(LastWrite::Entry(ours)) if ours == mark) {
         *last = None;
+    }
+}
+
+/// The clipboard is about to hold `rest` in place of the entry `mark` names. ❗ Only this process's
+/// own last write hands its standing on: the rest of any other cut asks before it moves, as that did.
+pub(crate) fn hand_entry_on(mark: &EntryMark, rest: EntryMark) {
+    let mut last = LAST_WRITE.write_ignore_poison();
+    if matches!(&*last, Some(LastWrite::Entry(ours)) if ours == mark) {
+        *last = Some(LastWrite::Entry(rest));
     }
 }

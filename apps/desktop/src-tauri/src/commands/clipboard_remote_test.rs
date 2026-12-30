@@ -2,6 +2,7 @@
 //! memory stands in for the OS one, and the app's own engine moves the files.
 
 use super::*;
+use crate::clipboard::cut_paste::MoveEnding;
 use crate::commands::file_system::volume_copy::move_between_volumes_on;
 use crate::operations_host::app_engine;
 use crate::volume_registry::get_volume_manager;
@@ -11,19 +12,19 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::{Initiator, OperationId};
-use cmdr_operations::OperationEventSink;
 use cmdr_operations::testing::CollectorEventSink;
+use cmdr_operations::{ConflictResolution, OperationEventSink, VolumeCopyConfig};
 use std::sync::Arc;
 use std::time::Duration;
 
-const SETTLE_BUDGET: Duration = Duration::from_secs(10);
+const SETTLE_BUDGET: Duration = Duration::from_secs(5);
 
 /// The clipboard, its cut state, and the cut ledger are one per process: cells take turns.
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// The clipboard: an entry and the text beside it, the newest write only.
 mod store {
-    use crate::clipboard::remote::EntryMark;
+    use crate::clipboard::remote::{CarriedFiles, EntryMark};
     use cmdr_fs::ignore_poison::IgnorePoison;
     use std::sync::Mutex;
 
@@ -41,10 +42,11 @@ mod store {
         HELD.lock_ignore_poison().as_ref().map(|(_, text)| text.clone())
     }
 
-    pub(super) fn clear_remote(mark: &EntryMark) {
+    /// As each OS's `end_remote_cut`.
+    pub(super) fn end_remote(mark: EntryMark, left: Option<CarriedFiles>) {
         let mut held = HELD.lock_ignore_poison();
-        if held.as_ref().is_some_and(|(entry, _)| EntryMark::of(entry) == *mark) {
-            *held = None;
+        if held.as_ref().is_some_and(|(entry, _)| EntryMark::of(entry) == mark) {
+            *held = left.map(|files| (files.entry, files.names.join("\n")));
         }
     }
 }
@@ -91,7 +93,7 @@ async fn press(intent: ClipboardIntent, names: &[&str]) -> usize {
 /// ⌘V's read of the entry on the clipboard.
 async fn paste_read(facts: VolumeFacts) -> Result<ClipboardReadResult, ClipboardFilesError> {
     let bytes = store::read_remote().expect("an entry on the clipboard");
-    read_remote_for_paste(key, facts, bytes, |mark| store::clear_remote(&mark)).await
+    read_remote_for_paste(key, facts, bytes, store::end_remote).await
 }
 
 fn written_by_this_run(read: &ClipboardReadResult) -> bool {
@@ -209,9 +211,14 @@ async fn a_refused_cut_disarms_the_earlier_one() {
     assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
 }
 
-/// Moves what the paste read to `dest` through the window's move door, and settles the clipboard's
-/// cut as the app's terminal effects do. Whether everything moved.
-async fn move_read(read: &ClipboardReadResult, dest: &VolumeId) -> bool {
+/// A move a paste started, ended but not yet settled on the clipboard.
+struct Ended {
+    operation_id: OperationId,
+    events: Arc<CollectorEventSink>,
+}
+
+/// Starts the move of what the paste read to `folder` on `dest`, through the window's move door.
+async fn start_move(read: &ClipboardReadResult, dest: &VolumeId, folder: &str, policy: ConflictResolution) -> Ended {
     let events = Arc::new(CollectorEventSink::new());
     let source = &read.remote_source.as_ref().expect("a remote source").volume_id;
     let started = move_between_volumes_on(
@@ -220,23 +227,66 @@ async fn move_read(read: &ClipboardReadResult, dest: &VolumeId) -> bool {
         source.clone(),
         read.paths.clone(),
         dest.clone(),
-        "/".to_string(),
-        None,
+        folder.to_string(),
+        Some(VolumeCopyConfig {
+            conflict_resolution: policy,
+            ..VolumeCopyConfig::default()
+        }),
         Initiator::User,
     )
     .await
     .expect("the move starts");
-    crate::test_support::wait_until_async(SETTLE_BUDGET, "the move settles", || {
-        !events.settled.lock_ignore_poison().is_empty()
+    Ended {
+        operation_id: OperationId::from_wire(started.operation_id.as_str()),
+        events,
+    }
+}
+
+impl Ended {
+    async fn wait(&self) {
+        crate::test_support::wait_until_async(SETTLE_BUDGET, "the move settles", || {
+            !self.events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+    }
+
+    /// Settles the clipboard's cut as the app's terminal effects do. Whether everything moved.
+    fn settle(&self) -> bool {
+        let moved_all = self
+            .events
+            .complete
+            .lock_ignore_poison()
+            .iter()
+            .any(|complete| complete.files_skipped == 0);
+        for item in self.events.source_items_done.lock_ignore_poison().iter() {
+            if item.source_removed {
+                clipboard::cut_paste::note_gone(&self.operation_id, &item.source_path);
+            }
+        }
+        let ending = if moved_all {
+            MoveEnding::TookEverything
+        } else {
+            MoveEnding::LeftSome
+        };
+        clipboard::cut_paste::settle_for_operation(&self.operation_id, ending);
+        moved_all
+    }
+}
+
+/// The whole paste: the move, and the clipboard's settle. Whether everything moved.
+async fn move_read(read: &ClipboardReadResult, dest: &VolumeId) -> bool {
+    let ended = start_move(read, dest, "/", ConflictResolution::Stop).await;
+    ended.wait().await;
+    ended.settle()
+}
+
+/// Waits for the clipboard to hold another entry than `cut`, and answers what the next paste reads.
+async fn next_paste_after(cut: &[u8]) -> ClipboardReadResult {
+    crate::test_support::wait_until_async(SETTLE_BUDGET, "the clipboard holds the rest", || {
+        store::read_remote().is_some_and(|held| held != cut)
     })
     .await;
-    let moved_all = events
-        .complete
-        .lock_ignore_poison()
-        .iter()
-        .any(|complete| complete.files_skipped == 0);
-    clipboard::cut_paste::settle_for_operation(&OperationId::from_wire(started.operation_id.as_str()), moved_all);
-    moved_all
+    paste_read(sftp(true)).await.expect("a read")
 }
 
 /// A volume's own path, POSIX-shaped on every host.
@@ -299,13 +349,14 @@ async fn a_cut_that_moved_everything_leaves_a_newer_clipboard_alone() {
 /// The destination takes the first file and refuses the second. Whatever didn't land is still on
 /// the server, and the cut stays on the clipboard for another go.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_move_that_fails_halfway_keeps_the_originals_and_the_cut() {
+async fn a_move_that_fails_halfway_keeps_the_originals_and_their_cut() {
     let _turn = TURN.lock().await;
     let dest = InMemoryVolume::new("inbox");
     dest.set_rename_to_failing(&at("/b.jpg"));
     let (source, dest, dest_id) = volumes(dest, "clip-dest-halfway").await;
     press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
 
+    let cut = store::read_remote().expect("the cut");
     let read = paste_read(sftp(true)).await.expect("a read");
     assert!(!move_read(&read, &dest_id).await, "the move didn't finish");
 
@@ -315,5 +366,93 @@ async fn a_move_that_fails_halfway_keeps_the_originals_and_the_cut() {
         exists(&source, &row("a.jpg")).await || exists(&dest, "/a.jpg").await,
         "the first is somewhere whole"
     );
-    assert!(store::read_remote().is_some(), "the cut stays");
+    let next = next_paste_after(&cut).await;
+    let mut stayed = Vec::new();
+    for name in ["a.jpg", "b.jpg"] {
+        if exists(&source, &row(name)).await {
+            stayed.push(row(name));
+        }
+    }
+    assert_eq!(next.paths, stayed, "the next paste takes what stayed");
+    assert!(next.is_cut && written_by_this_run(&next), "as this run's cut");
+}
+
+/// "Skip" on a clash: the next paste moves the skipped file, wherever it goes then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_skipped_file_stays_cut() {
+    let _turn = TURN.lock().await;
+    let (_source, dest, dest_id) = volumes(InMemoryVolume::new("inbox"), "clip-dest-skip").await;
+    dest.create_file(&at("/a.jpg"), b"theirs").await.expect("a clash");
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+    let cut = store::read_remote().expect("the cut");
+
+    let read = paste_read(sftp(true)).await.expect("a read");
+    let ended = start_move(&read, &dest_id, "/", ConflictResolution::Skip).await;
+    ended.wait().await;
+    assert!(!ended.settle(), "one was left out");
+
+    let next = next_paste_after(&cut).await;
+    assert_eq!(next.paths, [row("a.jpg")]);
+    assert!(next.is_cut && written_by_this_run(&next));
+}
+
+/// Cancel within one server while the last file waits on its clash: the two that moved are off the clipboard, ❗ even
+/// when a file of the same name turned up at an old place since. Nobody cut that one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_canceled_cut_keeps_what_stayed_and_no_newcomer() {
+    let _turn = TURN.lock().await;
+    let (source, _, _) = volumes(InMemoryVolume::new("unused"), "clip-dest-cancel").await;
+    source.create_directory(&at(&row("inbox"))).await.expect("a folder");
+    source
+        .create_file(&at(&row("c.jpg")), b"photo")
+        .await
+        .expect("a source");
+    source
+        .create_file(&at(&row("inbox/c.jpg")), b"theirs")
+        .await
+        .expect("a clash");
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg", "c.jpg"]).await;
+    let cut = store::read_remote().expect("the cut");
+
+    let read = paste_read(sftp(true)).await.expect("a read");
+    let ended = start_move(&read, &test_volume_id(SFTP_ID), &row("inbox"), ConflictResolution::Stop).await;
+    crate::test_support::wait_until_async(SETTLE_BUDGET, "two moved, one asked", || {
+        let gone = ended.events.source_items_done.lock_ignore_poison();
+        gone.iter().filter(|item| item.source_removed).count() == 2
+            && !ended.events.conflicts.lock_ignore_poison().is_empty()
+    })
+    .await;
+    app_engine().cancel_write_operation(&ended.operation_id, false);
+    ended.wait().await;
+    source
+        .create_file(&at(&row("a.jpg")), b"new")
+        .await
+        .expect("a newcomer");
+    assert!(!ended.settle());
+
+    let next = next_paste_after(&cut).await;
+    assert_eq!(next.paths, [row("c.jpg")]);
+    assert!(next.is_cut && written_by_this_run(&next));
+}
+
+/// An earlier run's cut asked before it moved, and so does its rest: ❌ a stopped move never makes it
+/// this run's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_rest_of_an_earlier_runs_cut_still_asks() {
+    let _turn = TURN.lock().await;
+    let (_source, dest, dest_id) = volumes(InMemoryVolume::new("inbox"), "clip-dest-earlier").await;
+    dest.create_file(&at("/a.jpg"), b"theirs").await.expect("a clash");
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+    let cut = store::read_remote().expect("the cut");
+    clipboard::clear_cut_state();
+
+    let read = paste_read(sftp(true)).await.expect("a read");
+    assert!(!written_by_this_run(&read));
+    let ended = start_move(&read, &dest_id, "/", ConflictResolution::Skip).await;
+    ended.wait().await;
+    ended.settle();
+
+    let next = next_paste_after(&cut).await;
+    assert_eq!(next.paths, [row("a.jpg")]);
+    assert!(next.is_cut && !written_by_this_run(&next));
 }

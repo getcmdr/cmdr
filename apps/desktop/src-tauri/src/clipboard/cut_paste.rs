@@ -1,22 +1,17 @@
-//! The paste-as-move of files the CLIPBOARD marks as cut (Explorer's Ctrl+X, Cmdr's own on
-//! Windows, or an entry of files on a server or a phone on every OS, `remote.rs`), followed from
-//! the read to the move's end so the cut ends with it.
+//! The paste-as-move of cut files (Explorer's Ctrl+X, Cmdr's own, or an entry of files on a server
+//! or a phone, `remote.rs`), followed from the read to the move's end, so the clipboard then holds
+//! what's left of the cut.
 //!
-//! - **Noted** by `read_clipboard_files` when the clipboard says "cut" (`note_read`), with what to
-//!   do once a move took it all: tell the source ([`platform::after_cut_paste`]) or take the entry
-//!   off the clipboard ([`platform::clear_remote_entry`]).
+//! - **Noted** by `read_clipboard_files` when it reads a cut (`note_read`), with what its end owes
+//!   the clipboard (`commands/clipboard_rest.rs`).
 //! - **Claimed** by the move that starts on exactly those paths (`claim_for_operation`, from
 //!   `move_between_volumes`, beside the drop-folder claim).
-//! - **Settled** by `host_wiring::operations::terminal_effects`: a move that completed with nothing
-//!   skipped does it; a cancel, a failure, or a skip just forgets it, and the cut stays.
+//! - **Told** by the event sink which sources left their place (`note_gone`).
+//! - **Settled** by `host_wiring::operations::terminal_effects` with how the move ended
+//!   ([`MoveEnding`]): the cut is used up, or its rest goes back on the clipboard.
 //!
-//! Portable and pure. A cut of LOCAL files is only ever noted on Windows (macOS keeps it in
-//! `state.rs`, since Finder's pasteboard has no cut mark).
-//!
-//! [`platform::after_cut_paste`]: super::platform::after_cut_paste
-//! [`platform::clear_remote_entry`]: super::platform::clear_remote_entry
+//! Portable and pure.
 
-use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
 
@@ -29,21 +24,49 @@ use crate::ignore_poison::IgnorePoison;
 /// start the move), and what its end owes.
 #[derive(Debug)]
 struct MarkedCut<T> {
-    app: Vec<String>,
+    app: HashSet<String>,
+    /// Their names, for [`CutPastes::note_gone`].
+    names: HashSet<String>,
     owed: T,
 }
 
-/// The cut a paste may claim, and the moves that claimed one. `T` is what the end of a move that
-/// took everything owes the clipboard.
+/// How an operation ended, as far as a cut needs it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MoveEnding {
+    /// It completed and took every item it was given.
+    TookEverything,
+    /// It was canceled, it failed, or it left something out.
+    LeftSome,
+    /// It was canceled, and everything it had moved is back in its old place.
+    PutBack,
+}
+
+/// What a move left of the cut it claimed.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum CutEnd {
+    /// Nothing: the cut is used up.
+    UsedUp,
+    /// Some of it, or all.
+    Stopped {
+        /// The paths the move reported as gone from their place, as its volume spells them. ❗ What has such a name now is
+        /// somebody else's file, ❌ never part of the cut.
+        gone: HashSet<String>,
+    },
+}
+
+/// The cut a paste may claim, and the moves that claimed one. `T` is what the end of the move owes
+/// the clipboard.
 #[derive(Debug)]
 pub(crate) struct CutPastes<T> {
     marked: Option<MarkedCut<T>>,
     /// Operation id → what its end owes.
     claimed: HashMap<OperationId, T>,
-    /// The last few operations that ended before anything claimed for them, and whether each
-    /// moved everything: the claim lands after the start returns, and a one-file rename can
-    /// finish first (as `drop_in/folders.rs` meets it).
-    ended_unclaimed: VecDeque<(OperationId, bool)>,
+    /// Operation id → the sources it reported gone.
+    gone: HashMap<OperationId, HashSet<String>>,
+    /// The last few operations that ended before anything claimed for them, and how: the claim
+    /// lands after the start returns, and a one-file rename can finish first (as
+    /// `drop_in/folders.rs` meets it).
+    ended_unclaimed: VecDeque<(OperationId, CutEnd)>,
 }
 
 /// How many unclaimed endings to remember: far more than can race one claim.
@@ -56,8 +79,8 @@ pub(crate) enum Claimed<T> {
     No,
     /// It does, and it's still running: its end settles it.
     Pending,
-    /// It does, and it already ended: what that owes, or `None` when it left something behind.
-    AlreadyEnded(Option<T>),
+    /// It does, and it already ended: what that owes, and what it left.
+    AlreadyEnded(T, CutEnd),
 }
 
 impl<T> Default for CutPastes<T> {
@@ -65,17 +88,24 @@ impl<T> Default for CutPastes<T> {
         Self {
             marked: None,
             claimed: HashMap::new(),
+            gone: HashMap::new(),
             ended_unclaimed: VecDeque::new(),
         }
     }
 }
 
+/// A path's last name.
+fn name_of(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
 impl<T> CutPastes<T> {
-    /// A clipboard read: remembers its paths when the clipboard marks them cut (`owed`), else
+    /// A clipboard read: remembers its paths when they're cut (`owed`), else
     /// forgets any earlier cut (the clipboard moved on).
     pub(crate) fn note_read(&mut self, app: &[String], owed: Option<T>) {
         self.marked = owed.filter(|_| !app.is_empty()).map(|owed| MarkedCut {
-            app: app.to_vec(),
+            app: app.iter().cloned().collect(),
+            names: app.iter().map(|path| name_of(path).to_string()).collect(),
             owed,
         });
     }
@@ -86,40 +116,63 @@ impl<T> CutPastes<T> {
         let Some(marked) = &self.marked else {
             return Claimed::No;
         };
-        let wanted: HashSet<Cow<str>> = marked.app.iter().map(|s| Cow::Borrowed(s.as_str())).collect();
-        let got: HashSet<Cow<str>> = sources.iter().map(|s| s.wire()).collect();
-        if wanted != got {
+        let got: HashSet<String> = sources.iter().map(|s| s.wire().into_owned()).collect();
+        if marked.app != got {
             return Claimed::No;
         }
         let Some(marked) = self.marked.take() else {
             return Claimed::No;
         };
         if let Some(i) = self.ended_unclaimed.iter().position(|(id, _)| id == operation_id) {
-            let moved_all = self.ended_unclaimed.remove(i).is_some_and(|(_, moved_all)| moved_all);
-            return Claimed::AlreadyEnded(moved_all.then_some(marked.owed));
+            let Some((_, end)) = self.ended_unclaimed.remove(i) else {
+                return Claimed::No;
+            };
+            return Claimed::AlreadyEnded(marked.owed, end);
         }
         self.claimed.insert(operation_id.clone(), marked.owed);
         Claimed::Pending
     }
 
-    /// The operation ended: what it owes when it moved every claimed path (`moved_all`), else
-    /// `None`. Either way the claim goes; an operation nothing claimed yet is remembered
-    /// for a claim still on its way.
-    pub(crate) fn settle(&mut self, operation_id: &OperationId, moved_all: bool) -> Option<T> {
+    /// The operation reported `source` gone from its place, in whichever spelling its volume uses.
+    /// Kept only for an operation that claimed a cut, or may still claim the noted one, which its
+    /// sources' names tell well enough: every other operation reports here too.
+    pub(crate) fn note_gone(&mut self, operation_id: &OperationId, source: &str) {
+        let of_the_cut = self.claimed.contains_key(operation_id)
+            || self
+                .marked
+                .as_ref()
+                .is_some_and(|marked| marked.names.contains(name_of(source)));
+        if of_the_cut {
+            self.gone
+                .entry(operation_id.clone())
+                .or_default()
+                .insert(source.to_string());
+        }
+    }
+
+    /// The operation ended: what it owes, and what it left of the cut it claimed. An operation
+    /// nothing claimed yet is remembered for a claim still on its way.
+    pub(crate) fn settle(&mut self, operation_id: &OperationId, ending: MoveEnding) -> Option<(T, CutEnd)> {
+        let gone = self.gone.remove(operation_id).unwrap_or_default();
+        let end = match ending {
+            MoveEnding::TookEverything => CutEnd::UsedUp,
+            MoveEnding::LeftSome => CutEnd::Stopped { gone },
+            MoveEnding::PutBack => CutEnd::Stopped { gone: HashSet::new() },
+        };
         let Some(owed) = self.claimed.remove(operation_id) else {
             if self.ended_unclaimed.len() == ENDED_MEMORY {
                 self.ended_unclaimed.pop_front();
             }
-            self.ended_unclaimed.push_back((operation_id.clone(), moved_all));
+            self.ended_unclaimed.push_back((operation_id.clone(), end));
             return None;
         };
-        moved_all.then_some(owed)
+        Some((owed, end))
     }
 }
 
 /// What the end of a paste-as-move does for the clipboard. ❗ Never blocks: it runs on the
-/// operation's terminal event, so the OS arms work on a thread of their own or the main one.
-type Owed = Box<dyn FnOnce() + Send>;
+/// operation's terminal event, so whatever asks a disk, a server, or the OS runs elsewhere.
+pub(crate) type Owed = Box<dyn FnOnce(CutEnd) + Send>;
 
 static CUT_PASTES: LazyLock<Mutex<CutPastes<Owed>>> = LazyLock::new(|| Mutex::new(CutPastes::default()));
 
@@ -132,24 +185,27 @@ pub(crate) fn note_read(app: &[String], owed: Option<Owed>) {
 /// Returns whether it claimed the cut.
 pub(crate) fn claim_for_operation(operation_id: &OperationId, sources: &[AppPathBuf]) -> bool {
     let claimed = CUT_PASTES.lock_ignore_poison().claim(operation_id, sources);
-    match claimed {
-        Claimed::No => false,
-        Claimed::Pending => true,
-        Claimed::AlreadyEnded(settled) => {
-            if let Some(owed) = settled {
-                owed();
-            }
-            true
-        }
+    if matches!(claimed, Claimed::No) {
+        return false;
     }
+    // ❗ Before the end can put the rest back as a cut.
+    super::state::hand_over_cut_files(sources);
+    if let Claimed::AlreadyEnded(owed, end) = claimed {
+        owed(end);
+    }
+    true
 }
 
-/// [`CutPastes::settle`] on the process-wide ledger, then what the end owes when the move took
-/// everything.
-pub(crate) fn settle_for_operation(operation_id: &OperationId, moved_all: bool) {
-    let settled = CUT_PASTES.lock_ignore_poison().settle(operation_id, moved_all);
-    if let Some(owed) = settled {
-        owed();
+/// [`CutPastes::note_gone`] on the process-wide ledger.
+pub(crate) fn note_gone(operation_id: &OperationId, source: &str) {
+    CUT_PASTES.lock_ignore_poison().note_gone(operation_id, source);
+}
+
+/// [`CutPastes::settle`] on the process-wide ledger, then what the end owes.
+pub(crate) fn settle_for_operation(operation_id: &OperationId, ending: MoveEnding) {
+    let settled = CUT_PASTES.lock_ignore_poison().settle(operation_id, ending);
+    if let Some((owed, end)) = settled {
+        owed(end);
     }
 }
 
@@ -170,7 +226,7 @@ mod tests {
     }
 
     /// What the end owes, as the ledger sees it: something it only carries.
-    const OWED: &str = "tell Explorer";
+    const OWED: &str = "the rest";
 
     fn noted(paths: &[&str]) -> CutPastes<&'static str> {
         let mut ledger = CutPastes::default();
@@ -178,16 +234,26 @@ mod tests {
         ledger
     }
 
+    fn op(id: &str) -> OperationId {
+        OperationId::from_wire(id)
+    }
+
+    fn stopped(gone: &[&str]) -> CutEnd {
+        CutEnd::Stopped {
+            gone: texts(gone).into_iter().collect(),
+        }
+    }
+
     #[test]
     fn a_move_of_the_cut_paths_claims_them_and_settles_with_what_it_owes() {
         let mut ledger = noted(&["/a/x", "/a/y"]);
+        assert_eq!(ledger.claim(&op("op-1"), &app(&["/a/y", "/a/x"])), Claimed::Pending);
         assert_eq!(
-            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/y", "/a/x"])),
-            Claimed::Pending
+            ledger.settle(&op("op-1"), MoveEnding::TookEverything),
+            Some((OWED, CutEnd::UsedUp))
         );
-        assert_eq!(ledger.settle(&OperationId::from_wire("op-1"), true), Some(OWED));
         assert_eq!(
-            ledger.settle(&OperationId::from_wire("op-1"), true),
+            ledger.settle(&op("op-1"), MoveEnding::TookEverything),
             None,
             "settles once"
         );
@@ -230,18 +296,32 @@ mod tests {
         );
     }
 
+    /// Whatever the move reported before its claim landed counts too.
     #[test]
-    fn a_move_that_left_something_behind_tells_nobody() {
-        let mut ledger = noted(&["/a/x"]);
+    fn a_move_that_stopped_says_what_it_took() {
+        let mut ledger = noted(&["/a/x", "/a/y", "/a/z"]);
+        ledger.note_gone(&op("op-1"), "/a/x");
         assert_eq!(
-            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
+            ledger.claim(&op("op-1"), &app(&["/a/x", "/a/y", "/a/z"])),
             Claimed::Pending
         );
-        assert_eq!(ledger.settle(&OperationId::from_wire("op-1"), false), None);
+        ledger.note_gone(&op("op-1"), "/a/y");
+        ledger.note_gone(&op("op-2"), "/b/other");
         assert_eq!(
-            ledger.settle(&OperationId::from_wire("op-1"), true),
-            None,
-            "the claim went with the first settle"
+            ledger.settle(&op("op-1"), MoveEnding::LeftSome),
+            Some((OWED, stopped(&["/a/x", "/a/y"])))
+        );
+    }
+
+    /// A rollback that undid everything put the files back where they were cut.
+    #[test]
+    fn a_move_put_back_took_nothing() {
+        let mut ledger = noted(&["/a/x"]);
+        assert_eq!(ledger.claim(&op("op-1"), &app(&["/a/x"])), Claimed::Pending);
+        ledger.note_gone(&op("op-1"), "/a/x");
+        assert_eq!(
+            ledger.settle(&op("op-1"), MoveEnding::PutBack),
+            Some((OWED, stopped(&[])))
         );
     }
 
@@ -249,17 +329,18 @@ mod tests {
     #[test]
     fn a_move_that_ended_before_its_claim_settles_at_the_claim() {
         let mut ledger = noted(&["/a/x"]);
-        assert_eq!(ledger.settle(&OperationId::from_wire("op-1"), true), None);
+        assert_eq!(ledger.settle(&op("op-1"), MoveEnding::TookEverything), None);
         assert_eq!(
-            ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
-            Claimed::AlreadyEnded(Some(OWED))
+            ledger.claim(&op("op-1"), &app(&["/a/x"])),
+            Claimed::AlreadyEnded(OWED, CutEnd::UsedUp)
         );
 
-        let mut ledger = noted(&["/a/x"]);
-        assert_eq!(ledger.settle(&OperationId::from_wire("op-2"), false), None);
+        let mut ledger = noted(&["/a/x", "/a/y"]);
+        ledger.note_gone(&op("op-2"), "/a/x");
+        assert_eq!(ledger.settle(&op("op-2"), MoveEnding::LeftSome), None);
         assert_eq!(
-            ledger.claim(&OperationId::from_wire("op-2"), &app(&["/a/x"])),
-            Claimed::AlreadyEnded(None)
+            ledger.claim(&op("op-2"), &app(&["/a/x", "/a/y"])),
+            Claimed::AlreadyEnded(OWED, stopped(&["/a/x"]))
         );
     }
 }

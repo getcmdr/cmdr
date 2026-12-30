@@ -12,7 +12,7 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
   `linux.rs`/`unsupported.rs`, `arboard_text.rs` (plain text on Linux and Windows), and `shell_formats.rs` (pure bytes
   of the Windows formats; tested on every OS).
 - `remote.rs`: files on a server or a phone, in Cmdr's own format.
-- `cut_paste.rs`: follows a paste of a clipboard-marked cut from the read to the move's end.
+- `cut_paste.rs`: follows a paste of a cut from the read to the move's end; `commands/clipboard_rest.rs`: what it left.
 - `pasteboard.rs` / `mock.rs` / `store.rs`: macOS FFI, its E2E mock, and their shared statics.
 - `payload.rs` / `paste_file.rs`: paste content (text, image, PDF) as a new file. `state.rs`: what this process wrote
   last, its cut included.
@@ -26,24 +26,22 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
   whose plain form names another file (long path, trailing dot, `CON`) refuses the whole set as `NoPlainPath`.
 - **Paths come back as app paths** (`C:\x` → `C:/x`) in `read_clipboard_files`, so the move the paste starts names
   what `cut_paste.rs` noted. ❌ Don't hand the frontend native text.
-- **A paste-as-move of a marked cut owes its source a word**: `move_between_volumes` claims it,
-  `host_wiring::operations::terminal_effects` settles it. Windows then sends `Performed DropEffect` = NONE and `Paste
-  Succeeded` = MOVE (❌ never `Performed DropEffect` = MOVE: that asks Explorer to delete) and empties a cut nobody else
-  ended.
-- **A marked cut whose files are all gone is used up** (Explorer pasted it): the paste reads no files, ❌ never a move
-  that fails on missing sources. Gone needs the parent folder still there: a missing drive also reads "not found", and
-  its cut must stay. `DETAILS.md` § Windows.
+- ❗ **When a cut's move ends, the clipboard holds the rest of it** (`terminal_effects` settles). ❌ Never an item the
+  move reported gone, whatever has its name now; ❌ never over a newer clipboard. `DETAILS.md` § "What a stopped move
+  leaves".
+- **A whole marked cut tells its source** `Performed DropEffect` = NONE and `Paste Succeeded` = MOVE (❌ never `Performed
+  DropEffect` = MOVE: that asks Explorer to delete).
+- **A marked cut whose files are all gone is used up** (Explorer pasted it): the paste reads no files. Gone needs the parent
+  folder still there: a missing drive also reads "not found", and its cut must stay. `DETAILS.md` § Windows.
 - **Paths coming IN pass the plain-form rule too**: a plain `C:\x\a.` or `C:\x\CON` from another app refuses the whole
   paste (`UnreadablePath`), ❌ never a subset. A refused cut disarms the earlier one, so Ctrl+V never moves stale files.
-- **Cut state lives in Rust, not the frontend**. A clipboard that no longer matches it clears it and pastes as a copy, so
-  the wrong files never move.
+- **Cut state lives in Rust.** A clipboard that no longer matches it clears it and pastes as a copy.
 - **A scheme path never becomes a file URL**: `native_rows` refuses it. A server's or a phone's rows go through
   `remote.rs`; the frontend refuses archives and other routed panes.
 - ❗ **An entry of `remote.rs` is outside input**, seal or no seal: any app can put an old one back. ❌ Never let it
   spell a volume or root, ❌ never put more in it than the pane shows. A move of any but this process's last asks first
   (`written_by_this_run`). `DETAILS.md` § "Files on a server or a phone".
-- **Paste-content-as-file uses a SEPARATE `ClipboardData` static from the file-URL `ClipboardEntry`.** Don't merge
-  them: a content paste would clobber a pending file copy.
+- **Paste-content-as-file uses a SEPARATE `ClipboardData` static**: merged, it would clobber a pending file copy.
 - **Runtime `CMDR_CLIPBOARD_BACKEND=mock`** lives in `pasteboard.rs` (macOS): `docs/tooling/instance-isolation.md`.
 
 Full details (why `objc2`, why the plain Windows clipboard API over `OleSetClipboard`, the E2E mock

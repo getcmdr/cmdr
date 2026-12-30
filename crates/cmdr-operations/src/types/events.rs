@@ -732,6 +732,12 @@ impl CancelRollback {
         }
     }
 
+    /// Whether everything the operation took is back in its old place, under its old name.
+    #[must_use]
+    pub fn put_everything_back(&self) -> bool {
+        self.outcome == CancelRollbackOutcome::RolledBack && self.recovered.is_empty()
+    }
+
     /// Account for the originals a landed cross-FS move hadn't cleared yet, so
     /// the summary the user reads says where their files actually are.
     #[must_use]

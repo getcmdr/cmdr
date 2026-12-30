@@ -5,6 +5,7 @@ pub mod analytics;
 pub mod beta_signup;
 pub mod child_window_state;
 pub mod clipboard;
+pub(crate) mod clipboard_rest;
 pub mod confirm_dialog;
 pub mod crash_reporter;
 pub mod data_wipe;

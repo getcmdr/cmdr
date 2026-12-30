@@ -673,7 +673,6 @@ macro_rules! ipc_command_manifest {
                     crate::commands::clipboard::read_clipboard_files,
                     crate::commands::clipboard::read_clipboard_text,
                     crate::commands::clipboard::paste_clipboard_as_file,
-                    crate::commands::clipboard::clear_clipboard_cut_state,
                     crate::commands::usage::get_launch_day_count,
                     crate::space_poller::set_disk_space_size_format,
                     crate::main_window_visibility::set_main_window_visible,

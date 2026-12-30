@@ -7,7 +7,6 @@ import {
   addToastSpy,
   buildAccess,
   buildDialogs,
-  clearClipboardCutStateSpy,
   createClipboardOperations,
   dialogsStub,
   failure,
@@ -149,10 +148,9 @@ describe('pasteFromClipboard', () => {
       // must answer `nothing` at their own call sites.
       duplicateFollowUp: 'openRenameEditor',
     })
-    expect(clearClipboardCutStateSpy).not.toHaveBeenCalled()
   })
 
-  it('starts a move transfer and clears cut state for cut clipboard contents', async () => {
+  it('starts a move transfer for cut clipboard contents', async () => {
     readClipboardFilesSpy.mockResolvedValue({ paths: ['/x/a.txt'], isCut: true })
     getCommonParentPathSpy.mockReturnValue('/x')
     const access = buildAccess({ focusedPane: 'right', volumeId: 'root', path: '/dest' })
@@ -164,7 +162,6 @@ describe('pasteFromClipboard', () => {
       direction: 'right',
       sourcePaneSide: 'left',
     })
-    expect(clearClipboardCutStateSpy).toHaveBeenCalledTimes(1)
   })
 
   it('does nothing at all when a move-paste names only items already in the destination', async () => {
@@ -179,7 +176,6 @@ describe('pasteFromClipboard', () => {
 
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
     expect(addToastSpy).not.toHaveBeenCalled()
-    expect(clearClipboardCutStateSpy).not.toHaveBeenCalled()
   })
 
   it('still dispatches a move-paste when only SOME sources are already in the destination', async () => {
@@ -239,7 +235,6 @@ describe('pasteFromClipboard', () => {
     await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(true)
 
     expect(dialogsStub.startTransferProgress.mock.calls[0][0]).toMatchObject({ operationType: 'move' })
-    expect(clearClipboardCutStateSpy).not.toHaveBeenCalled()
   })
 
   it('threads the file/folder split when every clipboard kind flag is known', async () => {

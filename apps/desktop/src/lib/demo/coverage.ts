@@ -161,7 +161,6 @@ export const notInDemo = {
   readClipboardFiles: OS_CLIPBOARD,
   readClipboardText: CLIPBOARD_READ,
   pasteClipboardAsFile: OS_CLIPBOARD,
-  clearClipboardCutState: OS_CLIPBOARD,
   // Network volumes, servers, and saved places
   listSmbVolumes: NETWORK,
   getSmbDiagnostics: NETWORK,

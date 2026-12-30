@@ -10,7 +10,6 @@ import {
   buildDialogs,
   buildPaneRef,
   checkHomeFolderGuardSpy,
-  clearClipboardCutStateSpy,
   copyPathsToClipboardSpy,
   copyRemotePathsToClipboardSpy,
   createClipboardOperations,
@@ -108,8 +107,6 @@ describe.each(REMOTE_PANES)('a $kind pane', ({ kind, id, root, category }) => {
     // The volume came with the entry: nothing guesses it, and its paths are its own spelling already.
     expect(resolvePathVolumeSpy).not.toHaveBeenCalled()
     expect(storedSpellingsSpy).not.toHaveBeenCalled()
-    // The move that takes everything uses the cut up, so a failed one can be pasted again.
-    expect(clearClipboardCutStateSpy).not.toHaveBeenCalled()
   })
 
   it.each([

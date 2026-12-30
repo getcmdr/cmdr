@@ -8,7 +8,7 @@ use cmdr_operations::MutationError;
 use tauri::AppHandle;
 
 use super::remote::{CarriedFiles, EntryMark};
-use super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, PasteClipboardReply};
+use super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply};
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -41,12 +41,12 @@ fn _signatures() {
     let _: fn(AppHandle) -> Result<ClipboardFiles, ClipboardFilesError> = read_file_urls;
     let _: fn(&AppHandle, String) -> Result<(), String> = write_text;
     let _: fn(AppHandle) -> Result<Option<String>, String> = read_text;
-    let _: fn(Vec<PathBuf>) = after_cut_paste;
+    let _: fn(AppHandle, ClipboardFiles, CutLeft) = end_cut;
     let _: fn(&std::path::Path) -> Option<String> = app_text;
     let _: fn(Vec<PathBuf>) -> Result<(), ClipboardFilesError> = drop_cut_mark;
     let _: fn(AppHandle, CarriedFiles) -> Result<(), ClipboardFilesError> = write_remote_entry;
     let _: fn(AppHandle) -> Result<Option<Vec<u8>>, ClipboardFilesError> = read_remote_entry;
-    let _: fn(AppHandle, EntryMark) = clear_remote_entry;
+    let _: fn(AppHandle, EntryMark, Option<CarriedFiles>) = end_remote_cut;
     // An `async fn` doesn't coerce to a fn pointer, so this pin names its arguments and the output its
     // future resolves to.
     let _: fn(AppHandle) = |app| {
@@ -72,9 +72,10 @@ pub(crate) use imp::write_remote_entry;
 /// [`write_file_urls`] does.
 pub(crate) use imp::read_remote_entry;
 
-/// Empties the clipboard if it still holds the very entry the mark names, and returns at once: a
-/// cut that moved everything is used up, and a copy made since stays.
-pub(crate) use imp::clear_remote_entry;
+/// Puts what a move left of a cut on the clipboard, in place of the entry the mark names, or empties
+/// it for `None`. Only if the clipboard still holds that very entry: a copy made since stays. Returns
+/// at once.
+pub(crate) use imp::end_remote_cut;
 
 /// Puts plain `text` on the clipboard, replacing what it held. On macOS, a `playwright-e2e` build
 /// writes the in-process mock [`read_text`] reads there, ❌ never the developer's own clipboard.
@@ -83,10 +84,11 @@ pub(crate) use imp::write_text;
 /// The plain text on the clipboard, or `None` when there's none. Blocks until the OS answers.
 pub(crate) use imp::read_text;
 
-/// A paste moved every file the clipboard marked cut (`clipboard::cut_paste`): tells the source
-/// app the way it expects, and returns at once (the telling runs on its own thread). A no-op
-/// where the clipboard carries no cut mark (macOS, Linux).
-pub(crate) use imp::after_cut_paste;
+/// A paste-as-move of the cut files the clipboard held as `was` ended (`clipboard::cut_paste`): the
+/// clipboard holds what's left of them, cut, and nothing once they all moved (Windows tells the
+/// source app that too, the way it expects). Only if the clipboard still holds that very cut. Returns
+/// at once.
+pub(crate) use imp::end_cut;
 
 /// The app path the frontend works in for a native path the clipboard held, or `None` when it
 /// names no file for certain (Windows: a plain `C:\x\a.` or `C:\x\CON`, a device, `C:foo`).

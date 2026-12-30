@@ -617,10 +617,9 @@ connected, a folder that takes no writes, no room for a copy. A phone or a serve
 the pane's path goes whole (`sftp://…/inbox`), and `resolve_dest_path` anchors it as it does the dialog's
 volume-relative one.
 
-**Cmdr's own cut state goes once the move is handed over, not once it lands** (`clearClipboardCutState`). So on macOS,
-after a move that failed or was canceled, ⌘V copies what's still on the clipboard rather than moving it. On Windows the
-clipboard's own mark stays until the whole move lands (`src-tauri/src/clipboard/DETAILS.md` § Windows). The move itself
-keeps every original whose copy didn't land; ❌ nothing in the paste path removes files.
+**What a cut's move leaves on the clipboard is Rust's** (`src-tauri/src/clipboard/DETAILS.md` § "What a stopped move
+leaves"): the items that stayed, still cut. The move itself keeps every original whose copy didn't land; ❌ nothing in
+the paste path removes files.
 
 **Folder-targeted transfers into the source folder are asymmetric between Copy and Move.** Copy duplicates each item
 under a free ` (N)` name. Move is already done, so the batch validator rejects it, and

@@ -9,8 +9,6 @@
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
-use super::remote::EntryMark;
-
 #[derive(Clone, Debug, Default)]
 pub struct ClipboardEntry {
     pub paths: Vec<PathBuf>,
@@ -19,7 +17,13 @@ pub struct ClipboardEntry {
     pub remote: Option<Vec<u8>>,
 }
 
-static STORE: LazyLock<Mutex<Option<ClipboardEntry>>> = LazyLock::new(|| Mutex::new(None));
+/// What the clipboard holds, and how many writes it has seen.
+static STORE: LazyLock<Mutex<(Option<ClipboardEntry>, isize)>> = LazyLock::new(|| Mutex::new((None, 0)));
+
+fn replace(entry: Option<ClipboardEntry>) {
+    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = (entry, guard.1 + 1);
+}
 
 /// Replaces the store with a fresh entry derived from the given paths.
 /// The text field is the newline-joined stringified paths, matching what
@@ -31,64 +35,55 @@ pub fn write_paths(paths: &[PathBuf]) {
         text,
         remote: None,
     };
-    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    *guard = Some(entry);
+    replace(Some(entry));
 }
 
 /// Replaces the store with plain text and no files, as a text copy replaces what was on the
 /// pasteboard.
 #[cfg(any(test, feature = "playwright-e2e"))]
 pub fn write_text(text: String) {
-    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    *guard = Some(ClipboardEntry {
+    replace(Some(ClipboardEntry {
         paths: Vec::new(),
         text,
         remote: None,
-    });
+    }));
 }
 
 /// Replaces the store with an entry of files on a server or a phone, its text beside it.
 pub fn write_remote(entry: &[u8], text: String) {
-    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    *guard = Some(ClipboardEntry {
+    replace(Some(ClipboardEntry {
         paths: Vec::new(),
         text,
         remote: Some(entry.to_vec()),
-    });
+    }));
 }
 
 /// Returns the entry of files on a server or a phone, if the store holds one.
 pub fn read_remote() -> Option<Vec<u8>> {
     let guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    guard.as_ref().and_then(|e| e.remote.clone())
+    guard.0.as_ref().and_then(|e| e.remote.clone())
 }
 
-/// Clears the store if it still holds the very entry `mark` names.
-pub fn clear_remote(mark: &EntryMark) {
-    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    let held = guard.as_ref().and_then(|e| e.remote.as_deref()).map(EntryMark::of);
-    if held.as_ref() == Some(mark) {
-        *guard = None;
-    }
+/// Empties the store.
+pub fn clear() {
+    replace(None);
+}
+
+/// How many times the store was written or emptied, as `NSPasteboard.changeCount` counts.
+pub fn write_count() -> isize {
+    STORE.lock().unwrap_or_else(|e| e.into_inner()).1
 }
 
 /// Returns the stored file URLs, or an empty Vec when the store is empty.
 pub fn read_paths() -> Vec<PathBuf> {
     let guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    guard.as_ref().map(|e| e.paths.clone()).unwrap_or_default()
+    guard.0.as_ref().map(|e| e.paths.clone()).unwrap_or_default()
 }
 
 /// Returns the stored text, or None when the store is empty.
 pub fn read_text() -> Option<String> {
     let guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    guard.as_ref().map(|e| e.text.clone())
-}
-
-/// Clears the store, for the tests, which share it.
-#[cfg(test)]
-pub(crate) fn clear() {
-    let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    *guard = None;
+    guard.0.as_ref().map(|e| e.text.clone())
 }
 
 /// Typed pasteboard flavors for the "paste clipboard content as a file" flow
@@ -189,15 +184,17 @@ mod tests {
         assert_eq!(read_remote(), None, "so does plain text");
     }
 
+    /// The same files written again are another write: how a move's end tells its own cut from a
+    /// newer copy of the same files.
     #[test]
-    fn a_used_up_cut_clears_only_its_own_entry() {
+    fn every_write_counts() {
         let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        clear();
-        write_remote(b"newer", "b.jpg".to_string());
-        clear_remote(&EntryMark::of(b"older"));
-        assert_eq!(read_remote().as_deref(), Some(b"newer".as_slice()));
-        clear_remote(&EntryMark::of(b"newer"));
-        assert!(read_remote().is_none() && read_text().is_none());
+        let paths = [PathBuf::from("/tmp/a")];
+        write_paths(&paths);
+        let first = write_count();
+        assert_eq!(write_count(), first, "reading isn't a write");
+        write_paths(&paths);
+        assert_ne!(write_count(), first);
     }
 
     #[test]

@@ -16,7 +16,7 @@ use super::super::remote::{CarriedFiles, EntryMark};
 use super::super::{ClipboardFilesError, ClipboardIntent};
 
 pub(crate) use super::arboard_text::{read_text, write_text};
-pub(crate) use super::unsupported::{after_cut_paste, app_text, drop_cut_mark, paste_as_file, read_file_urls};
+pub(crate) use super::unsupported::{app_text, drop_cut_mark, end_cut, paste_as_file, read_file_urls};
 
 /// The entry's MIME type (`clipboard::remote`). Every Cmdr build shares it.
 const REMOTE_ENTRY_TYPE: &str = "application/x-cmdr-remote-files";
@@ -76,12 +76,21 @@ fn request(clipboard: &Clipboard, then: impl FnOnce(&Clipboard, Option<Vec<u8>>)
     );
 }
 
-/// Empties the clipboard if it still holds the entry `mark` names. Empty text, since GTK's `clear`
-/// ends only an offer of its own process, and the entry can be another Cmdr's.
-fn clear_if_held(clipboard: &Clipboard, mark: EntryMark) {
+/// Offers `left` in place of the entry `mark` names if the clipboard still holds it, or empties it
+/// for `None`. Empty text, since GTK's `clear` ends only an offer of its own process, and the entry
+/// can be another Cmdr's.
+fn end_if_held(clipboard: &Clipboard, mark: EntryMark, left: Option<CarriedFiles>) {
     request(clipboard, move |clipboard, held| {
-        if held.map(|bytes| EntryMark::of(&bytes)) == Some(mark) {
-            clipboard.set_text("");
+        if held.map(|bytes| EntryMark::of(&bytes)) != Some(mark) {
+            return;
+        }
+        match left {
+            Some(files) => {
+                if !offer(clipboard, files) {
+                    log::warn!(target: "clipboard", "GTK didn't take the rest of a cut");
+                }
+            }
+            None => clipboard.set_text(""),
         }
     });
 }
@@ -132,10 +141,10 @@ pub(crate) fn read_remote_entry(app: AppHandle) -> Result<Option<Vec<u8>>, Clipb
     })
 }
 
-/// Empties the clipboard on GTK's main thread if it still holds that entry.
-pub(crate) fn clear_remote_entry(app: AppHandle, mark: EntryMark) {
-    if let Err(error) = app.run_on_main_thread(move || clear_if_held(&clipboard(), mark)) {
-        log::warn!(target: "clipboard", "Couldn't take the used-up cut off the clipboard: {error}");
+/// On GTK's main thread, where it asks the clipboard's owner first.
+pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>) {
+    if let Err(error) = app.run_on_main_thread(move || end_if_held(&clipboard(), mark, left)) {
+        log::warn!(target: "clipboard", "Couldn't end the cut on the clipboard: {error}");
     }
 }
 
@@ -187,13 +196,20 @@ mod tests {
         assert_eq!(entry_on(&clipboard), Some(files.entry.clone()));
         assert_eq!(text_on(&clipboard).as_deref(), Some("a.jpg\nb 🦀.jpg"));
 
-        clear_if_held(&clipboard, EntryMark::of(b"another"));
+        let rest = CarriedFiles {
+            entry: br#"{"version":2}"#.to_vec(),
+            names: vec!["b 🦀.jpg".into()],
+        };
+        end_if_held(&clipboard, EntryMark::of(b"another"), Some(rest.clone()));
         assert_eq!(
             entry_on(&clipboard),
             Some(files.entry.clone()),
             "another entry's end leaves it"
         );
-        clear_if_held(&clipboard, EntryMark::of(&files.entry));
+        end_if_held(&clipboard, EntryMark::of(&files.entry), Some(rest.clone()));
+        assert_eq!(entry_on(&clipboard), Some(rest.entry.clone()), "the rest of the cut");
+        assert_eq!(text_on(&clipboard).as_deref(), Some("b 🦀.jpg"));
+        end_if_held(&clipboard, EntryMark::of(&rest.entry), None);
         assert_eq!(entry_on(&clipboard), None);
 
         assert!(offer(&clipboard, files.clone()));
