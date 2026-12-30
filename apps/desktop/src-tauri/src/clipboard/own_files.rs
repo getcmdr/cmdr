@@ -22,6 +22,7 @@ mod tests {
 
     #[test]
     fn only_the_paths_of_the_copied_files_are_the_text_beside_them() {
+        // allowed-native-text: what the OS hands over for a file on the clipboard
         let files = |paths: &[&str]| -> Vec<PathBuf> { paths.iter().map(PathBuf::from).collect() };
         let cases: &[(&[&str], &str, bool)] = &[
             (&["/a/x.txt"], "/a/x.txt", true),

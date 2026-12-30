@@ -53,6 +53,7 @@
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import {
         getFocusedPaneAddress,
+        getFocusedPaneVolumeId,
         getFocusedPaneSearchScope,
         getFocusedPaneSearchTargetVolume,
     } from '#lib/file-explorer/pane/focused-pane-reads.js'

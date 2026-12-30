@@ -534,6 +534,7 @@ fn two_folders_on_screen_that_differ_only_in_case_are_two_rows() {
 /// `cargo test --release -p cmdr-fs --lib go_to_name -- --ignored --nocapture`.
 #[test]
 #[ignore = "a measurement, for a release build"]
+#[allow(clippy::print_stdout, reason = "the numbers are what it's run for")]
 fn time_a_letter_over_a_full_folder() {
     for (what, stem) in [
         ("plain names", "Trip to a lake"),

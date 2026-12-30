@@ -12,7 +12,7 @@ reasoning plus the recent-paths store; `commands/go_to_path.rs` passes through. 
   `commands/wire_path.rs`), and `resolve(input, base_dir) -> GoToPathResolution`. The rules are `cmdr_fs::typed_path` (`~`, the pane's
   folder, each `..`) and `cmdr_fs::go_to_path` (classify), shared with the browser demo
   (`crates/cmdr-demo/src/go_to.rs`). Cells: `tests.rs`, `wire_shape_tests.rs` (the symlink pins).
-- **`by_name.rs`**: what a typed folder NAME offers: gathers recents, visits, the current folder, and the folders on screen for
+- **`by_name.rs`**: what a typed folder NAME offers: gathers recents, visits, the current folder, and folders on screen for
   `cmdr_fs::go_to_name`, which owns the order (`FADES`, `Tier`), and forgets a folder's visits.
 - **`long_names.rs`**: a typed path's Windows 8.3 short names spelled long (#1337), inside the resolve's deadline.
   `enters_archive` splits the APP path (`ArchiveConfirmer::confirm_on_disk`): the `std::path` form splits at `/` only, so a
@@ -42,7 +42,7 @@ Decision rationale and v1 limitations: `DETAILS.md`.
   so an MTP stat isn't dropped mid-transaction. The frontend's `withTimeout` is the second layer.
 - ❗ **A typed NAME never touches another drive.** `about::place`'s walk, the boot disk alone near and cloud downloads
   off, comes first (`is_gone`, `name_leads`). ❌ Never `exists()` / `metadata`: they follow a link onto a share.
-- ❗ **Folders on screen come from the pane's listing in memory**, ❌ never a new one.
+- ❗ **Folders on screen come from the pane's listing in memory**, ❌ never a new one
 - **Visits and gone folders are bounded** (`VISITS_BUDGET`, `GONE_BUDGET`): late visits are `visitsPending`, ❌ never
   "no match".
 - **A listed row is `GoToText::Listed`**: exactly that path, trailing space kept.
