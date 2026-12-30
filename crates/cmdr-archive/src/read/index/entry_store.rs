@@ -33,6 +33,7 @@ pub(in crate::read) enum EntryStore {
     Cab(super::super::cab::CabStore),
     Rar(super::super::rar::RarStore),
     DiskImage(super::super::disk_image::DiskImageStore),
+    Pkg(super::super::pkg::PkgStore),
 }
 
 impl EntryStore {
@@ -49,9 +50,11 @@ impl EntryStore {
             EntryStore::Rar(_) | EntryStore::Tar(_) => size,
             // `None` for a file the reader can't make sense of, whose read then says why.
             EntryStore::DiskImage(_) => size,
-            EntryStore::Zip(_) | EntryStore::SevenZ(_) | EntryStore::Lha(_) | EntryStore::Cab(_) => {
-                Some(size.unwrap_or(0))
-            }
+            EntryStore::Zip(_)
+            | EntryStore::SevenZ(_)
+            | EntryStore::Lha(_)
+            | EntryStore::Cab(_)
+            | EntryStore::Pkg(_) => Some(size.unwrap_or(0)),
         }
     }
 
@@ -81,7 +84,11 @@ impl EntryStore {
             EntryStore::Rar(store) => {
                 each(&|inner| store.stream_position(inner).map(|at| StreamPosition(0, widen(at))))
             }
-            EntryStore::Zip(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) | EntryStore::DiskImage(_) => {
+            EntryStore::Zip(_)
+            | EntryStore::Compressed(_)
+            | EntryStore::Lha(_)
+            | EntryStore::DiskImage(_)
+            | EntryStore::Pkg(_) => {
                 vec![None; files.len()]
             }
         }
@@ -128,6 +135,7 @@ impl EntryStore {
             EntryStore::Cab(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             EntryStore::Rar(store) => store.open_read(inner, length, source, password, runtime),
             EntryStore::DiskImage(store) => store.open_read(inner, length, source, runtime),
+            EntryStore::Pkg(store) => store.open_read(inner, source, runtime),
         }
     }
 
@@ -175,9 +183,11 @@ impl EntryStore {
             // Random-access, or a single compressed file (one member, whose
             // per-entry read is already the one pass): no one-pass producer.
             // Dropping `sink` closes the channel, so the reader yields no members.
-            EntryStore::Zip(_) | EntryStore::Lha(_) | EntryStore::Compressed(_) | EntryStore::DiskImage(_) => {
-                drop(sink)
-            }
+            EntryStore::Zip(_)
+            | EntryStore::Lha(_)
+            | EntryStore::Compressed(_)
+            | EntryStore::DiskImage(_)
+            | EntryStore::Pkg(_) => drop(sink),
         }
         reader
     }

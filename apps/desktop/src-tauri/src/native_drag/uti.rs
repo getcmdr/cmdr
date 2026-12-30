@@ -86,6 +86,7 @@ pub fn uti_for_extension(ext: &str) -> &'static str {
         "rar" => "com.rarlab.rar-archive",
         "dmg" => "com.apple.disk-image-udif",
         "iso" => "public.iso-image",
+        "pkg" => "com.apple.installer-package-archive",
         // Unknown → universal fallback.
         _ => FALLBACK_FILE_UTI,
     }
@@ -189,6 +190,7 @@ mod tests {
             ("rar", "com.rarlab.rar-archive"),
             ("dmg", "com.apple.disk-image-udif"),
             ("iso", "public.iso-image"),
+            ("pkg", "com.apple.installer-package-archive"),
         ];
 
         for (ext, expected) in cases {

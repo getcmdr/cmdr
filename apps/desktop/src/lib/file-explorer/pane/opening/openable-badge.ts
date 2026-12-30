@@ -18,7 +18,7 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getSetting } from '#lib/settings/index.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
-import { isDiskImageName, mayHoldSfxArchive } from '../volume/archive-paths'
+import { isDiskImageName, isInstallerPackageName, mayHoldSfxArchive } from '../volume/archive-paths'
 import { isConfirmedSfxArchive } from '../volume/confirmed-sfx-archives.svelte'
 import {
   enterBehaviorFromSettings,
@@ -51,6 +51,11 @@ const LIVE_READS: OpenableBadgeReads = {
 const DISK_IMAGE_KEYS: { withKey: MessageKey; noKey: MessageKey } = {
   withKey: 'fileExplorer.fileIcon.diskImageBadge',
   noKey: 'fileExplorer.fileIcon.diskImageBadgeNoKey',
+}
+
+const INSTALLER_KEYS: { withKey: MessageKey; noKey: MessageKey } = {
+  withKey: 'fileExplorer.fileIcon.installerBadge',
+  noKey: 'fileExplorer.fileIcon.installerBadgeNoKey',
 }
 
 const TOOLTIP_KEYS: Record<OpenableBadgeKind, { withKey: MessageKey; noKey: MessageKey }> = {
@@ -86,6 +91,12 @@ export function openableBadgeFor(entry: FileEntry, panePath: string): OpenableBa
   return { kind, tooltip: () => openableBadgeTooltip(entry, panePath) }
 }
 
+function tooltipKeys(name: string, kind: OpenableBadgeKind): { withKey: MessageKey; noKey: MessageKey } {
+  if (isDiskImageName(name)) return DISK_IMAGE_KEYS
+  if (isInstallerPackageName(name)) return INSTALLER_KEYS
+  return TOOLTIP_KEYS[kind]
+}
+
 /**
  * The badge's tooltip: what the file is, and the key that opens it as a folder. Enter when Enter
  * browses it (its row set to Browse, a pane already inside an archive, a confirmed `.exe`), else
@@ -106,7 +117,7 @@ export function openableBadgeTooltip(
   const context = { panePath, volumeId: '', isSearchResultsView: false, behavior }
   const enterBrowses = isConfirmedSfx(entry) || resolveActivation(entry, context) === 'browse'
   const shortcut = (enterBrowses ? reads.shortcut('nav.open') : undefined) ?? reads.shortcut('nav.browseInside')
-  const keys = isDiskImageName(entry.name) ? DISK_IMAGE_KEYS : TOOLTIP_KEYS[kind]
+  const keys = tooltipKeys(entry.name, kind)
   return shortcut === undefined
     ? tString(keys.noKey, { command: tString('commands.navBrowseInside.label') })
     : tString(keys.withKey, { shortcut })

@@ -1032,6 +1032,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Skrivskyddat installationspaket",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr kan inte ändra innehållet i ett installationspaket. Du kan kopiera filer från det.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Arkiv inuti ett arkiv",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1754,6 +1762,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Det här är en skivavbild med filer i. Välj ”{command}” i kommandopaletten för att öppna den som en mapp.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Det här är ett installationspaket med filer i. Tryck på {shortcut} för att öppna det som en mapp.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Det här är ett installationspaket med filer i. Välj ”{command}” i kommandopaletten för att öppna det som en mapp.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Synkroniserad",
   "@fileExplorer.fileIcon.sync.synced": {

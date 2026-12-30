@@ -1031,6 +1031,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Csak olvasható telepítőcsomag",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "A Cmdr nem tudja módosítani egy telepítőcsomag tartalmát. Fájlokat kimásolhatsz belőle.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archívumban lévő archívum",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1754,6 +1762,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Ez egy lemezkép, amelyben fájlok vannak. Mappaként nyithatod meg, ha a parancspalettában ezt választod: „{command}”.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Ez egy telepítőcsomag, amelyben fájlok vannak. Mappaként nyithatod meg ezzel a billentyűvel: {shortcut}.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Ez egy telepítőcsomag, amelyben fájlok vannak. Mappaként nyithatod meg, ha a parancspalettában ezt választod: „{command}”.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Szinkronizálva",
   "@fileExplorer.fileIcon.sync.synced": {

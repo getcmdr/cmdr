@@ -1031,6 +1031,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Instalační balíček jen ke čtení",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr nemůže měnit obsah instalačního balíčku. Soubory z něj ale můžete kopírovat.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archiv uvnitř archivu",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1754,6 +1762,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Toto je obraz disku se soubory uvnitř. Pokud ho chcete otevřít jako složku, vyberte v paletě příkazů „{command}“.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Toto je instalační balíček se soubory uvnitř. Klávesou {shortcut} ho otevřete jako složku.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Toto je instalační balíček se soubory uvnitř. Pokud ho chcete otevřít jako složku, vyberte v paletě příkazů „{command}“.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Synchronizováno",
   "@fileExplorer.fileIcon.sync.synced": {

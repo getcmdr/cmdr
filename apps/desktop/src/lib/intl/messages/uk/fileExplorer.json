@@ -1031,6 +1031,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Пакет інсталятора тільки для читання",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr не може змінювати вміст пакета інсталятора. Але файли з нього можна копіювати.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Архів усередині архіву",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1753,6 +1761,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Це образ диска з файлами всередині. Виберіть «{command}» у палітрі команд, щоб відкрити його як папку.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Це пакет інсталятора з файлами всередині. Натисніть {shortcut}, щоб відкрити його як папку.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Це пакет інсталятора з файлами всередині. Виберіть «{command}» у палітрі команд, щоб відкрити його як папку.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Синхронізовано",
   "@fileExplorer.fileIcon.sync.synced": {

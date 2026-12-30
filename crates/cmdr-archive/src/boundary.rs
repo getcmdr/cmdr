@@ -50,6 +50,9 @@ pub(crate) const RAR5_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0
 /// The RAR 4 (1.5–4.x) signature.
 pub(crate) const RAR4_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00];
 
+/// The signature of a xar archive, which a macOS installer package is.
+pub(crate) const XAR_SIGNATURE: &[u8] = b"xar!";
+
 /// Whether `header` (a file's first bytes, ideally [`ARCHIVE_MAGIC_PREFIX_LEN`]
 /// long) carries the magic signature for `format`. Short slices simply fail to
 /// match (never panic), so a truncated read declines the route rather than
@@ -81,6 +84,7 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // An image says what it is in its LAST bytes, and a raw one nowhere, so there's no
         // magic to match here: its name routes it ([`routes_by_name`]).
         ArchiveFormat::DiskImage(_) => false,
+        ArchiveFormat::Pkg => header.starts_with(XAR_SIGNATURE),
         // RAR 5 (`Rar!\x1a\x07\x01\x00`) or RAR 4 (`Rar!\x1a\x07\x00`). RAR 1.4's
         // `RE~^` is deliberately absent: nothing here reads it.
         ArchiveFormat::Rar => header.starts_with(RAR5_SIGNATURE) || header.starts_with(RAR4_SIGNATURE),

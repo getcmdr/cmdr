@@ -48,6 +48,7 @@ mod name;
 mod name_decode;
 mod name_detect;
 mod name_encoding;
+mod pkg;
 mod rar;
 mod raw;
 mod reader;

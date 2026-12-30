@@ -1816,6 +1816,7 @@ dependencies = [
  "oem_cp",
  "positioned-io",
  "ppmd-rust",
+ "quick-xml 0.42.0",
  "rc-zip",
  "ruzstd",
  "serde_json",

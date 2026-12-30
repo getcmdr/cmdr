@@ -1032,6 +1032,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Gói cài đặt chỉ đọc",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr không thay đổi được nội dung trong gói cài đặt. Bạn có thể sao chép tệp từ đó.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Tệp nén nằm trong tệp nén khác",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1757,6 +1765,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Đây là ảnh đĩa có tệp bên trong. Chọn lệnh “{command}” trong bảng lệnh để mở như một thư mục.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Đây là gói cài đặt có tệp bên trong. Nhấn {shortcut} để mở như một thư mục.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Đây là gói cài đặt có tệp bên trong. Chọn lệnh “{command}” trong bảng lệnh để mở như một thư mục.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Đã đồng bộ hóa",
   "@fileExplorer.fileIcon.sync.synced": {

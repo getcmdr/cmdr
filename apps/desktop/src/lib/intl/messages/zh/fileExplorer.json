@@ -1029,6 +1029,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "只读安装软件包",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr 无法修改安装软件包里的内容。你可以从中拷贝文件。",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "压缩文件中的压缩文件",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1750,6 +1758,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "这是一个内含文件的磁盘映像。在命令面板中选择“{command}”，就能像文件夹一样打开它。",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "这是一个内含文件的安装软件包。按 {shortcut} 可以像文件夹一样打开它。",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "这是一个内含文件的安装软件包。在命令面板中选择“{command}”，就能像文件夹一样打开它。",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "已同步",
   "@fileExplorer.fileIcon.sync.synced": {

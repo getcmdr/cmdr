@@ -67,7 +67,8 @@ impl ArchiveIndex {
             | EntryStore::Lha(_)
             | EntryStore::Cab(_)
             | EntryStore::Rar(_)
-            | EntryStore::DiskImage(_) => None,
+            | EntryStore::DiskImage(_)
+            | EntryStore::Pkg(_) => None,
         }
     }
 

@@ -970,6 +970,23 @@ six rules `facts.rs` and `check.rs` implement: `docs/notes/disk-image-proof-2026
   `crates/cmdr-operations/src/transfer/volume/copy_disk_image_real_image_tests.rs` (`pnpm check disk-images`). Fuzzed by
   `disk_image` in `fuzz/`.
 
+## Installer packages (`pkg/`)
+
+A `.pkg` is a xar archive: a short header, a zlib-packed XML document that lists the files, and a heap they sit in, each
+on its own. An old-style package is a folder already and never gets here.
+
+- **`xar.rs` is the only file that knows xar.** The document is a stranger's, so it's held to 64 MiB (packed and
+  unpacked), 300 levels, and the shared node and path caps, and a document type (where an XML bomb hides) is refused.
+  Which element a value belongs to goes by where it stands: an extended attribute has a name and an offset too, and they
+  aren't the file's.
+- **Decision: `quick-xml` plus our own reading, ❌ no xar crate.** `quick-xml` was in the tree; the xar crates are weeks
+  old or bring signing and an HTTP client (`docs/specs/disk-image-plan.md`).
+- **A file is held to its listed size and its checksum** (SHA-1, 256, or 512) as it's read (`Checked`), and one that
+  doesn't match is `Corrupt`, ❌ never short.
+- **The signature isn't checked**: what's shown is what's in the package, whoever signed it. The Installer app does
+  that.
+- **Bytes say `Pkg` for any xar** (`xar!`), so an extension a person added (`.xar`, `.xip`) opens too.
+
 ## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
 
 `.lzh` and `.lha` are `ArchiveFormat::Lha`, read-only. An LZH is a run of members, each a header followed by its stored

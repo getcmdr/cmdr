@@ -65,6 +65,9 @@ fn every_label_round_trips_through_format_for_name() {
         ArchiveFormat::Compressed(Compression::Brotli),
         ArchiveFormat::Compressed(Compression::Lzw),
         ArchiveFormat::Rar,
+        ArchiveFormat::DiskImage(DiskImageKind::Dmg),
+        ArchiveFormat::DiskImage(DiskImageKind::Iso),
+        ArchiveFormat::Pkg,
     ] {
         assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
     }
@@ -296,9 +299,16 @@ fn a_disk_image_routes_by_its_suffix_and_never_by_a_format_cmdr_cant_read() {
         format_for_name("Installer.ISO"),
         Some(ArchiveFormat::DiskImage(DiskImageKind::Iso))
     );
-    for name in ["a.sparseimage", "a.sparsebundle", "a.asif", "a.pkg", ".dmg"] {
+    for name in ["a.sparseimage", "a.sparsebundle", "a.asif", ".dmg"] {
         assert_eq!(format_for_name(name), None, "{name}");
     }
+}
+
+#[test]
+fn an_installer_package_routes_by_its_suffix() {
+    assert_eq!(format_for_name("Cmdr.PKG"), Some(ArchiveFormat::Pkg));
+    assert_eq!(format_for_name(".pkg"), None);
+    assert_eq!(ArchiveFormat::Pkg.namer(), crate::app_path::Namer::Bytes);
 }
 
 #[test]

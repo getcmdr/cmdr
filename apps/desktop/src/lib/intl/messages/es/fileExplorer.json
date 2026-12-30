@@ -1032,6 +1032,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Paquete de instalación de solo lectura",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr no puede cambiar el contenido de un paquete de instalación. Puedes copiar archivos desde él.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archivo comprimido dentro de otro",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1756,6 +1764,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Esto es una imagen de disco con archivos dentro. Elige “{command}” en la paleta de comandos para abrirla como una carpeta.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Esto es un paquete de instalación con archivos dentro. Pulsa {shortcut} para abrirlo como una carpeta.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Esto es un paquete de instalación con archivos dentro. Elige “{command}” en la paleta de comandos para abrirlo como una carpeta.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Sincronizado",
   "@fileExplorer.fileIcon.sync.synced": {

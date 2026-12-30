@@ -1032,6 +1032,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Paquet d’installation en lecture seule",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr ne peut pas modifier le contenu d’un paquet d’installation. Vous pouvez en copier des fichiers.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archive dans une archive",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1760,6 +1768,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Ceci est une image disque qui contient des fichiers. Choisissez « {command} » dans la palette de commandes pour l’ouvrir comme un dossier.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Ceci est un paquet d’installation qui contient des fichiers. Appuyez sur {shortcut} pour l’ouvrir comme un dossier.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Ceci est un paquet d’installation qui contient des fichiers. Choisissez « {command} » dans la palette de commandes pour l’ouvrir comme un dossier.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Synchronisé",
   "@fileExplorer.fileIcon.sync.synced": {

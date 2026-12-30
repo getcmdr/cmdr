@@ -70,6 +70,13 @@ describe('openableBadgeTooltip', () => {
     )
   })
 
+  it('calls an installer package by its name', () => {
+    const pkg = file('tool.pkg', { isArchive: true })
+    expect(openableBadgeTooltip(pkg, '/test', reads({ 'behavior.archiveEnter.ooxml': 'open' }))).toBe(
+      'This is an installer package with files inside. Press ⌘↓ to open it as a folder.',
+    )
+  })
+
   it('names Enter inside an archive, where Enter always browses', () => {
     const text = openableBadgeTooltip(docx, '/test/outer.zip', reads({ 'behavior.archiveEnter.ooxml': 'open' }))
     expect(text).toContain('Press ⏎')

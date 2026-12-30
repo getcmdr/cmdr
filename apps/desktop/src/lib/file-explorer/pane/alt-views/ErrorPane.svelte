@@ -58,7 +58,10 @@
         canGoUp?: boolean
         onGoUp?: () => void
         onGoHome?: () => void
-        /** Hands the disk image that couldn't be read (`diskImage`) to its own app, which can ask for a password. */
+        /**
+         * Hands the disk image or installer package that couldn't be read to its own app, which can ask for a
+         * password or install it. Absent for every other place.
+         */
         onOpenInApp?: () => void
         /** Asks the person about the sign-in `friendly.linkConsent` names. */
         onReviewLinkConsent?: () => void
@@ -88,6 +91,9 @@
     }: Props = $props()
 
     let detailsOpen = $state(false)
+    const isUnreadableArchive = $derived(
+        ['diskImage', 'archiveUnreadable', 'archiveTooLarge'].includes(friendly.listingReason ?? ''),
+    )
     let detailsElement: HTMLDetailsElement | undefined = $state()
     /** The scroller: the whole screen, when it's taller than its pane. */
     let paneElement: HTMLDivElement | undefined = $state()
@@ -293,7 +299,7 @@
                 <Button variant="primary" onclick={handleRetry}>{tString('fileExplorer.errorPane.tryAgain')}</Button>
             {/if}
 
-            {#if friendly.listingReason === 'diskImage' && onOpenInApp}
+            {#if isUnreadableArchive && onOpenInApp}
                 <Button variant="primary" onclick={onOpenInApp}>{tString('fileExplorer.archiveEnterMenu.open')}</Button>
             {/if}
 

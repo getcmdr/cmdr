@@ -48,6 +48,8 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   // A disk image: a read-only folder of its volume's files, or of its volumes.
   '.dmg',
   '.iso',
+  // A macOS installer package.
+  '.pkg',
   // Comic book archives: a renamed RAR, 7z, tar, or zip.
   '.cbr',
   '.cb7',
@@ -301,13 +303,19 @@ export function isDiskImageName(name: string): boolean {
   return nameHasSuffix(name, '.dmg') || nameHasSuffix(name, '.iso')
 }
 
+/** Whether `name` is a macOS installer package's (`.pkg`), which several texts call by its own name. */
+export function isInstallerPackageName(name: string): boolean {
+  return nameHasSuffix(name, '.pkg')
+}
+
 /**
- * The disk image `path` is at or inside, as its path, or `null`: the innermost one, which is
- * the one a listing of `path` reads. Pure, no I/O.
+ * The disk image or installer package `path` is at or inside, as its path, or `null`: the
+ * innermost one, which is the one a listing of `path` reads. Both have an app of their own to
+ * go to when Cmdr can't read them. Pure, no I/O.
  */
-export function diskImageOf(path: string): string | null {
+export function imageOrInstallerOf(path: string): string | null {
   const segments = path.split('/')
-  const at = segments.findLastIndex(isDiskImageName)
+  const at = segments.findLastIndex((name) => isDiskImageName(name) || isInstallerPackageName(name))
   return at === -1 ? null : segments.slice(0, at + 1).join('/')
 }
 

@@ -1029,6 +1029,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "唯讀安裝程式套件",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr 無法修改安裝程式套件裡的內容。你可以從中複製檔案。",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "封存檔裡的封存檔",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1750,6 +1758,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "這是內含檔案的磁碟映像檔。在指令面板中選擇「{command}」，就能像資料夾一樣開啟。",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "這是內含檔案的安裝程式套件。按 {shortcut} 就能像資料夾一樣開啟。",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "這是內含檔案的安裝程式套件。在指令面板中選擇「{command}」，就能像資料夾一樣開啟。",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "已同步",
   "@fileExplorer.fileIcon.sync.synced": {

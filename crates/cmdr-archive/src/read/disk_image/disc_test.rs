@@ -394,7 +394,7 @@ fn listing_a_disc_reads_a_fraction_of_it() {
     let source = Counted::new(&joliet(), false);
     parse(source.clone(), TreeLimits::READER).expect("opens");
     let taken = source.taken();
-    assert!(taken < 100_000, "{taken} bytes");
+    assert!(taken < 100_000, "it read {taken} B");
 }
 
 /// An `.iso` has no checksums to miss, unlike a `.dmg` that carries none.

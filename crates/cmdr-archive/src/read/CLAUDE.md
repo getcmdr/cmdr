@@ -22,7 +22,7 @@ write path here.
 - `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract.
 - `links.rs` (over `link_target.rs`): where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their
   xattrs.
-- `rar/CLAUDE.md`: RAR. `disk_image/`: `.dmg`, `.iso`; DETAILS § "Disk images".
+- `rar/CLAUDE.md`: RAR. `disk_image/`: `.dmg`, `.iso`; DETAILS § "Disk images". `pkg/`: `.pkg`, § "Installer packages".
 - `name.rs`: `sanitize_entry_name`, Kani-proven (`name/proofs.rs`). `unlisted.rs`: counts what the tree can't show.
   `cache.rs`: `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 

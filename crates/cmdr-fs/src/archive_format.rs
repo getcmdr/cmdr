@@ -69,6 +69,8 @@ pub enum ArchiveFormat {
     /// A disk image (read-only): a disk or a disc in one file. Named as a file system names,
     /// and random-access: a `.dmg`'s chunks unpack one by one, and an `.iso` isn't packed.
     DiskImage(DiskImageKind),
+    /// A macOS installer package (read-only): a xar archive.
+    Pkg,
 }
 
 /// Which disk image a NAME says a file is. What's in it is the bytes' to say, and one reader
@@ -184,6 +186,7 @@ impl ArchiveFormat {
             ArchiveFormat::Rar => "rar",
             ArchiveFormat::DiskImage(DiskImageKind::Dmg) => "dmg",
             ArchiveFormat::DiskImage(DiskImageKind::Iso) => "iso",
+            ArchiveFormat::Pkg => "pkg",
         }
     }
 
@@ -217,6 +220,8 @@ impl ArchiveFormat {
             ArchiveFormat::Rar => true,
             // Every chunk unpacks on its own.
             ArchiveFormat::DiskImage(_) => false,
+            // Every file sits in the package on its own.
+            ArchiveFormat::Pkg => false,
         }
     }
 
@@ -234,7 +239,8 @@ impl ArchiveFormat {
             | ArchiveFormat::Cab
             | ArchiveFormat::Compressed(_)
             | ArchiveFormat::Rar
-            | ArchiveFormat::DiskImage(_) => crate::app_path::Namer::Bytes,
+            | ArchiveFormat::DiskImage(_)
+            | ArchiveFormat::Pkg => crate::app_path::Namer::Bytes,
             ArchiveFormat::SevenZ => crate::app_path::Namer::Units,
         }
     }
@@ -392,6 +398,7 @@ pub(crate) const SUFFIXES: &[(&str, ArchiveFormat)] = &[
     (".rar", ArchiveFormat::Rar),
     (".dmg", ArchiveFormat::DiskImage(DiskImageKind::Dmg)),
     (".iso", ArchiveFormat::DiskImage(DiskImageKind::Iso)),
+    (".pkg", ArchiveFormat::Pkg),
     // Comic book archives: a renamed RAR, 7z, tar, or zip. A `.cbz` is a zip
     // its owner assembled from images, so it's as writable as one.
     (".cbr", ArchiveFormat::Rar),

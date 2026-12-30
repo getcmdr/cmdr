@@ -138,6 +138,8 @@ atlas-apfs = "=26.2.0-a"
 atlas-iso9660 = "=26.2.0-a"
 atlas-udf = "=26.2.0-a"
 atlas-fs-core = "=26.2.0-a"
+# The XML contents list of a `.pkg`, a xar archive.
+quick-xml = "0.42"
 # RAR: the header CRC32 every RAR 5 header carries (RAR 4 keeps its low 16 bits), and the data CRC32 an extract
 # verifies (BLAKE2sp, the other RAR checksum, is ours: `src/read/rar/checksum.rs`).
 crc32fast = "1.5.6"

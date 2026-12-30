@@ -1,17 +1,15 @@
 //! The parsed archive index: a synthetic directory tree plus the query surface
 //! the volume layer reads. Format-agnostic — zip, tar, 7z, LZH, a cabinet, RAR,
-//! and a single compressed file all feed the same tree.
+//! a disk image, a package, and a single compressed file all feed the same tree.
 //!
 //! Each format's `parse` (in [`super::zip`] / [`super::tar`] / [`super::sevenz`])
 //! produces a `Vec<(RawEntry, H)>` — a format-neutral [`RawEntry`] (the parser
 //! contract in [`super::raw`]) plus a per-format read handle `H`. [`build_index`]
-//! then does the format-independent
-//! work over any `H`:
+//! then does the format-independent work over any `H`:
 //!
 //! 1. sanitize each name (Zip Slip defense, see [`super::name`]), and
 //! 2. `build_tree` (`index/tree.rs`) synthesizes the directory hierarchy from the entry path
-//!    prefixes — most archives carry no explicit directory entries, so the tree
-//!    is inferred from `a/b/c.txt` implying `a/` and `a/b/`.
+//!    prefixes: most archives carry no directory entries, so `a/b/c.txt` implies `a/` and `a/b/`.
 //!
 //! The pruned handle map is wrapped into an [`EntryStore`] variant (`index/entry_store.rs`), the one place
 //! that dispatches per format: [`ArchiveIndex::open_read`] opens a streaming
@@ -202,6 +200,11 @@ impl ArchiveIndex {
                 }))
             }
             ArchiveFormat::DiskImage(_) => Self::from_disk_image(source),
+            ArchiveFormat::Pkg => {
+                let (entries, heap) = super::pkg::parse(source.as_ref())?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|members| EntryStore::Pkg(super::pkg::PkgStore::new(heap, members))))
+            }
             // A multi-volume set's later parts are named after the first.
             ArchiveFormat::Rar => Self::from_rar(super::rar::parse(source.as_ref(), archive_name, password)?),
         }
@@ -285,7 +288,8 @@ impl ArchiveIndex {
             | EntryStore::Compressed(_)
             | EntryStore::Lha(_)
             | EntryStore::Cab(_)
-            | EntryStore::DiskImage(_) => &[],
+            | EntryStore::DiskImage(_)
+            | EntryStore::Pkg(_) => &[],
         }
     }
 

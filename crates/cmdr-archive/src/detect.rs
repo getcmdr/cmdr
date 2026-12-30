@@ -19,7 +19,7 @@ use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream};
 
 use super::boundary::{
-    ARCHIVE_MAGIC_PREFIX_LEN, RAR4_SIGNATURE, RAR5_SIGNATURE, bytes_match_compression_magic,
+    ARCHIVE_MAGIC_PREFIX_LEN, RAR4_SIGNATURE, RAR5_SIGNATURE, XAR_SIGNATURE, bytes_match_compression_magic,
     bytes_start_with_zip_signature,
 };
 use super::read::{ArchiveFormat, DecodedHead, TarCodec, decode_head};
@@ -74,6 +74,9 @@ pub(crate) fn sniff_format(prefix: &[u8], whole: bool) -> Sniffed {
     }
     if super::read::starts_a_cab_header(prefix) {
         return Sniffed::Format(ArchiveFormat::Cab);
+    }
+    if prefix.starts_with(XAR_SIGNATURE) {
+        return Sniffed::Format(ArchiveFormat::Pkg);
     }
     if has_ustar_magic(prefix) {
         return Sniffed::Format(ArchiveFormat::Tar(TarCodec::Plain));

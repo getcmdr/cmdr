@@ -1038,6 +1038,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Alleen-lezen installatiepakket",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr kan de inhoud van een installatiepakket niet wijzigen. Je kunt er wel bestanden uit kopiëren.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archief in een archief",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1768,6 +1776,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Dit is een schijfkopie met bestanden erin. Kies ‘{command}’ in het opdrachtenpalet om deze als map te openen.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Dit is een installatiepakket met bestanden erin. Druk op {shortcut} om dit als map te openen.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Dit is een installatiepakket met bestanden erin. Kies ‘{command}’ in het opdrachtenpalet om dit als map te openen.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Gesynchroniseerd",
   "@fileExplorer.fileIcon.sync.synced": {

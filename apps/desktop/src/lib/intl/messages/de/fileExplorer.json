@@ -1033,6 +1033,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Schreibgeschütztes Installationspaket",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr kann den Inhalt eines Installationspakets nicht ändern. Du kannst aber Dateien daraus kopieren.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archiv in einem Archiv",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1760,6 +1768,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Das ist ein Image mit Dateien darin. Wähle „{command}“ in der Befehlspalette, um es als Ordner zu öffnen.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Das ist ein Installationspaket mit Dateien darin. Drücke {shortcut}, um es als Ordner zu öffnen.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Das ist ein Installationspaket mit Dateien darin. Wähle „{command}“ in der Befehlspalette, um es als Ordner zu öffnen.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Synchronisiert",
   "@fileExplorer.fileIcon.sync.synced": {

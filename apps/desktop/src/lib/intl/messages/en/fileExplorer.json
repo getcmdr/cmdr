@@ -1640,6 +1640,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "description": "Alert body under fileExplorer.readOnly.diskImageTitle: nothing inside can be changed, but copying files out of it works."
   },
+  "fileExplorer.readOnly.installerTitle": "Read-only installer package",
+  "@fileExplorer.readOnly.installerTitle": {
+    "description": "Alert dialog title when the user tries a write action (rename, create, delete, paste) inside a macOS installer package they’re browsing like a folder. An installer package is one file (.pkg) that the macOS Installer app installs software from; use the term aboutThis.kind.installerPackage uses."
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr can’t change what’s in an installer package. You can copy files from it.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "description": "Alert body under fileExplorer.readOnly.installerTitle: nothing inside can be changed, but copying files out of it works. The counterpart of fileExplorer.readOnly.diskImageMessage; word the two alike. \"Cmdr\" is the app name; do NOT translate."
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archive inside an archive",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "description": "Alert dialog title shown when the user tries a write action (rename, new folder, new file, delete, paste) inside an archive that is itself inside another archive (for example a zip inside a zip). Cmdr can browse such a nested archive but not change it. \"archive\" = a compressed file Cmdr browses like a folder."
@@ -2766,6 +2774,20 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "This is a disk image with files inside. Pick “{command}” in the command palette to open it as a folder.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "description": "Same tooltip as fileExplorer.fileIcon.diskImageBadge, for when the person removed every keyboard shortcut that would open the file as a folder, so it names the command to run from the command palette (the Spotlight-style popup that finds and runs commands) instead.",
+    "placeholders": {
+      "command": "the command’s name as the command palette shows it, already translated (“Browse inside”)"
+    }
+  },
+  "fileExplorer.fileIcon.installerBadge": "This is an installer package with files inside. Press {shortcut} to open it as a folder.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "description": "Hover tooltip on the small cardboard-box badge at the bottom-right of a macOS installer package’s icon in the file list, the counterpart of fileExplorer.fileIcon.diskImageBadge; word the two alike. An installer package is one file (.pkg) that the macOS Installer app installs software from; use the term aboutThis.kind.installerPackage uses. “Open it as a folder” means step inside it in the file list, not install it.",
+    "placeholders": {
+      "shortcut": "the keyboard shortcut, as key symbols, never translated (for example “⌘↓” or “⏎”)"
+    }
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "This is an installer package with files inside. Pick “{command}” in the command palette to open it as a folder.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "description": "Same tooltip as fileExplorer.fileIcon.installerBadge, for when the person removed every keyboard shortcut that would open the file as a folder, so it names the command to run from the command palette (the Spotlight-style popup that finds and runs commands) instead.",
     "placeholders": {
       "command": "the command’s name as the command palette shows it, already translated (“Browse inside”)"
     }

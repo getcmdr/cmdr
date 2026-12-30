@@ -146,11 +146,21 @@ describe('a disk image Cmdr can’t read', () => {
     target.remove()
   })
 
-  it('offers it on no other screen', async () => {
+  it('offers it for an installer package, whose reason is any archive’s', async () => {
     const target = mountPane({ friendly: { ...friendly, listingReason: 'archiveUnreadable' }, onOpenInApp: vi.fn() })
     await tick()
-    expect(buttonTexts(target)).not.toContain('Open in app')
+    expect(buttonTexts(target)).toContain('Open in app')
     target.remove()
+  })
+
+  it('offers it on no other screen', async () => {
+    const elsewhere = { friendly: { ...friendly, listingReason: 'timeout' as const }, onOpenInApp: vi.fn() }
+    for (const props of [elsewhere, { friendly: { ...friendly, listingReason: 'archiveUnreadable' as const } }]) {
+      const target = mountPane(props)
+      await tick()
+      expect(buttonTexts(target)).not.toContain('Open in app')
+      target.remove()
+    }
   })
 })
 

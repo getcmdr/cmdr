@@ -64,8 +64,8 @@ Read this before adding, wiping, or reorganizing a spec.
   [#2118](https://github.com/getcmdr/cmdr/issues/2118), part of [#2122](https://github.com/getcmdr/cmdr/issues/2122).
 - `disk-image-plan.md`: **To see what's in a `.dmg`, a person has to mount it in Finder.** Reading `.dmg`, `.iso`, and
   `.pkg` files like folders: what real downloads contain, which pure-Rust crates cover which layer, and the pieces we'd
-  write, with sizes and risks. The proof on a Mac is done, and `.dmg` and `.iso` are built. Issue:
-  [#1563](https://github.com/getcmdr/cmdr/issues/1563).
+  write, with sizes and risks. The proof on a Mac is done, and `.dmg`, `.iso`, and the outer level of a `.pkg` are
+  built. Issue: [#1563](https://github.com/getcmdr/cmdr/issues/1563).
 - `dropbox-sync-status-linux.md`: **Cloud badges on Linux, which today are simply absent.** Holds the Dropbox socket
   protocol research and what a Linux arm needs. Issue: [#288](https://github.com/getcmdr/cmdr/issues/288).
 

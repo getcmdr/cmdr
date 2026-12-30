@@ -1031,6 +1031,14 @@
   "@fileExplorer.readOnly.diskImageMessage": {
     "sourceHash": "556e453"
   },
+  "fileExplorer.readOnly.installerTitle": "Установочный пакет только для чтения",
+  "@fileExplorer.readOnly.installerTitle": {
+    "sourceHash": "681bbb4"
+  },
+  "fileExplorer.readOnly.installerMessage": "Cmdr не может изменять содержимое установочного пакета. Но файлы из него можно копировать.",
+  "@fileExplorer.readOnly.installerMessage": {
+    "sourceHash": "ea21432"
+  },
   "fileExplorer.readOnly.nestedArchiveTitle": "Архив внутри архива",
   "@fileExplorer.readOnly.nestedArchiveTitle": {
     "sourceHash": "0ade5dc"
@@ -1753,6 +1761,14 @@
   "fileExplorer.fileIcon.diskImageBadgeNoKey": "Это образ диска с файлами внутри. Выберите «{command}» в палитре команд, чтобы открыть его как папку.",
   "@fileExplorer.fileIcon.diskImageBadgeNoKey": {
     "sourceHash": "b75c97f"
+  },
+  "fileExplorer.fileIcon.installerBadge": "Это установочный пакет с файлами внутри. Нажмите {shortcut}, чтобы открыть его как папку.",
+  "@fileExplorer.fileIcon.installerBadge": {
+    "sourceHash": "79c04c9"
+  },
+  "fileExplorer.fileIcon.installerBadgeNoKey": "Это установочный пакет с файлами внутри. Выберите «{command}» в палитре команд, чтобы открыть его как папку.",
+  "@fileExplorer.fileIcon.installerBadgeNoKey": {
+    "sourceHash": "21a2883"
   },
   "fileExplorer.fileIcon.sync.synced": "Синхронизировано",
   "@fileExplorer.fileIcon.sync.synced": {

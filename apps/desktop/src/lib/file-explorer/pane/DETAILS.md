@@ -2513,14 +2513,14 @@ open in the default app, or ask. The decision is a pure function; the UI is a sm
   `resolveEnterPolicy(entry, behavior) -> 'browse' | 'open' | 'ask' | null`. `null` means the entry is an ordinary
   file/folder (the caller does its normal open/browse). Zip archives default Ask (matched off `entry.isArchive`, so
   tar/7z join automatically when the backend flags them); bundles default Ask (matched by directory extension);
-  Office/app packages, comic books, and disk images
-  (`.docx`/`.xlsx`/`.pptx`/`.jar`/`.apk`/`.cbz`/`.cbr`/`.cb7`/`.cbt`/`.dmg`/`.iso`) default Open (the documents row's
-  list; a built-in there must be one the backend flags `isArchive`, or Browse would quietly launch). The actions come in
-  as a per-format map; `enterBehaviorFromSettings(getSetting)` builds it by walking the format list, so the resolver
-  stays a pure leaf and a new format is read for free.
-- **A `.dmg` or `.iso` sits in the documents row** (David's call: Enter opens it, as always, and `⌘↓` steps in). One
-  Cmdr can't look into (`listingReason === 'diskImage'`) gets an "Open in app" button on the error screen, wherever
-  inside it the pane was headed: `opening/open-disk-image-in-app.ts`.
+  Office/app packages, comic books, disk images, and installer packages
+  (`.docx`/`.xlsx`/`.pptx`/`.jar`/`.apk`/`.cbz`/`.cbr`/`.cb7`/`.cbt`/`.dmg`/`.iso`/`.pkg`) default Open (the documents
+  row's list; a built-in there must be one the backend flags `isArchive`, or Browse would quietly launch). The actions
+  come in as a per-format map; `enterBehaviorFromSettings(getSetting)` builds it by walking the format list, so the
+  resolver stays a pure leaf and a new format is read for free.
+- **A `.dmg`, `.iso`, or `.pkg` sits in the documents row** (David's call for the `.dmg`: Enter opens it, as always, and
+  `⌘↓` steps in). One Cmdr can't look into gets an "Open in app" button on the error screen, wherever inside it the pane
+  was headed: `opening/open-unreadable-in-app.ts`.
 - **Each row's extensions are a list the person edits** (Settings › Opening files). The built-ins live ONCE, in
   `opening/archive-extension-lists.ts` (the zip row's are the browsable suffixes the documents row leaves over), with
   the pure parse, fix, check, diff, and fold. The stored value is a DELTA per row (`behavior.archiveExtensions.<row>`:

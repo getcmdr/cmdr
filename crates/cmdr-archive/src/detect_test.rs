@@ -89,6 +89,7 @@ fn every_format_with_a_signature_is_found() {
         ("rar", build_stored_rar(&[("a.txt", b"fake")]), ArchiveFormat::Rar),
         ("7z", build_solid_7z(&[("a.txt", b"fake")]), ArchiveFormat::SevenZ),
         ("cab", cab_fixture("1").to_vec(), ArchiveFormat::Cab),
+        ("pkg", b"xar!\0\x1c\0\x01".to_vec(), ArchiveFormat::Pkg),
         ("lha", lha_fixture("header0").to_vec(), ArchiveFormat::Lha),
         ("tar", tar_of("a.txt", b"fake"), ArchiveFormat::Tar(TarCodec::Plain)),
     ];

@@ -25,6 +25,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub(super) struct DamagedStream(#[source] io::Error);
 
 impl DamagedStream {
+    /// The error of a reader that found the damage itself, `what` it is.
+    pub(super) fn error(what: &'static str) -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidData, Self(io::Error::other(what)))
+    }
+
     /// Whether `err` carries the mark.
     pub(super) fn marks(err: &io::Error) -> bool {
         err.get_ref().is_some_and(|inner| inner.is::<DamagedStream>())

@@ -59,7 +59,7 @@ describe('resolveEnterPolicy classification', () => {
   })
 
   it('classifies a disk image as a document: Enter mounts it, and Browse stays a choice', () => {
-    for (const name of ['Cmdr.dmg', 'installer.iso']) {
+    for (const name of ['Cmdr.dmg', 'installer.iso', 'tool.pkg']) {
       expect(enterFormatOf(file(name, true))).toBe('ooxml')
       expect(resolveEnterPolicy(file(name, true), {})).toBe('open')
       expect(resolveEnterPolicy(file(name, true), { ooxml: 'browse' })).toBe('browse')
