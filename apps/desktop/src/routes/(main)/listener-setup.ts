@@ -539,27 +539,31 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   // Both early exits log at warn: `mainListeners` reaches release logs only from
   // warn up, and a Show that opened nothing is otherwise indistinguishable from a
   // request that never arrived.
-  await pushTauri(scope, () =>
-    onForegroundOperationRequested(async (payload) => {
-      void focusMainWindow()
-      const rows = getMainWindowOperationRows()
-      const operation = await operationToShow(rows, payload.operationId).catch((error: unknown) => {
-        log.warn('Reading op={operationId} to show it went wrong: {error}', { operationId: payload.operationId, error })
-        return null
+  const showOperation = async (operationId: string): Promise<void> => {
+    const rows = getMainWindowOperationRows()
+    const operation = await operationToShow(rows, operationId).catch((error: unknown) => {
+      log.warn('Reading op={operationId} to show it went wrong: {error}', { operationId, error })
+      return null
+    })
+    if (!operation) {
+      log.warn('Nothing to show for op={operationId}: this window has no such operation (row count: {rowCount})', {
+        operationId,
+        rowCount: rows.length,
       })
-      if (!operation) {
-        log.warn('Nothing to show for op={operationId}: this window has no such operation (row count: {rowCount})', {
-          operationId: payload.operationId,
-          rowCount: rows.length,
-        })
-        return
-      }
-      const explorer = getExplorer()
-      if (!explorer) {
-        log.warn('Nothing to show op={operationId} in: no explorer yet', { operationId: payload.operationId })
-        return
-      }
-      explorer.foregroundOperation(operation)
+      return
+    }
+    const explorer = getExplorer()
+    if (!explorer) {
+      log.warn('Nothing to show op={operationId} in: no explorer yet', { operationId })
+      return
+    }
+    explorer.foregroundOperation(operation)
+  }
+
+  await pushTauri(scope, () =>
+    onForegroundOperationRequested((payload) => {
+      void focusMainWindow()
+      void showOperation(payload.operationId)
     }),
   )
 

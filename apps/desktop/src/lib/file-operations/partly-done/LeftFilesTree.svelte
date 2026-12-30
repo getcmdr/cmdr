@@ -61,37 +61,32 @@
         treeEl?.querySelector(`#${CSS.escape(rowId(cursor))}`)?.scrollIntoView({ block: 'nearest' })
     }
 
-    /** Whether the key was the tree's own. */
+    function goIn(row: LeftRow): void {
+        if (row.open === true) moveTo(at + 1)
+        else toggle(at, true)
+    }
+
+    function goOut(row: LeftRow): void {
+        if (row.open === true) toggle(at, false)
+        else if (row.parent !== null) moveTo(row.parent)
+    }
+
+    /** The tree's own keys; the rest is the dialog's. */
+    const KEYS: Partial<Record<string, (row: LeftRow) => void>> = {
+        ArrowDown: () => { moveTo(at + 1); },
+        ArrowUp: () => { moveTo(at - 1); },
+        Home: () => { moveTo(0); },
+        End: () => { moveTo(rows.length - 1); },
+        ArrowRight: goIn,
+        ArrowLeft: goOut,
+        ' ': () => { toggle(at); },
+    }
+
     function handles(event: KeyboardEvent): boolean {
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || rows.length === 0) return false
-        const row = rows[at]
-        switch (event.key) {
-            case 'ArrowDown':
-                moveTo(at + 1)
-                return true
-            case 'ArrowUp':
-                moveTo(at - 1)
-                return true
-            case 'Home':
-                moveTo(0)
-                return true
-            case 'End':
-                moveTo(rows.length - 1)
-                return true
-            case 'ArrowRight':
-                if (row.open === true) moveTo(at + 1)
-                else toggle(at, true)
-                return true
-            case 'ArrowLeft':
-                if (row.open === true) toggle(at, false)
-                else if (row.parent !== null) moveTo(row.parent)
-                return true
-            case ' ':
-                toggle(at)
-                return true
-            default:
-                return false
-        }
+        const act = KEYS[event.key]
+        act?.(rows[at])
+        return act !== undefined
     }
 
     function handleKeydown(event: KeyboardEvent): void {

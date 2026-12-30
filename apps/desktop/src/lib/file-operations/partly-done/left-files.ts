@@ -7,7 +7,7 @@
  */
 
 import type { LoggedNotTransferred, NotTransferred, NotTransferredReason } from '#lib/ipc/bindings.js'
-import { parsePath, parentOrRoot, lastName, pathRelativeTo } from '#lib/path/grammar.js'
+import { parentOrRoot, lastName, pathRelativeTo } from '#lib/path/grammar.js'
 
 /** One item that stayed. */
 export interface LeftFile {

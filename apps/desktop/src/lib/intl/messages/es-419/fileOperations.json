@@ -611,6 +611,10 @@
   "@fileOperations.partlyDone.tallyLabel": {
     "sourceHash": "829cbbd"
   },
+  "fileOperations.partlyDone.tallyBoth": "<strong>en ambos lugares.</strong> Da por buenos los originales de “{folder}”.",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "f50476f"
+  },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>no se pudieron copiar,</strong> cada uno por su propio motivo.",
   "@fileOperations.partlyDone.tallyLeftCopied": {
     "sourceHash": "b0cf985"
@@ -635,7 +639,7 @@
   "@fileOperations.partlyDone.toastMany": {
     "sourceHash": "0da0f73"
   },
-  "fileOperations.partlyDone.hint.sourceGone": "Se movió, renombró o eliminó desde que empezaste. Vuelve a ponerlo en su sitio y reintenta.",
+  "fileOperations.partlyDone.hint.sourceGone": "Se movió, renombró o eliminó desde que empezaste. Vuelve a ponerlo en su lugar y reintenta.",
   "@fileOperations.partlyDone.hint.sourceGone": {
     "sourceHash": "31ea60f"
   },
@@ -651,7 +655,7 @@
   "@fileOperations.partlyDone.reason.sourceChanged": {
     "sourceHash": "a8fcfbf"
   },
-  "fileOperations.partlyDone.hint.linkRefused": "El sistema no dejó que Cmdr creara un enlace ahí. Permítelo o elige otro sitio y luego reintenta.",
+  "fileOperations.partlyDone.hint.linkRefused": "El sistema no dejó que Cmdr creara un enlace ahí. Permítelo o elige otro lugar y luego reintenta.",
   "@fileOperations.partlyDone.hint.linkRefused": {
     "sourceHash": "6bf33b7"
   },

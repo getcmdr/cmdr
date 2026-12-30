@@ -9,10 +9,10 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { ERROR_KEYS } from '../decision-keys'
     import TransferDoneActions from '../transfer/TransferDoneActions.svelte'
-    import type { ComponentProps } from 'svelte'
+    import type { createDoneUndo } from '../transfer/transfer-done-undo.svelte'
 
     interface Props {
-        doneUndo: ComponentProps<typeof TransferDoneActions>['doneUndo']
+        doneUndo: Pick<ReturnType<typeof createDoneUndo>, 'state' | 'dispatching' | 'request'>
         /** `waiting`: it can help, and the queue hasn't kept the job's row yet. */
         retry: 'hidden' | 'waiting' | 'ready' | 'starting'
         onRetry: () => void

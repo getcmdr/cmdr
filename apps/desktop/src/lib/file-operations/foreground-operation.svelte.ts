@@ -112,6 +112,7 @@ let foregroundFailureId = $state<string | null>(null)
  * read it?", for a job that left files behind: its row lands only once the backend settled, and by then
  * the dialog may be closed again, with both slots empty. Nothing renders from it.
  */
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping only; nothing renders from it
 const summariesRead = new Set<string>()
 
 export function noteSummaryRead(id: string): void {

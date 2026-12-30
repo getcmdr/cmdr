@@ -965,7 +965,7 @@ async fn a_kept_row_answers_with_its_list() {
     event.not_transferred = serde_json::from_value(json!({
         "files": 1,
         "items": [{
-            "path": "/src/closed.txt", "kind": "permissionDenied", "isFolder": false, "files": 1, "holdsUncounted": false, "originalStands": false,
+            "path": "/src/closed.txt", "kind": "sourceGone", "isFolder": false, "files": 1, "holdsUncounted": false, "originalStands": false,
             "reason": { "type": "source_not_found", "path": "/src/closed.txt" },
         }],
     }))

@@ -108,7 +108,7 @@ export function createPartlyDoneView(inputs: PartlyDoneViewInputs) {
       return answerDecisionKey(event, [retryKey], 'Enter')
     },
     /** Opens the operation log on this job, in the dialog's place. */
-    showInLog(): void {
+    showInLog: (): void => {
       const opId = inputs.operationId()
       inputs.close()
       if (opId !== null) void openOperationLog({ startOpId: opId })

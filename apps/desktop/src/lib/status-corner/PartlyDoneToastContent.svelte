@@ -45,7 +45,7 @@
 
 <div data-toast="operation-partly-done">
     <span class="title type-small-heading">{title}</span>
-    <p>{stayed}{#if why !== null}{' '}{why}.{/if}</p>
+    <p>{why === null ? stayed : `${stayed} ${why}.`}</p>
     <ToastActions>
         <Button size="mini" variant="secondary" onclick={showFiles}>{tString('fileOperations.partlyDone.showFiles')}</Button>
     </ToastActions>
