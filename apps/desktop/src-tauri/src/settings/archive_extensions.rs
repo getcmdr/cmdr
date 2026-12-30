@@ -28,7 +28,7 @@ pub(super) const OOXML_ROW_KEY: &str = "behavior.archiveExtensions.ooxml";
 /// The Docs & packs row's defaults; the Archives row holds every other built-in. The
 /// frontend's list is the source (`OOXML_DEFAULTS`), and its test holds this one to it.
 const OOXML_ROW_DEFAULTS: &[&str] = &[
-    "docx", "xlsx", "pptx", "epub", "cbz", "cbr", "cb7", "cbt", "jar", "apk", "ipa", "xpi", "vsix", "whl", "dmg",
+    "docx", "xlsx", "pptx", "epub", "cbz", "cbr", "cb7", "cbt", "jar", "apk", "ipa", "xpi", "vsix", "whl", "dmg", "iso",
 ];
 
 /// The two archive rows' stored deltas, as `settings.json` holds them.

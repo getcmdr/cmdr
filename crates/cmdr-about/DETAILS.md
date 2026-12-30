@@ -141,8 +141,9 @@ document or e-book is a zip; `m4a` is an MP4; a `.js` may start with an interpre
 "Text, as its name says"), and a `.jpg` full of text is a `Mismatch`.
 
 - **Every suffix Cmdr browses claims an archive** (`claimed_kind`, `.lzh`, `.cbr`, `.tbr`, `.Z`, and the rest; an office
-  document may claim a document, and a `.dmg` claims a disk image). `every_browsable_archive_suffix_claims_an_archive`
-  parses `cmdr-fs`'s `format_for_name` table from source, so a newly browsable suffix fails here until it's claimed.
+  document may claim a document, and a `.dmg` or `.iso` claims a disk image).
+  `every_browsable_archive_suffix_claims_an_archive` parses `cmdr-fs`'s `format_for_name` table from source, so a newly
+  browsable suffix fails here until it's claimed.
 - **Every picture and camera RAW** claims `Image` from `crates/cmdr-image-formats`' table, the one list the image index
   and Multi-Rename read too (`every_format_in_the_image_table_claims_to_be_an_image`). Most are TIFF inside, which
   `infer` reads as `tif` (`Matches`); `cr3`, `raf`, `orf`, and `rw2` have headers `infer` doesn't know, so they're

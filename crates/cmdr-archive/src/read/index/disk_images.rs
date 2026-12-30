@@ -58,6 +58,6 @@ impl ArchiveIndex {
 
     /// Whether this is a disk image nobody has compared with its checksums.
     pub(crate) fn goes_unchecked(&self) -> bool {
-        matches!(&self.store, EntryStore::DiskImage(store) if !store.is_known_whole())
+        matches!(&self.store, EntryStore::DiskImage(store) if store.goes_unchecked())
     }
 }

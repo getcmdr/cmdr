@@ -200,7 +200,7 @@ pub(crate) fn claimed_kind(extension: &str) -> Option<SniffedKind> {
         return Some(SniffedKind::Image);
     }
     let kind = match extension {
-        "dmg" => SniffedKind::DiskImage,
+        "dmg" | "iso" => SniffedKind::DiskImage,
         "pkg" | "mpkg" => SniffedKind::InstallerPackage,
         "dylib" => SniffedKind::MachO,
         "so" => SniffedKind::Elf,

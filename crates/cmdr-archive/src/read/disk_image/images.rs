@@ -458,6 +458,7 @@ pub(super) fn image_of(volumes: Vec<(&str, VolumeKind, FakeVolume)>) -> Image {
                 name: super::facts::volume_name(name),
                 kind,
                 files: Arc::new(files),
+                disc: None,
             })
             .collect(),
         checksums: Checksums::none(),

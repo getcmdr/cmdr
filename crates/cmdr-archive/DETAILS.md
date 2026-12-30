@@ -321,9 +321,9 @@ share the OS mounted counts as remote too, since the check would fetch the whole
 why: `src/read/DETAILS.md` § "Disk images". Who asks: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A disk
 image is checked before a copy".
 
-A `.dmg` is confirmed by its NAME alone: what says "disk image" is in the file's last 512 bytes, and a raw one says it
-nowhere, so there's no signature to sniff at the front. The parse decides, and a file that's no image at all answers
-`DiskImageFault`, so the pane explains it.
+A `.dmg` or `.iso` is confirmed by its NAME alone: what says "disk image" is in the file's last 512 bytes, or 32 KiB in
+for a disc, and a raw one says it nowhere, so there's no signature to sniff at the front. The parse decides, and a file
+that's no image at all answers `DiskImageFault`, so the pane explains it.
 
 **A parse nobody waits for stops** (`src/volume_wanted_source.rs`), for every format: it runs on the blocking pool,
 where dropping the future that asked for it stops nothing, so its source fails its next read once nobody waits.

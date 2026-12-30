@@ -49,6 +49,7 @@ const OOXML_DEFAULTS: readonly string[] = [
   'vsix',
   'whl',
   'dmg',
+  'iso',
 ]
 /** macOS bundle directory extensions (a folder macOS presents as one item). */
 const BUNDLE_DEFAULTS: readonly string[] = ['app', 'bundle', 'framework']

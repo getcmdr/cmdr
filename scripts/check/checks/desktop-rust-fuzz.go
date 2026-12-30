@@ -48,7 +48,7 @@ var fuzzTargetMaxLen = map[string]int{
 	// hundreds of entries, uncompressed.
 	"archive_index": 4<<20 + 64<<10,
 	// A whole filesystem, uncompressed.
-	"disk_image": 512 << 10,
+	"disk_image": 1280 << 10,
 	// A READ answering past the client's 1 MiB `MAX_PAYLOAD`, plus its headers.
 	"nfs_reply": 1<<20 + 4<<10,
 	// The program decoder's `MAX_INPUT_LEN` (`cmdr-operations/src/fuzzing/program.rs`):

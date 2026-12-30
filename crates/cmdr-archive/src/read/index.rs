@@ -201,7 +201,7 @@ impl ArchiveIndex {
                     EntryStore::Compressed(super::compressed::CompressedStore::new(compression, members, exact))
                 }))
             }
-            ArchiveFormat::DiskImage => Self::from_disk_image(source),
+            ArchiveFormat::DiskImage(_) => Self::from_disk_image(source),
             // A multi-volume set's later parts are named after the first.
             ArchiveFormat::Rar => Self::from_rar(super::rar::parse(source.as_ref(), archive_name, password)?),
         }

@@ -84,7 +84,12 @@ fn a_flipped_byte_never_passes_as_whole() {
 async fn a_wrong_byte_in_a_stored_file_never_comes_out() {
     let disk = disk_of(HFS_BZIP2);
     let sound = Udif::stored(&disk);
-    let index = ArchiveIndex::parse(near(&sound.build()), ArchiveFormat::DiskImage, None).expect("opens");
+    let index = ArchiveIndex::parse(
+        near(&sound.build()),
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+        None,
+    )
+    .expect("opens");
     let hello = read(&index, near(&sound.build()), "hello.txt").await.expect("reads");
     let at = disk
         .windows(hello.len())
@@ -94,7 +99,12 @@ async fn a_wrong_byte_in_a_stored_file_never_comes_out() {
     let mut spoiled = sound;
     spoiled.data[at] ^= 1;
     let image = spoiled.build();
-    let index = ArchiveIndex::parse(near(&image), ArchiveFormat::DiskImage, None).expect("still lists");
+    let index = ArchiveIndex::parse(
+        near(&image),
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+        None,
+    )
+    .expect("still lists");
     for file in ["hello.txt", "Folder/inner.txt"] {
         let error = read(&index, near(&image), file).await.expect_err("refused");
         assert!(is_damage(&error), "{file}: {error:?}");
@@ -167,7 +177,12 @@ fn an_image_without_checksums_is_never_called_whole() {
 #[tokio::test]
 async fn an_opened_image_is_checked_once() {
     let source = Counted::new(HFS_LZFSE, true);
-    let index = ArchiveIndex::parse(source.clone(), ArchiveFormat::DiskImage, None).expect("opens");
+    let index = ArchiveIndex::parse(
+        source.clone(),
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+        None,
+    )
+    .expect("opens");
     assert!(index.goes_unchecked());
     source.taken();
     let progress = Arc::new(AtomicU64::new(0));
@@ -197,7 +212,12 @@ async fn an_image_far_away_is_never_read_whole() {
     let disk = disk_of(APFS_LZFSE);
     let image = Udif::stored(&disk).build();
     let source = Counted::new(&image, false);
-    let index = ArchiveIndex::parse(source.clone(), ArchiveFormat::DiskImage, None).expect("opens");
+    let index = ArchiveIndex::parse(
+        source.clone(),
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+        None,
+    )
+    .expect("opens");
     let listing = source.taken();
     assert!(listing < image.len() as u64 / 4, "{listing} of {}", image.len());
     read(&index, source.clone(), "hello.txt").await.expect("reads");
@@ -300,7 +320,12 @@ async fn an_image_written_to_while_its_read_gives_no_verdict_and_no_file() {
             after: AtomicU64::new(after),
         })
     };
-    let index = ArchiveIndex::parse(opened(u64::MAX), ArchiveFormat::DiskImage, None).expect("opens");
+    let index = ArchiveIndex::parse(
+        opened(u64::MAX),
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+        None,
+    )
+    .expect("opens");
     let runtime = Runtime::current();
 
     let checked = index.check_whole(opened(1), &runtime, |_| {}).await;

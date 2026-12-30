@@ -66,10 +66,19 @@ pub enum ArchiveFormat {
     /// encoder). Which of the two it is lives in the bytes, not the name, so the
     /// parsed index carries it and this enum doesn't.
     Rar,
-    /// A disk image (`.dmg`; read-only): Apple's UDIF container around a disk with HFS+
-    /// or APFS volumes. Named as a file system names, and random-access: its chunks
-    /// unpack one by one.
-    DiskImage,
+    /// A disk image (read-only): a disk or a disc in one file. Named as a file system names,
+    /// and random-access: a `.dmg`'s chunks unpack one by one, and an `.iso` isn't packed.
+    DiskImage(DiskImageKind),
+}
+
+/// Which disk image a NAME says a file is. What's in it is the bytes' to say, and one reader
+/// opens both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiskImageKind {
+    /// `.dmg`: Apple's UDIF container around a disk with HFS+ or APFS volumes.
+    Dmg,
+    /// `.iso`: a disc, with ISO 9660 or UDF.
+    Iso,
 }
 
 /// The outer compression wrapping a tar's byte stream. `Plain` is an
@@ -173,7 +182,8 @@ impl ArchiveFormat {
             ArchiveFormat::Compressed(Compression::Brotli) => "br",
             ArchiveFormat::Compressed(Compression::Lzw) => "Z",
             ArchiveFormat::Rar => "rar",
-            ArchiveFormat::DiskImage => "dmg",
+            ArchiveFormat::DiskImage(DiskImageKind::Dmg) => "dmg",
+            ArchiveFormat::DiskImage(DiskImageKind::Iso) => "iso",
         }
     }
 
@@ -206,7 +216,7 @@ impl ArchiveFormat {
             // name-only answer.
             ArchiveFormat::Rar => true,
             // Every chunk unpacks on its own.
-            ArchiveFormat::DiskImage => false,
+            ArchiveFormat::DiskImage(_) => false,
         }
     }
 
@@ -224,7 +234,7 @@ impl ArchiveFormat {
             | ArchiveFormat::Cab
             | ArchiveFormat::Compressed(_)
             | ArchiveFormat::Rar
-            | ArchiveFormat::DiskImage => crate::app_path::Namer::Bytes,
+            | ArchiveFormat::DiskImage(_) => crate::app_path::Namer::Bytes,
             ArchiveFormat::SevenZ => crate::app_path::Namer::Units,
         }
     }
@@ -380,7 +390,8 @@ pub(crate) const SUFFIXES: &[(&str, ArchiveFormat)] = &[
     (".lha", ArchiveFormat::Lha),
     (".cab", ArchiveFormat::Cab),
     (".rar", ArchiveFormat::Rar),
-    (".dmg", ArchiveFormat::DiskImage),
+    (".dmg", ArchiveFormat::DiskImage(DiskImageKind::Dmg)),
+    (".iso", ArchiveFormat::DiskImage(DiskImageKind::Iso)),
     // Comic book archives: a renamed RAR, 7z, tar, or zip. A `.cbz` is a zip
     // its owner assembled from images, so it's as writable as one.
     (".cbr", ArchiveFormat::Rar),

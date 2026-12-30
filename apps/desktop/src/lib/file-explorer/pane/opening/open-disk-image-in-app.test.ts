@@ -22,6 +22,11 @@ describe('openDiskImageInApp', () => {
     expect(open).toHaveBeenCalledWith('root', expect.objectContaining({ path: '/dir/outer.dmg/inner.dmg' }))
   })
 
+  it('opens a disc image too', async () => {
+    await openDiskImageInApp('root', '/dir/test.iso/Folder')
+    expect(open).toHaveBeenCalledWith('root', { path: '/dir/test.iso', name: 'test.iso', isDirectory: false })
+  })
+
   it('does nothing outside one', async () => {
     await openDiskImageInApp('root', '/dir/test.zip')
     expect(open).not.toHaveBeenCalled()

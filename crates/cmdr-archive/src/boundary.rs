@@ -80,7 +80,7 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         ArchiveFormat::Compressed(compression) => bytes_match_compression_magic(compression, header),
         // An image says what it is in its LAST bytes, and a raw one nowhere, so there's no
         // magic to match here: its name routes it ([`routes_by_name`]).
-        ArchiveFormat::DiskImage => false,
+        ArchiveFormat::DiskImage(_) => false,
         // RAR 5 (`Rar!\x1a\x07\x01\x00`) or RAR 4 (`Rar!\x1a\x07\x00`). RAR 1.4's
         // `RE~^` is deliberately absent: nothing here reads it.
         ArchiveFormat::Rar => header.starts_with(RAR5_SIGNATURE) || header.starts_with(RAR4_SIGNATURE),
@@ -91,7 +91,7 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
 /// what's wrong with it as one. ❌ No read for it: from a server that'd be a round trip
 /// for each path inside.
 pub(crate) fn routes_by_name(format: ArchiveFormat) -> bool {
-    format == ArchiveFormat::DiskImage
+    matches!(format, ArchiveFormat::DiskImage(_))
 }
 
 /// Whether `header` starts a `compression` stream: the signature at offset 0, or

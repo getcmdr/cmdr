@@ -1,5 +1,5 @@
-//! Disk images (`.dmg`), read-only: Apple's UDIF container, its partition map, and the
-//! HFS+ and APFS volumes inside, as one tree.
+//! Disk images, read-only, as one tree: a `.dmg` (Apple's UDIF container, its partition map, and
+//! the HFS+ and APFS volumes inside) and an `.iso` (ISO 9660 or UDF).
 //!
 //! ❗ **The only place that names the `atlas-*` crates**, so another library can take their
 //! place. They're young, and an image is a stranger's file, so nothing here trusts either:
@@ -7,6 +7,7 @@
 //! - `container.rs`: what the file is, by its last and first bytes, checked and capped
 //!   BEFORE the library sees it.
 //! - `bytes.rs`: the library's byte supply over [`ArchiveByteSource`], where cancel works.
+//! - `disc.rs`: what an `.iso` holds.
 //! - `walk.rs`: the volumes into entries, counting as it goes.
 //! - `facts.rs`: names, dates, modes, and attributes as macOS shows them.
 //! - `check.rs`: the image's own checksums.
@@ -31,6 +32,7 @@ use check::Checksums;
 mod bytes;
 mod check;
 mod container;
+mod disc;
 mod disk;
 mod facts;
 mod store;
@@ -51,6 +53,8 @@ struct ImageVolume {
     name: String,
     kind: VolumeKind,
     files: Arc<dyn FileSystem>,
+    /// The disc it's on, for a [`VolumeKind::Disc`].
+    disc: Option<Arc<disc::Disc>>,
 }
 
 /// Which filesystem a volume is, for what each one gets wrong.
@@ -58,6 +62,8 @@ struct ImageVolume {
 enum VolumeKind {
     HfsPlus,
     Apfs,
+    /// ISO 9660 or UDF.
+    Disc,
 }
 
 /// An opened image: its volumes, the byte supply under them, and its checksums.
@@ -65,6 +71,14 @@ pub(super) struct Image {
     bytes: Arc<ImageBytes>,
     volumes: Vec<ImageVolume>,
     checksums: Checksums,
+}
+
+impl Image {
+    /// Whether it's a bare disc, as every `.iso` is. The format has no checksums, so nobody
+    /// expects a comparison, as with a tar.
+    fn is_bare_disc(&self) -> bool {
+        !self.checksums.has_a_container() && self.volumes.iter().all(|volume| volume.kind == VolumeKind::Disc)
+    }
 }
 
 /// What [`parse`] hands the index: every entry with its node, and the opened image.
@@ -84,8 +98,11 @@ pub(super) fn parse(source: Arc<dyn ArchiveByteSource>, limits: TreeLimits) -> R
     let bytes = Arc::new(ImageBytes::new(source.size()));
     let _bound = bytes.bind(source, Arc::new(|| true));
     let (disk, checksums) = container::open(&bytes)?;
-    let volumes = container::volumes(&bytes, disk)?;
+    let volumes = container::volumes(&bytes, disk, !checksums.has_a_container())?;
     let walk::Walked { entries, folders } = walk::walk(&bytes, &volumes, limits)?;
+    for disc in volumes.iter().filter_map(|volume| volume.disc.as_ref()) {
+        disc.is_listed();
+    }
     Ok(Parsed {
         entries,
         folders,
@@ -134,6 +151,8 @@ pub(crate) fn fuzz(data: &[u8]) {
 
 #[cfg(test)]
 mod check_test;
+#[cfg(test)]
+mod disc_test;
 #[cfg(test)]
 mod endless_test;
 #[cfg(test)]

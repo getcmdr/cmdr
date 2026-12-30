@@ -35,7 +35,7 @@ fn opened(parent: Arc<dyn Volume>, at: &AppPath) -> Arc<dyn Volume> {
     Arc::new(ArchiveVolume::new_at(
         parent,
         at.to_owned(),
-        ArchiveFormat::DiskImage,
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
         VolumeHost::detached(),
     ))
 }

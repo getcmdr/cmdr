@@ -45,8 +45,9 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.lha',
   '.cab',
   '.rar',
-  // An Apple disk image: a read-only folder of its volume's files, or of its volumes.
+  // A disk image: a read-only folder of its volume's files, or of its volumes.
   '.dmg',
+  '.iso',
   // Comic book archives: a renamed RAR, 7z, tar, or zip.
   '.cbr',
   '.cb7',
@@ -295,9 +296,9 @@ export function pathInsideArchive(path: string): boolean {
   return segments.slice(boundary + 1).some((segment) => segment.length > 0)
 }
 
-/** Whether `name` is a disk image's (`.dmg`), which several texts call by its own name. */
+/** Whether `name` is a disk image's (`.dmg`, `.iso`), which several texts call by its own name. */
 export function isDiskImageName(name: string): boolean {
-  return nameHasSuffix(name, '.dmg')
+  return nameHasSuffix(name, '.dmg') || nameHasSuffix(name, '.iso')
 }
 
 /**

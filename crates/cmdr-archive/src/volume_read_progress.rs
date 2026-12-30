@@ -92,7 +92,7 @@ pub(super) fn reads_whole_file(format: ArchiveFormat) -> bool {
         | ArchiveFormat::Cab
         | ArchiveFormat::Compressed(_)
         | ArchiveFormat::Rar
-        | ArchiveFormat::DiskImage => false,
+        | ArchiveFormat::DiskImage(_) => false,
     }
 }
 

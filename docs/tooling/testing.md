@@ -47,7 +47,7 @@ instead of it (all of this on Ubuntu 24.04, Wine 9.0, `x86_64-pc-windows-gnu`, 2
 ### `pnpm check disk-images` (real APFS and HFS+ disk images)
 
 The opt-in macOS lane for tests that need a real removable volume: the `cmdr_fs::testing::disk_images` harness's own
-tests, the eject pins, copies out of fresh `.dmg` files, and the index's vanish pin, all `#[ignore]`d in the
+tests, the eject pins, copies out of fresh `.dmg` and `.iso` files, and the index's vanish pin, all `#[ignore]`d in the
 `disk-image` nextest group. It runs by name or under `--include-slow`, never in CI (the ubuntu runners have no
 `hdiutil`), and answers OK untouched off macOS. The FAT/exFAT tests (`external_drive_fixture`,
 `fat_attributes_hand_run`) stay hand-run. Writing a test that needs a real volume: `crates/cmdr-fs/DETAILS.md` §

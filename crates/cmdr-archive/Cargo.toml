@@ -125,7 +125,8 @@ sevenz-rust2 = { version = "0.28.0", default-features = false, features = [
   "ppmd",
   "util",
 ] }
-# Disk images (`.dmg`): the UDIF container, its partition map, HFS+, and APFS, all pure
+# Disk images: a `.dmg`'s UDIF container, its partition map, HFS+, and APFS, and an `.iso`'s
+# ISO 9660 and UDF, all pure
 # Rust over one `BlockSource`. Young, one author, and versions with a letter suffix, so
 # each is pinned exactly, and only `src/read/disk_image/` names them. MPL-2.0 (the
 # filesystems) and MIT/Apache (the rest). What each gets wrong and what we do about it:
@@ -134,6 +135,8 @@ atlas-dmg = "=26.2.0-a"
 atlas-partition = "=26.2.0-a"
 atlas-hfsplus = "=26.2.0-a"
 atlas-apfs = "=26.2.0-a"
+atlas-iso9660 = "=26.2.0-a"
+atlas-udf = "=26.2.0-a"
 atlas-fs-core = "=26.2.0-a"
 # RAR: the header CRC32 every RAR 5 header carries (RAR 4 keeps its low 16 bits), and the data CRC32 an extract
 # verifies (BLAKE2sp, the other RAR checksum, is ours: `src/read/rar/checksum.rs`).

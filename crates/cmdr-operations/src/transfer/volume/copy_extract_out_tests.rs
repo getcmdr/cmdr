@@ -573,7 +573,7 @@ mod quarantine {
         let image: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
             local_archive_volume(&zip_path, cmdr_archive::ArchiveFormat::Zip),
             crate::testing::app_path_of(&image_path),
-            cmdr_archive::ArchiveFormat::DiskImage,
+            cmdr_archive::ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
             VolumeHost::builder().scratch(Arc::new(scratch)).build(),
         ));
         let sources = [image_path.join("hello.txt"), image_path.join("Folder")];

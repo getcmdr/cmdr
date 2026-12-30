@@ -105,9 +105,9 @@ impl DiskImageStore {
         .await
     }
 
-    /// Whether a check found every byte to match.
-    pub(in crate::read) fn is_known_whole(&self) -> bool {
-        self.image.checksums.found_whole()
+    /// Whether it carries checksums, or could, and no check found every byte to match.
+    pub(in crate::read) fn goes_unchecked(&self) -> bool {
+        !self.image.checksums.found_whole() && !self.image.is_bare_disc()
     }
 }
 
@@ -233,14 +233,16 @@ pub(super) fn fuzz(data: &[u8]) {
     }
 }
 
-/// `data` with the checksum of every APFS block in it made right again. The library refuses a
-/// block whose checksum is off, so without this a changed byte would never reach its parsers.
+/// `data` with the checksum of every APFS block and every UDF descriptor in it made right again.
+/// The libraries refuse one whose checksum is off, so without this a changed byte would never
+/// reach their parsers.
 #[cfg(any(test, feature = "fuzzing"))]
 pub(super) fn resealed(data: &[u8]) -> Vec<u8> {
     const BLOCK: usize = 4096;
     const MODULUS: u64 = 0xffff_ffff;
 
     let mut data = data.to_vec();
+    reseal_udf(&mut data);
     let is_apfs = |block: &[u8; BLOCK]| block.get(32..36) == Some(b"NXSB");
     if !data.as_chunks().0.iter().any(is_apfs) {
         return data;
@@ -260,4 +262,35 @@ pub(super) fn resealed(data: &[u8]) -> Vec<u8> {
         sum.copy_from_slice(&(second << 32 | first).to_le_bytes());
     }
     data
+}
+
+/// A UDF descriptor starts with a tag of 16 bytes: what it is, a CRC of what follows, and a sum
+/// of the tag itself.
+#[cfg(any(test, feature = "fuzzing"))]
+fn reseal_udf(data: &mut [u8]) {
+    const TAG: usize = 16;
+    const LONGEST: usize = 2048 - TAG;
+
+    let is_udf = |sector: &[u8; 2048]| matches!(&sector[1..6], b"NSR02" | b"NSR03");
+    if !data.as_chunks().0.iter().take(64).any(is_udf) {
+        return;
+    }
+    // From the end, since a folder's entries can sit inside the folder's own descriptor.
+    for at in (0..data.len().saturating_sub(TAG)).step_by(4).rev() {
+        let (tag, rest) = data[at..].split_at_mut(TAG);
+        let kind = u16::from_le_bytes([tag[0], tag[1]]);
+        let len = usize::from(u16::from_le_bytes([tag[10], tag[11]]));
+        let is_tag = matches!(kind, 1..=9 | 256..=266) && matches!(tag[2..4], [2 | 3, 0]) && tag[5] == 0;
+        let Some(body) = rest.get(..len).filter(|_| is_tag && (1..=LONGEST).contains(&len)) else {
+            continue;
+        };
+        let crc = body.iter().fold(0_u16, |crc, byte| {
+            (0..8).fold(crc ^ u16::from(*byte) << 8, |crc, _| {
+                if crc & 0x8000 == 0 { crc << 1 } else { crc << 1 ^ 0x1021 }
+            })
+        });
+        tag[8..10].copy_from_slice(&crc.to_le_bytes());
+        tag[4] = 0;
+        tag[4] = tag.iter().fold(0, |sum: u8, byte| sum.wrapping_add(*byte));
+    }
 }

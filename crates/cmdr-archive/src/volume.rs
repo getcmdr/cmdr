@@ -681,7 +681,7 @@ impl Volume for ArchiveVolume {
         Box::pin(async move {
             if !matches!(
                 self.format,
-                ArchiveFormat::Compressed(_) | ArchiveFormat::Rar | ArchiveFormat::DiskImage
+                ArchiveFormat::Compressed(_) | ArchiveFormat::Rar | ArchiveFormat::DiskImage(_)
             ) {
                 return 0;
             }

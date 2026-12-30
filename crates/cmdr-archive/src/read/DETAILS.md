@@ -909,10 +909,11 @@ as text and exactly as stored. How a copy makes it, and why that's safe:
 ## Disk images (`disk_image/`)
 
 A `.dmg` reads as the tree macOS shows on the mounted image: Apple's UDIF container (stored, zlib, bzip2, LZFSE, LZMA,
-ADC, or no container at all), an Apple, GUID, or no partition map, and HFS+, HFSX, or APFS inside. The parsers are the
-pure-Rust `atlas-*` crates. Why these, and what real downloads hold: `docs/specs/disk-image-plan.md`; how they compare
-with macOS file by file, and the six rules `facts.rs` and `check.rs` implement:
-`docs/notes/disk-image-proof-2026-12.md`. Each rule has a test in `rules_test.rs` or `check_test.rs`.
+ADC, or no container at all), an Apple, GUID, or no partition map, and HFS+, HFSX, or APFS inside. An `.iso` reads the
+same way (§ "Discs" below), and either name opens either kind. The parsers are the pure-Rust `atlas-*` crates. Why
+these, and what real downloads hold: `docs/specs/disk-image-plan.md`; how they compare with macOS file by file, and the
+six rules `facts.rs` and `check.rs` implement: `docs/notes/disk-image-proof-2026-12.md`. Each rule has a test in
+`rules_test.rs` or `check_test.rs`.
 
 - **One module names the libraries** (Decision): they're weeks old with one author, so `disk_image/` turns everything
   into `RawEntry`, `ArchiveError`, and bytes at its edge, and another library can take their place. The one trait taken
@@ -938,6 +939,19 @@ with macOS file by file, and the six rules `facts.rs` and `check.rs` implement:
   written to meanwhile, and a file's last bytes go out only while the image is as it was opened. Both answer a fault of
   the source, which a Retry reads afresh. Another file under the image's name is another index (§ "Index cache").
 - **Sizes**: a file whose stream isn't as long as its listed size is `Damaged`, ❌ never short.
+- **Discs** (`disc.rs`): ISO 9660 and UDF. Where a disc has both, UDF is read (a Windows installer's ISO 9660 side holds
+  a note and nothing else), and Joliet's or Rock Ridge's long names go before the short ones. What the libraries get
+  wrong is listed at the top of the file, each point with a test in `disc_test.rs`.
+  - Decision: a bare file with a disc's descriptors is a disc, whatever partition map or HFS+ it has besides (a Linux
+    installer has a map for USB sticks). In a UDIF container it's HFS+ or APFS first, and a disc only without those.
+  - Two items of one name are legal on a disc, so the second is `name 2`. On HFS+ and APFS they mean damage.
+  - No format-wide checksum exists, so nothing is checked and, as with a tar, a copy ❌ doesn't say so
+    (`DiskImageStore::goes_unchecked`).
+  - A file squeezed by `mkzftree` (zisofs), stored sparse, or interleaved is listed without a size and its read is
+    `Unsupported`, ❌ never the raw bytes. A resource fork (an "associated file") isn't listed: macOS shows it as an
+    attribute, we don't carry it.
+  - A link on a UDF disc from `hdiutil` has no target anywhere; macOS can't read it either (`LinkTarget::Unreadable`).
+  - Listing may read 16 GiB at most, so a small disc whose folders all claim one long run of bytes ends as `TooLarge`.
 - **Limits**, all held before or while the library reads: 8 MiB of property list (`atlas-dmg` allows 256 MiB, and hunts
   for a trailer through 512 MiB when the last 512 bytes hold none, which `container.rs` refuses first), 32 MiB a chunk,
   256 volumes, a set of visited folders per volume (one in two places is `Unsupported`, which is where a loop ends), the
@@ -952,8 +966,9 @@ with macOS file by file, and the six rules `facts.rs` and `check.rs` implement:
   two items of one name (`Damaged`). These are `cmdr_fs::volume::DiskImageFault`, one text each.
 - **Tests**: `images.rs` holds three small `hdiutil` images, a UDIF writer whose every field a test can get wrong, and a
   volume that answers whatever a test tells it to (`hostile_test.rs`). Fresh images in every packing, with a signed app
-  that has to pass `codesign`: `crates/cmdr-operations/src/transfer/volume/copy_disk_image_real_image_tests.rs`
-  (`pnpm check disk-images`). Fuzzed by `disk_image` in `fuzz/`.
+  that has to pass `codesign`, and fresh discs:
+  `crates/cmdr-operations/src/transfer/volume/copy_disk_image_real_image_tests.rs` (`pnpm check disk-images`). Fuzzed by
+  `disk_image` in `fuzz/`.
 
 ## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
 

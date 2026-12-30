@@ -68,12 +68,13 @@
   after a RAR 4 signature; otherwise RAR 5 headers, with or without the signature); asserts a header that parsed also
   parses from exactly its own bytes, which is what lets the walk's read-ahead window end right after one. Seeds: RAR 5
   and RAR 4 fixtures from `crates/cmdr-archive/test-fixtures/`.
-- `disk_image`: a `.dmg`, or a bare volume with no image around it, through `cmdr_archive::fuzzing`: the container, the
-  partition map, the HFS+ and APFS trees, the check, and the first 4 KiB and the attributes of every item, each under a
-  budget; asserts every item sits in a folder the image has, by a path no part of which steps elsewhere. The libraries
-  may panic and the reader contains it, so the target replaces libFuzzer's hook, which would abort on a contained panic;
-  one that gets out still aborts. APFS blocks get their checksum made right first, or the library would refuse every
-  changed one before parsing it. Seeds: the reader's three fixtures.
+- `disk_image`: a `.dmg`, a disc (`.iso`), or a bare volume with no image around it, through `cmdr_archive::fuzzing`:
+  the container, the partition map, the HFS+, APFS, ISO 9660, and UDF trees, the check, and the first 4 KiB and the
+  attributes of every item, each under a budget; asserts every item sits in a folder the image has, by a path no part of
+  which steps elsewhere. The libraries may panic and the reader contains it, so the target replaces libFuzzer's hook,
+  which would abort on a contained panic; one that gets out still aborts. APFS blocks and UDF descriptors get their
+  checksum made right first, or the libraries would refuse every changed one before parsing it. Seeds: the reader's
+  fixtures.
 - `archive_entry_name`: `sanitize_entry_name` never accepts a name that escapes its root, and accepting is idempotent.
 - `app_path_native`: the app path's native boundary (`cmdr_fs::app_path`). The input is a POSIX path's bytes and, read
   as UTF-16LE, a Windows path's units; asserts the lossless escape round-trips every byte and unit, and that an app path
@@ -149,8 +150,9 @@ seeds no run reaches a bug that needs a large one. Targets whose deep code sits 
 - `archive_index`, 4 MiB + 64 KiB: an uncompressed tar and a stored zip, each a 1 MiB file (past the target's 256 KiB
   read) plus 300 entries over 30 folders; and an uncompressed tar whose GNU and pax long names run past the 64 KiB path
   limit and stay under it.
-- `disk_image`, 512 KiB: the reader's HFS+ and APFS fixtures repacked uncompressed, so a changed byte is a changed byte
-  of the filesystem. In a compressed image it mostly breaks the chunk, and the tree walkers never see it.
+- `disk_image`, 1.25 MiB: the reader's HFS+ and APFS fixtures repacked uncompressed, so a changed byte is a changed byte
+  of the filesystem. In a compressed image it mostly breaks the chunk, and the tree walkers never see it. And its discs,
+  which are never compressed; a UDF one can't be smaller than 513 KiB, since its anchor sits at sector 256.
 - `nfs_reply`, 1 MiB + 4 KiB: a READ one byte past `MAX_PAYLOAD`.
 
 libFuzzer still starts short and lengthens inputs as coverage pays (`-len_control`), so a big cap costs little until the

@@ -163,6 +163,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "atlas-fat"
+version = "26.2.0-b"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6889ba3945fedb1c83ae243a1ce5e8f999b9384a8a99f3f08ea5afc6b9d671e6"
+dependencies = [
+ "atlas-fs-core",
+]
+
+[[package]]
 name = "atlas-fs-core"
 version = "26.2.0-a"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -181,6 +190,16 @@ dependencies = [
  "lzfse_rust",
  "md-5 0.10.6",
  "miniz_oxide 0.8.9",
+]
+
+[[package]]
+name = "atlas-iso9660"
+version = "26.2.0-a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69c827b06b82a91fd8d8ce3623193fcb6c07ef8aebef86e5ec938e70dcfe0852"
+dependencies = [
+ "atlas-fat",
+ "atlas-fs-core",
 ]
 
 [[package]]
@@ -209,6 +228,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "171c6c7efd80b1c894fdf6ce31e95e8447ff971af3e140802b98693e8c26da02"
 dependencies = [
  "atlas-fs-core",
+]
+
+[[package]]
+name = "atlas-udf"
+version = "26.2.0-a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fed5ec9283572bce9cc4848b1f7e813487150f02487c2fbe40dcab9c8dea4209"
+dependencies = [
+ "atlas-fs-core",
+ "atlas-iso9660",
 ]
 
 [[package]]
@@ -599,7 +628,9 @@ dependencies = [
  "atlas-dmg",
  "atlas-fs-core",
  "atlas-hfsplus",
+ "atlas-iso9660",
  "atlas-partition",
+ "atlas-udf",
  "brotli-decompressor",
  "bzip2",
  "cbc 0.2.1",

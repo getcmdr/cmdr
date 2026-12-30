@@ -29,7 +29,7 @@ async fn remote_volume(bytes: &[u8]) -> (Arc<InMemoryVolume>, ArchiveVolume) {
     let volume = ArchiveVolume::new_at(
         Arc::clone(&parent) as Arc<dyn Volume>,
         path,
-        ArchiveFormat::DiskImage,
+        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
         VolumeHost::detached(),
     );
     (parent, volume)
@@ -127,7 +127,11 @@ async fn a_damaged_image_lists_and_gives_nothing() {
         let mut spoiled = HFS.to_vec();
         spoiled[at] ^= 0x10;
         let source: Arc<dyn ArchiveByteSource> = Arc::new(crate::BytesSource::new(spoiled.clone()));
-        let Ok(index) = ArchiveIndex::parse(Arc::clone(&source), ArchiveFormat::DiskImage, None) else {
+        let Ok(index) = ArchiveIndex::parse(
+            Arc::clone(&source),
+            ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+            None,
+        ) else {
             continue;
         };
         if index.check_whole(source, &Runtime::current(), |_| {}).await.is_err() {

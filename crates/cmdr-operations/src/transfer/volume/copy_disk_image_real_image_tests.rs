@@ -1,5 +1,5 @@
 //! Copies out of images `hdiutil` made a moment ago, in every way it packs one: a small
-//! signed app comes out whole, and macOS still accepts its signature.
+//! signed app comes out whole, and macOS still accepts its signature. And copies out of discs.
 //!
 //! `#[ignore]`d: `hdiutil` attaches an image of its own while it makes one. Run by
 //! `pnpm check disk-images`, serialized in the `disk-image` nextest group and machine-wide by
@@ -221,5 +221,55 @@ async fn an_encrypted_and_a_sparse_image_say_what_they_are() {
             matches!(&answer, Err(VolumeError::DiskImage { fault, .. }) if *fault == want),
             "{packed:?}: {answer:?}"
         );
+    }
+}
+
+/// Discs, in each of the ways `hdiutil` makes one. It attaches nothing for that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "makes real disk images"]
+async fn everything_comes_out_of_every_disc() {
+    let _session = DiskImageSession::acquire();
+    let engine = TestOperations::new();
+    let dir = TestDir::new("real-iso");
+    let folder = dir.join("contents");
+    let deep = folder.join("Things/deeper");
+    std::fs::create_dir_all(&deep).expect("a folder");
+    std::fs::write(folder.join("a rather long file name, with an é.txt"), b"hello").expect("a file");
+    std::fs::write(deep.join("empty"), b"").expect("a file");
+    std::fs::write(deep.join("data.bin"), mixed_bytes()).expect("a file");
+    let contents = |root: &Path| -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let bytes = |item| match item {
+            Item::File { bytes, .. } => Some(bytes),
+            Item::Folder | Item::Link(_) => None,
+        };
+        everything_in(root)
+            .into_iter()
+            .map(|(path, item)| (path, bytes(item)))
+            .collect()
+    };
+    for kinds in [&["-iso", "-joliet"][..], &["-udf"], &["-iso", "-joliet", "-udf"]] {
+        let image = dir.join(format!("disc{}.iso", kinds.concat()));
+        let made = Command::new("/usr/bin/hdiutil")
+            .args(["makehybrid", "-quiet", "-o"])
+            .arg(&image)
+            .args(kinds)
+            .arg(&folder)
+            .status()
+            .expect("hdiutil runs");
+        assert!(made.success(), "{kinds:?}");
+        let parent = InMemoryVolume::new("Parent").with_local_fs_access();
+        let source = opened(Arc::new(parent), &crate::testing::app_path_of(&image));
+        let out = TestDir::new("real-iso-out");
+        let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+            "Dest",
+            out.to_str().expect("a text path"),
+            crate::host::testing::pane_order_host(),
+        ));
+        let events = Arc::new(CollectorEventSink::new());
+        let names = ["Things", "a rather long file name, with an é.txt"];
+        copy(&events, &make_state(&engine), &source, &names, dest)
+            .await
+            .unwrap_or_else(|failure| panic!("{kinds:?}: {:?}", failure.error));
+        assert!(contents(&folder) == contents(&out), "{kinds:?}");
     }
 }

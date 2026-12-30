@@ -190,6 +190,12 @@
       "url": "https://github.com/05Narwhal/atlas-dmg"
     },
     {
+      "name": "atlas-fat",
+      "version": "26.2.0-b",
+      "license": "MPL-2.0",
+      "url": "https://github.com/05Narwhal/atlas-fat"
+    },
+    {
       "name": "atlas-fs-core",
       "version": "26.2.0-a",
       "license": "MIT OR Apache-2.0",
@@ -202,6 +208,12 @@
       "url": "https://github.com/05Narwhal/atlas-hfsplus"
     },
     {
+      "name": "atlas-iso9660",
+      "version": "26.2.0-a",
+      "license": "MPL-2.0",
+      "url": "https://github.com/05Narwhal/atlas-iso9660"
+    },
+    {
       "name": "atlas-luks",
       "version": "26.2.0-a",
       "license": "MIT OR Apache-2.0",
@@ -212,6 +224,12 @@
       "version": "26.2.0-a",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/05Narwhal/atlas-partition"
+    },
+    {
+      "name": "atlas-udf",
+      "version": "26.2.0-a",
+      "license": "MPL-2.0",
+      "url": "https://github.com/05Narwhal/atlas-udf"
     },
     {
       "name": "atomic-waker",

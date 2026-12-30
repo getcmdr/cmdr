@@ -9,12 +9,16 @@ use super::super::error::ArchiveError;
 use super::super::name::{MAX_COMPONENT_DEPTH, MAX_ENTRY_PATH_BYTES};
 use super::super::raw::{PathBudget, RawEntry, TreeLimits};
 use super::bytes::ImageBytes;
-use super::{ImageVolume, Member, damaged, facts, unsupported};
+use super::disc::{self, Oddity};
+use super::{ImageVolume, Member, VolumeKind, damaged, facts, unsupported};
 
 /// How many entries of a folder are taken at a time. The library looks each one up before it
 /// answers, and only between two answers can a walk through an APFS volume be stopped
 /// (`disk.rs`), so ❌ not many.
 const BATCH: usize = 8;
+
+/// The most items of one folder on a disc that may share a name.
+const MAX_NAMESAKES: usize = 100;
 
 pub(super) struct Walked {
     pub(super) entries: Vec<(RawEntry, Member)>,
@@ -38,7 +42,8 @@ pub(super) fn walk(bytes: &ImageBytes, volumes: &[ImageVolume], limits: TreeLimi
     } else {
         let mut taken = HashSet::new();
         for (index, volume) in volumes.iter().enumerate() {
-            let name = free_name(&volume.name, &mut taken);
+            // One image holds fewer volumes than this.
+            let name = free_name(&volume.name, &mut taken, usize::MAX)?;
             let root = Member {
                 volume: index,
                 node: bytes.call(|| Ok(volume.files.root()))?,
@@ -53,15 +58,18 @@ pub(super) fn walk(bytes: &ImageBytes, volumes: &[ImageVolume], limits: TreeLimi
     })
 }
 
-/// `name`, numbered as the Finder does when another volume has it.
-fn free_name(name: &str, taken: &mut HashSet<String>) -> String {
+/// `name`, numbered as the Finder does when it's taken, up to `max`.
+fn free_name(name: &str, taken: &mut HashSet<String>, max: usize) -> Result<String, ArchiveError> {
     let mut free = name.to_string();
     let mut number = 1;
     while !taken.insert(free.clone()) {
         number += 1;
+        if number > max {
+            return Err(damaged("too many items with one name"));
+        }
         free = format!("{name} {number}");
     }
-    free
+    Ok(free)
 }
 
 struct Walk<'a> {
@@ -118,8 +126,20 @@ impl Walk<'_> {
                 if folder.node == files.root() && facts::is_volumes_own(volume.kind, item.name) {
                     continue;
                 }
-                let name = facts::item_name(volume.kind, item.name)?;
-                if !names.insert(name.clone()) {
+                let oddity = match &volume.disc {
+                    Some(disc) => self.bytes.call(|| disc.oddity(item.node))?,
+                    None => Oddity::None,
+                };
+                if oddity == Oddity::NotAnItem {
+                    self.count(0)?;
+                    continue;
+                }
+                let mut name = facts::item_name(volume.kind, item.name)?;
+                if volume.kind == VolumeKind::Disc {
+                    // A disc may hold several versions of a file, and one with short names
+                    // alone runs different names together.
+                    name = free_name(&name, &mut names, MAX_NAMESAKES)?;
+                } else if !names.insert(name.clone()) {
                     return Err(damaged("two items with one name"));
                 }
                 let path = if folder.path.is_empty() {
@@ -155,13 +175,24 @@ impl Walk<'_> {
                     NodeKind::Other => self.count(path.len())?,
                     kind @ (NodeKind::File | NodeKind::Symlink) => {
                         let link = match kind {
+                            NodeKind::Symlink
+                                if volume.kind == VolumeKind::Disc
+                                    && metadata.link_target.as_deref().is_none_or(str::is_empty) =>
+                            {
+                                Some(disc::link_in_content(self.bytes, files, item.node)?)
+                            }
                             NodeKind::Symlink => Some(facts::link_target(&metadata)?),
                             _ => None,
+                        };
+                        let size = match oddity {
+                            _ if link.is_some() => Some(0),
+                            Oddity::Unreadable => None,
+                            _ => metadata.size,
                         };
                         let entry = RawEntry {
                             name: path,
                             is_dir: false,
-                            size: if link.is_some() { Some(0) } else { metadata.size },
+                            size,
                             link,
                             compressed_size: metadata.size.unwrap_or(0),
                             modified,

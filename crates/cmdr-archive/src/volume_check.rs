@@ -21,7 +21,7 @@ impl ArchiveVolume {
         &self,
         on_progress: &(dyn Fn(SourceCheckProgress) + Sync),
     ) -> Result<(), VolumeError> {
-        if self.format != ArchiveFormat::DiskImage {
+        if !matches!(self.format, ArchiveFormat::DiskImage(_)) {
             return Ok(());
         }
         let (index, source, lease) = self.load().await?;

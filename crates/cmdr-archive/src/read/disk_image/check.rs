@@ -107,6 +107,11 @@ impl Checksums {
                 .all(|table| table.checksum != Checksum::None || table.reads_nothing())
     }
 
+    /// Whether the disk is in a UDIF container, which is where checksums are.
+    pub(super) fn has_a_container(&self) -> bool {
+        self.disk.is_some()
+    }
+
     /// Whether a check compared every byte and found no mismatch.
     pub(super) fn found_whole(&self) -> bool {
         matches!(self.verdict.get(), Some(Ok(Verdict::Whole)))

@@ -85,3 +85,17 @@ No. `check.rs` is stricter than the libraries (every sector covered once, each p
 13 downloads were read whole through `ArchiveIndex` with it on: Alacritty, Firefox, HandBrake, IINA, KeePassXC, kitty,
 OBS Studio, Rectangle, Stats, Transmission, VLC 3.0.21 and 0.8.6, and Zed, all but the VLC ones the version current on
 2026-12-28. All 7,223 files came out at their listed size and none was refused (release build, macOS 27.0.1).
+
+## Discs (`.iso`, 2026-12-30)
+
+`atlas-iso9660` and `atlas-udf` `=26.2.0-a` behind Cmdr's own reader (`disc.rs`), macOS 27.0.1. One made folder (2,501
+files, 253 folders, one link, 153 MB; names up to 60 characters, accents, Japanese; sizes around the 2,048-byte block)
+put on a disc five ways. Every path, size, SHA-256, and date compared, both directions.
+
+- `hdiutil makehybrid -iso -joliet`, `-udf`, and both at once; `bsdtar --format iso9660` with Rock Ridge, and with
+  Joliet too: 2,755 items each, nothing missing or extra, no size, hash, or date off, against the mount and the folder.
+- `bsdtar` as the second reader agrees on four; it can't read a UDF-only disc.
+- The one link: a Joliet disc from `hdiutil` holds it as a 7-byte file, which macOS and Cmdr both show. On its UDF discs
+  the target is missing; macOS answers an error, Cmdr says it can't be read.
+- Listing took 15–41 ms, listing and hashing everything 0.3–0.35 s (one run each).
+- Modes: macOS invents 0755 on a disc that records none, Cmdr gives none.

@@ -85,6 +85,7 @@ pub fn uti_for_extension(ext: &str) -> &'static str {
         "7z" => "org.7-zip.7-zip-archive",
         "rar" => "com.rarlab.rar-archive",
         "dmg" => "com.apple.disk-image-udif",
+        "iso" => "public.iso-image",
         // Unknown → universal fallback.
         _ => FALLBACK_FILE_UTI,
     }
@@ -187,6 +188,7 @@ mod tests {
             ("7z", "org.7-zip.7-zip-archive"),
             ("rar", "com.rarlab.rar-archive"),
             ("dmg", "com.apple.disk-image-udif"),
+            ("iso", "public.iso-image"),
         ];
 
         for (ext, expected) in cases {

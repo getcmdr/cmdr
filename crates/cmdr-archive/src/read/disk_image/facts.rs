@@ -48,7 +48,7 @@ pub(super) fn item_name(kind: VolumeKind, name: &str) -> Result<String, ArchiveE
             unicode::decompose(name, &mut units);
             String::from_utf16_lossy(&units).replace('/', ":")
         }
-        VolumeKind::Apfs => name.to_string(),
+        VolumeKind::Apfs | VolumeKind::Disc => name.to_string(),
     }
     .replace('\0', "\u{2400}");
     if matches!(shown.as_str(), "" | "." | "..") || shown.contains('/') {
@@ -74,6 +74,7 @@ pub(super) fn modified(kind: VolumeKind, metadata: &Metadata) -> Option<i64> {
     let date = metadata.modified?;
     match kind {
         VolumeKind::HfsPlus => Some(date.unix_seconds().max(0)),
+        VolumeKind::Disc => Some(date.unix_seconds()),
         VolumeKind::Apfs => (date != Timestamp::from_unix_nanos(i64::MAX)).then(|| date.unix_seconds()),
     }
 }
@@ -84,7 +85,7 @@ pub(super) fn mode(kind: VolumeKind, metadata: &Metadata) -> Option<u32> {
     match (metadata.owner, kind) {
         (Some(owner), _) => Some(u32::from(owner.mode) & 0o777),
         (None, VolumeKind::HfsPlus) => Some(0o755),
-        (None, VolumeKind::Apfs) => None,
+        (None, VolumeKind::Apfs | VolumeKind::Disc) => None,
     }
 }
 

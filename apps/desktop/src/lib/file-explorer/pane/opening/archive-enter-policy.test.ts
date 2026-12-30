@@ -59,9 +59,11 @@ describe('resolveEnterPolicy classification', () => {
   })
 
   it('classifies a disk image as a document: Enter mounts it, and Browse stays a choice', () => {
-    expect(enterFormatOf(file('Cmdr.dmg', true))).toBe('ooxml')
-    expect(resolveEnterPolicy(file('Cmdr.dmg', true), {})).toBe('open')
-    expect(resolveEnterPolicy(file('Cmdr.dmg', true), { ooxml: 'browse' })).toBe('browse')
+    for (const name of ['Cmdr.dmg', 'installer.iso']) {
+      expect(enterFormatOf(file(name, true))).toBe('ooxml')
+      expect(resolveEnterPolicy(file(name, true), {})).toBe('open')
+      expect(resolveEnterPolicy(file(name, true), { ooxml: 'browse' })).toBe('browse')
+    }
   })
 
   it('classifies e-books, add-ons, and app or code packages as documents (default open)', () => {

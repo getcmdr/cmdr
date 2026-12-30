@@ -22,7 +22,7 @@ write path here.
 - `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract.
 - `links.rs` (over `link_target.rs`): where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their
   xattrs.
-- `rar/CLAUDE.md`: RAR. `disk_image/`: `.dmg`; DETAILS § "Disk images".
+- `rar/CLAUDE.md`: RAR. `disk_image/`: `.dmg`, `.iso`; DETAILS § "Disk images".
 - `name.rs`: `sanitize_entry_name`, Kani-proven (`name/proofs.rs`). `unlisted.rs`: counts what the tree can't show.
   `cache.rs`: `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 
@@ -40,13 +40,13 @@ write path here.
 - **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain
   `.tar`, zip, and LZH are random.
 - **A size is listed only where the format records one, and a read declares only an exact one**, else `Unknown` with its
-  `stored_progress`. ❌ Never a guessed or measured size: the copy engine measures. DETAILS § "Single compressed files".
+  `stored_progress`. ❌ Never a guessed or measured size. DETAILS § "Single compressed files".
 - **Encryption: browsing usually works; extraction decrypts with a per-archive password.** Zip decrypts through the
   `zip` crate's `by_index_decrypt`, paired by LOCAL HEADER OFFSET (❌ never by ordinal: duplicate names shift it). No
   password ⇒ `Encrypted`; wrong ⇒ `WrongPassword`, typed. HEADER-encrypted 7z and RAR need it to BROWSE. DETAILS §
   "Decryption (zip)", `../../DETAILS.md` § "Password-protected archives".
-- **`ArchiveNode::mode` is what the archive RECORDED, `None` when it recorded nothing.** ❌ Never a plausible `0o644`:
-  the copy engine writes it. Low nine bits only; setuid/setgid/sticky drop at the parser.
+- **`ArchiveNode::mode` is what the archive RECORDED, `None` when it recorded nothing.** ❌ Never a plausible `0o644`.
+  Low nine bits only; setuid/setgid/sticky drop at the parser.
 - **Index cache key: path plus `FileStamp`**, plus a RAR set's later parts; `index_for_local` blocks.
 - **DoS caps**: an entry too deep or too long (`name.rs`) quarantines. Total nodes and path bytes (`raw.rs`), a tar
   member's metadata, a 7z's header and dictionaries, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF

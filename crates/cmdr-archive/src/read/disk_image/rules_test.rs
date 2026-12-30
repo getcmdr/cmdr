@@ -69,7 +69,12 @@ fn an_apfs_date_before_1970_is_no_date() {
 #[test]
 fn names_come_as_macos_lists_them() {
     let names = |image: &[u8]| {
-        let index = ArchiveIndex::parse(near(image), ArchiveFormat::DiskImage, None).expect("opens");
+        let index = ArchiveIndex::parse(
+            near(image),
+            ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+            None,
+        )
+        .expect("opens");
         let mut names: Vec<String> = index
             .list("")
             .expect("the root")

@@ -19,6 +19,7 @@ use cmdr_fs::volume::DiskImageFault;
 use super::super::error::ArchiveError;
 use super::bytes::ImageBytes;
 use super::check::{Checksum, Checksums, ChunkRun, ChunkTable};
+use super::disc;
 use super::disk::{ApfsDisk, Disk};
 use super::{ImageVolume, VolumeKind, damaged, disk_image, facts, unsupported};
 
@@ -212,10 +213,24 @@ fn chunk_table(table: &[u8], disk_sectors: u64) -> Result<ChunkTable, ArchiveErr
 /// A partition of another kind (the EFI one, free space, the map itself) is passed over.
 /// One that says it's HFS+ or APFS and can't be read fails the image: ❌ never a list that
 /// leaves out a volume without a word.
-pub(super) fn volumes(bytes: &Arc<ImageBytes>, disk: Arc<dyn BlockSource>) -> Result<Vec<ImageVolume>, ArchiveError> {
+///
+/// `is_bare`: `disk` is the file itself, with no container around it. A bare disc is read as one
+/// whatever else it carries: a Linux installer has a partition map with a small HFS+ volume to
+/// start a Mac from, and not a file anybody looks for in it.
+pub(super) fn volumes(
+    bytes: &Arc<ImageBytes>,
+    disk: Arc<dyn BlockSource>,
+    is_bare: bool,
+) -> Result<Vec<ImageVolume>, ArchiveError> {
+    let standard = disc::standard_of(bytes, disk.as_ref())?;
+    if is_bare && let Some(standard) = standard {
+        return Ok(vec![disc::mount(bytes, disk, standard)?]);
+    }
+    let whole = Arc::clone(&disk);
     let map = bytes.call(|| partition::read(disk.as_ref()))?;
     let mut volumes = Vec::new();
     match map {
+        None if standard.is_some() => {}
         None => mount(bytes, disk, &mut volumes)?,
         Some(map) => {
             for part in &map.partitions {
@@ -234,7 +249,10 @@ pub(super) fn volumes(bytes: &Arc<ImageBytes>, disk: Arc<dyn BlockSource>) -> Re
         }
     }
     if volumes.is_empty() {
-        return Err(unsupported("no HFS+ or APFS volume"));
+        if let Some(standard) = standard {
+            return Ok(vec![disc::mount(bytes, whole, standard)?]);
+        }
+        return Err(unsupported("no volume of a kind that's read"));
     }
     Ok(volumes)
 }
@@ -275,6 +293,7 @@ fn mount(
         name: facts::volume_name(&name),
         kind: VolumeKind::HfsPlus,
         files,
+        disc: None,
     });
     Ok(())
 }
@@ -304,6 +323,7 @@ fn mount_apfs(
             name: facts::volume_name(&volume.name),
             kind: VolumeKind::Apfs,
             files,
+            disc: None,
         });
     }
     Ok(())
