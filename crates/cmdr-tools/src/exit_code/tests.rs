@@ -242,5 +242,7 @@ fn each_token_has_the_code_the_contract_says() {
         ]
     );
     assert_eq!(with(7), ["unknownTool"]);
+    // An eject that ran out of time wasn't cancelled, so it may still land.
+    assert_eq!(with(11), ["timedOut"]);
     assert_eq!(with(0), Vec::<&str>::new());
 }

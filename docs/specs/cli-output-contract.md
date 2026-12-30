@@ -188,8 +188,8 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
   queued, running, or paused. Until card 5, also every change that started a job, and `cancel`. The job goes on:
   `cmdr job <id> --wait` picks it up.
 - **11**: nobody knows if it happened, so look before retrying. The connection broke after the call was sent
-  (`outcomeUnknown`), `outcome: "unknown"`, an answer that came with no code, or a copy that ended with no list left of
-  what it left out (`leftOut: null`).
+  (`outcomeUnknown`), `outcome: "unknown"`, an eject that ran out of time (`timedOut`: it may still land), an answer
+  that came with no code, or a copy that ended with no list left of what it left out (`leftOut: null`).
 
 `cmdr job <id>` uses them too. Ctrl-C ends with 130 (before an answer, read it like 11). The shell keeps 126 and up;
 ours stay below 64. **A token never moves to another code**: its code stands beside it in `refusal_tokens.rs`, and the

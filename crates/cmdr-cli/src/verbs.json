@@ -39,6 +39,7 @@
     "scopeSpansVolumes": 2,
     "sourceUnavailable": 6,
     "sourcesSpanVolumes": 2,
+    "timedOut": 11,
     "unknownOperation": 6,
     "unknownTool": 7,
     "volumeNotFound": 6

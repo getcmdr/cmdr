@@ -382,8 +382,8 @@ pub(crate) const TAB_NOT_FOUND: RefusalToken = refusal("tabNotFound");
 /// `tabPinned`: `tab move`: a pinned tab doesn't move.
 pub(crate) const TAB_PINNED: RefusalToken = refusal("tabPinned");
 
-/// `timedOut`: An eject: the volume didn't answer in time.
-pub(crate) const TIMED_OUT_EJECT: RefusalToken = refusal("timedOut");
+/// `timedOut`: An eject: the volume didn't answer in time. It wasn't cancelled, so it may still land.
+pub(crate) const TIMED_OUT_EJECT: RefusalToken = refusal("timedOut").exits(NobodyKnows);
 
 /// `timed_out`: `unlock`: the password check ran out of time.
 pub(crate) const TIMED_OUT: RefusalToken = refusal("timed_out");
