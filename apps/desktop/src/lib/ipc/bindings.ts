@@ -22415,7 +22415,7 @@ export type NotTransferred = {
    *  on the first, so there are as many as it had at work at once.
    */
   notSure?: NotSureItem[]
-  // What became of all its files. Only on a row the queue keeps, and only where that's known.
+  // What became of all its files, where that's known: once it went through, and on a row the queue keeps.
   tally?: TransferTally | null
   // The job this one was a Retry of. Only on a row the queue keeps.
   retryOf?: RetryOf | null

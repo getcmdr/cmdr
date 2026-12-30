@@ -733,7 +733,7 @@ pub async fn move_within_same_volume_with_progress(
     match outcome.intent {
         PostLoopIntent::Completed => {
             events.emit_complete(WriteCompleteEvent {
-                not_transferred: state.carry_on.not_transferred(),
+                not_transferred: state.left_behind(),
                 ..state.endings.completion(operation_id, WriteOperationType::Move)
             });
             Ok(())

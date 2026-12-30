@@ -891,7 +891,7 @@ pub async fn copy_volumes_with_progress(
             out_of_reach: state.out_of_reach([]),
             unlisted_in_archive: source_volume.unlisted_files(),
             source_unchecked: source_volume.copies_go_unchecked(),
-            not_transferred: state.carry_on.not_transferred(),
+            not_transferred: state.left_behind(),
             ..state.endings.completion(operation_id, WriteOperationType::Copy)
         });
 

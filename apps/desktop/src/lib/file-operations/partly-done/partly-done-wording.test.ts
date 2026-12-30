@@ -9,7 +9,7 @@ import {
   tallyLines,
   type PartlyDoneFacts,
 } from './partly-done-wording'
-import { completed, keptRow, tally } from './test-left-behind'
+import { completed, FOUR, keptRow, tally } from './test-left-behind'
 
 const names = { source: 'photos', destination: 'backup' }
 const facts = (over: Partial<PartlyDoneFacts> = {}): PartlyDoneFacts => ({
@@ -38,6 +38,15 @@ describe('the title is the count', () => {
   it('says the same off the event and off the kept row', () => {
     expect(partlyDoneTitle(factsOfEvent(completed(), null))).toBe('Copied 696 of 700 files')
     expect(factsOfRow(keptRow())).toEqual(factsOfEvent(completed(), null))
+  })
+
+  it('never counts a file whose original stayed too as moved, off the event or off the row', () => {
+    const numbers = tally({ total: 12, done: 10, inBothPlaces: 1, notTransferred: 1 })
+    const list = { ...FOUR, files: 1, tally: numbers }
+    const row = factsOfRow(keptRow({ operationType: 'move', notTransferred: list }))
+    const event = completed({ operationType: 'move', filesProcessed: 12, filesSkipped: 1, notTransferred: list })
+    expect(factsOfEvent(event, null)).toEqual(row)
+    expect(partlyDoneTitle(factsOfEvent(event, null))).toBe('Moved 10 of 12 files')
   })
 
   it('has none for a row whose numbers nobody knows', () => {

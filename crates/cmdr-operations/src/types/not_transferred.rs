@@ -45,7 +45,7 @@ pub struct NotTransferred {
     /// on the first, so there are as many as it had at work at once.
     #[serde(default)]
     pub not_sure: Vec<NotSureItem>,
-    /// What became of all its files. Only on a row the queue keeps, and only where that's known.
+    /// What became of all its files, where that's known: once it went through, and on a row the queue keeps.
     #[serde(default)]
     pub tally: Option<TransferTally>,
     /// The job this one was a Retry of. Only on a row the queue keeps.

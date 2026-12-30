@@ -175,6 +175,13 @@ async fn a_retry_takes_just_what_stayed_to_where_it_was_headed() {
             (total, total - 2, 2),
             "{cell}"
         );
+        let said = rig.journaled.events.complete.lock_ignore_poison()[0]
+            .not_transferred
+            .clone();
+        let said = said
+            .and_then(|list| list.tally)
+            .expect("❗ the summary has the row's numbers");
+        assert_eq!((said.total, said.done), (tally.total, tally.done), "{cell}");
         put(&rig.src, "/photos/deep/new.txt").await;
 
         let (again, complete) = rig.journaled.retry(&id).await;

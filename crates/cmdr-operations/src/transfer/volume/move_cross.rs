@@ -883,7 +883,7 @@ pub async fn move_volumes_with_progress(
                 locked_kept: locked.kept(),
                 out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),
                 unlisted_in_archive: source_volume.unlisted_files(),
-                not_transferred: state.carry_on.not_transferred(),
+                not_transferred: state.left_behind(),
                 ..state.endings.completion(operation_id, WriteOperationType::Move)
             });
             Ok(())

@@ -30,7 +30,8 @@ export function factsOfEvent(event: WriteCompleteEvent, retryOf: RetryOf | null)
   return {
     isMove: event.operationType === 'move',
     total: event.filesProcessed,
-    done: itemsDone(event),
+    // ❗ The backend's own numbers, as the row has them: a file whose original stayed too isn't "now only" there.
+    done: event.notTransferred?.tally?.done ?? itemsDone(event),
     left: event.notTransferred?.files ?? 0,
     retryOf,
   }

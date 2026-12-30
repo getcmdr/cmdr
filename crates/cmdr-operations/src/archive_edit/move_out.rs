@@ -309,7 +309,7 @@ impl crate::Operations {
                         durability_unconfirmed,
                         out_of_reach: state.out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                         unlisted_in_archive,
-                        not_transferred: state.carry_on.not_transferred(),
+                        not_transferred: state.left_behind(),
                         ..moved.completion(&op_id, WriteOperationType::Move)
                     };
 

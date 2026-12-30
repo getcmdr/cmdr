@@ -623,7 +623,7 @@ pub(super) fn move_with_rename(
     events.emit_complete(WriteCompleteEvent {
         locked_kept: locked.kept(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
-        not_transferred: state.carry_on.not_transferred(),
+        not_transferred: state.left_behind(),
         ..state.endings.completion(operation_id, WriteOperationType::Move)
     });
 

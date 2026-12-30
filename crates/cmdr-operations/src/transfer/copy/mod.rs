@@ -668,7 +668,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,
                 out_of_reach: state.out_of_reach([]),
-                not_transferred: state.carry_on.not_transferred(),
+                not_transferred: state.left_behind(),
                 ..state.endings.completion(operation_id, WriteOperationType::Copy)
             });
             Ok(())

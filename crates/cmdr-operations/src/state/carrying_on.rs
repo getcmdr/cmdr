@@ -11,7 +11,7 @@ use super::WriteOperationState;
 use crate::carry_on::FailedItem;
 use crate::endings::NotLanded;
 use crate::stayed::WhatStayed;
-use crate::types::{Headed, LandedBefore, TransferTally, WriteOperationError};
+use crate::types::{Headed, LandedBefore, NotTransferred, TransferTally, WriteOperationError};
 use crate::wire_paths::start_native;
 
 impl WriteOperationState {
@@ -79,6 +79,16 @@ impl WriteOperationState {
     pub(crate) fn transfer_tally(&self) -> Option<TransferTally> {
         let (failed, not_sure) = (self.carry_on.files_left_out(), self.carry_on.not_sure.items().len());
         self.endings.tally(failed, not_sure).filter(|_| self.carry_on.is_on())
+    }
+
+    /// The list for a result that went through, with its numbers: ❗ the same ones its kept row has, or the
+    /// two would count an original that stayed all the same differently.
+    pub(crate) fn left_behind(&self) -> Option<NotTransferred> {
+        let list = self.carry_on.not_transferred()?;
+        Some(NotTransferred {
+            tally: self.transfer_tally(),
+            ..list
+        })
     }
 
     /// What it left behind and what it landed, for its Retry. `None` before it knew its destination.

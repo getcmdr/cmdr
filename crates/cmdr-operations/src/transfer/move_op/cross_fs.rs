@@ -952,7 +952,7 @@ pub(in crate::transfer) fn move_with_staging(
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
         locked_kept: locked.kept(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
-        not_transferred: state.carry_on.not_transferred(),
+        not_transferred: state.left_behind(),
         ..state.endings.completion(operation_id, WriteOperationType::Move)
     });
 
