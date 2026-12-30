@@ -108,7 +108,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         total_bytes,
         unknown_length_files,
         pre_skips,
-        mut source_hints,
+        source_hints,
         progress_interval,
         journal_volumes,
         op_probe,
@@ -184,7 +184,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     let copied_paths_for_closure = Arc::clone(&copied_paths);
     let created_dirs_for_closure = Arc::clone(&created_dirs);
     let unfinished_dirs_for_closure = Arc::clone(&unfinished_dirs);
-    let source_hints_arc: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(std::mem::take(&mut source_hints));
+    let source_hints_arc: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(source_hints);
     // Several selected FILES of one sequential archive read from one decode
     // pass (each still runs as its own source below); `None` otherwise.
     let batch = super::sequential_batch::SequentialBatch::for_sources(&source_volume, source_paths, &source_hints_arc);
@@ -719,15 +719,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     if let Some(probe) = op_probe.as_ref() {
         probe.set_driver_phase(DriverPhase::PostLoop, "post-loop bookkeeping");
     }
-
-    // `apply_to_all_resolution` and `source_hints` are subsumed by the
-    // driver and never read post-loop — silenced with `_ =` rather than
-    // assigned back to dead locals (which `#[deny(unused_assignments)]`
-    // would flag).
-    // ApplyToAll is `Copy + Default`; replace with default to drop the
-    // latch (this is the legacy `.take()` shape preserved for symmetry).
-    let _ = std::mem::take(&mut *apply_to_all_cell.lock_ignore_poison());
-    let _ = source_hints_arc;
 
     // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
     let files_done = leaf_files_done.load(Ordering::Relaxed);

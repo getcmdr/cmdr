@@ -631,7 +631,7 @@ pub(super) fn arm_current_task_stall_abort() -> Option<CancellationToken> {
 #[path = "transfer_probe_registry.rs"]
 mod registry;
 pub(crate) use registry::Probes;
-pub(super) use registry::{OperationProbeGuard, register_operation};
+pub(super) use registry::register_operation;
 
 #[cfg(test)]
 #[path = "transfer_probe_tests.rs"]

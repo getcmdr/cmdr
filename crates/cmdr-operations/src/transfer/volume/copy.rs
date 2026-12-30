@@ -475,7 +475,7 @@ pub async fn copy_volumes_with_progress(
         &TreeOrder::active(state.scope().host()),
     );
     let source_paths = ordered_sources.as_slice();
-    let mut source_hints = preflight.source_hints;
+    let source_hints = preflight.source_hints;
     state.endings.plan(total_files, total_bytes);
 
     // Phase 2: Check destination space, where the destination can report it,
@@ -684,7 +684,7 @@ pub async fn copy_volumes_with_progress(
     // the same answer, and `TransferActivity` (which the UI reads to stop showing
     // a confident ETA) is derived from this table. Dropping the guard at the end
     // of this function deregisters the operation and stops the watchdog.
-    let probe_guard = Some(super::super::transfer_probe::register_operation(
+    let probe_guard = super::super::transfer_probe::register_operation(
         operation_id,
         // Both drivers can hold `concurrency` file writes at once: the
         // concurrent one across top-level sources, the serial one across the
@@ -699,10 +699,8 @@ pub async fn copy_volumes_with_progress(
         super::super::transfer_probe::TransferEnds::new(Arc::clone(&source_volume), Arc::clone(&dest_volume)),
         Arc::clone(state),
         Arc::clone(&events),
-    ));
-    let op_probe = probe_guard
-        .as_ref()
-        .map(super::super::transfer_probe::OperationProbeGuard::probe);
+    );
+    let op_probe = Some(probe_guard.probe());
 
     if use_concurrent_path {
         // The sliding window of spawned tasks, in `volume/copy_concurrent.rs`.
@@ -753,7 +751,7 @@ pub async fn copy_volumes_with_progress(
             total_bytes,
             unknown_length_files,
             pre_skips: &pre_skips,
-            source_hints: std::mem::take(&mut source_hints),
+            source_hints,
             progress_interval,
             journal_volumes: &journal_volumes,
             op_probe: &op_probe,
