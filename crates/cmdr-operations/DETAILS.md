@@ -3032,11 +3032,11 @@ mid-`Copying`).
   outcomes into a `PauseAllOutcome` (`applied` / `already_in_state` / `not_applicable`) and hand that out the same way,
   through the IPC commands into `bindings.ts`. "No operation was running", "three parked", and "two were already paused"
   are three different situations, and a flat "OK" for all three is what sent an agent on believing a device had gone
-  quiet. `took_effect_anywhere()` is the one derived question worth a name. From a sweep, `not_applicable` can only be
-  the settle race (the snapshot named an op that finished before the call landed) — a queued op never enters the walk.
-  The fold is `impl FromIterator<PauseOutcome> for PauseAllOutcome`, which is what makes it testable without touching
-  the process-global manager (`manager::tests::a_sweep_counts_every_outcome_it_collected`); ❌ never drive a real
-  `pause_all()` from a test, it would park a sibling test's operation.
+  quiet. From a sweep, `not_applicable` can only be the settle race (the snapshot named an op that finished before the
+  call landed) — a queued op never enters the walk. The fold is `impl FromIterator<PauseOutcome> for PauseAllOutcome`,
+  which is what makes it testable without touching the process-global manager
+  (`manager::tests::a_sweep_counts_every_outcome_it_collected`); ❌ never drive a real `pause_all()` from a test, it
+  would park a sibling test's operation.
 - **Concurrent copy path.** `copy_volumes_with_progress`'s concurrent path has no single between-files boundary, and its
   per-file `on_progress` callback stays cancel-only (pinned by
   `transfer_driver::concurrent_tests::concurrent_per_file_callback_is_cancel_only_not_pause_aware`). But its in-flight

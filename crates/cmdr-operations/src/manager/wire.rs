@@ -38,9 +38,8 @@ pub enum PauseOutcome {
 /// device is free when a scan is still running or the set was empty all along,
 /// which is the whole reason the per-operation outcome exists.
 // DEFAULT-OK: all-zero is exactly what an empty sweep collected, and it's the value
-// `FromIterator` folds onto. It makes no claim about a disk: `total() == 0` reads as "the
-// sweep found nothing to ask", which is the truth in that case, and the reply builder
-// says so out loud rather than reporting a success.
+// `FromIterator` folds onto. It makes no claim about a disk: three zeros read as "the
+// sweep found nothing to ask", which is the truth in that case.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PauseAllOutcome {
@@ -52,18 +51,6 @@ pub struct PauseAllOutcome {
     /// race alone: the snapshot named them, and they finished before the call
     /// landed.
     pub not_applicable: usize,
-}
-
-impl PauseAllOutcome {
-    /// How many operations the sweep asked about.
-    pub fn total(self) -> usize {
-        self.applied + self.already_in_state + self.not_applicable
-    }
-
-    /// Whether the caller's intent now holds for at least one operation.
-    pub fn took_effect_anywhere(self) -> bool {
-        self.applied > 0
-    }
 }
 
 /// Folding the per-operation outcomes into the sweep's answer. Keeping the

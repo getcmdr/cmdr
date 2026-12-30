@@ -617,8 +617,6 @@ fn a_sweep_counts_every_outcome_it_collected() {
     assert_eq!(totals.applied, 2);
     assert_eq!(totals.already_in_state, 1);
     assert_eq!(totals.not_applicable, 1);
-    assert_eq!(totals.total(), 4);
-    assert!(totals.took_effect_anywhere());
 }
 
 #[test]
@@ -626,21 +624,14 @@ fn a_sweep_over_nothing_is_distinguishable_from_one_that_worked() {
     // The whole point: "no operation was running" must not read like "paused".
     let empty: PauseAllOutcome = std::iter::empty().collect();
     assert_eq!(empty, PauseAllOutcome::default());
-    assert_eq!(empty.total(), 0);
-    assert!(!empty.took_effect_anywhere());
+    assert_eq!(empty.applied, 0);
 
     // Nor may "they were all already paused", which changed nothing either.
     let no_ops: PauseAllOutcome = [PauseOutcome::AlreadyInState, PauseOutcome::NotApplicable]
         .into_iter()
         .collect();
-    assert!(!no_ops.took_effect_anywhere());
-    assert_eq!(no_ops.total(), 2);
-
-    // One flip among refusals is still a sweep that took effect.
-    let one_flip: PauseAllOutcome = [PauseOutcome::NotApplicable, PauseOutcome::Applied]
-        .into_iter()
-        .collect();
-    assert!(one_flip.took_effect_anywhere());
+    assert_eq!(no_ops.applied, 0);
+    assert_ne!(no_ops, empty);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
