@@ -186,6 +186,16 @@ pub(crate) mod lost {
         pub(crate) reads_as: OsErrorClass,
     }
 
+    /// Those of `classes` this OS has a code for, so the only ones a [`LostAnswer`] can read as: Windows
+    /// has none for `Stale`, which is NFS'. ❗ Never empty, or a test over them would check nothing.
+    pub(crate) fn said_here(classes: impl IntoIterator<Item = OsErrorClass>) -> Vec<OsErrorClass> {
+        let said: Vec<_> = (classes.into_iter())
+            .filter(|class| class.host_code().is_some())
+            .collect();
+        assert!(!said.is_empty(), "this OS has a code for none of them");
+        said
+    }
+
     type Loses = Box<dyn FnMut(&Path, &Path) -> Option<LostAnswer> + Send>;
 
     /// One operation's lost answers.
@@ -212,7 +222,7 @@ pub(crate) mod lost {
             if happened {
                 rename()?;
             }
-            let code = reads_as.host_code().expect("this OS has a code for it");
+            let code = reads_as.host_code().expect("this OS has a code for it (`said_here`)");
             Err(std::io::Error::from_raw_os_error(code))
         }
     }
@@ -220,6 +230,7 @@ pub(crate) mod lost {
 
 #[cfg(test)]
 mod tests {
+    use super::lost::said_here;
     use super::*;
     use crate::mounted_dates::played::PlayedMount;
     use cmdr_fs::testing::TestDir;
@@ -229,15 +240,23 @@ mod tests {
     }
 
     /// Whether a rename that ended in `class` is in doubt, with the item still at its old name, and
-    /// with it gone. `None` for a class this OS has no code for.
-    fn in_doubt(dir: &TestDir, class: OsErrorClass) -> Option<(bool, bool)> {
+    /// with it gone.
+    fn in_doubt(dir: &TestDir, class: OsErrorClass) -> (bool, bool) {
         let (there, gone, to) = (dir.join("there"), dir.join("gone"), dir.join("to"));
         std::fs::write(&there, "there").expect("write");
-        let error = error(class)?;
-        Some((
+        let error = error(class).expect("this OS has a code for it (`said_here`)");
+        (
             may_have_happened(&error, &there, &to),
             may_have_happened(&error, &gone, &to),
-        ))
+        )
+    }
+
+    #[test]
+    fn a_class_this_os_has_no_code_for_is_left_out_and_never_all_of_them() {
+        // No OS has a code for `Other`.
+        let said = said_here([OsErrorClass::Other, OsErrorClass::TimedOut, OsErrorClass::Io]);
+        assert_eq!(said, [OsErrorClass::TimedOut, OsErrorClass::Io]);
+        assert!(std::panic::catch_unwind(|| said_here([OsErrorClass::Other])).is_err());
     }
 
     #[test]
@@ -253,7 +272,7 @@ mod tests {
             (OsErrorClass::NoSpace, (false, false)),
         ];
         for (class, expected) in cells {
-            assert_eq!(in_doubt(&dir, class), Some(expected), "{class:?}");
+            assert_eq!(in_doubt(&dir, class), expected, "{class:?}");
         }
     }
 
@@ -263,7 +282,7 @@ mod tests {
     fn a_failed_rename_on_a_share_is_in_doubt_unless_it_was_refused() {
         let dir = TestDir::new("unanswered-rename-share");
         let _mount = PlayedMount::at(&dir);
-        for class in [
+        for class in said_here([
             OsErrorClass::TimedOut,
             OsErrorClass::NotConnected,
             OsErrorClass::ConnectionRefused,
@@ -275,14 +294,10 @@ mod tests {
             OsErrorClass::Io,
             OsErrorClass::NoDevice,
             OsErrorClass::DeviceNotConfigured,
-        ] {
-            assert!(
-                matches!(in_doubt(&dir, class), None | Some((true, true))),
-                "{class:?}: {:?}",
-                in_doubt(&dir, class)
-            );
+        ]) {
+            assert_eq!(in_doubt(&dir, class), (true, true), "{class:?}");
         }
-        for class in [
+        for class in said_here([
             OsErrorClass::NotPermitted,
             OsErrorClass::AccessDenied,
             OsErrorClass::Busy,
@@ -294,12 +309,8 @@ mod tests {
             OsErrorClass::ReadOnlyFilesystem,
             OsErrorClass::NameTooLong,
             OsErrorClass::Unsupported,
-        ] {
-            assert!(
-                matches!(in_doubt(&dir, class), None | Some((false, false))),
-                "{class:?}: {:?}",
-                in_doubt(&dir, class)
-            );
+        ]) {
+            assert_eq!(in_doubt(&dir, class), (false, false), "{class:?}");
         }
         // Codes no table names: ERROR_UNEXP_NET_ERR on Windows, and made-up ones elsewhere.
         let unnamed = std::io::Error::from_raw_os_error(if cfg!(windows) { 59 } else { 9_999 });

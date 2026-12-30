@@ -314,17 +314,13 @@ fn an_overwrite_with_a_link_lands_the_link_and_leaves_no_temp() {
 /// that carries on past failures stops there and names it, whether the server made it or not.
 #[test]
 fn a_new_link_nobody_answered_for_on_a_share_is_listed_as_not_sure() {
-    use crate::unanswered_rename::lost::LostAnswer;
+    use crate::unanswered_rename::lost::{LostAnswer, said_here};
     use cmdr_fs::os_error::OsErrorClass;
     if cmdr_fs::testing::skip_without_symlinks() {
         return;
     }
-    for (happened, reads_as) in [
-        (true, OsErrorClass::TimedOut),
-        (false, OsErrorClass::TimedOut),
-        (true, OsErrorClass::Io),
-        (true, OsErrorClass::Stale),
-    ] {
+    let read_as = said_here([OsErrorClass::TimedOut, OsErrorClass::Io, OsErrorClass::Stale]);
+    for (reads_as, happened) in read_as.into_iter().flat_map(|class| [(class, true), (class, false)]) {
         let what = format!("happened: {happened}, {reads_as:?}");
         let engine = TestOperations::new();
         let dir = temp("unanswered");

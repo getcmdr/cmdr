@@ -10,7 +10,7 @@ use crate::mounted_dates::played::PlayedMount;
 use crate::testing::TestOperations;
 use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
 use crate::types::{ConflictResolution, KeptAsideReason, WriteOperationConfig};
-use crate::unanswered_rename::lost::LostAnswer;
+use crate::unanswered_rename::lost::{LostAnswer, said_here};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::testing::TestDir;
@@ -408,14 +408,14 @@ fn a_move_that_carries_on_stops_at_a_rename_in_doubt_and_names_the_item() {
         ("both", "both/it", "both/it", Some("both/it/inside")),
         ("both", "both/it", "both/it/inside", Some("both/it")),
     ];
-    let read_as = [
+    let read_as = said_here([
         OsErrorClass::TimedOut,
         OsErrorClass::NotFound,
         OsErrorClass::Io,
         OsErrorClass::Stale,
-    ];
+    ]);
     for (picked, item, moved, there) in cells {
-        for (reads_as, happened) in read_as.into_iter().flat_map(|class| [(class, true), (class, false)]) {
+        for (reads_as, happened) in read_as.iter().flat_map(|&class| [(class, true), (class, false)]) {
             // With nothing at the name, "not found" says that it didn't happen.
             if reads_as == OsErrorClass::NotFound && !happened {
                 continue;
