@@ -2063,7 +2063,11 @@
     "chosen": "位置",
     "confidence": "high",
     "note": "位置 is a file-system location only; a photo's place is 拍摄地点, the shortcut scope Places is 共享位置.",
-    "sources": "macOS Finder"
+    "sources": "macOS Finder",
+    "exceptions": {
+      "fileOperations.partlyDone.tallyBothCompares": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are",
+      "fileOperations.transferProgress.stageComparingBoth": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are"
+    }
   },
   "locked": {
     "accept": ["锁定"],

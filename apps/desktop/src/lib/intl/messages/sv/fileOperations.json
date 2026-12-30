@@ -1018,6 +1018,10 @@
   "@fileOperations.transferProgress.stageCheckingDiskImage": {
     "sourceHash": "039296f"
   },
+  "fileOperations.transferProgress.stageComparingBoth": "Jämför filerna som finns på båda ställena",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "sourceHash": "d6183e7"
+  },
   "fileOperations.transferProgress.stageFinishingTransferStep": "Steg {step, number} av {total, number}: Slutför överföringen…",
   "@fileOperations.transferProgress.stageFinishingTransferStep": {
     "sourceHash": "1f28724"
@@ -2555,6 +2559,10 @@
   "fileOperations.partlyDone.tallyBoth": "<strong>på båda ställena.</strong> Lita på originalen i ”{folder}”.",
   "@fileOperations.partlyDone.tallyBoth": {
     "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>på båda ställena.</strong> ”{button}” jämför varje original med kopian och tar bort originalet om de är likadana.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "sourceHash": "19c0a4e"
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>gick inte att kopiera,</strong> var och en av sin egen anledning.",
   "@fileOperations.partlyDone.tallyLeftCopied": {

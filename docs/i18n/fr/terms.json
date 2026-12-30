@@ -2890,6 +2890,7 @@
     "confidence": "high",
     "decision": "Index d'images",
     "exceptions": {
+      "fileOperations.partlyDone.tallyBothCompares": "the original really is deleted here, so it takes the verb of “Removing the originals…”",
       "ai.secretError.body": "windows branch: Credential Manager’s own button for an entry reads Supprimer",
       "ai.secretError.removeBody": "windows branch: Credential Manager’s own button for an entry reads Supprimer",
       "compare.text.row.removed": "A diff's removed line: the line is gone from the text, which French diff tools write supprimé (git fr « supprimées », Double Commander); same word as operationLog.tree.statusRemoved.",

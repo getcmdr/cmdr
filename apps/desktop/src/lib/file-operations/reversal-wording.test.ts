@@ -264,6 +264,8 @@ describe('reversalWindowClosed', () => {
     expect(reversalWindowClosed('move', 'deleting')).toBe(true)
     // A move into a zip.
     expect(reversalWindowClosed('archiveEdit', 'deleting')).toBe(true)
+    // Comparing what's in both places is a part of the same stage.
+    expect(reversalWindowClosed('move', 'comparing_both')).toBe(true)
   })
 
   it.each(['scanning', 'copying', 'flushing', 'rolling_back', null] as const)(

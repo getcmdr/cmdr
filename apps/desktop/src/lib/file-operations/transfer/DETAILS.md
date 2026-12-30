@@ -385,6 +385,9 @@ destinations".
      actually is. Why the backend emits it at all, and what the dialog looked like when it didn't:
      `crates/cmdr-operations/src/transfer/DETAILS.md` § "The source sweep reports itself". Pinned by
      `TransferProgressDialog.flushing.test.ts`.
+   - **Comparing the files in both places** (`phase === 'comparing_both'`): a part of that stage in "Move the rest",
+     with a size bar, since both files are read whole. Its label comes from `archivePhaseLabel`, and Rollback is off as
+     in the sweep (`reversalWindowClosed`). Backend: `crates/cmdr-operations/DETAILS.md` § "Files in both places".
    - **Scanning-phase UI** (`phase === 'scanning'`, the one path there is now): rendered via `ScanPhaseBody`. Shows
      source path, running tallies (`bytesFound / filesFound / dirsFound`), FE-computed throughput from `ScanThroughput`
      (`../scan-throughput.ts`), and a spinner. Current directory (`event.currentDir`) renders above the filename so the

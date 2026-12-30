@@ -48,6 +48,8 @@ export function isReversalPhase(phase: WriteOperationPhase | null): boolean {
 const ARCHIVE_PHASE_KEYS: Partial<Record<WriteOperationPhase, { plain: MessageKey; stepped?: MessageKey }>> = {
   // One stage of a copy out of a disk image, never a numbered step of one.
   checking_source: { plain: 'fileOperations.transferProgress.stageCheckingDiskImage' },
+  // One stage of a move that takes the rest of a stopped one.
+  comparing_both: { plain: 'fileOperations.transferProgress.stageComparingBoth' },
   compressing: {
     plain: 'fileOperations.transferProgress.stageCompressing',
     stepped: 'fileOperations.transferProgress.stageCompressingStep',
@@ -72,7 +74,8 @@ export interface PhaseLabel {
   params?: { step: number; total: number }
 }
 
-/** Wording for the phases that make, move, or check a whole archive: a fresh
+/** Wording for the phases with a label of their own: comparing what a stopped move left in both places, and
+ * those that make, move, or check a whole archive: a fresh
  * compress, the check of a disk image before copying out of it, and the upload that ends any edit of a zip on a remote volume (a
  * copy, move, or delete inside one). The phase alone decides, whatever the
  * operation type, and the backend's `step` (set only when a compress zips

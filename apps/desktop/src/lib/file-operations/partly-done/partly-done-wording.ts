@@ -202,17 +202,21 @@ export interface TallyLine {
   count: number
   key: MessageKey
   folder: string
+  /** The button that a line speaks of. */
+  button?: string
 }
 
 /**
  * What became of every file of a job that stopped, a line per outcome that has any. ❗ The numbers add
  * up to the whole job, as the backend's tally does. `null` when nothing had happened yet: then the job
- * stopped before it began, and "Copy the rest" would be the whole.
+ * stopped before it began, and "Copy the rest" would be the whole. `finishesBoth`: "Move the rest" is there, and
+ * compares the files in both places.
  */
 export function tallyLines(
   tally: TransferTally | null | undefined,
   isMove: boolean,
   names: { source: string; destination: string },
+  finishesBoth = false,
 ): TallyLine[] | null {
   if (!tally || tally.notReached >= tally.total) return null
   const { source, destination } = names
@@ -223,7 +227,13 @@ export function tallyLines(
       key: isMove ? 'fileOperations.partlyDone.tallyMoved' : 'fileOperations.partlyDone.tallyCopied',
       folder: destination,
     },
-    { id: 'inBothPlaces', count: tally.inBothPlaces, key: 'fileOperations.partlyDone.tallyBoth', folder: source },
+    {
+      id: 'inBothPlaces',
+      count: tally.inBothPlaces,
+      key: finishesBoth ? 'fileOperations.partlyDone.tallyBothCompares' : 'fileOperations.partlyDone.tallyBoth',
+      folder: source,
+      ...(finishesBoth && { button: tString('fileOperations.partlyDone.moveRest') }),
+    },
     { id: 'notSure', count: tally.notSure, key: 'fileOperations.partlyDone.tallyNotSure', folder: destination },
     {
       id: 'notTransferred',

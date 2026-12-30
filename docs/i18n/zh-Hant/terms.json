@@ -2421,7 +2421,11 @@
     "chosen": "位置",
     "confidence": "high",
     "forms": "a place in the filesystem, and a server's Places → 位置; where a photo was taken → 拍攝地點",
-    "sources": "AP-TW = AP-HK Finder Location / SD5; AP Photos Place → 地點"
+    "sources": "AP-TW = AP-HK Finder Location / SD5; AP Photos Place → 地點",
+    "exceptions": {
+      "fileOperations.partlyDone.tallyBothCompares": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are",
+      "fileOperations.transferProgress.stageComparingBoth": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are"
+    }
   },
   "locked": {
     "accept": ["鎖"],

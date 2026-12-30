@@ -1638,6 +1638,10 @@
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here on a plain copy. Your string is the line above its progress bar during a compress: Compressing, then Finishing compression, then Transferring the archive, then Finishing the transfer, each with \"Step 1 of 2\" or \"Step 2 of 2\" in front when the archive goes to a remote place."
   },
+  "fileOperations.transferProgress.stageComparingBoth": "Comparing the files in both places",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "description": "Phase label of a move that goes on after an earlier one stopped. The earlier move left some files both where they came from and where they were going, and Cmdr now reads both files of each pair whole. It removes the original only when the two are identical. It appears in the progress dialog, operation queue row, and background operation chip, above a progress bar in bytes. Short present-continuous action, with no trailing punctuation. Use the same words for “in both places” as fileOperations.partlyDone.tallyBothCompares."
+  },
   "fileOperations.transferProgress.stageFinishingTransferStep": "Step {step, number} of {total, number}: Finishing transfer…",
   "@fileOperations.transferProgress.stageFinishingTransferStep": {
     "description": "Indeterminate phase label at the end of step two of two: every byte of the zip is uploaded and Cmdr closes the upload, checks it on the remote, and puts it in place. Shown beside a spinner, never a percentage or ETA. Same wording as stageFinishingTransfer, plus the step; keep the trailing ellipsis. It appears in the progress dialog, operation queue row, and background operation chip. {step} is the current step number and {total} is how many steps there are; today always 1 or 2 of 2. Keep the \"Step {step} of {total}:\" framing so the two steps read as one sequence.",
@@ -4029,6 +4033,13 @@
     "description": "Like tallyCopied: files a stopped move copied without removing the originals.",
     "placeholders": {
       "folder": "the name of the folder the files are in, where the move started"
+    }
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>in both places.</strong> “{button}” compares each original with its copy, and removes it if the two are the same.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "description": "Stands in place of tallyBoth when the dialog has the button that goes on with the move. It says what a press of that button does to these files, before the press: Cmdr reads both files whole, and takes the original away only when they’re identical. Otherwise both stay. The number stands in its own column before it, so write it to fit any number.",
+    "placeholders": {
+      "button": "the button’s own label (fileOperations.partlyDone.moveRest)"
     }
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>couldn’t be copied,</strong> each for a reason of its own.",

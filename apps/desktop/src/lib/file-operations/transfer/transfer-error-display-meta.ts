@@ -239,6 +239,24 @@ export function offersRetry(error: WriteOperationError): boolean {
 }
 
 /**
+ * Whether the rest of a move that stopped for `error` compares the files in both places, as the backend's
+ * `brought_before.rs::landed_whole` decides it: ❗ after a pulled drive nobody vouches for what landed, so both stay.
+ */
+export function finishesBothPlaces(error: WriteOperationError): boolean {
+  switch (error.type) {
+    case 'device_disconnected':
+    case 'move_not_confirmed':
+    case 'write_not_confirmed':
+      return false
+    case 'new_files_kept':
+    case 'originals_kept_aside':
+      return finishesBothPlaces(error.cause)
+    default:
+      return true
+  }
+}
+
+/**
  * Reasons whose cure is outside the app: once the person put the folder back, the same job goes through. A queue
  * row, still there by then, offers Retry, and so does the error dialog of a job that had got anywhere ("Copy the
  * rest": closing it drops the row). ❌ Not the dialog of one that did nothing: that would only meet the same

@@ -106,4 +106,10 @@ describe('archivePhaseLabel', () => {
     expect(archivePhaseLabel('checking_source', { number: 1, total: 2 })).toEqual(label)
     expect(isIndeterminateProgressPhase('checking_source')).toBe(false)
   })
+
+  it('names the comparison of what a stopped move left in both places, over a bar in bytes', () => {
+    const label = { key: 'fileOperations.transferProgress.stageComparingBoth' }
+    expect(archivePhaseLabel('comparing_both', null)).toEqual(label)
+    expect(isIndeterminateProgressPhase('comparing_both')).toBe(false)
+  })
 })

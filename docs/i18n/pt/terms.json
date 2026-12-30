@@ -1881,7 +1881,11 @@
     ],
     "confidence": "confirmed",
     "sources": "macOS Finder pt-BR (FI12, BU39 Escolher Localização…)",
-    "decision": "Servers"
+    "decision": "Servers",
+    "exceptions": {
+      "fileOperations.partlyDone.tallyBothCompares": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are",
+      "fileOperations.transferProgress.stageComparingBoth": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are"
+    }
   },
   "locked": {
     "chosen": "bloqueado",

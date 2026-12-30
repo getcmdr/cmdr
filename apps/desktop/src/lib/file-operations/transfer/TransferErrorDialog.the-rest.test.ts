@@ -207,3 +207,27 @@ describe('a copy that had to stop', () => {
     expect(button('Retry')).toBeUndefined()
   })
 })
+
+describe('files a stopped move left in both places', () => {
+  const both = tally({ total: 12, done: 8, inBothPlaces: 3, notTransferred: 0, notReached: 1 })
+  const text = () => target.querySelector('.tally')?.textContent ?? ''
+
+  it('says before the press that "Move the rest" compares them and removes the originals', async () => {
+    await render(both, 'move')
+    expect(button('Move the rest')).toBeDefined()
+    expect(text()).toContain('“Move the rest” compares each original with its copy')
+  })
+
+  it('promises nothing where there is no such button', async () => {
+    hooks.rows = [{ snapshot: keptRow({ status: 'failed', canRetry: false }), progress: null }]
+    await render(both, 'move')
+    expect(button('Move the rest')).toBeUndefined()
+    expect(text()).toContain('Treat the originals in “photos” as the good ones.')
+  })
+
+  it('promises nothing after a pulled drive, where both stay', async () => {
+    const pulled: WriteOperationError = { type: 'device_disconnected', path: '/disk', side: null }
+    await render(both, 'move', pulled)
+    expect(text()).toContain('Treat the originals in “photos” as the good ones.')
+  })
+})

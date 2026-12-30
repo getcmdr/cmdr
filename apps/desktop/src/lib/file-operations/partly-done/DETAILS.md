@@ -13,8 +13,11 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
   didn't go, or that all of it is there now.
 - **It had to stop**: `TransferErrorDialog` with a line per outcome (`tallyLines`), whose numbers add up to the job.
   "Already there" is what the job this one took the rest of had brought, apart from what someone skipped. "Not sure" (a
-  server was lost mid-file) and "in both places" (a move that copied without removing) have lines of their own. Retry
-  reads "Copy the rest" or "Move the rest". A job that stopped before it did anything has no numbers and keeps the plain
+  server was lost mid-file) and "in both places" (a move that copied without removing) have lines of their own. The
+  latter says what "Move the rest" does to them (it compares each pair and removes the original if they're the same),
+  but only where that button is there and the backend compares: `finishesBothPlaces` in
+  `../transfer/transfer-error-display-meta.ts` mirrors its `landed_whole`. Else it says which side to trust. Retry reads
+  "Copy the rest" or "Move the rest". A job that stopped before it did anything has no numbers and keeps the plain
   Retry.
 - **In the background**: the notice, and the queue row, whose Show opens the summary.
 

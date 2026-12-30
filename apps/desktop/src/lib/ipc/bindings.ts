@@ -38014,11 +38014,10 @@ export type WriteOperationPhase =
    *  compressed output bytes, not the source bytes reported by `Compressing`.
    */
   | 'transferring'
-  /**
-   *  Closing and publishing a fully uploaded remote archive.
-   *  Both progress totals are zero because no measurable denominator remains.
-   */
+  // Closing and publishing a fully uploaded remote archive. Both totals are zero: nothing measurable remains.
   | 'finishing_transfer'
+  // Comparing the files a stopped move left in both places (`both_places.rs`), in bytes.
+  | 'comparing_both'
   // Deleting files (for delete, and cleanup phase of cross-filesystem move)
   | 'deleting'
   // Moving items to trash

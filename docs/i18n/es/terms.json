@@ -1993,7 +1993,11 @@
     "forms": "Places / Locations heading → Ubicaciones; where a photo was taken → el lugar donde se tomó",
     "confidence": "high",
     "sources": "macOS Finder (Ubicación:, SD5 Ubicaciones)",
-    "decision": "Servidores"
+    "decision": "Servidores",
+    "exceptions": {
+      "fileOperations.partlyDone.tallyBothCompares": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are",
+      "fileOperations.transferProgress.stageComparingBoth": "“in both places” takes the word of its sibling fileOperations.partlyDone.tallyBoth, prose about where the files are"
+    }
   },
   "locked": {
     "chosen": "bloqueado",
@@ -2727,6 +2731,7 @@
     "accept": ["quit", "quít"],
     "forms": "Quitar atajo, Quitar adjunto, Quitar “{color}”, Quitar de la lista; removing FILES or data is eliminar",
     "exceptions": {
+      "fileOperations.partlyDone.tallyBothCompares": "the original really is deleted here, so it takes the verb of “Removing the originals…”",
       "main.cliCommand.takenByOther": "remove it = delete another program’s file from /usr/local/bin by hand (elimínalo), not a list edit",
       "compare.text.row.removed": "A diff status word: the line is gone from the right file's text, not taken out of a list, so eliminado (as git es and the sibling operationLog.tree.statusRemoved Eliminado); Quitado reads as a list edit.",
       "compare.text.notice.coarse": "Same diff sense as compare.text.row.removed: a block of deleted lines, un bloque eliminado.",

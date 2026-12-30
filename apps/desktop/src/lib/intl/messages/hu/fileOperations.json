@@ -1017,6 +1017,10 @@
   "@fileOperations.transferProgress.stageCheckingDiskImage": {
     "sourceHash": "039296f"
   },
+  "fileOperations.transferProgress.stageComparingBoth": "A mindkét helyen meglévő fájlok összehasonlítása",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "sourceHash": "d6183e7"
+  },
   "fileOperations.transferProgress.stageFinishingTransferStep": "{step, number}/{total, number}. lépés: Átvitel befejezése…",
   "@fileOperations.transferProgress.stageFinishingTransferStep": {
     "sourceHash": "1f28724"
@@ -2553,6 +2557,10 @@
   "fileOperations.partlyDone.tallyBoth": "<strong>mindkét helyen megvan.</strong> Az eredetiket tekintsd jónak itt: „{folder}”.",
   "@fileOperations.partlyDone.tallyBoth": {
     "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>mindkét helyen megvan.</strong> „{button}”: a Cmdr minden eredetit összehasonlít a másolatával, és ha a kettő egyezik, eltávolítja az eredetit.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "sourceHash": "19c0a4e"
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>nem másolható,</strong> mindegyik a saját okából.",
   "@fileOperations.partlyDone.tallyLeftCopied": {

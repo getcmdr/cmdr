@@ -1017,6 +1017,10 @@
   "@fileOperations.transferProgress.stageCheckingDiskImage": {
     "sourceHash": "039296f"
   },
+  "fileOperations.transferProgress.stageComparingBoth": "Porovnávání souborů na obou místech",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "sourceHash": "d6183e7"
+  },
   "fileOperations.transferProgress.stageFinishingTransferStep": "Krok {step, number} z {total, number}: Dokončování přenosu…",
   "@fileOperations.transferProgress.stageFinishingTransferStep": {
     "sourceHash": "1f28724"
@@ -2553,6 +2557,10 @@
   "fileOperations.partlyDone.tallyBoth": "<strong>na obou místech.</strong> Za správné berte originály v „{folder}“.",
   "@fileOperations.partlyDone.tallyBoth": {
     "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>na obou místech.</strong> „{button}“ porovná každý originál s jeho kopií, a když jsou stejné, originál odstraní.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "sourceHash": "19c0a4e"
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>nešlo zkopírovat,</strong> každý z vlastního důvodu.",
   "@fileOperations.partlyDone.tallyLeftCopied": {

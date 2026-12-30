@@ -173,10 +173,10 @@ export function rollbackBlockedTooltipKey(support: RollbackSupport): MessageKey 
  * `delete_sources_after_move` opens it with an unthrottled 0-of-total tick, the same
  * one that retitles the dialog "Removing the originals…"). Only for a move, one into a
  * zip included: a delete wears the phase too, and a copy's reversal deletes what it
- * wrote whatever phase it is in.
+ * wrote whatever phase it is in. `comparing_both` is a part of that sweep.
  */
 export function reversalWindowClosed(kind: OpKind, phase: WriteOperationPhase | null): boolean {
-  return isRemovingOriginals(kind, phase)
+  return isRemovingOriginals(kind, phase) || phase === 'comparing_both'
 }
 
 /** Why a live operation can't roll back right now. */

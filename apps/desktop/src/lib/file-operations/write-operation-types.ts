@@ -92,6 +92,8 @@ export type WriteOperationPhase =
   | 'finishing_compression'
   | 'transferring'
   | 'finishing_transfer'
+  // Comparing the files a stopped move left in both places, in bytes, before it removes their originals.
+  | 'comparing_both'
   | 'deleting'
   | 'trashing'
   | 'checking_originals'

@@ -183,6 +183,10 @@
   "@fileOperations.transferProgress.titleActive": {
     "sourceHash": "494440e"
   },
+  "fileOperations.transferProgress.stageComparingBoth": "Comparando los archivos que están en ambos lugares",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "sourceHash": "5f3dc71"
+  },
   "fileOperations.transferProgress.compareUnreadable": "{side, select, source {No se pudo leer el archivo entrante.} other {No se pudo leer el archivo existente.}}",
   "@fileOperations.transferProgress.compareUnreadable": {
     "sourceHash": "d235a04"
@@ -622,6 +626,10 @@
   "fileOperations.partlyDone.tallyBoth": "<strong>en ambos lugares.</strong> Da por buenos los originales de “{folder}”.",
   "@fileOperations.partlyDone.tallyBoth": {
     "sourceHash": "f50476f"
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>en ambos lugares.</strong> “{button}” compara cada original con su copia y lo elimina si los dos son iguales.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "sourceHash": "1f454aa"
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>no se pudieron copiar,</strong> cada uno por su propio motivo.",
   "@fileOperations.partlyDone.tallyLeftCopied": {

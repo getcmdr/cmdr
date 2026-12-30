@@ -1017,6 +1017,10 @@
   "@fileOperations.transferProgress.stageCheckingDiskImage": {
     "sourceHash": "039296f"
   },
+  "fileOperations.transferProgress.stageComparingBoth": "Comparando os arquivos que estão nos dois lugares",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "sourceHash": "d6183e7"
+  },
   "fileOperations.transferProgress.stageFinishingTransferStep": "Etapa {step, number} de {total, number}: Concluindo a transferência…",
   "@fileOperations.transferProgress.stageFinishingTransferStep": {
     "sourceHash": "1f28724"
@@ -2555,6 +2559,10 @@
   "fileOperations.partlyDone.tallyBoth": "<strong>nos dois lugares.</strong> Considere os originais em “{folder}” como os corretos.",
   "@fileOperations.partlyDone.tallyBoth": {
     "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>nos dois lugares.</strong> “{button}” compara cada original com a cópia e apaga o original se os dois forem iguais.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "sourceHash": "19c0a4e"
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>não puderam ser copiados,</strong> cada um por um motivo próprio.",
   "@fileOperations.partlyDone.tallyLeftCopied": {

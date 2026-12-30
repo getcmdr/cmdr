@@ -58,7 +58,7 @@
         <li>
             <span class="count">{formatInteger(line.count)}</span>
             <span class="what">
-                <Trans key={line.key} params={{ folder: line.folder }} snippets={{ strong }} />
+                <Trans key={line.key} params={{ folder: line.folder, button: line.button ?? '' }} snippets={{ strong }} />
                 {#if opens(line.id)}
                     {@const id = line.id}
                     <LinkButton

@@ -1016,6 +1016,10 @@
   "@fileOperations.transferProgress.stageCheckingDiskImage": {
     "sourceHash": "039296f"
   },
+  "fileOperations.transferProgress.stageComparingBoth": "Сравнение файлов, которые есть в обоих местах",
+  "@fileOperations.transferProgress.stageComparingBoth": {
+    "sourceHash": "d6183e7"
+  },
   "fileOperations.transferProgress.stageFinishingTransferStep": "Шаг {step, number} из {total, number}: завершение передачи…",
   "@fileOperations.transferProgress.stageFinishingTransferStep": {
     "sourceHash": "1f28724"
@@ -2551,6 +2555,10 @@
   "fileOperations.partlyDone.tallyBoth": "<strong>в обоих местах.</strong> Верными считайте оригиналы в «{folder}».",
   "@fileOperations.partlyDone.tallyBoth": {
     "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyBothCompares": "<strong>в обоих местах.</strong> «{button}» сравнит каждый оригинал с его копией и удалит оригинал, если они одинаковые.",
+  "@fileOperations.partlyDone.tallyBothCompares": {
+    "sourceHash": "19c0a4e"
   },
   "fileOperations.partlyDone.tallyLeftCopied": "<strong>не удалось скопировать,</strong> у каждого своя причина.",
   "@fileOperations.partlyDone.tallyLeftCopied": {
