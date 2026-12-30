@@ -195,21 +195,27 @@ async fn an_agent_steers_its_own_operation_and_a_sweep_touches_no_other() {
         .call("queue", json!({ "action": "pause_all" }))
         .await
         .expect("swept");
-    assert!(
-        nothing.as_str().expect("words").starts_with("OK: Nothing to pause"),
-        "{nothing}"
+    assert_eq!(
+        nothing,
+        json!({ "action": "pause_all", "operationIds": [], "changed": [] })
     );
     rig.credit(Rig::AGENT, &OperationId::from_wire(&holder));
     let paused = rig
         .call("queue", json!({ "action": "pause_all" }))
         .await
         .expect("swept");
-    assert_eq!(paused, "OK: Paused 1 operation.");
+    assert_eq!(
+        paused,
+        json!({ "action": "pause_all", "operationIds": [holder], "changed": [holder] })
+    );
     let resumed = rig
         .call("queue", json!({ "action": "resume_all" }))
         .await
         .expect("swept");
-    assert_eq!(resumed, "OK: Resumed 1 operation.");
+    assert_eq!(
+        resumed,
+        json!({ "action": "resume_all", "operationIds": [holder], "changed": [holder] })
+    );
     let cancelled = json!({ "action": "cancel", "operationId": queued });
     rig.call("queue", cancelled).await.expect("its own to cancel");
 }

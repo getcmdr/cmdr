@@ -225,9 +225,25 @@ A caller with a grant hears of the operations its own agent started and of no ot
 - ❗ **Another agent's operation, a person's, and an id that never was answer byte for byte alike**: `unknown`,
   `unknownOperation`, or `queue`'s line for an id it doesn't hold. ❌ Never "not yours", which says it exists.
 - **`operations_list` filters before it counts and pages**, so `total` is the caller's own.
-- **`queue`'s sweeps** (`pause_all`, `resume_all`) go over the caller's own, one by one: the engine's own sweep would
-  stop a person's copy. `cancel` with several ids treats one that isn't the caller's as one nobody has.
+- **`queue`'s sweeps** (`pause_all`, `resume_all`) go over the caller's own, one by one. `cancel` with several ids
+  treats one that isn't the caller's as one nobody has: in `operationIds`, not in `changed`.
 - **An operation nobody is credited with is nobody's**, so no grant shows it: older history, and the app's own work.
+
+### What `queue` answers (`src/jobs/queue.rs`)
+
+`{ action, operationIds, changed }`, so a script branches on fields and never on a sentence. `action` is spelled as the
+request spells it. `operationIds` are the operations the call was about: the ids it named (each once), or the ones a
+sweep found running (`pause_all`) or paused (`resume_all`). `changed` lists the ones among them this call changed.
+
+- **An answer means the caller's intent holds.** `changed: []` for one id says it already was that way, so a repeated
+  request isn't refused. An action that couldn't happen is a refusal: pausing a queued operation is the everyday case,
+  and an agent told it paused would act on a queue that never stopped. An id the queue doesn't hold, a retained failure
+  too (`is_controllable`), is refused as `notControllable`.
+- **A sweep never says a bare "done".** Two empty lists mean it found nothing to act on. An id in `operationIds` alone
+  ended, or was flipped by someone else, before its turn came.
+- **`cancel` with several ids refuses none of them.** One that's over or that nobody has isn't in `changed`.
+- **`changed` is a list, ❌ not a yes or no**: after a sweep or a cancel of several, a caller has to know which ones.
+- `queue_move_locked` (`DevOnly`) still answers a sentence: no command line verb comes of it.
 
 ## The typed tool (`tool.rs`, `json.rs`)
 
@@ -919,9 +935,9 @@ its request type, refusal, and `Tool` impl stay private: raise the ceiling in th
   `QueuedOperationFixture`, so each cell owns its engine. The engine-not-installed answers are pinned only here: the
   app's test binary always builds an engine.
 - **The app's golden cells** (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`,
-  `operation_log_golden_tests.rs`) run each tool through `execute_tool` on a mock app and pin the whole answer: text, or
-  code, message, and data. The journal goldens seed a scratch `CMDR_DATA_DIR` per cell (nextest is process-per-test) and
-  compare serialized text, so key order counts.
+  `operation_log_golden_tests.rs`) run each tool through `execute_tool` on a mock app and pin the whole answer: its data
+  or text, or a refusal's code, message, and data. The journal goldens seed a scratch `CMDR_DATA_DIR` per cell (nextest
+  is process-per-test) and compare serialized text, so key order counts.
 - **`operation_status` cells** use a fake `SettledOps` (a hand-fired signal and a read counter) and a scratch journal: a
   wait whose signal never fires reads exactly twice, which is the no-poll proof. A moved tool's goldens land before the
   move and pass unchanged after it.

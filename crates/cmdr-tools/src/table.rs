@@ -485,7 +485,8 @@ mcp_tools! {
                without waiting for its turn. cancel keeps what's written, and also takes operationIds \
                (array) for several; operations_rollback asks a person to undo it instead. \
                continue_without_gone answers a pendingSourcesGone question; skip_locked answers a \
-               pendingLockedSources one. See cmdr://state operations for ids.",
+               pendingLockedSources one. Answers { action, operationIds, changed }: changed lists the ones this \
+               call changed, and the rest were already so, over, or unknown. See cmdr://state operations for ids.",
         schema: cmdr_agent_tools::schemas::queue(),
         subject: SubjectSpec::None,
         access: Access::AppState,

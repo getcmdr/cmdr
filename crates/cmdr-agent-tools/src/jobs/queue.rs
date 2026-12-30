@@ -3,7 +3,7 @@
 //!
 //! Thin adapter over the typed `cmdr-operations` manager functions (smart
 //! backend / thin frontend). It dispatches no FE action and invents no ack: it
-//! calls the engine directly and returns OK. These are transient runtime actions on a
+//! calls the engine directly and answers which operations it was about and which it changed. These are transient runtime actions on a
 //! crash-safe pipeline, and none of them takes anything away: a rollback goes through
 //! `operations_rollback`'s dialog, and `queue_move_locked` is its own `DevOnly` tool, since moving
 //! Locked items clears the user's lock.
@@ -11,16 +11,15 @@
 //! Discovery of operation ids + their status lives in `cmdr://state` under
 //! `operations:` (the app's two-source join in `crates/cmdr-tools/src/resources/operations.rs`).
 //!
-//! ❗ The answers' texts are pinned byte for byte by the app's golden cells
-//! (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`): an agent reads them, and they don't move.
+//! ❗ The answers and refusals are pinned by the app's golden cells
+//! (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`): scripts and agents read them, and they don't move.
 
 use std::collections::HashSet;
 
-use cmdr_fs::pluralize::pluralize;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
-    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationSnapshot, Operations, PauseAllOutcome,
-    PauseOutcome, SourcesGoneAnswerOutcome, StartNowOutcome,
+    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationSnapshot, Operations, PauseOutcome,
+    SourcesGoneAnswerOutcome, StartNowOutcome,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -34,7 +33,7 @@ use crate::tool::{Failure, Tool, WireRefusal};
 
 // What `queue` does. Tokens keep today's snake_case spelling. (A plain comment: a doc comment on an
 // enum would become its field's description on the wire.)
-#[derive(Deserialize, JsonSchema, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum QueueAction {
     Pause,
@@ -199,48 +198,27 @@ impl WireRefusal for QueueRefusal {
     }
 }
 
-/// What a `queue` action did, as the manager's typed outcome says. `shape` words it.
-#[derive(Debug)]
-pub(crate) enum QueueOutcome {
-    Paused(OperationId),
-    AlreadyPaused(OperationId),
-    Resumed(OperationId),
-    AlreadyRunning(OperationId),
-    Cancelled(OperationId),
-    StartedNow(OperationId),
-    CancelledSeveral(usize),
-    Continued(OperationId),
-    LockedAnswered(OperationId, LockedSourcesAnswer),
-    PausedAll(PauseAllOutcome),
-    ResumedAll(PauseAllOutcome),
+/// What a `queue` action did. An answer means the caller's intent holds for what `changed` names and
+/// for whatever was that way already; an action that couldn't happen is a refusal.
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct QueueAnswer {
+    /// The action, spelled as the request spells it.
+    action: QueueAction,
+    /// The operations it was about: the ids the call named, or the ones a sweep found to act on.
+    operation_ids: Vec<String>,
+    /// The ones among them this call changed. The rest were that way already, or are over, or (for
+    /// several ids at once) are ones the queue doesn't hold.
+    changed: Vec<String>,
 }
 
-impl QueueOutcome {
-    /// The agent-facing "OK: …" sentence. An `OK` means the caller's intent holds; every other
-    /// outcome is a refusal, because nothing changed.
-    fn words(&self) -> String {
-        match self {
-            Self::Paused(id) => format!("OK: Paused operation {id}."),
-            Self::AlreadyPaused(id) => format!("OK: Operation {id} was already paused."),
-            Self::Resumed(id) => format!("OK: Resumed operation {id}."),
-            Self::AlreadyRunning(id) => format!("OK: Operation {id} was already running."),
-            Self::Cancelled(id) => format!("OK: Cancelled operation {id} (kept already-copied files)."),
-            Self::StartedNow(id) => format!("OK: Started operation {id}, beside whatever else is on its drives."),
-            Self::CancelledSeveral(count) => format!(
-                "OK: Cancelled {} (kept already-copied files).",
-                pluralize(*count as u64, "operation")
-            ),
-            Self::Continued(id) => {
-                format!("OK: Operation {id} is carrying on with the sources that are still there.")
-            }
-            Self::LockedAnswered(id, LockedSourcesAnswer::MoveAnyway) => format!(
-                "OK: Operation {id} is moving its Locked items too, unlocking each for the move and locking it again where it lands."
-            ),
-            Self::LockedAnswered(id, LockedSourcesAnswer::Skip) => {
-                format!("OK: Operation {id} is leaving its Locked items where they are and moving the rest.")
-            }
-            Self::PausedAll(outcome) => pause_all_reply(*outcome),
-            Self::ResumedAll(outcome) => resume_all_reply(*outcome),
+impl QueueAnswer {
+    /// The answer about one operation.
+    fn about(action: QueueAction, id: &OperationId, changed: bool) -> Self {
+        Self {
+            action,
+            operation_ids: vec![id.to_string()],
+            changed: changed.then(|| id.to_string()).into_iter().collect(),
         }
     }
 }
@@ -251,10 +229,10 @@ pub(crate) struct QueueTool;
 
 impl Tool for QueueTool {
     type Request = QueueRequest;
-    type Answer = QueueOutcome;
+    type Answer = QueueAnswer;
     type Refusal = QueueRefusal;
 
-    async fn run(host: &Host, call: &CallCtx, request: QueueRequest) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+    async fn run(host: &Host, call: &CallCtx, request: QueueRequest) -> Result<QueueAnswer, Failure<QueueRefusal>> {
         let queue = host.engine().map(Operations::list_operations).unwrap_or_default();
         // Without a grant every operation is the caller's to steer, and nothing is looked up.
         let own = match call.scope {
@@ -264,8 +242,8 @@ impl Tool for QueueTool {
         steer(host.engine(), &request, own.as_ref())
     }
 
-    fn shape(answer: QueueOutcome, _budget: usize) -> Value {
-        json!(answer.words())
+    fn shape(answer: QueueAnswer, _budget: usize) -> Value {
+        json::wire(&answer)
     }
 }
 
@@ -276,20 +254,24 @@ pub(crate) struct QueueMoveLockedTool;
 
 impl Tool for QueueMoveLockedTool {
     type Request = QueueMoveLockedRequest;
-    type Answer = QueueOutcome;
+    /// The move it answered.
+    type Answer = OperationId;
     type Refusal = QueueRefusal;
 
     async fn run(
         host: &Host,
         _call: &CallCtx,
         request: QueueMoveLockedRequest,
-    ) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+    ) -> Result<OperationId, Failure<QueueRefusal>> {
         let id = operation_id_from(Some(&request.operation_id), "an operation id")?;
-        answer_locked(host.engine(), id, LockedSourcesAnswer::MoveAnyway)
+        answer_locked(host.engine(), &id, LockedSourcesAnswer::MoveAnyway)?;
+        Ok(id)
     }
 
-    fn shape(answer: QueueOutcome, _budget: usize) -> Value {
-        json!(answer.words())
+    fn shape(id: OperationId, _budget: usize) -> Value {
+        json!(format!(
+            "OK: Operation {id} is moving its Locked items too, unlocking each for the move and locking it again where it lands."
+        ))
     }
 }
 
@@ -308,63 +290,67 @@ fn steer(
     engine: Option<&Operations>,
     request: &QueueRequest,
     own: Option<&HashSet<OperationId>>,
-) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+) -> Result<QueueAnswer, Failure<QueueRefusal>> {
+    let action = request.action;
     let by_id = || {
         let id = operation_id_from(request.operation_id.as_deref(), "an operation id for that action")?;
-        match own {
-            Some(own) if !own.contains(&id) => Err(not_controllable(&id)),
-            _ => Ok(id),
+        if own.is_some_and(|own| !own.contains(&id)) {
+            return Err(not_controllable(&id));
         }
+        require_controllable(engine, &id)?;
+        Ok(id)
     };
-    match (request.action, own) {
-        (QueueAction::PauseAll, Some(own)) => Ok(QueueOutcome::PausedAll(sweep_own(
+    match action {
+        QueueAction::PauseAll => Ok(sweep(
             engine,
             own,
+            action,
             LifecycleStatus::Running,
             Operations::pause_operation,
-        ))),
-        (QueueAction::ResumeAll, Some(own)) => Ok(QueueOutcome::ResumedAll(sweep_own(
+        )),
+        QueueAction::ResumeAll => Ok(sweep(
             engine,
             own,
+            action,
             LifecycleStatus::Paused,
             Operations::resume_operation,
-        ))),
-        (QueueAction::PauseAll, None) => Ok(QueueOutcome::PausedAll(
-            engine.map(Operations::pause_all).unwrap_or_default(),
         )),
-        (QueueAction::ResumeAll, None) => Ok(QueueOutcome::ResumedAll(
-            engine.map(Operations::resume_all).unwrap_or_default(),
-        )),
-        (QueueAction::Pause, _) => {
+        QueueAction::Pause => {
             let id = by_id()?;
-            require_controllable(engine, &id)?;
             let outcome = engine.map_or(PauseOutcome::NotApplicable, |ops| ops.pause_operation(&id));
-            pause_answer(id, outcome)
+            Ok(QueueAnswer::about(action, &id, pause_answer(&id, outcome)?))
         }
-        (QueueAction::Resume, _) => {
+        QueueAction::Resume => {
             let id = by_id()?;
-            require_controllable(engine, &id)?;
             let outcome = engine.map_or(PauseOutcome::NotApplicable, |ops| ops.resume_operation(&id));
-            resume_answer(id, outcome)
+            Ok(QueueAnswer::about(action, &id, resume_answer(&id, outcome)?))
         }
-        (QueueAction::Cancel, _) => cancel(engine, request, own),
-        (QueueAction::StartNow, _) => {
+        QueueAction::Cancel => match &request.operation_ids {
+            Some(names) => cancel_several(engine, names, own),
+            None => {
+                let id = by_id()?;
+                if let Some(ops) = engine {
+                    ops.cancel_operation(&id);
+                }
+                Ok(QueueAnswer::about(action, &id, true))
+            }
+        },
+        QueueAction::StartNow => {
             let id = by_id()?;
-            require_controllable(engine, &id)?;
             // ❌ Never confirmed from here: the question about order is a person's.
             let outcome = engine.map_or(StartNowOutcome::NotQueued, |ops| {
                 ops.start_queued_operation_now(&id, false)
             });
-            start_now_answer(id, outcome)
+            start_now_answer(&id, outcome)?;
+            Ok(QueueAnswer::about(action, &id, true))
         }
-        (QueueAction::ContinueWithoutGone, _) => {
+        QueueAction::ContinueWithoutGone => {
             let id = by_id()?;
-            require_controllable(engine, &id)?;
             let outcome = engine.map_or(SourcesGoneAnswerOutcome::UnknownOperation, |ops| {
                 ops.continue_without_gone_sources(&id)
             });
             match outcome {
-                SourcesGoneAnswerOutcome::Continued => Ok(QueueOutcome::Continued(id)),
+                SourcesGoneAnswerOutcome::Continued => Ok(QueueAnswer::about(action, &id, true)),
                 SourcesGoneAnswerOutcome::NotAsking => Err(Failure::Tool(QueueRefusal::NotAsking {
                     operation_id: id.to_string(),
                     question: AskedQuestion::SourcesGone,
@@ -374,17 +360,20 @@ fn steer(
                 })),
             }
         }
-        (QueueAction::SkipLocked, _) => answer_locked(engine, by_id()?, LockedSourcesAnswer::Skip),
+        QueueAction::SkipLocked => {
+            let id = by_id()?;
+            answer_locked(engine, &id, LockedSourcesAnswer::Skip)?;
+            Ok(QueueAnswer::about(action, &id, true))
+        }
     }
 }
 
-/// What a pause request earned, from what the manager did with it. `NotApplicable` is a refusal:
-/// nothing changed, and an agent told "OK: Paused …" for a queued operation would act on a queue
-/// that never stopped.
-fn pause_answer(id: OperationId, outcome: PauseOutcome) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+/// Whether a pause request changed anything, from what the manager did with it. `NotApplicable` is a
+/// refusal: an agent told that a queued operation paused would act on a queue that never stopped.
+fn pause_answer(id: &OperationId, outcome: PauseOutcome) -> Result<bool, Failure<QueueRefusal>> {
     match outcome {
-        PauseOutcome::Applied => Ok(QueueOutcome::Paused(id)),
-        PauseOutcome::AlreadyInState => Ok(QueueOutcome::AlreadyPaused(id)),
+        PauseOutcome::Applied => Ok(true),
+        PauseOutcome::AlreadyInState => Ok(false),
         PauseOutcome::NotApplicable => Err(Failure::Tool(QueueRefusal::NotRunning {
             operation_id: id.to_string(),
         })),
@@ -392,21 +381,21 @@ fn pause_answer(id: OperationId, outcome: PauseOutcome) -> Result<QueueOutcome, 
 }
 
 /// The mirror of [`pause_answer`] for resume.
-fn resume_answer(id: OperationId, outcome: PauseOutcome) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+fn resume_answer(id: &OperationId, outcome: PauseOutcome) -> Result<bool, Failure<QueueRefusal>> {
     match outcome {
-        PauseOutcome::Applied => Ok(QueueOutcome::Resumed(id)),
-        PauseOutcome::AlreadyInState => Ok(QueueOutcome::AlreadyRunning(id)),
+        PauseOutcome::Applied => Ok(true),
+        PauseOutcome::AlreadyInState => Ok(false),
         PauseOutcome::NotApplicable => Err(Failure::Tool(QueueRefusal::NotPaused {
             operation_id: id.to_string(),
         })),
     }
 }
 
-/// What a `start_now` earned: `OK` only when the operation runs.
-fn start_now_answer(id: OperationId, outcome: StartNowOutcome) -> Result<QueueOutcome, Failure<QueueRefusal>> {
+/// What a `start_now` earned: an answer only when the operation runs.
+fn start_now_answer(id: &OperationId, outcome: StartNowOutcome) -> Result<(), Failure<QueueRefusal>> {
     let operation_id = id.to_string();
     Err(Failure::Tool(match outcome {
-        StartNowOutcome::Started => return Ok(QueueOutcome::StartedNow(id)),
+        StartNowOutcome::Started => return Ok(()),
         StartNowOutcome::NotQueued => QueueRefusal::NotWaiting { operation_id },
         StartNowOutcome::SharesFiles | StartNowOutcome::MayShareFiles => QueueRefusal::OrderMatters { operation_id },
         StartNowOutcome::RewritesSameFile => QueueRefusal::RewritesSameFile { operation_id },
@@ -416,15 +405,15 @@ fn start_now_answer(id: OperationId, outcome: StartNowOutcome) -> Result<QueueOu
 
 fn answer_locked(
     engine: Option<&Operations>,
-    id: OperationId,
+    id: &OperationId,
     answer: LockedSourcesAnswer,
-) -> Result<QueueOutcome, Failure<QueueRefusal>> {
-    require_controllable(engine, &id)?;
+) -> Result<(), Failure<QueueRefusal>> {
+    require_controllable(engine, id)?;
     let outcome = engine.map_or(LockedSourcesAnswerOutcome::UnknownOperation, |ops| {
-        ops.answer_locked_sources(&id, answer)
+        ops.answer_locked_sources(id, answer)
     });
     match outcome {
-        LockedSourcesAnswerOutcome::Answered => Ok(QueueOutcome::LockedAnswered(id, answer)),
+        LockedSourcesAnswerOutcome::Answered => Ok(()),
         LockedSourcesAnswerOutcome::NotAsking => Err(Failure::Tool(QueueRefusal::NotAsking {
             operation_id: id.to_string(),
             question: AskedQuestion::LockedSources,
@@ -435,40 +424,42 @@ fn answer_locked(
     }
 }
 
-/// Cancel one or several operations, keeping what they wrote. Rolling back asks a person first:
-/// `operations_rollback`.
-fn cancel(
+/// Cancel several operations, keeping what they wrote. An id the queue doesn't hold, or that isn't the
+/// caller's, is in `operationIds` and not in `changed`, so the two look alike. Rolling back asks a
+/// person first: `operations_rollback`.
+fn cancel_several(
     engine: Option<&Operations>,
-    request: &QueueRequest,
+    names: &[String],
     own: Option<&HashSet<OperationId>>,
-) -> Result<QueueOutcome, Failure<QueueRefusal>> {
-    let steers = |id: &OperationId| own.is_none_or(|own| own.contains(id));
-    if let Some(names) = &request.operation_ids {
-        let ids: Vec<OperationId> = names.iter().map(|id| OperationId::from_wire(id.as_str())).collect();
-        if ids.is_empty() {
-            return Err(Failure::InvalidParam {
-                field: "operationIds",
-                takes: None,
-            });
+) -> Result<QueueAnswer, Failure<QueueRefusal>> {
+    if names.is_empty() {
+        return Err(Failure::InvalidParam {
+            field: "operationIds",
+            takes: None,
+        });
+    }
+    let mut answer = QueueAnswer {
+        action: QueueAction::Cancel,
+        operation_ids: Vec::new(),
+        changed: Vec::new(),
+    };
+    let live = engine.map(Operations::list_operations).unwrap_or_default();
+    for name in names {
+        if answer.operation_ids.contains(name) {
+            continue;
         }
-        if let Some(ops) = engine {
-            // The answer counts the ids it was sent, as it does for ones nobody has.
-            for id in ids.iter().filter(|id| steers(id)) {
-                ops.cancel_operation(id);
-            }
+        answer.operation_ids.push(name.clone());
+        let id = OperationId::from_wire(name.as_str());
+        let steers = own.is_none_or(|own| own.contains(&id));
+        if let Some(ops) = engine
+            && steers
+            && is_controllable(&live, &id)
+        {
+            ops.cancel_operation(&id);
+            answer.changed.push(name.clone());
         }
-        return Ok(QueueOutcome::CancelledSeveral(ids.len()));
     }
-
-    let id = operation_id_from(request.operation_id.as_deref(), "an operation id for that action")?;
-    if !steers(&id) {
-        return Err(not_controllable(&id));
-    }
-    require_controllable(engine, &id)?;
-    if let Some(ops) = engine {
-        ops.cancel_operation(&id);
-    }
-    Ok(QueueOutcome::Cancelled(id))
+    Ok(answer)
 }
 
 /// The `operationId` an action needs: present and not empty (an empty string decodes fine as a
@@ -481,101 +472,6 @@ fn operation_id_from(given: Option<&str>, takes: &'static str) -> Result<Operati
             field: "operationId",
             takes: Some(takes),
         })
-}
-
-/// The words that differ between the two sweeps. Everything else about the
-/// answer (which counts get said, and in what order) is shared, so the two can't
-/// drift into telling different stories about the same manager.
-struct SweepWords {
-    /// What the sweep did to the ones it flipped: "Paused" / "Resumed".
-    did: &'static str,
-    /// The request, as a noun: "pause" / "resume".
-    request: &'static str,
-    /// Why there was nothing to sweep at all.
-    nothing_there: &'static str,
-    /// The state an already-there operation was in: "paused" / "running".
-    already: &'static str,
-}
-
-const PAUSE_WORDS: SweepWords = SweepWords {
-    did: "Paused",
-    request: "pause",
-    nothing_there: "no operation is running",
-    already: "paused",
-};
-
-const RESUME_WORDS: SweepWords = SweepWords {
-    did: "Resumed",
-    request: "resume",
-    nothing_there: "no operation is paused",
-    already: "running",
-};
-
-/// The agent-facing answer to `pause_all`, from what the sweep actually did.
-///
-/// A sweep has no single verdict to report, so it reports the counts. "Nothing
-/// was running", "three parked", and "two were already paused" are three
-/// different situations, and an agent told a flat "Paused every running
-/// operation" for all three goes on to act on a queue that may never have
-/// stopped.
-fn pause_all_reply(outcome: PauseAllOutcome) -> String {
-    sweep_reply(outcome, &PAUSE_WORDS)
-}
-
-/// The mirror of [`pause_all_reply`] for `resume_all`.
-fn resume_all_reply(outcome: PauseAllOutcome) -> String {
-    sweep_reply(outcome, &RESUME_WORDS)
-}
-
-fn sweep_reply(outcome: PauseAllOutcome, words: &SweepWords) -> String {
-    if outcome.total() == 0 {
-        return format!(
-            "OK: Nothing to {}: {}. See cmdr://state operations.",
-            words.request, words.nothing_there
-        );
-    }
-
-    let mut sentences: Vec<String> = Vec::new();
-    if outcome.applied > 0 {
-        sentences.push(format!(
-            "{} {}.",
-            words.did,
-            pluralize(outcome.applied as u64, "operation")
-        ));
-    }
-    if outcome.already_in_state > 0 {
-        sentences.push(format!(
-            "{} {} already {}.",
-            pluralize(outcome.already_in_state as u64, "operation"),
-            was_were(outcome.already_in_state),
-            words.already
-        ));
-    }
-    if outcome.not_applicable > 0 {
-        sentences.push(format!(
-            "{} finished before the {} reached {}.",
-            pluralize(outcome.not_applicable as u64, "operation"),
-            words.request,
-            it_them(outcome.not_applicable)
-        ));
-    }
-
-    // Nothing flipped: whatever the counts say, the queue is exactly where it
-    // was, and the answer has to open by saying so.
-    let opener = if outcome.took_effect_anywhere() {
-        String::new()
-    } else {
-        format!("Nothing to {}: ", words.request)
-    };
-    format!("OK: {opener}{}", sentences.join(" "))
-}
-
-fn was_were(count: usize) -> &'static str {
-    if count == 1 { "was" } else { "were" }
-}
-
-fn it_them(count: usize) -> &'static str {
-    if count == 1 { "it" } else { "them" }
 }
 
 /// Reject an id the queue can't act on, so an agent gets an honest refusal
@@ -597,22 +493,34 @@ fn not_controllable(operation_id: &OperationId) -> Failure<QueueRefusal> {
     })
 }
 
-/// `flip` over the caller's own operations that stand at `status`: what `pause_all` and `resume_all` sweep for an
-/// agent under a grant.
-fn sweep_own(
+/// `flip` over every operation that stands at `status` and that the caller may steer (`own`, `None` for
+/// all of them): `pause_all` and `resume_all`. One that ended before its turn came is found and not changed.
+fn sweep(
     engine: Option<&Operations>,
-    own: &HashSet<OperationId>,
+    own: Option<&HashSet<OperationId>>,
+    action: QueueAction,
     status: LifecycleStatus,
     flip: impl Fn(&Operations, &OperationId) -> PauseOutcome,
-) -> PauseAllOutcome {
-    let Some(ops) = engine else {
-        return PauseAllOutcome::default();
+) -> QueueAnswer {
+    let mut answer = QueueAnswer {
+        action,
+        operation_ids: Vec::new(),
+        changed: Vec::new(),
     };
-    ops.list_operations()
-        .iter()
-        .filter(|op| op.status == status && own.contains(op.operation_id.as_str()))
-        .map(|op| flip(ops, &OperationId::from_wire(op.operation_id.as_str())))
-        .collect()
+    let Some(ops) = engine else {
+        return answer;
+    };
+    for op in ops.list_operations() {
+        let id = OperationId::from_wire(op.operation_id.as_str());
+        if op.status != status || own.is_some_and(|own| !own.contains(&id)) {
+            continue;
+        }
+        if flip(ops, &id) == PauseOutcome::Applied {
+            answer.changed.push(id.to_string());
+        }
+        answer.operation_ids.push(id.to_string());
+    }
+    answer
 }
 
 /// Whether pause / resume / cancel can still do anything to this id.

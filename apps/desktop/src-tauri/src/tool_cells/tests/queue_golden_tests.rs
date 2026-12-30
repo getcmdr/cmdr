@@ -1,11 +1,11 @@
 //! Golden results for `queue` and `queue_move_locked`, through the dispatch on a mock app.
 //!
-//! Each cell pins the WHOLE answer (the text, or the refusal's code, message, and data), so a
+//! Each cell pins the WHOLE answer (its data, or the refusal's code, message, and data), so a
 //! handler that moves (into `cmdr-agent-tools`, #1993) has to give the same bytes. The tools-list
 //! fixture pins only schemas; these pin results.
 //!
 //! What can't be driven here: `pause_all` / `resume_all` (the app's engine is process-wide, so a
-//! real sweep would park a sibling test's operation; their exact wording is pinned beside the
+//! real sweep would park a sibling test's operation; their answers are pinned beside the
 //! handler), and an engine that isn't installed (a test binary always builds one on first read;
 //! the handler's own cells pin that answer over a host with no engine).
 
@@ -36,8 +36,10 @@ fn shape(result: ToolResult) -> Value {
     }
 }
 
-fn ok(text: String) -> Value {
-    json!({ "ok": text })
+/// An answer: the action, the operations it was about, and the ones it changed.
+fn did(action: &str, operation_ids: &[&OperationId], changed: &[&OperationId]) -> Value {
+    let ids = |ids: &[&OperationId]| ids.iter().map(|id| json!(id.as_str())).collect::<Vec<_>>();
+    json!({ "ok": { "action": action, "operationIds": ids(operation_ids), "changed": ids(changed) } })
 }
 
 /// A refusal: the sentence, and the typed `data` (`refusal` first) an agent branches on.
@@ -54,22 +56,10 @@ async fn pause_and_resume_a_running_operation_answer_each_step() {
     let fixture = QueuedOperationFixture::park_on(app_engine(), "golden-queue-pause");
     let id = fixture.holder_id();
 
-    assert_eq!(
-        call("queue", queue("pause", id)).await,
-        ok(format!("OK: Paused operation {id}."))
-    );
-    assert_eq!(
-        call("queue", queue("pause", id)).await,
-        ok(format!("OK: Operation {id} was already paused."))
-    );
-    assert_eq!(
-        call("queue", queue("resume", id)).await,
-        ok(format!("OK: Resumed operation {id}."))
-    );
-    assert_eq!(
-        call("queue", queue("resume", id)).await,
-        ok(format!("OK: Operation {id} was already running."))
-    );
+    assert_eq!(call("queue", queue("pause", id)).await, did("pause", &[id], &[id]));
+    assert_eq!(call("queue", queue("pause", id)).await, did("pause", &[id], &[]));
+    assert_eq!(call("queue", queue("resume", id)).await, did("resume", &[id], &[id]));
+    assert_eq!(call("queue", queue("resume", id)).await, did("resume", &[id], &[]));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -104,7 +94,7 @@ async fn cancel_answers_for_one_and_for_several() {
 
     assert_eq!(
         call("queue", queue("cancel", queued)).await,
-        ok(format!("OK: Cancelled operation {queued} (kept already-copied files)."))
+        did("cancel", &[queued], &[queued])
     );
 
     let several = json!({
@@ -113,7 +103,8 @@ async fn cancel_answers_for_one_and_for_several() {
     });
     assert_eq!(
         call("queue", several).await,
-        ok("OK: Cancelled 2 operations (kept already-copied files).".to_string())
+        did("cancel", &[fixture.holder_id(), queued], &[fixture.holder_id()]),
+        "the queued one is over already"
     );
 }
 
@@ -209,7 +200,7 @@ async fn a_by_id_action_without_an_id_is_refused() {
 }
 
 /// A retained failure is on the engine's snapshot (the queue window shows why it stopped), yet
-/// it's long over, so acting on it is refused as unknown, never "OK: Cancelled …".
+/// it's long over, so acting on it is refused as unknown, never listed as `changed`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_retained_failure_is_refused_as_unknown() {
     let id = OperationId::from_wire(format!("golden-queue-retained-{}", std::process::id()));

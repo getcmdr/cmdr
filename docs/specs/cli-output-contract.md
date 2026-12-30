@@ -189,7 +189,8 @@ $ cmdr move ~/docs/a.txt /Volumes/test_drive --json              # 5: exit 8, ou
 
 Each at most M and useful alone. **None ships before 1 to 5 are done**, since the promise starts with the first release.
 
-1. **`queue` answers `{ action, operationIds, changed }` (S)**, where today it's a sentence (`OK: Paused …`). Free.
+1. **`queue` answers `{ action, operationIds, changed }` (S).** Done: `crates/cmdr-agent-tools/DETAILS.md` § What
+   `queue` answers.
 2. **The `cli` column, `verbs.json`, and its test (M).** Free. Think the MCP tools' names through here too, since a verb
    and its tool are better off with one name, and `copy` means two things until then: today's `copy`, which opens a
    dialog, to `initiate-copy`, and `copy-items` to `copy` (in today's spelling, `initiate_copy` and `copy_items`).

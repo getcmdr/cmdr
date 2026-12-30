@@ -236,6 +236,9 @@ they land), `skip_locked` leaves them where they are and moves the rest, `cancel
 can say yes, in Cmdr's window, and `cancel` ends it. (A compress that a tool started never asks: it stops with
 `archive_too_big_to_open`.)
 
+`queue` answers `{ action, operationIds, changed }`: the operations the call was about, and the ones among them it
+changed. An empty `changed` means they were that way already, are over, or aren't in the queue.
+
 `queue` with `start_now` starts a `queued` row without waiting for its turn, beside whatever holds its drives. It's
 refused (`orderMatters`) when the operation works with the same files as an unfinished one ahead of it, or when Cmdr
 can't tell (an undo): only a person can start that one early, in the operation queue. One that rewrites the same file

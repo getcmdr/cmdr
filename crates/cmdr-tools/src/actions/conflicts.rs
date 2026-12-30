@@ -84,7 +84,7 @@ fn parse_resolution(raw: Option<&str>) -> Result<ConflictResolution, ToolError> 
 /// operation carried on with, or somebody answered the SAME clash first and it
 /// carried on with theirs. Everything else is a refusal, because nothing
 /// happened and the caller's picture of the operation is wrong — the mapping
-/// `queue`'s `pause_reply` follows, for the same reason.
+/// `queue`'s `pause_answer` follows, for the same reason.
 fn report(operation_id: &OperationId, conflict_id: ConflictId, outcome: ConflictResolutionOutcome) -> ToolResult {
     let token = outcome_token(outcome);
     match outcome {

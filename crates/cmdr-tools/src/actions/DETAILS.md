@@ -416,29 +416,15 @@ The semantic tools, grouped by category:
   answers `outcome_unknown`, ❌ never `OK`. Because the generic executor can't supply the concrete `AppHandle` that
   `enable`/`rescan` need, they route through handle-free `*_via_handle` wrappers backed by a startup-cached handle
   (`set_app_handle` in `setup()`). Status is NOT an action — it lives in `cmdr://indexing`.
-- Queue (1): `queue` (`action` = `pause` | `resume` | `cancel` | `pause_all` | `resume_all`; `operationId` for the
-  per-op actions, `operationIds` array for multi-cancel, `rollback` bool on cancel). A thin adapter over the
-  `cmdr-operations` manager (`pause_operation` / `resume_operation` / `pause_all` / `resume_all` / `cancel_operation` /
-  `cancel_operations` / `cancel_write_operation(id, rollback)`) — direct backend calls, no FE ack (the `indexing`
-  precedent). Per-op actions validate the id against `list_operations` for an honest "unknown operationId" instead of a
-  silent backend no-op — skipping the RETAINED FAILURES that snapshot also carries (`is_controllable`), since acting on
-  one of those is precisely the no-op the guard exists to refuse. Pause / resume then answer from the manager's
-  `PauseOutcome` rather than assuming (`pause_reply` / `resume_reply`): `Applied` is the plain OK — it covers a SCANNING
-  operation too, since the walk parks on the same gate the drivers do — `AlreadyInState` is an OK for a repeated request
-  (the intent holds, so a retrying agent isn't refused), and `NotApplicable` is a refusal — a QUEUED operation is the
-  everyday case there, since pause deliberately leaves one alone, and "OK: Paused …" for it would send the agent on
-  believing the queue had stopped. The SWEEPS answer the same way, from a `PauseAllOutcome`'s counts (`pause_all_reply`
-  / `resume_all_reply`, sharing one assembler so the two directions can't drift): an empty set reads "Nothing to pause:
-  no operation is running", a mixed sweep names how many flipped, how many were already there, and how many finished
-  before the request reached them. ❌ Never collapse a sweep to a flat "OK: Paused every running operation" — that
-  sentence is true of a sweep that touched nothing. A `rollback: true` cancel deletes already-copied files and therefore
-  remains an explicit opt-in. Discover ids + status in `cmdr://state` `operations:`. `connect_to_server` (add a manual
-  SMB server by address, checks TCP reachability), `remove_manual_server` (remove a manually-added server by host ID),
-  `upgrade_smb_to_direct` (upgrade an OS-mounted SMB volume to a direct smb2 session for faster I/O; runs the "Connect
-  directly" button's dial through `cmdr_network::smb_connect_directly::connect_directly_unless_switched_off`: tries
-  Keychain creds, answers OK or needs-credentials, refuses `directConnectionOff` when a person switched direct
-  connections off, and refuses a server it can't reach as an internal error, and a volume that's gone or isn't an SMB
-  mount as invalid params, since the `volumeId` is what's wrong)
+- Queue (1): `queue`, which lives in `cmdr-agent-tools` and answers `{ action, operationIds, changed }`
+  (`crates/cmdr-agent-tools/DETAILS.md` § What `queue` answers). Discover ids and status in `cmdr://state`
+  `operations:`. `connect_to_server` (add a manual SMB server by address, checks TCP reachability),
+  `remove_manual_server` (remove a manually-added server by host ID), `upgrade_smb_to_direct` (upgrade an OS-mounted SMB
+  volume to a direct smb2 session for faster I/O; runs the "Connect directly" button's dial through
+  `cmdr_network::smb_connect_directly::connect_directly_unless_switched_off`: tries Keychain creds, answers OK or
+  needs-credentials, refuses `directConnectionOff` when a person switched direct connections off, and refuses a server
+  it can't reach as an internal error, and a volume that's gone or isn't an SMB mount as invalid params, since the
+  `volumeId` is what's wrong)
 - Conflicts (1): `resolve_conflict` (`operationId` + `conflictId` + `resolution` = `skip` | `overwrite` | `rename` |
   `overwrite_smaller` | `overwrite_older`, optional `applyToAll`). Answers ONE name clash a running operation is parked
   on, the state a person reaches by leaving the transfer dialog on "Ask for each" and clicking Skip on one file. See §
@@ -532,8 +518,8 @@ arbitrated"), and this tool reports that verdict rather than flattening it:
 - `AlreadyResolved` → `OK` + `outcome: "already_resolved"`. Somebody answered the SAME clash first; the clash is
   settled, but with THEIR answer.
 - `StaleAnswer` / `NoPendingConflict` / `UnknownOperation` → `INVALID_PARAMS`, with the same token in `data.refusal`.
-  Nothing happened, and the caller's picture of the operation is wrong — the `queue` `pause_reply` mapping, for the same
-  reason: an `OK` for something that didn't happen sends an agent on acting against a transfer that never moved.
+  Nothing happened, and the caller's picture of the operation is wrong — the `queue` `pause_answer` mapping, for the
+  same reason: an `OK` for something that didn't happen sends an agent on acting against a transfer that never moved.
 
 ❌ Never branch on the message; branch on `outcome` for an answer and `data.refusal` for a refusal. `stop` is rejected
 as a resolution (it's the policy that raises the question). `DevOnly`: this answers, with no dialog, a question that was

@@ -1,4 +1,4 @@
-//! `queue`'s cells: the reply wording (pure), and the handler over a host with an engine of the
+//! `queue`'s cells: what each outcome answers (pure), and the handler over a host with an engine of the
 //! test's own, or with none. The app's golden cells (`apps/desktop/src-tauri/src/tool_cells/tests/queue_golden_tests.rs`) pin the
 //! same answers through its dispatch.
 
@@ -26,12 +26,9 @@ fn row(operation_id: &str, status: LifecycleStatus) -> OperationSnapshot {
     }
 }
 
-fn text(answer: ToolAnswer) -> String {
-    answer
-        .expect("an OK answer")
-        .as_str()
-        .expect("the answer is a string")
-        .to_string()
+/// The whole answer `action` gives: the operations it was about, and the ones it changed.
+fn did(action: &str, operation_ids: &[&str], changed: &[&str]) -> ToolAnswer {
+    Ok(json!({ "action": action, "operationIds": operation_ids, "changed": changed }))
 }
 
 // ── Over a host ─────────────────────────────────────────────────────────────
@@ -43,15 +40,17 @@ async fn a_running_operation_pauses_and_resumes() {
     let id = fixture.holder_id();
     let params = |action: &str| json!({ "action": action, "operationId": id.as_str() });
 
-    let answer = queue(&host, &agent_call(), &params("pause")).await;
-    assert_eq!(text(answer), format!("OK: Paused operation {id}."));
-    let answer = queue(&host, &agent_call(), &params("resume")).await;
-    assert_eq!(text(answer), format!("OK: Resumed operation {id}."));
+    for action in ["pause", "resume"] {
+        let answer = queue(&host, &agent_call(), &params(action)).await;
+        assert_eq!(answer, did(action, &[id.as_str()], &[id.as_str()]));
+        let again = queue(&host, &agent_call(), &params(action)).await;
+        assert_eq!(again, did(action, &[id.as_str()], &[]), "it already was");
+    }
 }
 
 /// A queued operation is live, so the id guard waves it through, and pause is a documented
 /// no-op for it (it isn't admitted, so there is no driver to park). An agent that reads
-/// "OK: Paused …" here goes on to act on a queue that never stopped.
+/// a paused one here goes on to act on a queue that never stopped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pausing_a_queued_operation_is_never_reported_as_paused() {
     let (host, engine) = host_with_engine();
@@ -76,10 +75,7 @@ async fn a_queued_operation_starts_now_and_a_running_one_is_refused() {
     let params = json!({ "action": "start_now", "operationId": id.as_str() });
 
     let answer = queue(&host, &agent_call(), &params).await;
-    assert_eq!(
-        text(answer),
-        format!("OK: Started operation {id}, beside whatever else is on its drives.")
-    );
+    assert_eq!(answer, did("start_now", &[id.as_str()], &[id.as_str()]));
     assert_eq!(status(id), Some(LifecycleStatus::Running));
     assert_eq!(status(fixture.holder_id()), Some(LifecycleStatus::Running));
 
@@ -90,11 +86,11 @@ async fn a_queued_operation_starts_now_and_a_running_one_is_refused() {
     );
 }
 
-/// Only `Started` is an `OK`; the question about order goes to a person.
+/// Only `Started` is an answer; the question about order goes to a person.
 #[test]
 fn a_start_that_did_not_happen_is_a_refusal() {
     let id = || OperationId::from_wire("op-1");
-    assert!(start_now_answer(id(), StartNowOutcome::Started).is_ok());
+    assert!(start_now_answer(&id(), StartNowOutcome::Started).is_ok());
     for outcome in [
         StartNowOutcome::SharesFiles,
         StartNowOutcome::MayShareFiles,
@@ -102,12 +98,12 @@ fn a_start_that_did_not_happen_is_a_refusal() {
         StartNowOutcome::DriveEjecting,
         StartNowOutcome::NotQueued,
     ] {
-        assert!(start_now_answer(id(), outcome).is_err(), "{outcome:?}");
+        assert!(start_now_answer(&id(), outcome).is_err(), "{outcome:?}");
     }
 }
 
 /// Carrying on and the Locked-items answers are answers to a question, so asking an operation
-/// that isn't asking one is refused, ❌ never an `OK` an agent would act on.
+/// that isn't asking one is refused, ❌ never an answer an agent would act on.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn answering_a_question_nobody_asked_is_refused() {
     let (host, engine) = host_with_engine();
@@ -132,7 +128,7 @@ async fn queue_has_no_move_locked_action() {
 }
 
 /// The premise: a retained failure IS on `list_operations()`, so plain membership would wave it
-/// through and the tool would answer "OK: Cancelled …" for an operation that ended minutes ago.
+/// through and the tool would list it as `changed` for an operation that ended minutes ago.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_retained_failure_is_refused_as_unknown() {
     let (host, engine) = host_with_engine();
@@ -174,15 +170,9 @@ async fn with_no_engine_the_queue_answers_as_empty() {
     let call = agent_call();
 
     let answer = queue(&host, &call, &json!({ "action": "pause_all" })).await;
-    assert_eq!(
-        text(answer),
-        "OK: Nothing to pause: no operation is running. See cmdr://state operations."
-    );
+    assert_eq!(answer, did("pause_all", &[], &[]));
     let answer = queue(&host, &call, &json!({ "action": "resume_all" })).await;
-    assert_eq!(
-        text(answer),
-        "OK: Nothing to resume: no operation is paused. See cmdr://state operations."
-    );
+    assert_eq!(answer, did("resume_all", &[], &[]));
 
     let unknown = ToolFailure {
         data: Some(json!({ "refusal": "notControllable", "operationId": "op-1" })),
@@ -204,9 +194,9 @@ async fn with_no_engine_the_queue_answers_as_empty() {
     let answer = queue_move_locked(&host, &call, &json!({ "operationId": "op-1" })).await;
     assert_eq!(answer, Err(unknown));
 
-    // Cancelling several names no id it checks, so it says what it asked for.
+    // Cancelling several refuses no id: it says which ones it was sent, and that none changed.
     let answer = queue(&host, &call, &json!({ "action": "cancel", "operationIds": ["a", "b"] })).await;
-    assert_eq!(text(answer), "OK: Cancelled 2 operations (kept already-copied files).");
+    assert_eq!(answer, did("cancel", &["a", "b"], &[]));
 }
 
 // ── The id guard ────────────────────────────────────────────────────────────
@@ -242,163 +232,89 @@ fn an_unknown_id_is_not_controllable() {
     ));
 }
 
-// ── The replies ─────────────────────────────────────────────────────────────
+// ── The answers ─────────────────────────────────────────────────────────────
 
-/// The whole mapping in one place: an `OK` means the caller's intent holds (the queue stopped,
-/// or already was stopped), and nothing else may be phrased as one.
+/// The whole mapping in one place: an answer means the caller's intent holds (it stopped, or already
+/// was stopped), `changed` says which of the two, and anything else is a refusal.
 #[test]
-fn only_an_outcome_the_caller_asked_for_answers_ok() {
+fn only_an_outcome_the_caller_asked_for_is_an_answer() {
     let id = || OperationId::from_wire("op-1");
-    let words = |answer: Result<QueueOutcome, Failure<QueueRefusal>>| answer.ok().map(|outcome| outcome.words());
-    assert_eq!(
-        words(pause_answer(id(), PauseOutcome::Applied)).as_deref(),
-        Some("OK: Paused operation op-1.")
-    );
-    assert_eq!(
-        words(pause_answer(id(), PauseOutcome::AlreadyInState)).as_deref(),
-        Some("OK: Operation op-1 was already paused.")
-    );
+    let changed = |answer: Result<bool, Failure<QueueRefusal>>| answer.ok();
+    assert_eq!(changed(pause_answer(&id(), PauseOutcome::Applied)), Some(true));
+    assert_eq!(changed(pause_answer(&id(), PauseOutcome::AlreadyInState)), Some(false));
     assert!(matches!(
-        pause_answer(id(), PauseOutcome::NotApplicable),
+        pause_answer(&id(), PauseOutcome::NotApplicable),
         Err(Failure::Tool(QueueRefusal::NotRunning { .. }))
     ));
-    assert_eq!(
-        words(resume_answer(id(), PauseOutcome::Applied)).as_deref(),
-        Some("OK: Resumed operation op-1.")
-    );
-    assert_eq!(
-        words(resume_answer(id(), PauseOutcome::AlreadyInState)).as_deref(),
-        Some("OK: Operation op-1 was already running.")
-    );
+    assert_eq!(changed(resume_answer(&id(), PauseOutcome::Applied)), Some(true));
+    assert_eq!(changed(resume_answer(&id(), PauseOutcome::AlreadyInState)), Some(false));
     assert!(matches!(
-        resume_answer(id(), PauseOutcome::NotApplicable),
+        resume_answer(&id(), PauseOutcome::NotApplicable),
         Err(Failure::Tool(QueueRefusal::NotPaused { .. }))
     ));
 }
 
-/// A pause during the scan reads exactly like any other pause, because it
-/// IS one: the walk parks on the same gate. The reply must not hedge: the
-/// hedged version told users a pause was coming that never arrived.
+/// Every action comes back spelled as the request spells it, so a caller matches the two.
 #[test]
-fn a_pause_that_happened_says_so_without_hedging() {
-    let id = OperationId::from_wire("op-1");
-    assert_eq!(QueueOutcome::Paused(id).words(), "OK: Paused operation op-1.");
+fn an_answer_names_its_action_as_the_request_does() {
+    for action in [
+        "pause",
+        "resume",
+        "cancel",
+        "start_now",
+        "continue_without_gone",
+        "skip_locked",
+        "pause_all",
+        "resume_all",
+    ] {
+        let request: QueueRequest = json::decode_request(&json!({ "action": action })).expect("an action");
+        let answer = QueueAnswer {
+            action: request.action,
+            operation_ids: vec!["op-1".to_string()],
+            changed: Vec::new(),
+        };
+        assert_eq!(Ok(QueueTool::shape(answer, usize::MAX)), did(action, &["op-1"], &[]));
+    }
 }
 
-/// Only the answer that reached the operation earns an `OK`, worded for what it did.
+/// `queue_move_locked` keeps its sentence: only an answer that reached the move earns the `OK`.
 #[test]
-fn an_answer_that_reached_the_operation_says_what_it_does() {
-    let id = || OperationId::from_wire("op-1");
+fn moving_locked_items_says_what_it_does() {
     assert_eq!(
-        QueueOutcome::Continued(id()).words(),
-        "OK: Operation op-1 is carrying on with the sources that are still there."
-    );
-    assert_eq!(
-        QueueOutcome::LockedAnswered(id(), LockedSourcesAnswer::Skip).words(),
-        "OK: Operation op-1 is leaving its Locked items where they are and moving the rest."
-    );
-    assert_eq!(
-        QueueOutcome::LockedAnswered(id(), LockedSourcesAnswer::MoveAnyway).words(),
-        "OK: Operation op-1 is moving its Locked items too, unlocking each for the move and locking it again where it lands."
-    );
-}
-
-// ── The sweeps (`pause_all` / `resume_all`) ─────────────────────────────────
-//
-// The fold from per-operation outcomes into counts (`PauseAllOutcome`) is tested in
-// `crates/cmdr-operations/src/manager/tests.rs`; what's here is the wording.
-
-/// The defect this closes: an empty sweep used to answer "OK: Paused every
-/// running operation", and an agent acting on that believes the device went
-/// quiet.
-#[test]
-fn a_sweep_that_touched_nothing_never_claims_it_paused_anything() {
-    assert_eq!(
-        pause_all_reply(PauseAllOutcome::default()),
-        "OK: Nothing to pause: no operation is running. See cmdr://state operations."
-    );
-    assert_eq!(
-        resume_all_reply(PauseAllOutcome::default()),
-        "OK: Nothing to resume: no operation is paused. See cmdr://state operations."
+        QueueMoveLockedTool::shape(OperationId::from_wire("op-1"), usize::MAX),
+        json!(
+            "OK: Operation op-1 is moving its Locked items too, unlocking each for the move and locking it again where it lands."
+        )
     );
 }
 
-#[test]
-fn a_sweep_counts_what_it_paused() {
-    let text = pause_all_reply(PauseAllOutcome {
-        applied: 3,
-        ..PauseAllOutcome::default()
-    });
-    assert_eq!(text, "OK: Paused 3 operations.");
+/// Several at once: the ones that were live are `changed`, and an id nobody has, or one that ended,
+/// is in `operationIds` alone. A flat "cancelled two" would claim the other one too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_several_says_which_ones_it_cancelled() {
+    let (host, engine) = host_with_engine();
+    let fixture = QueuedOperationFixture::park_on(&engine, "crate-queue-several");
+    let queued = fixture.queued_id().as_str();
+    let params = json!({ "action": "cancel", "operationIds": [queued, "nobodys", queued] });
+    let answer = queue(&host, &agent_call(), &params).await;
+    assert_eq!(answer, did("cancel", &[queued, "nobodys"], &[queued]));
+    let again = queue(&host, &agent_call(), &params).await;
+    assert_eq!(again, did("cancel", &[queued, "nobodys"], &[]));
 }
 
-/// Every count in a mixed sweep gets said. An agent reconciles the answer
-/// against `cmdr://state`, so a reply that mentions only the flips reads as
-/// a sweep that did more than it did.
-#[test]
-fn a_sweep_says_what_happened_to_every_operation_it_asked() {
-    let text = pause_all_reply(PauseAllOutcome {
-        applied: 1,
-        already_in_state: 2,
-        not_applicable: 0,
-    });
-    assert_eq!(text, "OK: Paused 1 operation. 2 operations were already paused.");
-}
-
-/// A settle race is the only way a sweep meets `NotApplicable`, and saying
-/// so beats a count the agent can't reconcile with `cmdr://state`.
-#[test]
-fn a_sweep_owns_up_to_the_ones_that_got_away() {
-    let text = resume_all_reply(PauseAllOutcome {
-        applied: 1,
-        not_applicable: 1,
-        ..PauseAllOutcome::default()
-    });
-    assert_eq!(
-        text,
-        "OK: Resumed 1 operation. 1 operation finished before the resume reached it."
-    );
-}
-
-/// Nothing flipped, so the answer opens by saying so whatever the counts say.
-#[test]
-fn a_sweep_that_flipped_nothing_opens_with_nothing() {
-    let text = pause_all_reply(PauseAllOutcome {
-        already_in_state: 4,
-        ..PauseAllOutcome::default()
-    });
-    assert_eq!(text, "OK: Nothing to pause: 4 operations were already paused.");
-}
-
-/// Every sweep reply names the intent that now holds, so nothing reads as a
-/// bare "done" (`docs/style-guide.md`: no "error" / "failed" either).
-///
-/// The two `contains` below assert a COPY rule on our own English prose, not error
-/// classification: the wording IS what's under test, so there is no typed value to
-/// match instead.
-#[test]
-fn no_sweep_reply_uses_the_words_this_app_refuses() {
-    let shapes = [
-        PauseAllOutcome::default(),
-        PauseAllOutcome {
-            applied: 2,
-            already_in_state: 1,
-            not_applicable: 1,
-        },
-        PauseAllOutcome {
-            already_in_state: 4,
-            ..PauseAllOutcome::default()
-        },
-    ];
-    for shape in shapes {
-        for text in [pause_all_reply(shape), resume_all_reply(shape)] {
-            let lowered = text.to_lowercase();
-            // allowed-error-string-match: a copy rule on our own prose, not classification
-            assert!(!lowered.contains("error"), "got {text}");
-            // allowed-error-string-match: a copy rule on our own prose, not classification
-            assert!(!lowered.contains("failed"), "got {text}");
-            assert!(text.starts_with("OK: "), "got {text}");
-        }
+/// A sweep names what it found and what it flipped, ❌ never a bare "done": an agent told every
+/// running operation paused, by a sweep that found none, believes the device went quiet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sweep_names_the_operations_it_flipped_and_no_queued_one() {
+    let (host, engine) = host_with_engine();
+    let fixture = QueuedOperationFixture::park_on(&engine, "crate-queue-sweep");
+    let holder = fixture.holder_id().as_str();
+    for action in ["pause_all", "resume_all"] {
+        let params = json!({ "action": action });
+        let answer = queue(&host, &agent_call(), &params).await;
+        assert_eq!(answer, did(action, &[holder], &[holder]));
+        let again = queue(&host, &agent_call(), &params).await;
+        assert_eq!(again, did(action, &[], &[]), "nothing left to sweep");
     }
 }
 
