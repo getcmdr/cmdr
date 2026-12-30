@@ -154,7 +154,7 @@ describe('a disk image Cmdr can’t read', () => {
   })
 
   it('offers it on no other screen', async () => {
-    const elsewhere = { friendly: { ...friendly, listingReason: 'timeout' as const }, onOpenInApp: vi.fn() }
+    const elsewhere = { friendly: { ...friendly, listingReason: 'connectionTimedOut' as const }, onOpenInApp: vi.fn() }
     for (const props of [elsewhere, { friendly: { ...friendly, listingReason: 'archiveUnreadable' as const } }]) {
       const target = mountPane(props)
       await tick()
