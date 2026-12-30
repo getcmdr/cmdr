@@ -380,26 +380,28 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   unnamed and could be ejected mid-read. Pinned by `compress_source_id_tests.rs`.
 
   Preflight freezes entry names, kinds, sizes, mtimes, and Unix modes; skips symlinks and special files; and rejects
-  local canonical/inode aliases plus destinations inside a source (`fresh_plan::validate_aliases`). An existing archive
-  the OS can't tell from a source FILE (no file ids) refuses as `CantTellIfSameFile`: the dialog's overwrite warning was
-  the question, so this is an Overwrite that might replace its own source, refused like a copy's, ❌ never worded
-  "inside the source"; a folder source is never the archive (`fresh_plan_identity_tests.rs`, every OS). The walk stats
-  only the SELECTED items: every child's facts come from its parent's listing, the `scan_walk` shape, because a stat per
-  child cost one network round trip per file on SMB and SFTP and a whole parent listing per file on MTP. A symlink is
-  skipped wherever it sits, selected or nested, and never followed: a nested one reads off its listing entry's
-  `is_symlink`, and a selected one off `Volume::entry_kind` (an `lstat`) before its stat, because SFTP's `get_metadata`
-  follows the link and would pack its target. That kind check is the one extra round trip per SELECTED item. A folder
-  that is a link back up its own path, which a share lists as a plain folder, is skipped too, asked through
-  `cmdr_fs::volume::link_walk::descend_into` like the copy walk's: free where the row names its node (SMB, NFS), one
-  `stat` per folder on a local volume. Special files (fifo, socket, device) off the file-type bits of `permissions`:
-  local and ADB listings carry the full `st_mode`, SFTP carries the type bits alone (its permission bits stay unset, so
-  copies keep carrying no SFTP mode), and SMB and MTP report none, which never reads as special. Opening a FIFO blocks,
-  and on SFTP it blocks the one `sftp-server` every operation on the volume shares. The walk reports itself as the
-  `Scanning` phase (files, directories, and bytes found so far, plus the directory being listed), throttled to the
-  progress interval, with one final unthrottled tally before `Compressing` starts. On one remote volume it applies the
-  same lexical containment rule; unrelated remote volume objects are not rejected merely because they expose no inode
-  API. One matching remote spelling is replaced under its stored name, several matches are ambiguous and refused, and a
-  new name uses the backend's preferred spelling.
+  local canonical/inode aliases plus destinations inside a source (`fresh_plan::validate_aliases`; on one volume, in the
+  spelling its rows carry, since a phone's folder has two: a missed one replaced a source with its own archive, and
+  deleting the originals after could take that archive too). An existing archive the OS can't tell from a source FILE
+  (no file ids) refuses as `CantTellIfSameFile`: the dialog's overwrite warning was the question, so this is an
+  Overwrite that might replace its own source, refused like a copy's, ❌ never worded "inside the source"; a folder
+  source is never the archive (`fresh_plan_identity_tests.rs`, every OS). The walk stats only the SELECTED items: every
+  child's facts come from its parent's listing, the `scan_walk` shape, because a stat per child cost one network round
+  trip per file on SMB and SFTP and a whole parent listing per file on MTP. A symlink is skipped wherever it sits,
+  selected or nested, and never followed: a nested one reads off its listing entry's `is_symlink`, and a selected one
+  off `Volume::entry_kind` (an `lstat`) before its stat, because SFTP's `get_metadata` follows the link and would pack
+  its target. That kind check is the one extra round trip per SELECTED item. A folder that is a link back up its own
+  path, which a share lists as a plain folder, is skipped too, asked through `cmdr_fs::volume::link_walk::descend_into`
+  like the copy walk's: free where the row names its node (SMB, NFS), one `stat` per folder on a local volume. Special
+  files (fifo, socket, device) off the file-type bits of `permissions`: local and ADB listings carry the full `st_mode`,
+  SFTP carries the type bits alone (its permission bits stay unset, so copies keep carrying no SFTP mode), and SMB and
+  MTP report none, which never reads as special. Opening a FIFO blocks, and on SFTP it blocks the one `sftp-server`
+  every operation on the volume shares. The walk reports itself as the `Scanning` phase (files, directories, and bytes
+  found so far, plus the directory being listed), throttled to the progress interval, with one final unthrottled tally
+  before `Compressing` starts. On one remote volume it applies the same lexical containment rule; unrelated remote
+  volume objects are not rejected merely because they expose no inode API. One matching remote spelling is replaced
+  under its stored name, several matches are ambiguous and refused, and a new name uses the backend's preferred
+  spelling.
 
   **The walk reads what the dialog already counted, and says so** (#2348). It reads again because the plan has to hold
   what's there now, with dates, modes, and identities the count doesn't keep. A folder of 600,000 files on a slow share

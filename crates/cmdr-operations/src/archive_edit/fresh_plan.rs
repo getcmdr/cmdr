@@ -729,10 +729,17 @@ pub(super) async fn validate_aliases(
                 message: error.to_string().into(),
             })?;
     } else if Arc::ptr_eq(source, dest) || source.lane_key() == dest.lane_key() {
-        // Each compared at its canonical twin, as `normalize_remote_path` read the text.
-        let archive_path = crate::wire_paths::start_key(archive_path);
+        // Each compared at its canonical twin, as `normalize_remote_path` read the text, and on one
+        // volume as its rows spell it: a phone's `/DCIM` and `mtp://…/DCIM` are one folder. ❌ Not
+        // across volumes on one lane: two storages of a phone each have a `/DCIM`.
+        let one_volume = Arc::ptr_eq(source, dest);
+        let compared = |path: &AppPath| {
+            let path = crate::wire_paths::start_key(path);
+            if one_volume { source.listing_path(&path) } else { path }
+        };
+        let archive_path = compared(archive_path);
         for source_path in source_paths {
-            let source_path = crate::wire_paths::start_key(source_path);
+            let source_path = compared(source_path);
             // Fails CLOSED (#1693): only a folder can hold the archive, and a
             // stat that doesn't answer is ❌ never read as "not a folder", or the
             // compressor walks a folder it is writing into.

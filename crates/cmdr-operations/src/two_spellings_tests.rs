@@ -6,17 +6,20 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_archive::test_fixtures::{build_zip, stored};
+use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{test_volume_id, wait_until_async};
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeId};
+use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume, VolumeId};
 use cmdr_operation_log::types::Initiator;
 
 use super::OperationEventSink;
 use super::event_sinks::CollectorEventSink;
 use super::source_binding::{ExpectedSources, SourceFingerprint};
 use super::testing::TestOperations;
-use super::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
+use super::types::{ConflictResolution, ExtractLanding, TransferLeaves, VolumeCopyConfig, WriteOperationError};
 
 const ROOT: &str = "mtp://phone/1";
 const POLICIES: [ConflictResolution; 4] = [
@@ -255,6 +258,185 @@ async fn a_reviewed_source_is_still_known_and_a_changed_one_still_isnt() {
             let entries = phone.entries().await;
             assert_eq!(entries.contains_key("/Music/report.txt"), !changed, "{source}");
             assert_eq!(entries.contains_key("/Documents/report.txt"), changed, "{source}");
+        }
+    }
+}
+
+/// An archive written onto one of its own sources, or into a folder it packs, would take that
+/// source's place, and deleting the originals after would take the archive with them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_archive_never_replaces_or_lands_in_what_it_packs() {
+    for (item, archive) in [
+        ("/Documents/box.zip", "/Documents/box.zip"),
+        ("/Documents/album", "/Documents/album/album.zip"),
+    ] {
+        for source in spellings(item) {
+            for dest in spellings(archive) {
+                let phone = Phone::new().await;
+                let packed = at("/Documents/box.zip");
+                phone.volume.create_file(&packed, b"packed").await.expect("a file");
+                let before = phone.entries().await;
+                let config = VolumeCopyConfig {
+                    conflict_resolution: ConflictResolution::Overwrite,
+                    ..VolumeCopyConfig::default()
+                };
+                let started = phone
+                    .engine
+                    .start_volume_compress(
+                        Arc::new(CollectorEventSink::new()),
+                        phone.id.clone(),
+                        vec![at(&source)],
+                        phone.id.clone(),
+                        dest.clone(),
+                        config,
+                        None,
+                        Initiator::User,
+                    )
+                    .await;
+                let what = format!("{source} into {dest}");
+                assert!(
+                    matches!(started, Err(WriteOperationError::DestinationInsideSource { .. })),
+                    "{what}: {started:?}"
+                );
+                assert_eq!(phone.entries().await, before, "{what}");
+            }
+        }
+    }
+}
+
+/// ❗ `report.txt` and `Report.txt` are two files on a phone: naming one as the other, in the folder
+/// that holds both, leaves each with its own bytes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_in_other_capitals_is_never_replaced() {
+    for source in spellings("/Documents/report.txt") {
+        for dest in spellings("/Documents") {
+            let phone = Phone::new().await;
+            let other = at("/Documents/Report.txt");
+            phone.volume.create_file(&other, b"another").await.expect("a file");
+            let before = phone.entries().await;
+            let events = Arc::new(CollectorEventSink::new());
+            let config = VolumeCopyConfig {
+                conflict_resolution: ConflictResolution::Overwrite,
+                leaves: TransferLeaves::single("Report.txt"),
+                ..VolumeCopyConfig::default()
+            };
+            let sink = Arc::clone(&events) as Arc<dyn OperationEventSink>;
+            let (from, to) = (phone.id.clone(), phone.id.clone());
+            phone
+                .engine
+                .start_volume_move(
+                    sink,
+                    from,
+                    vec![at(&source)],
+                    to,
+                    dest.clone(),
+                    config,
+                    Initiator::User,
+                    None,
+                )
+                .await
+                .expect("starts");
+            wait_until_async(Duration::from_secs(5), "the move settles", || {
+                !events.settled.lock_ignore_poison().is_empty()
+            })
+            .await;
+            assert_eq!(phone.entries().await, before, "{source} into {dest}");
+        }
+    }
+}
+
+/// Two storages of one phone each have a `/Documents`: packing one onto the other isn't a clash.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_packs_onto_another_storage_of_its_phone() {
+    let phone = Phone::new().await;
+    let card = InMemoryVolume::new("Card")
+        .with_root("mtp://phone/2")
+        .with_rows_from_slash();
+    let card = Arc::new(card.with_lane_key(phone.volume.lane_key().as_str()));
+    card.create_directory(&at("/Documents")).await.expect("a folder");
+    let card_id = test_volume_id("card");
+    phone
+        .engine
+        .volumes()
+        .register(&card_id, Arc::clone(&card) as Arc<dyn Volume>);
+    let events = Arc::new(CollectorEventSink::new());
+    phone
+        .engine
+        .start_volume_compress(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            phone.id.clone(),
+            vec![at("/Documents")],
+            card_id,
+            "/Documents/all.zip".to_owned(),
+            VolumeCopyConfig::default(),
+            None,
+            Initiator::User,
+        )
+        .await
+        .expect("starts");
+    wait_until_async(Duration::from_secs(5), "the compress settles", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert!(card.exists(&at("/Documents/all.zip")).await);
+}
+
+/// ❗ An archive holding an entry of its own name, unpacked where it lies: the entry would replace
+/// the archive it's read from.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_entry_never_lands_on_its_own_archive() {
+    let zip = build_zip(&[stored("box.zip", b"inner".to_vec())]);
+    for archive in spellings("/Documents/box.zip") {
+        for dest in spellings("/Documents") {
+            for whole in [true, false] {
+                let phone = Phone::new().await;
+                let file = at("/Documents/box.zip");
+                phone.volume.create_file(&file, &zip).await.expect("a file");
+                let drive = Arc::clone(&phone.volume) as Arc<dyn Volume>;
+                let inside = ArchiveVolume::new_at(drive, file.clone(), ArchiveFormat::Zip, VolumeHost::detached());
+                (phone.engine.volumes()).route(&file, RoutedKind::Archive, Arc::new(inside));
+                let before = phone.entries().await;
+                let events = Arc::new(CollectorEventSink::new());
+                let sink = Arc::clone(&events) as Arc<dyn OperationEventSink>;
+                let config = VolumeCopyConfig {
+                    conflict_resolution: ConflictResolution::Overwrite,
+                    ..VolumeCopyConfig::default()
+                };
+                let (from, to, by) = (phone.id.clone(), phone.id.clone(), Initiator::User);
+                let (dest, engine) = (dest.clone(), &phone.engine);
+                let started = if whole {
+                    let landing = ExtractLanding::Loose;
+                    engine
+                        .start_extract(sink, from, at(&archive), to, dest.clone(), landing, config, by)
+                        .await
+                } else {
+                    let entry = vec![at(&format!("{archive}/box.zip"))];
+                    engine
+                        .start_volume_copy(sink, from, entry, to, dest.clone(), config, by, None)
+                        .await
+                };
+                let what = format!("{archive} into {dest}, whole: {whole}");
+                let refusal = match started {
+                    Err(refusal) => refusal,
+                    Ok(_) => {
+                        wait_until_async(Duration::from_secs(5), "the extract settles", || {
+                            !events.settled.lock_ignore_poison().is_empty()
+                        })
+                        .await;
+                        let errors = events.errors.lock_ignore_poison();
+                        errors
+                            .first()
+                            .unwrap_or_else(|| panic!("{what}: went through"))
+                            .error
+                            .clone()
+                    }
+                };
+                assert!(
+                    matches!(refusal, WriteOperationError::LandsOnItsOwnArchive { .. }),
+                    "{what}: {refusal:?}"
+                );
+                assert_eq!(phone.entries().await, before, "{what}");
+            }
         }
     }
 }

@@ -56,7 +56,10 @@ impl Operations {
             source_kinds: Some(ItemKinds { files: 1, folders: 0 }),
             ..config.held_to_its_answers()
         };
-        let archive_path = self.serving_root(&source_volume_id).await.place(archive_path);
+        let archive_path = self
+            .transfer_root(&source_volume_id, &dest_volume_id)
+            .await
+            .place(archive_path);
         let dest_path = self.serving_root(&dest_volume_id).await.place_text(dest_path);
         let dest_path = text_without_trailing_separators(dest_path);
         // As a copy does, before either end is taken: both may be that share.
@@ -82,6 +85,7 @@ impl Operations {
             return Err(destination_takes_no_writes(&dest_volume));
         }
         let dest = landing_parent(&dest_volume, &path, false)?;
+        let dest = self.landing_beside(&source_volume_id, &dest_volume_id, dest);
         let root = archive.root().to_owned();
         let started = self
             .copy_between_volumes(
