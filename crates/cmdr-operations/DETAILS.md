@@ -311,41 +311,41 @@ The full top-level inventory is here:
   words a stop; tests in `transfer_sides_tests.rs`), `carry.rs` (moving one entry on its own volume, file by file where
   the volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in
   a move, § "Renames that run as moves"), `carry_on.rs` (+ `not_sure.rs`: what goes on past a failed item, and the list
-  of them, § "Carrying on past a file that fails"; its wire types are `src/types/not_transferred.rs`),
-  `mutation_error.rs` (the typed refusal an instant mutation returns), `instant_outage.rs` (an instant op's wait for a
-  share that drops under its call, § "Managed instant ops"), `name_rules.rs` (which names a folder's filesystem takes,
-  and the create and rename check by it, § "Names the destination takes"), `mutation_reply.rs` (its reply within the
-  deadline, and the late settle, § "A slow instant mutation says it is still running"), `validation.rs` (+
-  `validation_path_length.rs`, the path and name length limits, and `validation_identity.rs`, whether two paths are one
-  item), `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`, `src/transfer/DETAILS.md` § "Named
-  destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The free-space pre-flight"), `eta.rs` (+
-  `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's done"). Journaling: `journal.rs` (with a
-  volume transfer's rows in `journal_volume_transfer.rs`, and which original each came from in `journal_landed_from.rs`,
-  and where a transfer's folders really lead, for its undo, in `journal_ways.rs`; every row's ends stored as app text
-  through `journal_split.rs`: `journal_split` for a `std::path` end, `journal_split_app` for an end the volume engine
-  joined typed, where a `\` is a name character even on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s
-  escape-mark notes; a test's `root` that undoes is `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a
-  bare `/`; a both-local transfer between two volumes journals each row under a volume that reaches it,
-  `OpScope::local_ids_for`, since Windows' `root` is the system drive alone, #1351; a local delete or trash outside
-  `root`'s own root journals under the registered volume holding it, `local_start::one_local_side`, #1433),
-  `journal_search.rs`, `journal_archive.rs` (an archive edit's own open and finalize), `journal_landed.rs` (which node
-  each landed item is, and a volume transfer's landed dates, read for its rows; `crates/cmdr-operation-log/DETAILS.md` §
-  "A landed item must still be the node that landed"). The scratch dir archive edits stage local bytes in:
-  `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry points: `create/` + `create.rs`,
-  `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered create), `routing.rs` (the one routing every
-  cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus `start_rename_by_move`
-  (`src/routing/renames.rs`); `routing/landing.rs` is where a transfer's items land, asked before it starts;
-  `routing/retry.rs` is the Retry recipe a copy, move, or extract leaves with the manager), `extract/` (§ "Extracting a
-  whole archive"; its wire types are `src/types/extract.rs`), `routed_writes.rs` (the refusal every drive-only entry
-  point asks first for an in-zip or `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the refusal for a name
-  two files share) and `out_of_reach.rs` (what an operation leaves behind because no path reaches it; both § "Two files
-  under one listed name"). `preflight.rs` is the start's one read of each top-level source (§ "One read of each
-  source"), and `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths to the root
-  their share answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine compares paths as
-  text), so ❗ a new start asks it first. A transfer within one volume also takes both ends to the spelling the volume's
-  rows carry (`transfer_root`, `landing_beside`; a phone's `/DCIM` and `mtp://…/DCIM` are one folder,
-  `two_spellings_tests.rs`). A compress and a synchronize keep their paths, and compare them in that spelling where they
-  refuse an overlap. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
+  of them, and `stayed.rs`: all of them and where they were headed, for a Retry, § "Carrying on past a file that fails";
+  its wire types are `src/types/not_transferred.rs`), `mutation_error.rs` (the typed refusal an instant mutation
+  returns), `instant_outage.rs` (an instant op's wait for a share that drops under its call, § "Managed instant ops"),
+  `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by it, § "Names the
+  destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant
+  mutation says it is still running"), `validation.rs` (+ `validation_path_length.rs`, the path and name length limits,
+  and `validation_identity.rs`, whether two paths are one item), `leaf_validation.rs` (the one check of a transfer's
+  `TransferLeaves`, `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space
+  pre-flight, § "The free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never
+  sits below what's done"). Journaling: `journal.rs` (with a volume transfer's rows in `journal_volume_transfer.rs`, and
+  which original each came from in `journal_landed_from.rs`, and where a transfer's folders really lead, for its undo,
+  in `journal_ways.rs`; every row's ends stored as app text through `journal_split.rs`: `journal_split` for a
+  `std::path` end, `journal_split_app` for an end the volume engine joined typed, where a `\` is a name character even
+  on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
+  `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer between two
+  volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root` is the
+  system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered volume
+  holding it, `local_start::one_local_side`, #1433), `journal_search.rs`, `journal_archive.rs` (an archive edit's own
+  open and finalize), `journal_landed.rs` (which node each landed item is, and a volume transfer's landed dates, read
+  for its rows; `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed"). The
+  scratch dir archive edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`).
+  Entry points: `create/` + `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered
+  create), `routing.rs` (the one routing every cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus
+  `start_rename_by_move` (`src/routing/renames.rs`); `routing/landing.rs` is where a transfer's items land, asked before
+  it starts; `routing/retry.rs` is the Retry recipe a copy, move, or extract leaves with the manager), `extract/` (§
+  "Extracting a whole archive"; its wire types are `src/types/extract.rs`), `routed_writes.rs` (the refusal every
+  drive-only entry point asks first for an in-zip or `.git/<category>/` path, `host/DETAILS.md`), `twin_names.rs` (the
+  refusal for a name two files share) and `out_of_reach.rs` (what an operation leaves behind because no path reaches it;
+  both § "Two files under one listed name"). `preflight.rs` is the start's one read of each top-level source (§ "One
+  read of each source"), and `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths
+  to the root their share answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine
+  compares paths as text), so ❗ a new start asks it first. A transfer within one volume also takes both ends to the
+  spelling the volume's rows carry (`transfer_root`, `landing_beside`; a phone's `/DCIM` and `mtp://…/DCIM` are one
+  folder, `two_spellings_tests.rs`). A compress and a synchronize keep their paths, and compare them in that spelling
+  where they refuse an overlap. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
   `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs` its twin for
   the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize";
   `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an op that waited
@@ -2723,9 +2723,9 @@ rows.
 - **An operation that carried on past failures and went through is kept the same way**, as a `PartlyDone` row
   (`retain_partly_done`, from `emit_complete`): with no `error`, and with `OperationSnapshot::not_transferred`, the
   event's own list (500 items at most, `files` counting all). A `Failed` row has that list too when it left files behind
-  before it stopped. A canceled operation isn't kept. ❗ A `PartlyDone` row offers no Retry though it holds the recipe
-  (`RetainedFailure::can_start_again`): that one transfers everything again, what landed included. Whether a row can
-  still do something is `LifecycleStatus::is_live`, ❌ never membership in the list.
+  before it stopped. A canceled operation isn't kept. ❗ A `PartlyDone` row never offers the whole recipe, which
+  transfers what landed again: its Retry takes what stayed (§ "Retry of what stayed"). Whether a row can still do
+  something is `LifecycleStatus::is_live`, ❌ never membership in the list.
 - **⚠️ A failure whose record is still LIVE is filtered out of the snapshot.** `emit_error` runs inside the op's own
   task, before `on_settled` removes the record, so for a moment the op is both running and failed. Emitting both rows
   would put one `operationId` in the list twice, and the queue window's keyed `{#each}` throws on a duplicate key.
@@ -2753,6 +2753,26 @@ rows.
   the frontend's `offersRetry`, the error dialog's own rule). A started retry dismisses the row; a refused one leaves
   it, Retry and all, and returns the typed error. A second click while one is starting finds `retrying` set and gets
   `NothingToRetry`, so a double click can't start the transfer twice.
+
+### Retry of what stayed
+
+A `PartlyDone` row's Retry is an ordinary start, narrowed (`routing/retry.rs::narrowed_to`): the items that stayed are
+its sources, and the folder they were headed for is its destination. So it's a new operation with the first one's policy
+and "Only some files", that meets clashes afresh, and a move's stays a move.
+
+- **One destination folder, or no Retry.** A start takes one, so items headed for several folders make
+  `Stayed::Elsewhere` (`stayed.rs`) and the row says `can_retry: false`. So does an extract, whose one source is the
+  whole archive, and a list where no reason is one a second try can help (`types/not_transferred.rs::a_retry_may_help`).
+- **`stayed.rs` has every item**, ❌ never the capped list: a Retry of the listed 500 would end as done with the rest
+  missing. It holds the END place, ❌ not the one a move stages at (`failed_local.rs`).
+- **What's gone by then is on the new operation's list from the start** (`already_gone`, asked by `Volume::presence`): a
+  scan that meets a missing source refuses the whole start on most backends, and what's there would wait for it. When
+  every item is gone the Retry refuses with `SourceNotFound`, and the row stays.
+- **`operations.retried_as` ties the two** in the history (`crates/cmdr-operation-log/DETAILS.md`), for every Retry that
+  started, a failed operation's too.
+- **A "not sure" item never gets here**: it stops its operation, so it's on a `Failed` row, whose Retry is the whole
+  start again and meets what landed as a clash.
+- A move's Retry leaves the source folder the items were in, emptied or not: it isn't one of its sources.
 
 **Decision: retention lives in the manager, not the frontend. Why.** The failure has to reach two separate webviews, and
 it can land while either is closed. A store in the queue window misses it outright (that window is closed in the exact

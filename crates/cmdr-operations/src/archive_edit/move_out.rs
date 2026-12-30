@@ -169,6 +169,7 @@ impl crate::Operations {
                 .carrying_on_like_its_engine(),
         );
         state.note_hidden_links_accepted(config.accept_hidden_links);
+        state.note_already_gone(&config.already_gone);
 
         // The op holds BOTH lanes (the archive's parent drive AND the destination),
         // so it serializes against other work on either device. The archive delete

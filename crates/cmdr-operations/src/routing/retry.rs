@@ -29,6 +29,10 @@
 //! - **No warning about lost data** (`warned_of_lost_streams`): the dialog that
 //!   showed it is long gone, so a move keeps what the destination can't store.
 //!
+//! **A partly done operation's retry takes just what stayed** ([`RetryRecipe::narrowed_to`]): those items
+//! are its sources and the folder they were headed for is its destination, so it's an ordinary start too.
+//! One that's gone by then is no source, and starts out on the new operation's own list.
+//!
 //! Everything else a start does, the retry does too, because it IS a start: it
 //! queues behind a busy lane like any operation, and one that waited checks its
 //! sources when admitted and asks "move the rest / cancel" about any that left
@@ -44,8 +48,11 @@ use std::sync::Arc;
 use super::super::Operations;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
-use super::super::types::{ExtractLanding, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
-use cmdr_fs::app_path::AppPathBuf;
+use super::super::stayed::Stayed;
+use super::super::types::{
+    ExtractLanding, Headed, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
+};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{Presence, VolumeId};
 use cmdr_operation_log::types::Initiator;
 
@@ -71,6 +78,8 @@ pub(crate) struct RetryRecipe {
     pub config: VolumeCopyConfig,
     /// Who started the original.
     pub initiator: Initiator,
+    /// The folder just what stayed is headed for, on a start [narrowed to that](Self::narrowed_to).
+    pub stayed_for: Option<AppPathBuf>,
 }
 
 impl std::fmt::Debug for RetryRecipe {
@@ -101,14 +110,34 @@ impl RetryRecipe {
     /// the original took.
     async fn start_routed(&self, engine: &Operations) -> Result<WriteOperationStartResult, WriteOperationError> {
         let events = Arc::clone(&self.events);
-        let config = self.retry_config();
+        let mut config = self.retry_config();
+        let (sources, gone) = match (self.start, &self.stayed_for) {
+            // A move that failed part way already moved some sources: re-sending them
+            // would fail the retry on the first one, so only what's still there goes.
+            (RetryStart::Move, None) => (self.sources_by_presence(engine).await?.0, Vec::new()),
+            (_, None) => (self.source_paths.clone(), Vec::new()),
+            // ❗ Here the ones that are gone have to be told: they're on the list the person retried.
+            (_, Some(folder)) => {
+                let (mut left, gone) = self.sources_by_presence(engine).await?;
+                let mut listed = Vec::with_capacity(gone.len());
+                for item in gone {
+                    match self.place_of(&item, folder) {
+                        Some(place) => listed.push(Headed { item, place }),
+                        None => left.push(item),
+                    }
+                }
+                (left, listed)
+            }
+        };
+        config.already_gone.extend(gone);
+        config.leaves = config.leaves.only_for(&sources);
         match self.start {
             RetryStart::Copy => {
                 engine
                     .start_volume_copy(
                         events,
                         self.source_volume_id.clone(),
-                        self.source_paths.clone(),
+                        sources,
                         self.dest_volume_id.clone(),
                         self.dest_path.clone(),
                         config,
@@ -135,9 +164,6 @@ impl RetryRecipe {
                     .await
             }
             RetryStart::Move => {
-                // A move that failed part way already moved some sources: re-sending them
-                // would fail the retry on the first one, so only what's still there goes.
-                let sources = self.sources_still_there(engine).await?;
                 engine
                     .start_volume_move(
                         events,
@@ -154,27 +180,40 @@ impl RetryRecipe {
         }
     }
 
-    /// The recipe's sources the source volume still has. Only ever shortens the list, so it
-    /// can't lose anything; when none is left the retry refuses typed, naming the first.
-    async fn sources_still_there(&self, engine: &Operations) -> Result<Vec<AppPathBuf>, WriteOperationError> {
+    /// The recipe's sources the source volume still has, and the ones it hasn't. When none is left the
+    /// retry refuses typed, naming the first.
+    async fn sources_by_presence(
+        &self,
+        engine: &Operations,
+    ) -> Result<(Vec<AppPathBuf>, Vec<AppPathBuf>), WriteOperationError> {
         let Some(volume) = engine.host().volumes().get(&self.source_volume_id) else {
             // The route says what's wrong with the volume.
-            return Ok(self.source_paths.clone());
+            return Ok((self.source_paths.clone(), Vec::new()));
         };
-        let mut left = Vec::with_capacity(self.source_paths.len());
+        let (mut left, mut gone) = (Vec::with_capacity(self.source_paths.len()), Vec::new());
         for source in &self.source_paths {
-            // Dropped only when the volume SAYS it's gone: a refusal or a dropped session is
+            // Gone only when the volume SAYS so: a refusal or a dropped session is
             // `Unknown`, and the retry keeps that source for its own start to answer.
-            if volume.presence(source).await != Presence::Absent {
-                left.push(source.clone());
+            match volume.presence(source).await {
+                Presence::Absent => gone.push(source.clone()),
+                _ => left.push(source.clone()),
             }
         }
         match (left.is_empty(), self.source_paths.first()) {
             (true, Some(first)) => Err(WriteOperationError::SourceNotFound {
                 path: crate::transfer::volume::failed_path_text(first),
             }),
-            _ => Ok(left),
+            _ => Ok((left, gone)),
         }
+    }
+
+    /// Where `item` lands in `folder`, by the name it was to have there.
+    fn place_of(&self, item: &AppPath, folder: &AppPath) -> Option<AppPathBuf> {
+        let name = match self.config.leaves.chosen_name_at(item) {
+            Some(chosen) => AppName::from_app_spelling(chosen).ok()?,
+            None => item.file_name()?,
+        };
+        folder.join(name).ok()
     }
 }
 
@@ -183,7 +222,55 @@ pub(crate) fn attach(engine: &Operations, operation_id: &OperationId, recipe: Re
     engine.manager().attach_retry(operation_id, Arc::new(recipe));
 }
 
+impl RetryRecipe {
+    /// This start narrowed to `stayed`: those items as its sources, and the folder they were headed for
+    /// as its destination. `None` when they aren't all this start's, or it's an extract, whose one source
+    /// is the whole archive.
+    fn narrowed_to(&self, stayed: &Stayed) -> Option<Self> {
+        let Stayed::InOneFolder { folder, items } = stayed else {
+            return None;
+        };
+        // One that was gone when this start was asked for is no source of it, and may be back.
+        let was_gone = |item: &AppPathBuf| self.config.already_gone.iter().find(|gone| gone.item == *item);
+        let is_ours = |item: &AppPathBuf| {
+            self.source_paths.iter().any(|source| item.starts_with(source)) || was_gone(item).is_some()
+        };
+        if matches!(self.start, RetryStart::Extract(_)) || !items.iter().all(is_ours) {
+            return None;
+        }
+        // A chosen name is a picked item's own; what's in one keeps its name.
+        let leaves = match self.config.leaves.single_leaf() {
+            Some(_) if *items == self.source_paths => self.config.leaves.clone(),
+            Some(_) => TransferLeaves::default(),
+            None => TransferLeaves::per_source(items.iter().filter_map(|item| {
+                let chosen = match was_gone(item) {
+                    Some(gone) if gone.place.file_name() != item.file_name() => gone.place.file_name()?.as_str(),
+                    _ => self.config.leaves.chosen_name_at(item)?,
+                };
+                Some((item.clone(), chosen.to_owned()))
+            })),
+        };
+        Some(Self {
+            source_paths: items.clone(),
+            dest_path: folder.wire().into_owned(),
+            config: VolumeCopyConfig {
+                leaves,
+                source_kinds: None,
+                already_gone: Vec::new(),
+                ..self.config.clone()
+            },
+            stayed_for: Some(folder.clone()),
+            ..self.clone()
+        })
+    }
+}
+
 impl StartAgain for RetryRecipe {
+    fn of_what_stayed(&self, stayed: &Stayed) -> Option<Arc<dyn StartAgain>> {
+        let narrowed = self.narrowed_to(stayed)?;
+        Some(Arc::new(narrowed))
+    }
+
     fn start_again<'a>(
         &'a self,
         engine: &'a Operations,
@@ -200,6 +287,8 @@ mod tests {
 
     use super::*;
     use crate::event_sinks::CollectorEventSink;
+    use crate::testing::app_path_buf;
+    use crate::types::ConflictResolution;
 
     /// The reset rule, pinned: a retry never claims the old preview (the
     /// backend refuses a second claim) or trusts the old conflict list (the
@@ -209,8 +298,8 @@ mod tests {
         let original = VolumeCopyConfig {
             preview_id: Some("preview-1".into()),
             pre_known_conflicts: vec!["a.txt".into()],
-            leaves: crate::types::TransferLeaves::single("renamed.txt"),
-            conflict_resolution: crate::types::ConflictResolution::Skip,
+            leaves: TransferLeaves::single("renamed.txt"),
+            conflict_resolution: ConflictResolution::Skip,
             warned_of_lost_streams: true,
             ..VolumeCopyConfig::default()
         };
@@ -223,6 +312,7 @@ mod tests {
             dest_path: "/share".into(),
             config: original,
             initiator: Initiator::User,
+            stayed_for: None,
         };
 
         let retry = recipe.retry_config();
@@ -230,8 +320,8 @@ mod tests {
         assert_eq!(retry.preview_id, None);
         assert!(retry.pre_known_conflicts.is_empty());
         assert!(!retry.warned_of_lost_streams, "no warning is on screen at a Retry");
-        assert_eq!(retry.leaves, crate::types::TransferLeaves::single("renamed.txt"));
-        assert_eq!(retry.conflict_resolution, crate::types::ConflictResolution::Skip);
+        assert_eq!(retry.leaves, TransferLeaves::single("renamed.txt"));
+        assert_eq!(retry.conflict_resolution, ConflictResolution::Skip);
         assert!(!retry.first_started_by_agent, "the person's own");
 
         let of_an_agents = RetryRecipe {
@@ -252,9 +342,9 @@ mod tests {
     /// A retry names each item exactly as the first run did.
     #[test]
     fn a_retry_keeps_the_name_of_each_item() {
-        let leaves = crate::types::TransferLeaves::per_source([
-            (crate::testing::app_path_buf("/a.pdf"), "alpha.pdf".to_string()),
-            (crate::testing::app_path_buf("/b.pdf"), "beta.pdf".to_string()),
+        let leaves = TransferLeaves::per_source([
+            (app_path_buf("/a.pdf"), "alpha.pdf".to_string()),
+            (app_path_buf("/b.pdf"), "beta.pdf".to_string()),
         ]);
         let recipe = RetryRecipe {
             start: RetryStart::Move,
@@ -272,8 +362,112 @@ mod tests {
                 ..VolumeCopyConfig::default()
             },
             initiator: Initiator::User,
+            stayed_for: None,
         };
 
         assert_eq!(recipe.retry_config().leaves, leaves);
+    }
+
+    fn recipe_of(start: RetryStart, sources: &[&str], leaves: TransferLeaves) -> RetryRecipe {
+        RetryRecipe {
+            start,
+            events: Arc::new(CollectorEventSink::new()),
+            source_volume_id: root_volume_id(),
+            source_paths: sources.iter().map(|path| app_path_buf(path)).collect(),
+            dest_volume_id: test_volume_id("smb-nas"),
+            dest_path: "/to".into(),
+            config: VolumeCopyConfig {
+                leaves,
+                conflict_resolution: ConflictResolution::Skip,
+                only_files: cmdr_fs::name_filter::NameFilter {
+                    include: vec!["*.jpg".to_owned()],
+                    exclude: Vec::new(),
+                },
+                ..VolumeCopyConfig::default()
+            },
+            initiator: Initiator::User,
+            stayed_for: None,
+        }
+    }
+
+    fn stayed(folder: &str, items: &[&str]) -> Stayed {
+        Stayed::InOneFolder {
+            folder: app_path_buf(folder),
+            items: items.iter().map(|path| app_path_buf(path)).collect(),
+        }
+    }
+
+    #[test]
+    fn a_start_narrowed_to_what_stayed_keeps_what_the_person_chose() {
+        let recipe = recipe_of(RetryStart::Move, &["/photos"], TransferLeaves::single("pics"));
+        let inside = stayed("/to/pics", &["/photos/a.jpg", "/photos/b.jpg"]);
+
+        let narrowed = recipe.narrowed_to(&inside).expect("one start does it");
+
+        assert_eq!(narrowed.start, RetryStart::Move);
+        assert_eq!(
+            narrowed.source_paths,
+            ["/photos/a.jpg", "/photos/b.jpg"].map(app_path_buf)
+        );
+        assert_eq!(narrowed.dest_path, "/to/pics");
+        assert_eq!(narrowed.config.conflict_resolution, ConflictResolution::Skip);
+        assert_eq!(narrowed.config.only_files, recipe.config.only_files);
+        assert_eq!(
+            narrowed.config.leaves,
+            TransferLeaves::default(),
+            "the name was the folder's"
+        );
+        let whole = recipe
+            .narrowed_to(&stayed("/to", &["/photos"]))
+            .expect("one start does it");
+        assert_eq!(whole.config.leaves, TransferLeaves::single("pics"));
+    }
+
+    /// ❗ A start refuses a name for an item it isn't given, and one that comes back keeps its own.
+    #[test]
+    fn a_narrowed_start_names_just_its_own_items() {
+        let named = |names: &[(&str, &str)]| {
+            TransferLeaves::per_source(
+                names
+                    .iter()
+                    .map(|(item, name)| (app_path_buf(item), (*name).to_owned())),
+            )
+        };
+        let recipe = recipe_of(
+            RetryStart::Copy,
+            &["/a", "/b", "/c"],
+            named(&[("/a", "one"), ("/b", "two")]),
+        );
+        let narrowed = recipe
+            .narrowed_to(&stayed("/to", &["/b", "/c"]))
+            .expect("one start does it");
+        assert_eq!(narrowed.config.leaves, named(&[("/b", "two")]));
+
+        let mut second = narrowed;
+        second.source_paths = vec![app_path_buf("/c")];
+        second.config.leaves = TransferLeaves::default();
+        second.config.already_gone = vec![Headed {
+            item: app_path_buf("/b"),
+            place: app_path_buf("/to/two"),
+        }];
+        let third = second
+            .narrowed_to(&stayed("/to", &["/b", "/c"]))
+            .expect("❗ the gone one is still its own");
+        assert_eq!(third.config.leaves, named(&[("/b", "two")]));
+        assert!(third.config.already_gone.is_empty(), "it's looked for again");
+    }
+
+    #[test]
+    fn what_no_one_start_does_isnt_narrowed() {
+        let copy = recipe_of(RetryStart::Copy, &["/photos"], TransferLeaves::default());
+        assert!(copy.narrowed_to(&Stayed::Elsewhere).is_none());
+        assert!(copy.narrowed_to(&Stayed::Nothing).is_none());
+        assert!(
+            copy.narrowed_to(&stayed("/to", &["/other/a.jpg"])).is_none(),
+            "not its own"
+        );
+        let extract = RetryStart::Extract(ExtractLanding::OwnFolder);
+        let extract = recipe_of(extract, &["/a.zip"], TransferLeaves::default());
+        assert!(extract.narrowed_to(&stayed("/to/a", &["/a.zip/b"])).is_none());
     }
 }

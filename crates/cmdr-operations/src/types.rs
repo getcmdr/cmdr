@@ -64,7 +64,7 @@ pub use known_size::KnownSize;
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason, Unpackable};
 pub(crate) use leftovers::*;
 pub use link_doubt::LinkDoubt;
-pub(crate) use not_transferred::{NOT_TRANSFERRED_CAP, NotSureItem, NotTransferred, NotTransferredItem};
+pub(crate) use not_transferred::{Headed, NOT_TRANSFERRED_CAP, NotSureItem, NotTransferred, NotTransferredItem};
 pub(crate) use out_of_reach::*;
 pub use questions::*;
 pub use queue_row::*;
@@ -529,6 +529,9 @@ pub struct WriteOperationConfig {
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
     pub answers: Option<StartAnswers>,
+    /// What a Retry of just what stayed found gone, for its list. ❌ Never on the wire.
+    #[serde(skip)]
+    pub already_gone: Vec<Headed>,
 }
 
 impl Default for WriteOperationConfig {
@@ -550,6 +553,7 @@ impl Default for WriteOperationConfig {
             only_files: NameFilter::default(),
             accept_hidden_links: false,
             answers: None,
+            already_gone: Vec::new(),
         }
     }
 }
@@ -711,6 +715,9 @@ pub struct VolumeCopyConfig {
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
     pub answers: Option<StartAnswers>,
+    /// What a Retry of just what stayed found gone, for its list. ❌ Never on the wire.
+    #[serde(skip)]
+    pub already_gone: Vec<Headed>,
 }
 
 impl VolumeCopyConfig {
@@ -748,6 +755,7 @@ impl Default for VolumeCopyConfig {
             accept_hidden_links: false,
             first_started_by_agent: false,
             answers: None,
+            already_gone: Vec::new(),
         }
     }
 }
@@ -773,6 +781,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             accept_hidden_links: false,
             first_started_by_agent: false,
             answers: config.answers.clone(),
+            already_gone: config.already_gone.clone(),
         }
     }
 }

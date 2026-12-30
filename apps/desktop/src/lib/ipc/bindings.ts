@@ -6784,6 +6784,8 @@ export const commands = {
         totalItems: number
         // What a copy or move couldn't transfer. `None` for one that left nothing behind for a failure.
         notTransferred: LoggedNotTransferred | null
+        // The operation a Retry of this one started. Deleting history can leave the id of one that is gone.
+        retriedAs: string | null
       } | null,
       string
     >(__TAURI_INVOKE('get_operation_log_detail', { operationId, itemLimit, itemOffset })),
@@ -22999,6 +23001,8 @@ export type OperationDetail = {
   totalItems: number
   // What a copy or move couldn't transfer. `None` for one that left nothing behind for a failure.
   notTransferred: LoggedNotTransferred | null
+  // The operation a Retry of this one started. Deleting history can leave the id of one that is gone.
+  retriedAs: string | null
 }
 
 /**

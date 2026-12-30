@@ -119,6 +119,7 @@ impl crate::Operations {
                 // ❗ Carried, or a local↔local copy forgets it was started with
                 // its answers and parks on a person after all.
                 answers: config.answers,
+                already_gone: config.already_gone,
                 // ❗ The person's yes, or the engine asks them the same again, forever.
                 accept_hidden_links: config.accept_hidden_links,
                 ..Default::default()
@@ -198,6 +199,7 @@ impl crate::Operations {
                 .carrying_on_like_its_engine(),
         );
         state.note_hidden_links_accepted(config.accept_hidden_links);
+        state.note_already_gone(&config.already_gone);
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
 

@@ -8,9 +8,10 @@ use cmdr_fs::disk as fs;
 use crate::carry_on::{AtItsPlace, FailedItem, SourceLook};
 use crate::scan_cache::UnreadableFolder;
 use crate::state::WriteOperationState;
+use crate::types::Headed;
 use crate::types::WriteOperationError;
 use crate::validation::{is_real_directory, path_exists_or_is_symlink};
-use crate::wire_paths::engine_text;
+use crate::wire_paths::{engine_app, engine_text};
 
 /// The place an item is about to take, as it is before the item touches it.
 pub(super) enum Place {
@@ -21,6 +22,8 @@ pub(super) enum Place {
         was_taken: bool,
         /// Where a staged item goes from `path` at the end: what the person has there is the original.
         ends_up: Option<PathBuf>,
+        /// The place is in a staging folder, known to end up somewhere or not.
+        is_staged: bool,
     },
 }
 
@@ -35,12 +38,14 @@ impl Place {
             was_taken: path_exists_or_is_symlink(&path),
             path,
             ends_up: None,
+            is_staged: false,
         }
     }
 
     /// The place is in a staging folder, and what lands there goes on to the path `end` answers.
     pub(super) fn ending_up_at(mut self, end: impl FnOnce() -> Option<PathBuf>) -> Self {
-        if let Self::At { ends_up, .. } = &mut self {
+        if let Self::At { ends_up, is_staged, .. } = &mut self {
+            *is_staged = true;
             *ends_up = end();
         }
         self
@@ -67,6 +72,7 @@ impl FailedLocal<'_> {
             path,
             was_taken,
             ends_up,
+            is_staged,
         } = self.place
         else {
             return false;
@@ -87,11 +93,20 @@ impl FailedLocal<'_> {
             files: self.files,
             is_uncounted: self.is_uncounted,
             place: engine_text(path),
+            headed: headed(self.original, if *is_staged { ends_up.as_deref() } else { Some(path) }),
             error,
             source,
             at_its_place,
         })
     }
+}
+
+/// `None` where there's no telling where it goes, or a path has no app spelling.
+fn headed(original: &Path, place: Option<&Path>) -> Option<Headed> {
+    Some(Headed {
+        item: engine_app(original).ok()?,
+        place: engine_app(place?).ok()?,
+    })
 }
 
 /// Asks about each folder the scan couldn't open, before anything is written: one the operation goes on

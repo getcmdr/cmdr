@@ -1,7 +1,7 @@
 //! Where each top-level source of a copy or move lands, by name.
 
 use crate::source_keys;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -184,6 +184,23 @@ impl TransferLeaves {
                 form: Form::PerSource(names.into_iter().map(|(source, leaf)| (to(source), leaf)).collect()),
             },
             form @ (Form::Own | Form::Single(_)) => Self { form },
+        }
+    }
+
+    /// The same leaves without the ones chosen for anything but `sources`: a start refuses a name for
+    /// an item it isn't given.
+    #[must_use]
+    pub(crate) fn only_for(self, sources: &[AppPathBuf]) -> Self {
+        let Form::PerSource(mut names) = self.form else {
+            return self;
+        };
+        let given: HashSet<_> = sources.iter().map(|source| source_keys::key(source)).collect();
+        names.retain(|source, _| given.contains(source));
+        match names.is_empty() {
+            true => Self::default(),
+            false => Self {
+                form: Form::PerSource(names),
+            },
         }
     }
 

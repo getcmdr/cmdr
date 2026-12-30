@@ -24,6 +24,7 @@ fn item<'a>(path: &str, error: &'a WriteOperationError) -> FailedItem<'a> {
         files: 1,
         is_uncounted: false,
         place: format!("/to{path}"),
+        headed: None,
         error,
         source: SourceLook::NotAsked,
         at_its_place: AtItsPlace::Nothing,

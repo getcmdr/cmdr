@@ -1,12 +1,20 @@
 //! What a copy or move couldn't transfer and carried on past: the list its result has
 //! (`carry_on.rs` fills it). Only an engine told to carry on ever makes one.
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_operation_log::types::{
     LoggedNotSureItem, LoggedNotTransferred, LoggedNotTransferredItem, NotTransferredReason,
 };
 use serde::{Deserialize, Serialize};
 
 use super::WriteOperationError;
+
+/// Where an item that failed was, and the place it was to have at the end, ❌ never one it's staged at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Headed {
+    pub item: AppPathBuf,
+    pub place: AppPathBuf,
+}
 
 /// The items a copy or move left out because each failed for good, while the rest went on, and those
 /// it can't tell about.
@@ -66,6 +74,12 @@ pub struct NotTransferredItem {
 pub(crate) const NOT_TRANSFERRED_CAP: usize = 500;
 
 impl NotTransferred {
+    /// Whether any of these can go the next time. One past the list's cap may.
+    pub(crate) fn a_retry_may_help(&self) -> bool {
+        let listed: usize = self.items.iter().map(|item| item.files).sum();
+        self.files > listed || self.items.iter().any(|item| kind_of(&item.reason).retry_may_help())
+    }
+
     /// The list as the history keeps it and an agent gets it: each reason as a kind, without the OS's words.
     pub fn for_the_log(&self) -> LoggedNotTransferred {
         let item = |item: &NotTransferredItem| LoggedNotTransferredItem {

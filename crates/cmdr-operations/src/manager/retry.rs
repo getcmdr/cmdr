@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 use super::super::Operations;
 use super::super::types::{LifecycleStatus, RetryOutcome, WriteOperationError, WriteOperationStartResult};
+use crate::stayed::Stayed;
+
 use super::{OperationManager, OperationSnapshot};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
@@ -25,12 +27,18 @@ pub(crate) trait StartAgain: Send + Sync {
         &'a self,
         engine: &'a Operations,
     ) -> Pin<Box<dyn Future<Output = Result<WriteOperationStartResult, WriteOperationError>> + Send + 'a>>;
+
+    /// The start of just what `stayed` behind, for an operation that did the rest. `None` where no one
+    /// start does all of that.
+    fn of_what_stayed(&self, stayed: &Stayed) -> Option<Arc<dyn StartAgain>>;
 }
 
 /// One retained failure: the row the queue window shows, and how to start the
 /// operation again when the person asks.
 pub(super) struct RetainedFailure {
     pub(super) snapshot: OperationSnapshot,
+    /// What a partly done one left behind.
+    stayed: Stayed,
     retry: Option<Arc<dyn StartAgain>>,
     /// A Retry for this row is starting right now. A second click in that
     /// window must not start a second copy of the same transfer.
@@ -38,23 +46,32 @@ pub(super) struct RetainedFailure {
 }
 
 impl RetainedFailure {
-    pub(super) fn new(snapshot: OperationSnapshot, retry: Option<Arc<dyn StartAgain>>) -> Self {
-        Self {
+    pub(super) fn new(snapshot: OperationSnapshot, stayed: Stayed, retry: Option<Arc<dyn StartAgain>>) -> Self {
+        let mut kept = Self {
             snapshot,
-            retry,
+            stayed,
+            retry: None,
             retrying: false,
+        };
+        if let Some(retry) = retry {
+            kept.start_again_with(retry);
         }
+        kept
     }
 
-    /// ❗ Only a failure: a partly done one's recipe would transfer everything again, what landed included.
-    fn can_start_again(&self) -> bool {
-        self.retry.is_some() && self.snapshot.status == LifecycleStatus::Failed
+    /// Takes the operation's own way to start again. ❗ A partly done one keeps only the part of it that
+    /// takes what stayed behind: the whole would transfer again what landed.
+    fn start_again_with(&mut self, retry: Arc<dyn StartAgain>) {
+        self.retry = match self.snapshot.status {
+            LifecycleStatus::PartlyDone => retry.of_what_stayed(&self.stayed),
+            _ => Some(retry),
+        };
     }
 
     /// The row as the snapshot carries it.
     pub(super) fn row(&self) -> OperationSnapshot {
         OperationSnapshot {
-            can_retry: self.can_start_again() && !self.retrying,
+            can_retry: self.retry.is_some() && !self.retrying,
             ..self.snapshot.clone()
         }
     }
@@ -79,8 +96,8 @@ impl OperationManager {
                 .find(|failure| failure.snapshot.operation_id == operation_id.as_str())
             {
                 Some(failure) if failure.retry.is_none() => {
-                    failure.retry = Some(retry);
-                    true
+                    failure.start_again_with(retry);
+                    failure.retry.is_some()
                 }
                 _ => false,
             }
@@ -108,7 +125,7 @@ impl OperationManager {
                 return Ok(RetryOutcome::NothingToRetry);
             };
             match (&failure.retry, failure.retrying) {
-                (Some(retry), false) if failure.can_start_again() => {
+                (Some(retry), false) => {
                     let retry = Arc::clone(retry);
                     failure.retrying = true;
                     retry
@@ -120,6 +137,9 @@ impl OperationManager {
         let started = retry.start_again(engine).await;
         match started {
             Ok(result) => {
+                engine
+                    .operation_log()
+                    .note_retried(operation_id, &OperationId::from_wire(result.operation_id.as_str()));
                 self.dismiss_failure(operation_id);
                 Ok(RetryOutcome::Started {
                     operation_id: result.operation_id,

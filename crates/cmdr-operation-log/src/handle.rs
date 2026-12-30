@@ -143,6 +143,16 @@ impl OperationLog {
         self.inner.recording.set_enabled(enabled);
     }
 
+    /// A Retry of `op_id` started `retried_as`, which the history ties together
+    /// ([`OperationDetail::retried_as`](super::query::OperationDetail::retried_as)). Nothing without a journal.
+    pub fn note_retried(&self, op_id: &OperationId, retried_as: &OperationId) {
+        if let Some(writer) = self.writer()
+            && let Err(e) = writer.note_retried(op_id, retried_as)
+        {
+            log::warn!(target: "operation_log", "note_retried({op_id}) failed: {e}");
+        }
+    }
+
     /// An item a batch rename left under its private name has a name again, given to it by the
     /// write engine's leftover sweep: the rename's rows say so from here on, so its undo does the
     /// right thing. The sweep can run before [`Self::open`], which then writes it down before any
