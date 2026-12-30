@@ -22,6 +22,10 @@ use tauri::AppHandle;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
+mod wire;
+
+pub use wire::RetryOpenWithError;
+
 /// How many held-back launches the store keeps. A person answers one prompt at a time,
 /// so this only bounds what cancelled prompts leave behind.
 const MAX_PARKED: usize = 8;
@@ -32,15 +36,6 @@ const MAX_PARKED: usize = 8;
 pub(crate) struct ParkedLaunch {
     pub(crate) rows: Vec<PathBuf>,
     pub(crate) app_path: PathBuf,
-}
-
-/// Why `retry_open_with` launched nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(tag = "type", rename_all = "camelCase")]
-pub enum RetryOpenWithError {
-    /// No launch is parked under that id: it was retried already, or newer refusals
-    /// pushed it out.
-    Expired,
 }
 
 /// Runs again an "Open with" launch a password held back, once the main window's prompt has

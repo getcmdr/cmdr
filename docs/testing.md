@@ -698,8 +698,7 @@ question from how long a test ought to take. Evidence for both halves:
 ### ❌ Raw `tauri::invoke('command_name', …)` outside the typed bindings
 
 Use `commands.commandName(args)` from `apps/desktop/src/lib/ipc/`. Enforced by `cmdr/no-raw-tauri-invoke` ESLint rule
-and the local `bindings-fresh` check (it runs in `pnpm check` on macOS, not in CI — the committed `bindings.ts` is the
-macOS command surface, which a Linux runner can't reproduce; see `docs/tooling/ci.md` § the registry ↔ CI contract).
+and the `bindings-fresh` check, which runs in `pnpm check` on macOS and Linux and in CI's macOS lane.
 
 ### ❌ Substring-matching error messages or state labels
 

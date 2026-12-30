@@ -9,7 +9,7 @@ else has one.
 - `responder.rs`: the send-type registration and `CmdrServicesResponder`, the `NSResponder` subclass that answers
   `validRequestorForSendType:returnType:` and writes the pasteboard. All AppKit, all main-thread.
 - `selection.rs`: what the menu acts on, pushed by the frontend, plus the context-menu override. No AppKit, fully
-  unit-tested.
+  unit-tested. `wire.rs`: the pushed types.
 
 Two pieces live elsewhere, both menu-side: `../menu/macos_appkit.rs`'s `adopt_installed_services_menu` (a menu-bar
 fix-up that re-runs after every `app.set_menu()`) and `../menu/services_context.rs` (the right-click menu's item, and

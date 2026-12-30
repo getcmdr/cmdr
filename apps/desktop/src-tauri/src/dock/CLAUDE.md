@@ -6,8 +6,8 @@ frontend; every decision that has to look at the machine is here.
 
 ## Module map
 
-- **`mod.rs`**: `pin_state()` and `pin_cmdr()`, plus the three IPC types (`DockPinState`,
-  `DockPinBlocker`, `DockPinFailure`) behind `../commands/dock.rs`.
+- **`mod.rs`**: `pin_state()` and `pin_cmdr()`, behind `../commands/dock.rs`. **`wire.rs`**: the three IPC
+  types they answer with, types only (`ipc_stand_ins_test.rs` compiles it on other OSes).
 - **`entries.rs`**: `persistent-apps` as pure `plist::Value` data — build a tile, decide whether an
   app is in the array, put a tile first.
 - **`prefs.rs`**: the CFPreferences boundary (CF ⇄ `plist::Value` conversion is `cmdr_os_shell::platform::cf_plist`).

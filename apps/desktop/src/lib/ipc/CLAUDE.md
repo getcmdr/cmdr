@@ -14,6 +14,9 @@ The Rust side lives in `apps/desktop/src-tauri/src/ipc.rs`.
 
 - **Don't hand-edit `bindings.ts`.** `pnpm check` runs `bindings-fresh`, which regenerates it on drift (outside `--ci`).
   Regen explicitly with `cd apps/desktop && pnpm bindings:regen`; review and commit the diff alongside the Rust change.
+- **A command only some OSes have needs a stand-in** in `ipc_stand_ins_test.rs` with the same doc comment and signature,
+  and a line in its group's `stand_ins:` list. That's how a regen writes the same file on every OS; without one, a regen
+  on Linux drops the command from `bindings.ts`. DETAILS § "The same file on every OS".
 - **A test-only cargo feature must not move the exported surface.** The regen runs under the shared cargo feature set
   (`cmdr/virtual-mtp`) so it reuses the other lanes' `target/` artifacts, so a command that appears only under such a
   feature has to be held back from its specta collector in test builds, the way the `ipc.rs` manifest's

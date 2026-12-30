@@ -447,8 +447,8 @@ Ensures test files actually exercise the source they sit next to (not just isola
 ### `bindings-fresh` (Rust check)
 
 Verifies the committed `bindings.ts` matches what `pnpm bindings:regen` would produce. Catches forgotten regenerations
-after `#[tauri::command]` surface changes. Local runs regenerate in place; CI runs it in the macOS lane alone, since the
-committed file is the macOS surface.
+after `#[tauri::command]` surface changes. Local runs regenerate in place; CI runs it in the macOS lane. macOS and Linux
+write the same file: `apps/desktop/src/lib/ipc/DETAILS.md` § "The same file on every OS".
 
 ## Test data
 

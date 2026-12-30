@@ -11,7 +11,8 @@ module is the app's half. macOS-only, gated in `lib.rs`.
   sends. Feeds `reveal::delivery`, which owns the door, the buffer, and the pane move.
 - **`install.rs`**: the app menu's "Install “cmdr” command" state machine (`CliInstall`) over the `CommandHost` seam:
   a symlink at `/usr/local/bin/cmdr`. **`system_host.rs`**: the real host (fs, `Info.plist`, the `osascript` admin
-  prompt). **`commands.rs`**: three IPC commands and the menu item's live label.
+  prompt). **`commands.rs`**: three IPC commands and the menu item's live label. **`wire.rs`**: what they answer
+  with.
 - **`script_tests.rs`**: runs the real script with `--print-url` and parses what it prints, so encoder and parser
   can't drift.
 

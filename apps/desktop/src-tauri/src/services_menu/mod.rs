@@ -18,8 +18,9 @@
 
 pub mod responder;
 pub mod selection;
+mod wire;
 
-pub use selection::ServicesSelection;
+pub use wire::ServicesSelection;
 
 use tauri::{AppHandle, Manager, Wry};
 

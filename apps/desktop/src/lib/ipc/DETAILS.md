@@ -19,11 +19,33 @@ If you want to regen explicitly:
 cd apps/desktop && pnpm bindings:regen
 ```
 
-This runs the (ignored) `ipc::tests::export_bindings_test` to write raw specta TS, then runs `oxfmt` to land in project
-format (single quotes, no semicolons, 2-space indent).
+This has the check runner (`--regen-bindings`) run the (ignored) `ipc::tests::export_bindings_test` over the crates this
+OS builds, which writes raw specta TS, then `oxfmt` to land in project format (single quotes, no semicolons, 2-space
+indent).
 
 In `--ci` mode the check is read-only: it regenerates into a temp snapshot, byte-compares, restores the original, and
 fails on drift with a "Run `pnpm bindings:regen`" hint. CI never modifies the working tree.
+
+### The same file on every OS
+
+macOS and Linux write the same `bindings.ts`, byte for byte, though Linux compiles fewer commands. Where a group of
+`ipc_command_manifest!` doesn't compile, a test build collects the group's `stand_ins:` instead: functions in
+`apps/desktop/src-tauri/src/ipc_stand_ins_test.rs` that repeat the commands' doc comments and signatures and do nothing.
+They carry no `#[tauri::command]`, so dispatch can't take one, and the file compiles only for tests.
+
+- **The payload types are the real ones.** A type of a module only one OS compiles sits in a types-only `wire.rs` beside
+  it, which the stand-ins include by `#[path]`, so a changed field shows on every OS. Ordinary modules don't work there:
+  compiled everywhere, a type only macOS uses is dead code on Linux, and an OS gate that lets tests in is a platform
+  split outside a seam. A type from a library crate needs neither: where the feature is missing, its module is the
+  `wire.rs` alone (`crates/cmdr-file-tools/src/terminal/`).
+- **What each run proves.** A run compares real signatures only for the commands its own OS has. So a macOS-only
+  signature changed without its stand-in passes on Linux and fails on macOS, or the other way round when the committed
+  file followed the real one.
+- **Windows** exports through the same stand-ins, but no run there has compared its file yet.
+- `ipc::tests::every_command_answers_to_its_own_name` holds that the bindings exceed dispatch by exactly the stand-ins.
+
+A command every OS answers, but differently, needs one signature and one doc comment, with the OS's part inside
+(`apps/desktop/src-tauri/src/commands/sync_status.rs`).
 
 ## Usage
 
@@ -201,9 +223,10 @@ problem to the helper instead of solving it. Just rename the locals at the call 
    serialize-only (a return value, not a parameter), and never add `#[serde(skip_serializing_if = ...)]`. See § Type
    shape constraints below.
 3. Add the path once, at the end of the `typed:` list of its `#[cfg]` group in `ipc.rs::ipc_command_manifest!`. A
-   platform-gated command goes in the group whose `cfg(...)` matches it. A command specta can't describe (generic over
-   `R: Runtime`, streaming over a `Channel<T>`, or carrying a `serde_json::Value`) goes in the group's `dispatch_only:`
-   list instead, with a comment saying which, and stays on raw invoke on the frontend.
+   platform-gated command goes in the group whose `cfg(...)` matches it, and also gets a stand-in (§ "The same file on
+   every OS"). A command specta can't describe (generic over `R: Runtime`, streaming over a `Channel<T>`, or carrying a
+   `serde_json::Value`) goes in the group's `dispatch_only:` list instead, with a comment saying which, and stays on raw
+   invoke on the frontend.
 4. `pnpm bindings:regen`. Commit `bindings.ts` alongside the Rust change.
 5. Use it on the FE: `import { commands } from '#lib/ipc/bindings'; await commands.doThing(volumeId, force)`. If it
    returns `Result`, unwrap it: throw a `TypedFailure` subclass (`typed-failure.ts`) when the refusal reaches a person,
@@ -303,8 +326,9 @@ The Rust side splits into:
   decides whether the group compiles. Two consumer macros read it: `define_command_handlers!` expands it into the
   runtime dispatch table (one `tauri::generate_handler![…]` per command, each under its group's `#[cfg]`, looked up by
   name), `define_type_collectors!` expands it into `collect_all_types`, one `collect_functions![…]` block per group in
-  manifest order. ❌ One `generate_handler![]` over the whole list costs every dispatch 545 KB of stack in an
-  unoptimized build: `apps/desktop/src-tauri/src/commands/DETAILS.md` § "What a dispatch costs the main thread".
+  manifest order, with a group's stand-ins where a test build lacks the group. ❌ One `generate_handler![]` over the
+  whole list costs every dispatch 545 KB of stack in an unoptimized build:
+  `apps/desktop/src-tauri/src/commands/DETAILS.md` § "What a dispatch costs the main thread".
 - `ipc.rs::builder()`: single source of truth for the Tauri-Specta `Builder<Wry>`. Hands both expansions to
   `tauri_specta::internal::command`, then registers the typed events with `collect_events![…]`.
 - `lib.rs::run()` calls `ipc::builder()`, passes `.invoke_handler(builder.invoke_handler())` to

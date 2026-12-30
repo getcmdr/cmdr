@@ -8,20 +8,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde::{Deserialize, Serialize};
-
 use super::registration::RevealHandlerBlocker;
+pub use super::registration::wire::FinderExtensionStatus;
 use crate::prod_instance::platform::macos::own_bundle_id;
-
-/// What the row shows, and whether this copy may switch it on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FinderExtensionStatus {
-    pub enabled: bool,
-    /// Why the switch won't take a yes, or `None` when the user may operate it. Same reasons
-    /// as the reveal handler, and the same rule: it never blocks switching OFF.
-    pub blocked_by: Option<RevealHandlerBlocker>,
-}
 
 /// The extension's registration with macOS, behind a seam.
 pub trait ExtensionHost {

@@ -13,6 +13,7 @@ pub(crate) mod commands;
 pub(crate) mod install;
 pub(crate) mod open_url;
 mod system_host;
+pub(crate) mod wire;
 
 #[cfg(test)]
 mod script_tests;

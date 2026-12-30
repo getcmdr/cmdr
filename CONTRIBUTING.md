@@ -287,10 +287,9 @@ sudo apt remove cmdr              # to uninstall
 The launcher entry comes from `apps/desktop/src-tauri/linux/cmdr.desktop.hbs`, wired up through `bundle.linux.deb` in
 `tauri.linux.conf.json`. That's what puts Cmdr in a real file-manager category instead of the default catch-all.
 
-**Gotcha: don't run `pnpm check bindings-fresh` on Linux.** `pnpm bindings:regen` exports `bindings.ts` from whatever
-the host platform's `cfg` gates compile, so on Linux every macOS-only IPC command regenerates as its
-`#[cfg(not(target_os = "macos"))]` stub, doc comment and all. Running it there rewrites hundreds of lines of the
-committed macOS-generated file.
+`pnpm bindings:regen` and `pnpm check bindings-fresh` work on Linux: they write the same `bindings.ts` as on a Mac. When
+you change a macOS-only command, change its stand-in too (`apps/desktop/src/lib/ipc/DETAILS.md` § "The same file on
+every OS").
 
 Linux support isn't advertised and has known gaps: `docs/notes/linux-gaps-2026-08-10.md` records what's broken and
 where.

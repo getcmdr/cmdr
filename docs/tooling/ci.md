@@ -182,9 +182,8 @@ later). Both happened before this guard existed: a dozen checks ran nowhere, and
 `slow-checks.yml` invoking a name the tool rejects.
 
 Some checks legitimately can't run in CI; they carry a `NotInCI` reason instead of a workflow step. A check that needs
-macOS goes in the macOS lane rather than out of CI: `bindings-fresh` sat out as "Linux regenerates a different surface"
-after that lane existed, and stale bindings landed unseen (§ macOS lane). The Playwright E2E suite needs a macOS window
-server.
+macOS goes in the macOS lane rather than out of CI: `bindings-fresh` once sat out as a macOS-only check after that lane
+existed, and stale bindings landed unseen (§ macOS lane). The Playwright E2E suite needs a macOS window server.
 
 `ci-coverage` (in the light lane and the `--fast` lane) enforces:
 
@@ -771,10 +770,11 @@ three questions Linux can't answer for that code: `desktop-rust-clippy`, `deskto
 `desktop-rust-tests`, in that order. Then it runs `desktop-macos-framework-floor` on the test build of the app's
 `[[bin]] Cmdr`, which carries the same load commands as the shipped binary, so a framework newer than the macOS floor
 fails the land instead of the Catalina smoke test (`scripts/check/checks/DETAILS.md` § macOS framework floor). Last, it
-runs `desktop-bindings-fresh`: the committed `bindings.ts` is the macOS command surface, which only a Mac regenerates
-byte for byte, so this is the one lane that can hold it (a day of app-path work landed without its regen while the check
-was local-only, 2026-12-08). The other platform-blind scanners stay in `desktop-rust` alone. Gated on the `rust-macos`
-filter (the Rust lanes' shared inputs plus its own lane file), so it runs in parallel with `desktop-rust`.
+runs `desktop-bindings-fresh`, which no other lane runs (a day of app-path work landed without its regen while the check
+was local-only, 2026-12-08). The check gives the same answer on Linux, but there the macOS-only commands are stand-ins,
+so only this lane compares their real signatures (`apps/desktop/src/lib/ipc/DETAILS.md` § "The same file on every OS").
+The other platform-blind scanners stay in `desktop-rust` alone. Gated on the `rust-macos` filter (the Rust lanes' shared
+inputs plus its own lane file), so it runs in parallel with `desktop-rust`.
 
 Its steps live in the reusable `macos-lane.yml`, called by `ci.yml`'s `desktop-rust-macos` (§ Lane files).
 

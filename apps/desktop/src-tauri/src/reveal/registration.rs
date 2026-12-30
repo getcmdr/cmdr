@@ -8,66 +8,19 @@
 //! The OS side sits behind [`ViewerPreference`] so the state machine is testable without
 //! touching the real global domain — a test that wrote it would rewire the machine it runs on.
 
+use crate::prod_instance::platform::macos::own_bundle_id;
 use objc2_core_foundation::{
     CFPreferencesCopyValue, CFPreferencesSetValue, CFPreferencesSynchronize, CFString, kCFPreferencesAnyApplication,
     kCFPreferencesAnyHost, kCFPreferencesCurrentUser,
 };
-use serde::{Deserialize, Serialize};
 
-use crate::prod_instance::platform::macos::own_bundle_id;
+pub(super) mod wire;
+
+pub use wire::{RevealHandlerBlocker, RevealHandlerState, RevealHandlerStatus};
 
 /// The global-domain key AppKit consults for a reveal. `defaults write -g NSFileViewer …`
 /// writes the same one.
 const NS_FILE_VIEWER_KEY: &str = "NSFileViewer";
-
-/// What the Settings row shows, read through to the OS every time it asks.
-///
-/// Not a stored setting: the user can hand the key to another app from outside Cmdr,
-/// so a cached flag would lie. `DETAILS.md` § "Not a stored setting".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum RevealHandlerState {
-    /// Cmdr holds the key: reveals from other apps land here.
-    Registered,
-    /// Nobody holds it. Reveals go to Finder, which is the true default.
-    NotRegistered,
-    /// Another file manager holds it. Turning Cmdr on takes it over, one click,
-    /// but nothing does so silently.
-    HeldByOtherApp {
-        bundle_id: String,
-        /// `None` when the holder isn't installed any more (a stale key), so the UI
-        /// can fall back to the raw id.
-        display_name: Option<String>,
-    },
-}
-
-/// Everything the Settings row needs: where the key stands, and whether this copy of Cmdr
-/// may change it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct RevealHandlerStatus {
-    pub state: RevealHandlerState,
-    /// Why the switch won't take a yes, or `None` when the user may operate it.
-    pub blocked_by: Option<RevealHandlerBlocker>,
-    /// Whether Homebrew installed this copy, so the warning can name `brew uninstall`. Asked
-    /// only while Cmdr holds the key, when there's a warning to word: `false` otherwise, and
-    /// whenever it isn't certain (`super::homebrew`).
-    pub installed_by_homebrew: bool,
-}
-
-/// Why Cmdr won't take the `NSFileViewer` key right now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum RevealHandlerBlocker {
-    /// A debug build, a dev / worktree / E2E instance: see [`own_bundle_id`]. These builds
-    /// come and go, and one that took the key and then got deleted would leave a dangling
-    /// `NSFileViewer` that breaks reveal machine-wide. Outranks every other blocker, and
-    /// unlike them it holds in both directions: the key can never name such a build.
-    NotProductionBuild,
-    /// This copy of Cmdr isn't in `/Applications` or `~/Applications`, so it's one of the
-    /// copies that gets moved or deleted. Registering it would leave a dangling key.
-    NotInApplications,
-}
 
 /// The global preferences domain, behind a seam.
 ///

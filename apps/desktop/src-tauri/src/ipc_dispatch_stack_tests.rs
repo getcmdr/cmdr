@@ -70,6 +70,7 @@ macro_rules! define_returned_bytes {
         cfg($cfg:meta) {
             typed $(unless cfg($held_back:meta))?: [$($($typed:ident)::+,)*]
             dispatch_only: [$($($dispatch_only:ident)::+,)*]
+            $(stand_ins: [$($stand_in:ident),*])?
         }
     )*) => {
         fn every_command() -> Vec<(&'static str, usize)> {

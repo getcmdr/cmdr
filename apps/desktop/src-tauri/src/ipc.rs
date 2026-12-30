@@ -42,6 +42,10 @@
 //! Commands specta can't describe (generic over `R: Runtime`, streaming over a `Channel<T>`,
 //! or carrying a `serde_json::Value`) sit in a group's `dispatch_only` list: registered for
 //! dispatch, absent from the bindings, and reached from the frontend by raw invoke.
+//!
+//! A command only some OSes have still belongs in `bindings.ts`, whichever OS exports it: its
+//! group's `stand_ins` list puts a signature from `ipc_stand_ins_test.rs` in its place, in test
+//! builds alone.
 
 use std::collections::HashMap;
 
@@ -131,6 +135,10 @@ use crate::system_events::{
 ///   back from the bindings under that predicate.
 /// - `dispatch_only:` commands the invoke handler answers but specta can't describe. Each
 ///   one's comment says why.
+/// - `stand_ins:` a group behind an OS `#[cfg]` names each `typed` command here too, in the same
+///   order. Where the group doesn't compile, a TEST build collects the signatures of that name
+///   from `ipc_stand_ins_test.rs` instead, so every OS exports the same `bindings.ts`. Dispatch never
+///   reads this list.
 ///
 /// Group order (and order within a group) is the order commands land in `bindings.ts`, so
 /// moving a line rewrites the generated file. Add a new command at the end of its list, and
@@ -918,6 +926,7 @@ macro_rules! ipc_command_manifest {
                     crate::menu::open_with::retry::retry_open_with,
                 ]
                 dispatch_only: []
+                stand_ins: [list_terminal_apps, open_terminal_here, terminal_app_display_name, retry_open_with]
             }
             // The app name for the "Opening in …" toast. macOS only: it's a LaunchServices
             // lookup; elsewhere the frontend words the nameless variant.
@@ -926,6 +935,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_actions::default_app_name,
                 ]
                 dispatch_only: []
+                stand_ins: [default_app_name]
             }
             // Cmdr's own "open with this app" rules (`crates/cmdr-file-tools/src/open_rules/`). On every OS: off
             // macOS the seam finds and lists no apps, and `openWithRules` hides the surfaces.
@@ -963,6 +973,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_actions::list_text_editors,
                 ]
                 dispatch_only: []
+                stand_ins: [list_text_editors]
             }
             // `Cmdr > Services`: the live selection the system Services menu acts on.
             // macOS only, mechanism and all (`services_menu/`); no other platform has
@@ -972,6 +983,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::services_menu::update_services_selection,
                 ]
                 dispatch_only: []
+                stand_ins: [update_services_selection]
             }
             // "Add Cmdr to your Dock". macOS only, mechanism and all (`dock/`): no other
             // platform has a Dock, and the nudge that calls these no-ops elsewhere.
@@ -981,6 +993,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::dock::add_cmdr_to_dock,
                 ]
                 dispatch_only: []
+                stand_ins: [get_dock_pin_state, add_cmdr_to_dock]
             }
             // Standard F-keys while Cmdr is active (`fkey_mode/`). Registered everywhere: off
             // macOS the mode reads `unknown` and the setting is inert, behind its capability.
@@ -1035,6 +1048,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::memory_diagnostics::get_memory_diagnostics,
                 ]
                 dispatch_only: []
+                stand_ins: [get_memory_diagnostics]
             }
             // "Reveal in Cmdr": the `NSFileViewer` row and the Finder extension's. macOS
             // only, mechanism and all (`reveal/`); the key exists nowhere else.
@@ -1046,6 +1060,12 @@ macro_rules! ipc_command_manifest {
                     crate::reveal::commands::set_finder_extension_enabled,
                 ]
                 dispatch_only: []
+                stand_ins: [
+                    get_reveal_handler_state,
+                    set_reveal_handler_enabled,
+                    get_finder_extension_status,
+                    set_finder_extension_enabled
+                ]
             }
             // The cold-launch drain: macOS's reveals, and Windows' "Open in Cmdr" and jump
             // list (`shell_open/`), park until the main window listens.
@@ -1054,6 +1074,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::platform::pending_reveals::drain_pending_reveals,
                 ]
                 dispatch_only: []
+                stand_ins: [drain_pending_reveals]
             }
             // The app menu's "Install “cmdr” command" (`cli/`). macOS only: the link, the
             // script, and the delivery path it feeds all are.
@@ -1064,6 +1085,7 @@ macro_rules! ipc_command_manifest {
                     crate::cli::commands::uninstall_cli_command,
                 ]
                 dispatch_only: []
+                stand_ins: [get_cli_command_status, install_cli_command, uninstall_cli_command]
             }
             // The updater (`updater/`), on every OS.
             cfg(all()) {
@@ -1189,6 +1211,7 @@ macro_rules! define_command_handlers {
         cfg($cfg:meta) {
             typed $(unless cfg($held_back:meta))?: [$($($typed:ident)::+,)*]
             dispatch_only: [$($($dispatch_only:ident)::+,)*]
+            $(stand_ins: [$($stand_in:ident),*])?
         }
     )*) => {
         const COMMAND_HANDLERS: &[(&str, CommandHandler)] = &[
@@ -1214,12 +1237,14 @@ fn command_handlers() -> HashMap<&'static str, CommandHandler> {
 
 /// Expands the manifest into `collect_all_types`: one `collect_functions!` block per group,
 /// each carrying the group's `#[cfg]` (which is why the groups exist at all), in manifest
-/// order, which is the order commands land in `bindings.ts`.
+/// order, which is the order commands land in `bindings.ts`. A group this OS doesn't have gives
+/// its stand-ins to a test build, and nothing to any other.
 macro_rules! define_type_collectors {
     ($(
         cfg($cfg:meta) {
             typed $(unless cfg($held_back:meta))?: [$($($typed:ident)::+,)*]
             dispatch_only: [$($($dispatch_only:ident)::+,)*]
+            $(stand_ins: [$($stand_in:ident),*])?
         }
     )*) => {
         /// Every command signature specta can describe, gathered once per process for
@@ -1233,6 +1258,13 @@ macro_rules! define_type_collectors {
                     use specta::function::collect_functions;
                     all.extend(collect_functions![$($($typed)::+,)*](types));
                 }
+                $(
+                    #[cfg(all(test, not($cfg)))]
+                    {
+                        use specta::function::collect_functions;
+                        all.extend(collect_functions![$(stand_ins::$stand_in),*](types));
+                    }
+                )?
             )*
             all
         }
@@ -1240,6 +1272,11 @@ macro_rules! define_type_collectors {
 }
 
 ipc_command_manifest!(define_type_collectors);
+
+/// Signatures of the commands this OS doesn't have, for the `bindings.ts` export.
+#[cfg(all(test, not(target_os = "macos")))]
+#[path = "ipc_stand_ins_test.rs"]
+mod stand_ins;
 
 /// Returns the [`tauri_specta::Builder`] holding every command and event the app
 /// exposes. Call once from [`crate::run`] and pass
@@ -1717,8 +1754,25 @@ mod tests {
         assert_eq!(names, deduped, "a command appears in more than one manifest group");
     }
 
+    macro_rules! define_stood_in_for {
+        ($(
+            cfg($cfg:meta) {
+                typed $(unless cfg($held_back:meta))?: [$($($typed:ident)::+,)*]
+                dispatch_only: [$($($dispatch_only:ident)::+,)*]
+                $(stand_ins: [$($stand_in:ident),*])?
+            }
+        )*) => {
+            /// The commands of other OSes this build exports through a stand-in.
+            const STOOD_IN_FOR: &[&str] = &[
+                $($($(#[cfg(not($cfg))] stringify!($stand_in),)*)?)*
+            ];
+        };
+    }
+    ipc_command_manifest!(define_stood_in_for);
+
     /// Dispatch finds a command by its function's name, so the name Tauri knows it by has to be that
-    /// one, and no two commands may share it.
+    /// one, and no two commands may share it. What the bindings hold beyond dispatch is exactly the
+    /// other OSes' commands, so a stand-in is never something the invoke handler answers.
     #[test]
     fn every_command_answers_to_its_own_name() {
         let handlers = command_handlers();
@@ -1727,9 +1781,9 @@ mod tests {
             .into_iter()
             .filter(|name| !handlers.contains_key(name.as_str()))
             .collect();
-        assert!(
-            unanswered.is_empty(),
-            "in the bindings but not dispatched: {unanswered:?}"
+        assert_eq!(
+            unanswered, STOOD_IN_FOR,
+            "the bindings and dispatch differ by more than the other OSes' commands"
         );
     }
 }

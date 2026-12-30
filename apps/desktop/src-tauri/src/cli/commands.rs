@@ -6,11 +6,9 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::install::{
-    BUNDLE_COMMAND, BUNDLE_SCRIPT, CliCommandBlocker, CliCommandOutcome, CliCommandResult, CliCommandState,
-    CliCommandStatus, CliInstall, Layout,
-};
+use super::install::{BUNDLE_COMMAND, BUNDLE_SCRIPT, CliInstall, Layout};
 use super::system_host::SystemHost;
+use super::wire::{CliCommandBlocker, CliCommandOutcome, CliCommandResult, CliCommandState, CliCommandStatus};
 use crate::menu::{CLI_INSTALL_ID, MenuState};
 
 /// Reading the state is a handful of `lstat`s on local folders. The bound is the house rule for
