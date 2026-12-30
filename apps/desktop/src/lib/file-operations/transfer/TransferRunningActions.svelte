@@ -47,11 +47,13 @@
          (`crates/cmdr-operations/src/scan_bridge.rs`), and the scan is where
          somebody realizes they picked the wrong destination.
          Focused when it appears, so Space pauses and resumes with no
-         shortcut of its own: the focus ring shows what the key will do. -->
+         shortcut of its own: the focus ring shows what the key will do.
+         ❗ `ariaDisabled`, never `disabled`: WebKit takes the focus off a button that turns
+         disabled, so the Space after a pause did nothing. The session drops a second press. -->
     <Button
         variant="secondary"
         onclick={progress.handlePauseResume}
-        disabled={progress.pauseInFlight}
+        ariaDisabled={progress.pauseInFlight}
         autoFocus
         aria-label={isPaused
             ? tString('fileOperations.transferProgress.resumeAria')
