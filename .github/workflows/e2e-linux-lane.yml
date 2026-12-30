@@ -5,8 +5,8 @@ name: Linux E2E lane
 # suite against it in their own container (`e2e-linux.sh --build-app-only`, then `--test-only
 # --shard i/4`). Built once, so the ~8 min build isn't paid four times; split, so the ~14 min of tests
 # on one worker run as four slices of ~4 min. Its own file so an edit here
-# reruns this lane alone (the `desktop` filter in `ci.yml` lists it). The base image job it waits
-# for stays in `ci.yml` (`e2e-base-image`): OpenSSF Scorecard waives a job's `packages: write`
+# reruns this lane alone (the `desktop` filter in `ci.yml` lists it). The job that builds a missing
+# base image stays in `ci.yml` (`e2e-base-image`): OpenSSF Scorecard waives a job's `packages: write`
 # only in a workflow it recognizes as packaging, which `ci.yml` is and this file isn't.
 # `docs/tooling/ci.md` § Lane files and § Build caching.
 on:
@@ -28,12 +28,12 @@ jobs:
   # - Svelte: dropped (June 2026) to cut the critical path. e2e's Docker build runs its OWN
   #   frontend build (beforeBuildCommand), so it never consumed the Svelte lane's artifacts;
   #   the gate was only a "don't spend e2e compute if svelte's quality checks are red"
-  #   optimization, and it forced e2e to wait ~4 min before starting. Now e2e starts at
-  #   t=0, the single biggest wall-clock win on the per-push path. Trade: e2e runs even
+  #   optimization, and it forced e2e to wait ~4 min before starting. Trade: e2e runs even
   #   when svelte-check / eslint / svelte tests fail (rare); a genuine frontend BUILD error
   #   still fails e2e's own build.
-  # `ci.yml`'s `e2e-base-image` is ~20 s when the registry has the image, so it barely moves
-  # the start.
+  # So the build joins the runner queue as soon as `ci.yml`'s `changes` job ends, beside the
+  # other lanes. Only when `changes` didn't find the base image in the registry does it wait for
+  # `ci.yml`'s `e2e-base-image`, and it then queues behind all of them.
   build:
     name: Build the E2E app
     runs-on: ubuntu-latest
@@ -75,8 +75,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-docker-e2e-
 
-      # `base-image` made sure the registry holds the base image (apt packages, Node,
-      # Rust; see Dockerfile.base), so the script below pulls it instead of building it.
+      # `ci.yml` starts this lane only once the registry holds the base image (apt packages,
+      # Node, Rust; see Dockerfile.base), so the script below pulls it instead of building it.
       - name: Log in to the container registry
         env:
           ACTOR: ${{ github.actor }}
@@ -118,6 +118,9 @@ jobs:
   tests:
     name: Playwright tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: build
+    # Spelled out, since `ci.yml` usually skips a job this lane needs (`e2e-base-image`), and the
+    # default condition can read a skip further up the chain as a reason to skip too.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -201,12 +204,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # The lane's marker, once the build and every slice passed (a job's `needs` without `if:`
-  # runs only then; a matrix job passes only when every slice did), so one green job can't
-  # vouch for another (`scripts/lane-markers/DETAILS.md`).
+  # The lane's marker, once the build and every slice passed (a matrix job passes only when every
+  # slice did; `if:` spelled out for the reason above `tests`), so one green job can't vouch for
+  # another (`scripts/lane-markers/DETAILS.md`).
   marker:
     name: Lane marker
     needs: [build, tests]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

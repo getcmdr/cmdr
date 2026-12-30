@@ -14,7 +14,7 @@ import (
 //
 // A lane is a top-level `ci.yml` job: a reusable workflow's jobs show as "<lane> / <job>"
 // (`laneOf`). A lane's jobs start one after another (Website's demo build, then its checks), and
-// a lane that needs another (Linux E2E needs the base image) isn't listed until that one ends, so
+// a lane that needs another (Linux E2E, when the base image job has to run) isn't listed until that one ends, so
 // the model works per lane, never per job: how long after the run started a lane typically ends
 // (`end`, which carries its queueing and the lanes it waits on), and how long it runs once started
 // (`took`).

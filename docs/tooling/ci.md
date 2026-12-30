@@ -453,12 +453,12 @@ silent** (a warning, not a red job):
   since a verified push skips the lane. How the graphs are keyed: `scripts/check/checks/DETAILS.md` § "The per-crate
   graph cache".
 - **The E2E base image is not an Actions cache.** It lives in GitHub's container registry, tagged by the hash of
-  `Dockerfile.base`: the `e2e-base-image` job builds and pushes it only when the tag is missing, and `desktop-e2e-linux`
-  (which needs that job) pulls it. As a cache entry it was the LRU victim whenever the repo went over budget, and the
-  test job then rebuilt it inside its own 40-min cap, which slow apt mirrors ran out (2026-10-22).
-  `apps/desktop/test/e2e-linux/DETAILS.md` § "CI base image". (The E2E job has no "Free disk space" step: the runner's
-  root disk is 145 GB with 107+ GB free, measured on 109 runs in October 2026, and the reclaim cost ~1.6 min a run,
-  #557.)
+  `Dockerfile.base`. `changes` looks the tag up, the `e2e-base-image` job runs only when that didn't find it, and builds
+  and pushes it if it's really missing, and `desktop-e2e-linux` pulls it. As a cache entry it was the LRU victim
+  whenever the repo went over budget, and the test job then rebuilt it inside its own 40-min cap, which slow apt mirrors
+  ran out (2026-10-22). `apps/desktop/test/e2e-linux/DETAILS.md` § "CI base image". (The E2E job has no "Free disk
+  space" step: the runner's root disk is 145 GB with 107+ GB free, measured on 109 runs in October 2026, and the reclaim
+  cost ~1.6 min a run, #557.)
 - **The Linux apt install goes through the `tauri-linux-deps` action** (`.github/actions/`). On 2026-10-22 the plain
   install took up to 38.9 min (usually ~0.5) and ran `desktop-rust-fixtures` out of its 40-min cap. The Azure mirror
   crawled rather than stalled (~15 MB in 8 min), so a timeout plus a plain retry against it still failed. On 2026-11-11
@@ -530,16 +530,19 @@ deletes every closed PR's caches. Lane markers on `main` stay. Rules and their w
 (a lane that doesn't gate).
 
 **Critical path.** A land run's wall clock is its longest chain of jobs, since every lane gates only on `changes` and
-starts at t=0 (don't re-add a `needs: desktop-svelte` to the E2E lane: it added ~4 min of latency for a compute-saving
-skip that isn't worth it; see the comment in its lane file). As of land run 42116859486 (2026-11-05, 19 min wall), four
-single jobs were 15–18 min each: Vitest (15.2 of the Svelte job's 17.7), Linux E2E (16.6: a ~5.5 min `e2e`-profile build
-plus 8.4 min for 465 tests on one worker), the Rust lane (15.3), and the fixtures lane (14.6). So each was split across
-runners, aiming at ~12 min:
+joins the runner queue when that ends (don't re-add a `needs: desktop-svelte` to the E2E lane: it added ~4 min of
+latency for a compute-saving skip that isn't worth it; see the comment in its lane file). As of land run 42116859486
+(2026-11-05, 19 min wall), four single jobs were 15–18 min each: Vitest (15.2 of the Svelte job's 17.7), Linux E2E
+(16.6: a ~5.5 min `e2e`-profile build plus 8.4 min for 465 tests on one worker), the Rust lane (15.3), and the fixtures
+lane (14.6). So each was split across runners, aiming at ~12 min:
 
 - **Svelte**: Vitest in four slices plus a coverage merge (`scripts/check/checks/DETAILS.md` § "Sharded Vitest in CI"),
   expected ~6 min a slice plus ~2.5 for the merge.
 - **Linux E2E**: one build job (~7–8 min warm, the Cargo + target cache) hands the binary to four Playwright slices (~2
   min of setup each, plus ~4 of tests; `apps/desktop/test/e2e-linux/DETAILS.md` § CI: build once, test in four slices).
+  The build needs the base image, and as long as it always waited for `e2e-base-image` it joined the queue behind every
+  other lane: 3.8 min of extra wait at the median, up to 6.7, over 15 green land runs with every lane (2026-12-27 to
+  2026-12-28, #2655). So `changes` looks for the image itself, and that job runs only when it isn't there for sure.
 - **Rust**: the suite itself (`tests`) runs beside the scanners, clippy, and rustdoc (`lane`), and the wasm builds (~3.8
   min) moved to a sibling job that builds only when the change reaches an engine (§ Browser engines for wasm). `tests`
   took 10.6 min and `lane` 8.8 on a warm entry with every crate in scope (run 51027457750, 2026-12-22), where the one

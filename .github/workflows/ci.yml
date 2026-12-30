@@ -139,6 +139,10 @@ jobs:
         steps.delta.outputs.scorecard == 'true' || github.event_name != 'pull_request') && 'true' || 'false' }}
       website-changed: ${{ steps.filter.outputs.website }}
       playwright-image: ${{ steps.playwright-image.outputs.image }}
+      # `present` when the registry holds the E2E lane's base image, so the lane starts without
+      # waiting for `e2e-base-image`. Anything else (`missing`, `unclear`, or empty) runs that job
+      # first (`e2e-base-image` step).
+      e2e-base-image: ${{ steps.e2e-base-image.outputs.image }}
       # A full run: a `run_all` dispatch (the release gate) or the nightly schedule. Every lane
       # runs, markers and the Rust test scope are ignored, and `CI OK` reds any skipped lane.
       full: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
@@ -162,9 +166,9 @@ jobs:
       macos-runs-on: ${{ steps.macos-runner.outputs.runs-on }}
       macos-self-hosted: ${{ steps.macos-runner.outputs.self-hosted }}
     steps:
-      # On a pull request, only what this job reads: the workflows, the lane-markers tool, and the
-      # root files, without the other files' contents (~1 s against ~11 s for everything, five runners,
-      # 2026-12-21). Two commits, so `delta` can compare the merge with its base. Every other event
+      # On a pull request, only what this job reads: the workflows, the lane-markers tool, the E2E
+      # base image's Dockerfile and lookup script, and the root files, without the other files'
+      # contents (~1 s against ~11 s for everything, five runners, 2026-12-21). Two commits, so `delta` can compare the merge with its base. Every other event
       # checks out everything (an empty `sparse-checkout`): dorny diffs commits there, and the
       # release gate reads more.
       - name: Checkout code
@@ -174,6 +178,7 @@ jobs:
           sparse-checkout: |
             ${{ github.event_name == 'pull_request' && '.github' || '' }}
             ${{ github.event_name == 'pull_request' && 'scripts/lane-markers' || '' }}
+            ${{ github.event_name == 'pull_request' && 'apps/desktop/test/e2e-linux' || '' }}
 
       # Light run or land run. A pull request runs light (every lane but macOS and E2E, gate `CI light`) until
       # `pnpm land` asks to land it by adding the `land` label; then that run, any re-run of it, and
@@ -1005,6 +1010,28 @@ jobs:
           echo "image=mcr.microsoft.com/playwright:v$version-noble" >>"$GITHUB_OUTPUT"
           echo "Website renderer: mcr.microsoft.com/playwright:v$version-noble"
 
+      # Whether the E2E lane's base image is in the registry already, which it is on nearly every
+      # run. Then `e2e-base-image` skips and the lane's app build, the start of the longest chain,
+      # joins the runner queue with the other lanes instead of behind them (#2655). Only a clear yes
+      # counts: a failed or unclear lookup reads as not there, so `e2e-base-image` runs and looks
+      # again itself. It asks anonymously (the package is public), so this job needs no `packages:`
+      # permission and a fork's run gets the same answer. Only on a run that may start the lane.
+      - name: Look for the E2E base image
+        id: e2e-base-image
+        if: >-
+          steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
+          (steps.filter.outputs.desktop == 'true' || inputs.run_all == true || github.event_name == 'schedule')
+        env:
+          E2E_BASE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+        run: |
+          image=$(./apps/desktop/test/e2e-linux/base-image.sh lookup "$E2E_BASE_REGISTRY") || image=unclear
+          case "$image" in
+            present) echo "The registry has the E2E base image, so the E2E lane starts right away." ;;
+            missing) echo "The registry lacks the E2E base image, so 'E2E base image' builds it first." ;;
+            *) echo "::warning::Couldn't tell whether the registry has the E2E base image, so 'E2E base image' looks again first." ;;
+          esac
+          echo "image=$image" >>"$GITHUB_OUTPUT"
+
       # The macOS lane runs on one of the four `cmdr-m1` slots on David's M1 when this is a trusted
       # run and a slot is online and idle right now; otherwise on GitHub's hosted `macos-26`. The
       # slots keep their `target/` between jobs (that's the speedup), so code from outside the repo
@@ -1238,11 +1265,12 @@ jobs:
 
   # The E2E lane's Docker base image (apt packages, Node, Rust: `Dockerfile.base`) lives in
   # GitHub's container registry, tagged by the hash of `Dockerfile.base`. This job builds and
-  # pushes it only when the registry lacks the current tag (a `Dockerfile.base` edit, or a new
-  # owner after a repo move), and costs ~20 s otherwise. It used to live in the Actions cache,
-  # which evicts under size pressure; the E2E job then rebuilt it inside its own 40-min cap,
-  # and a slow apt mirror ran it out (2026-10-22). Here a build has its own long cap, and the
-  # registry never evicts. `apps/desktop/test/e2e-linux/DETAILS.md` § CI base image.
+  # pushes it when the registry lacks the current tag (a `Dockerfile.base` edit, or a new owner
+  # after a repo move), and skips when `changes` found it there. After a lookup that failed or
+  # said nothing clear, it runs, looks again itself, and builds only if it has to. It used to
+  # live in the Actions cache, which evicts under size pressure; the E2E job then rebuilt it
+  # inside its own 40-min cap, and a slow apt mirror ran it out (2026-10-22). Here a build has
+  # its own long cap, and the registry never evicts. `apps/desktop/test/e2e-linux/DETAILS.md` § CI base image.
   # It stays here, not in `e2e-linux-lane.yml`: OpenSSF Scorecard waives a job's
   # `packages: write` only in a workflow it recognizes as packaging, which this one is (the
   # `docker push` below), and the lane file would add a Token-Permissions finding.
@@ -1255,8 +1283,8 @@ jobs:
     # Follows its lane's marker verdict (and saves none): it builds only for the lane it feeds,
     # and the lane's hash already covers it (`scripts/lane-markers/DETAILS.md` § Wiring).
     if: >-
-      needs.changes.outputs.full == 'true' || (needs.changes.outputs.desktop == 'true' &&
-      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].verified)
+      needs.changes.outputs.e2e-base-image != 'present' && (needs.changes.outputs.full == 'true' ||
+      (needs.changes.outputs.desktop == 'true' && !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].verified))
     permissions:
       contents: read # check out the code
       packages: write # push the image when the registry lacks it
@@ -1291,14 +1319,17 @@ jobs:
           fi
 
   # The Playwright suite on Linux, in Docker, once the registry holds the base image. Gated only
-  # on change detection, never on the Rust or Svelte lanes (the lane file says why), so it
-  # starts at t=0: it's usually the critical path.
+  # on change detection, never on the Rust or Svelte lanes (the lane file says why): it's usually
+  # the critical path. With the image in place it starts as soon as `changes` ends, like every
+  # other lane; otherwise `e2e-base-image` has to pass first. That job skips in the usual case, and
+  # a skipped need skips a plain `needs` job, hence the `!cancelled()` and the explicit results.
   desktop-e2e-linux:
     name: E2E tests (Playwright, Linux)
     needs: [changes, e2e-base-image]
     if: >-
-      needs.changes.outputs.full == 'true' || (needs.changes.outputs.desktop == 'true' &&
-      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].verified)
+      !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.e2e-base-image == 'present' ||
+      needs.e2e-base-image.result == 'success') && (needs.changes.outputs.full == 'true' ||
+      (needs.changes.outputs.desktop == 'true' && !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].verified))
     permissions:
       contents: read # check out the code
       packages: read # pull the E2E base image

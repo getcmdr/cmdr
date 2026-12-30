@@ -698,8 +698,8 @@ decides, `etagh.go` fetches), and the docs point at `pnpm land eta` rather than 
   the lane plan is known. `land` prints one line then ("CI runs E2E, Rust, ... Expect CI OK around 00:31, in about 19
   min (up to 24 min)."), and again only when the estimate moves more than `etaSlip` (3 min).
 - **Per lane, never per job**: a lane is a top-level `ci.yml` job (a reusable workflow's jobs show as `<lane> / <job>`).
-  Its jobs chain, and a lane that needs another (Linux E2E needs the base image) isn't listed until that one ends, so
-  `plannedLanes` adds it from `ci.yml`'s `needs` when recent land runs ran it.
+  Its jobs chain, and a lane that needs another (Linux E2E, when the base image job has to run) isn't listed until that
+  one ends, so `plannedLanes` adds it from `ci.yml`'s `needs` when recent land runs ran it.
 - **Not on a docs-only land** (§ Decision: a docs-only land skips the waits).
 - **The history**: the newest 15 green first-attempt land runs and 10 light ones on `pull_request`, each read into a
   `runSample`: per lane, how long after the run's start it ended (`end`, which carries its queueing and what it waits

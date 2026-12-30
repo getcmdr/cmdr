@@ -312,17 +312,19 @@ label_cache_volumes
 #     that file changes (or with --build, which forces a --no-cache rebuild for
 #     refreshing stale apt content).
 #   - In CI, the base lives in a container registry (E2E_BASE_REGISTRY, for
-#     example ghcr.io/getcmdr) under the same content-hash tag. ci.yml's
-#     `e2e-base-image` job runs --base-only, which builds it only when the
-#     registry lacks that tag and hands the job the ref to push
-#     (E2E_BASE_PUSH_REF_FILE), and every other run pulls it. A registry, because the Actions cache it used to live in
-#     evicts under size pressure, and rebuilding inside the test job then ran
-#     it past its time cap (2026-10-22).
+#     example ghcr.io/getcmdr) under the same content-hash tag. When ci.yml
+#     doesn't find it there, its `e2e-base-image` job runs --base-only, which
+#     builds it if the registry really lacks that tag and hands the job the
+#     ref to push (E2E_BASE_PUSH_REF_FILE). Every other job pulls it. A
+#     registry, because the Actions cache it used to live in evicts under size
+#     pressure, and rebuilding inside the test job then ran it past its time
+#     cap (2026-10-22).
 #   - Final image (Dockerfile): FROM base + entrypoint.sh. Cheap (~1 s), so
 #     it's rebuilt every run — entrypoint.sh edits propagate without --build.
 
-BASE_HASH=$(sha256_stdin < "$DOCKER_DIR/Dockerfile.base" | cut -c1-12)
-BASE_IMAGE="$BASE_IMAGE_REPO:$BASE_HASH"
+# The tag comes from the script CI looks the image up with, so the two can't disagree.
+BASE_IMAGE=$("$DESKTOP_DIR/test/e2e-linux/base-image.sh" tag)
+BASE_HASH="${BASE_IMAGE#*:}"
 REMOTE_BASE_IMAGE=""
 if [[ -n "${E2E_BASE_REGISTRY:-}" ]]; then
     # Registry paths must be lowercase, and a GitHub owner name may not be.

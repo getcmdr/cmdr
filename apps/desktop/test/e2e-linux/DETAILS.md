@@ -98,6 +98,8 @@ Files:
   sets every env var it reads.
 - `../../scripts/e2e-linux-fixtures.sh`: the fixture stacks, sourced by `e2e-linux.sh`: one lease model for SMB, SFTP,
   WebDAV, NFS, and S3, the published-port probes, and the `--network` and env args the E2E container gets.
+- `base-image.sh`: the base image's tag, and whether a registry holds it. `e2e-linux.sh` names the image by it, and CI
+  looks it up with it.
 - `docker/Dockerfile.base`: Ubuntu 26.04 system layer (Tauri prereqs, Xvfb, Rust, Node, patchelf).
 - `docker/Dockerfile`: thin final layers over `cmdr-e2e-base:<hash>`: `test` (the entrypoint) and, over that,
   `i18n-shots` (the translator capture's fonts and OCR).
@@ -133,11 +135,14 @@ local run sets neither, so it behaves as above:
 - `E2E_BASE_PUSH=true`: push a freshly built base there. `--base-only` always publishes what it built, and with
   `E2E_BASE_PUSH_REF_FILE` set it writes the ref there for the caller to push instead.
 
-`ci.yml`'s `e2e-base-image` job runs `--base-only`: a manifest lookup (a few KB), and a build only when the registry
-lacks the tag, after which its own next step runs the `docker push` (in `ci.yml`, so OpenSSF Scorecard reads the
-workflow as packaging and waives the job's `packages: write`). `desktop-e2e-linux` needs it, so the lane only ever
-pulls. The owner comes from `github.repository_owner`, so a repo move needs no edit: the first run under the new owner
-builds and pushes there. The old owner's package then needs a manual delete.
+`ci.yml`'s `changes` job asks the registry for the tag first (`base-image.sh lookup`: two small requests, no login). If
+it's there, `desktop-e2e-linux` starts right away and `e2e-base-image` skips. Any other answer (missing, a timeout, a
+refusal) runs `e2e-base-image` before the lane. That job runs `--base-only`: its own manifest lookup, and a build only
+when the registry lacks the tag, after which its next step runs the `docker push` (in `ci.yml`, so OpenSSF Scorecard
+reads the workflow as packaging and waives the job's `packages: write`). So the lane only ever pulls. The owner comes
+from `github.repository_owner`, so a repo move needs no edit: the first run under the new owner builds and pushes there.
+The old owner's package then needs a manual delete, and the new one has to be made public: the lookup is anonymous, so
+on a private package `changes` warns on every land run and the lane waits for `e2e-base-image`.
 
 - **Why a registry**: the image used to be a `docker save` tar in the Actions cache. That cache evicts its least
   recently used entries above the repo's 10 GB budget, and on a miss the test job rebuilt the base inside its own 40-min

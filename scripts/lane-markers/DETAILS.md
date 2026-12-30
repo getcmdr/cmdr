@@ -225,7 +225,8 @@ Each lane job:
   `!fromJSON(...)['<lane>'].verified` clause and saves nothing. Left on its own filter, it would build for a lane that
   skips. Made a lane of its own, it could verify while its lane doesn't, and the lane would then cascade-skip on the
   skipped `needs`, which `verify` reports red on every push until the inputs change. The lane's hash already covers the
-  jobs it `needs`.
+  jobs it `needs`. It also skips when there's nothing to build (`changes` found the image), so the lane's `if:` spells
+  out what it accepts, with `!cancelled()`: the image found, or this job passed.
 
 `CI OK`:
 
