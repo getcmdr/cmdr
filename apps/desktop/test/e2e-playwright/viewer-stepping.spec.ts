@@ -69,7 +69,7 @@ test('N and P go through the folder’s files, and the pane’s cursor goes alon
   expect(await cursorFile(main)).toBe('file-b.txt')
 })
 
-test('with several files selected, N and P go through those alone', async ({ tauriPage }) => {
+test('with the cursor on one of several selected files, N and P go through those alone', async ({ tauriPage }) => {
   await ensureAppReady(tauriPage)
   const main = tauriPage as TauriPage
   const selection = ['file-a.txt', 'report.docx']
@@ -79,8 +79,8 @@ test('with several files selected, N and P go through those alone', async ({ tau
   }
   await expect.poll(() => selectedFiles(main), { timeout: waitBudget(3000) }).toEqual(selection)
 
-  // From a row that isn't selected, a folder even: the first selected file opens.
-  expect(await moveCursorToFile(tauriPage, 'sub-dir')).toBe(true)
+  // Selecting moved the cursor on, so put it back on one of them.
+  expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
   const { viewer, label } = await pressF3(main)
 
   try {
@@ -97,4 +97,17 @@ test('with several files selected, N and P go through those alone', async ({ tau
 
   // The cursor went along; the selection stayed as it was.
   expect(await selectedFiles(main)).toEqual(selection)
+
+  // From a file that isn't selected, it's that file and the whole folder.
+  expect(await moveCursorToFile(tauriPage, 'file-b.txt')).toBe(true)
+  const whole = await pressF3(main)
+  try {
+    await expectBothOn(main, whole.viewer, 'file-b.txt')
+    await whole.viewer.keyboard.press(defaultKey('viewer.previousFile'))
+    await expectBothOn(main, whole.viewer, 'file-a.txt')
+    await whole.viewer.keyboard.press(defaultKey('viewer.nextFile'))
+    await expectBothOn(main, whole.viewer, 'file-b.txt')
+  } finally {
+    await closeScopedWindow(main, whole.viewer, whole.label)
+  }
 })

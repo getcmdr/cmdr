@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { emit } from '@tauri-apps/api/event'
-import type { FileEntry } from '../../types'
 import type { TransferOperationType } from '../../types'
 
 // Stubs and fixtures live in `file-operation-commands.test-harness.ts`, shared
@@ -17,6 +16,7 @@ vi.mock('#lib/tauri-commands/index.js', async () => {
     asListingLookupError,
     getFileAt: spies.getFileAt,
     getDeleteSelection: spies.getDeleteSelection,
+    getSelectionEntries: spies.getSelectionEntries,
     trashRoutingForPaths: spies.trashRoutingForPaths,
     checkHomeFolderGuard: spies.checkHomeFolderGuard,
   }
@@ -83,6 +83,7 @@ vi.mock('#lib/logging/logger.js', async () => {
 
 import { createFileOperationCommands } from './file-operation-commands'
 import { createPendingPressKeys } from './pending-press-keys'
+import { readViewerSelection } from '../opening/viewer-selection'
 import {
   spies,
   buildAccess,
@@ -519,39 +520,73 @@ describe('openViewerForCursor', () => {
     expect(openFileViewerSpy).not.toHaveBeenCalled()
   })
 
-  describe('with several files selected', () => {
+  // The pane's real selection read (`viewer-selection.ts`) over a folder's rows: only the backend is a stub.
+  describe('with a selection', () => {
     const photo = (name: string) => fileEntry({ name, path: `/photos/${name}` })
-    const files = [photo('a.jpg'), photo('c.jpg'), photo('d.jpg')]
-    const among = ['a.jpg', 'c.jpg', 'd.jpg']
-    const openWithCursorOn = async (cursorEntry: FileEntry | null) => {
-      const left = buildPaneRef({ listingId: 'lst-1', cursorEntry, viewerSelection: { kind: 'files', files } })
+    const folder = (name: string) => fileEntry({ name, path: `/photos/${name}`, isDirectory: true })
+    const rows = [folder('..'), folder('raw'), photo('a.jpg'), photo('b.txt'), photo('c.jpg'), photo('d.jpg')]
+    const rowOf = (name: string) => rows.findIndex((row) => row.name === name)
+
+    beforeEach(() => {
+      spies.getSelectionEntries.mockReset()
+      // Backend rows leave the parent row out.
+      spies.getSelectionEntries.mockImplementation((_listing, _hidden, backendRows) =>
+        Promise.resolve(backendRows.map((row) => rows[row + 1])),
+      )
+    })
+
+    async function pressF3(cursor: string, selected: string[]) {
+      const left = buildPaneRef({
+        listingId: 'lst-1',
+        hasParent: true,
+        cursorIndex: rowOf(cursor),
+        cursorEntry: rows[rowOf(cursor)],
+        selectedIndices: selected.map(rowOf),
+        readViewerSelection: () =>
+          readViewerSelection({ ...left, getIncludeHidden: () => true, getSearchResults: () => null }),
+      })
       await create(buildAccess({ paneRefs: { left } }), buildDialogs()).openViewerForCursor()
     }
 
-    it('starts at the cursor’s file when it is one of them', async () => {
-      await openWithCursorOn(photo('c.jpg'))
+    it('opens the cursor’s file and steps through the selected ones when it is one of them', async () => {
+      await pressF3('c.jpg', ['d.jpg', 'a.jpg', 'raw', 'c.jpg'])
       expect(openFileViewerSpy).toHaveBeenCalledExactlyOnceWith('/photos/c.jpg', 'root', {
-        stepOrigin: { listingId: 'lst-1', name: 'c.jpg', among },
+        stepOrigin: { listingId: 'lst-1', name: 'c.jpg', among: ['a.jpg', 'c.jpg', 'd.jpg'] },
+      })
+    })
+
+    it('opens the cursor’s file and steps through the whole folder when it isn’t, loading no selected row', async () => {
+      await pressF3('b.txt', ['a.jpg', 'c.jpg', 'd.jpg'])
+      expect(openFileViewerSpy).toHaveBeenCalledExactlyOnceWith('/photos/b.txt', 'root', {
+        stepOrigin: { listingId: 'lst-1', name: 'b.txt' },
+      })
+      expect(spies.getSelectionEntries).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['alone', ['a.jpg']],
+      ['with folders only', ['raw', 'a.jpg']],
+    ])('steps through the whole folder with the cursor’s file selected %s', async (_what, selected) => {
+      await pressF3('a.jpg', selected)
+      expect(openFileViewerSpy).toHaveBeenCalledExactlyOnceWith('/photos/a.jpg', 'root', {
+        stepOrigin: { listingId: 'lst-1', name: 'a.jpg' },
       })
     })
 
     it.each([
-      ['a file outside the selection', photo('b.txt')],
-      ['a folder', fileEntry({ name: 'raw', isDirectory: true })],
-      ['the parent row', fileEntry({ name: '..', isDirectory: true })],
-      ['no file at all', null],
-    ])('starts at the first of them with the cursor on %s', async (_what, cursorEntry) => {
-      await openWithCursorOn(cursorEntry)
-      expect(openFileViewerSpy).toHaveBeenCalledExactlyOnceWith('/photos/a.jpg', 'root', {
-        stepOrigin: { listingId: 'lst-1', name: 'a.jpg', among },
-      })
+      ['a selected folder', 'raw', ['raw', 'a.jpg', 'c.jpg']],
+      ['another folder', 'raw', ['a.jpg', 'c.jpg']],
+      ['the parent row', '..', ['a.jpg', 'c.jpg']],
+    ])('opens nothing with the cursor on %s', async (_what, cursor, selected) => {
+      await pressF3(cursor, selected)
+      expect(openFileViewerSpy).not.toHaveBeenCalled()
     })
 
     it('opens nothing when the selected rows never settled', async () => {
       const left = buildPaneRef({
         listingId: 'lst-1',
         cursorEntry: photo('c.jpg'),
-        viewerSelection: { kind: 'unsettled' },
+        readViewerSelection: () => Promise.resolve({ kind: 'unsettled' }),
       })
       await create(buildAccess({ paneRefs: { left } }), buildDialogs()).openViewerForCursor()
       expect(openFileViewerSpy).not.toHaveBeenCalled()

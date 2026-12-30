@@ -358,9 +358,10 @@ it's on; the rows and their order are the listing engine's (`Listings::files_aro
 - **A cloud-only file downloads when a step lands on it**, as F3 does, and nothing downloads ahead. An open overtaken
   while its cloud check ran stops there (`open_viewer`), ❗ before the first read, which would start a download nobody
   waits for. From then on the page refuses steps until the download ends.
-- **Several files selected: the window steps among those alone.** F3 names them in the registration (`among`), starting
-  at the cursor's file when it's one of them, else at the first
-  (`apps/desktop/src/lib/file-explorer/pane/opening/viewer-selection.ts`). The set is frozen when the window opens: what
+- **F3 with the cursor on one of several selected files: the window steps among those alone.** F3 always opens the
+  cursor's file, and names the selected ones in the registration (`among`,
+  `apps/desktop/src/lib/file-explorer/pane/opening/viewer-selection.ts`). With the cursor off the selection it's the
+  whole folder, and no selected row is loaded: a selection can be the leftover of something else. The set is frozen when the window opens: what
   the person selects afterwards is about the pane, and a file that's gone since is passed over. Fewer than two files is
   the whole folder, folders not counting.
 - **The pane left the folder**: any other listing of the same folder on the same volume serves (the other pane, or the

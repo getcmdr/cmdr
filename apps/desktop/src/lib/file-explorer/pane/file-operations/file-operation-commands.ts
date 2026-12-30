@@ -370,7 +370,7 @@ export function createFileOperationCommands(
   /**
    * Opens the file viewer for the file under the cursor, read through the pane's
    * checked cursor read (`refreshCursorEntry`), so a watcher insert can't open the neighbor.
-   * With several files selected, it's one of those (`viewer-selection.ts`).
+   * What N and P go through from there: `viewer-selection.ts`.
    */
   async function openViewerForCursor() {
     const paneRef = access.getPaneRef(access.getFocusedPane())

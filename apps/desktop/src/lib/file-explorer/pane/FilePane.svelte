@@ -1897,7 +1897,7 @@
     const selectionSource = { getListingId, getSelectedIndices, getCursorIndex, hasParentEntry, getLastSequence,
         getIncludeHidden: () => includeHidden,
         getSearchResults: () => (isSearchResultsView ? (searchResultsViewRef?.getEntries() ?? []) : null) }
-    /** The selected files F3 steps through, when there are several. */
+    /** The selected files F3 steps through, with the cursor on one of several. */
     export function readViewerSelection(): Promise<ViewerSelection> {
         return readViewerSelectionOf(selectionSource)
     }

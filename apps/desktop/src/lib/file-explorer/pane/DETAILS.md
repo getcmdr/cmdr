@@ -146,7 +146,7 @@ suite:
   `default-app-open.ts`: the default-app open itself, and `view-in-app.ts`: View in app (§ "Opening a file in its
   default app"). `selection-open.ts`: Enter with several files selected (§ "Enter on a selection");
   `selected-entries.ts` reads the rows, `closed-files.ts` words what stayed closed, and `open-many-prompt.svelte.ts`
-  holds the question before a big one. `viewer-selection.ts`: the selected files F3 steps through, and
+  holds the question before a big one. `viewer-selection.ts`: what F3 opens and the selected files it steps through, and
   `viewer-step-follower.ts`: the cursor going along (`src-tauri/src/file_viewer/DETAILS.md` § "Stepping through a
   folder").
 - `breadcrumb-bar.ts`: the displayed path plus the segment-click, context-menu, and volume-switch handlers. A Windows

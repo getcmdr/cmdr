@@ -7,7 +7,7 @@ import type { SearchSnapshot } from '#lib/search/snapshot-store.svelte.js'
 import type { FileEntry, VolumeInfo } from '../../types'
 import type { ToastContent, ToastOptions } from '#lib/ui/toast/toast-store.svelte.js'
 import type { HomeFolderAction, TrashRoutingAnswer } from '#lib/ipc/bindings.js'
-import type { DeleteSelection, getDeleteSelection } from '#lib/tauri-commands/index.js'
+import type { DeleteSelection, getDeleteSelection, getSelectionEntries } from '#lib/tauri-commands/index.js'
 
 /**
  * Shared stubs and fixtures for the `file-operation-commands` specs
@@ -22,6 +22,7 @@ import type { DeleteSelection, getDeleteSelection } from '#lib/tauri-commands/in
 export const spies = {
   getFileAt: vi.fn<() => Promise<FileEntry | null>>(),
   getDeleteSelection: vi.fn<typeof getDeleteSelection>(),
+  getSelectionEntries: vi.fn<typeof getSelectionEntries>(),
   trashRoutingForPaths: vi.fn<(sources: string[]) => Promise<TrashRoutingAnswer>>(),
   checkHomeFolderGuard: vi.fn<(sources: string[], volumeId: string, action: HomeFolderAction) => Promise<unknown>>(),
   addToast: vi.fn<(content: ToastContent, options?: ToastOptions) => string>(),
@@ -76,7 +77,7 @@ export function buildPaneRef(
     /** What the pane's checked cursor read (`refreshCursorEntry`) answers. */
     cursorEntry: FileEntry | null
     /** The files F3 steps through (`readViewerSelection`). */
-    viewerSelection: ViewerSelection
+    readViewerSelection: () => Promise<ViewerSelection>
   }> = {},
 ): FilePaneAPI {
   const stub = {
@@ -90,7 +91,7 @@ export function buildPaneRef(
     getVolumeId: () => overrides.volumeId ?? 'root',
     hasParentEntry: () => overrides.hasParent ?? false,
     getSelectedIndices: () => overrides.selectedIndices ?? [],
-    readViewerSelection: () => Promise.resolve(overrides.viewerSelection ?? { kind: 'none' }),
+    readViewerSelection: overrides.readViewerSelection ?? (() => Promise.resolve({ kind: 'none' })),
     isAllSelected: () => overrides.allSelected ?? false,
     isQuickFilterActive: () => overrides.quickFilterActive ?? false,
     getCursorIndex: () => overrides.cursorIndex ?? 0,

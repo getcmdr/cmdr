@@ -1,8 +1,8 @@
 /**
- * The file F3 opens in the viewer, and the files N and P go through from there. With several
- * files selected it's those alone, in the pane's order, starting at the cursor's file when it's
- * one of them and else at the first, wherever the cursor is. Folders don't count, and one
- * selected file is no trip, so F3 then opens the cursor's file as ever.
+ * The file F3 opens in the viewer, always the cursor's, and the files N and P go through from
+ * there: the selected ones, in the pane's order, when the cursor is on one of them and they're
+ * two or more. Otherwise it's the whole folder, as if nothing were selected. Folders don't count
+ * as files, and with the cursor on one F3 does nothing.
  */
 
 import type { FileEntry } from '../../types'
@@ -10,15 +10,21 @@ import type { FilePaneAPI } from '../types'
 import { readSelectedEntries, type SelectedEntriesPane } from './selected-entries'
 
 export type ViewerSelection =
-  /** Fewer than two files selected, or a search-results pane, whose files share no folder to step in. */
+  /**
+   * The cursor is off the selection, fewer than two files are selected, or it's a search-results
+   * pane, whose files share no folder to step in.
+   */
   | { kind: 'none' }
   /** The rows never held still, which the read said on screen already. */
   | { kind: 'unsettled' }
   /** Two or more, in the pane's order. */
   | { kind: 'files'; files: FileEntry[] }
 
+/** ❗ Whether the cursor is on the selection is settled before any row is asked for: a big one takes a while. */
 export async function readViewerSelection(pane: SelectedEntriesPane): Promise<ViewerSelection> {
-  if (pane.getSelectedIndices().length < 2 || pane.getSearchResults() !== null) return { kind: 'none' }
+  const selected = pane.getSelectedIndices()
+  if (selected.length < 2 || !selected.includes(pane.getCursorIndex())) return { kind: 'none' }
+  if (pane.getSearchResults() !== null) return { kind: 'none' }
   const entries = await readSelectedEntries(pane, { limit: Number.POSITIVE_INFINITY, quiet: false })
   if (entries === null) return { kind: 'unsettled' }
   const files = entries.filter((entry) => !entry.isDirectory)
@@ -32,13 +38,10 @@ export async function readViewerSelection(pane: SelectedEntriesPane): Promise<Vi
 export async function pickFileToView(
   pane: Pick<FilePaneAPI, 'readViewerSelection' | 'refreshCursorEntry'>,
 ): Promise<{ file: FileEntry; among?: string[] } | null> {
-  const selection = await pane.readViewerSelection()
-  if (selection.kind === 'unsettled') return null
-  const atCursor = await pane.refreshCursorEntry()
-  if (selection.kind === 'files') {
-    const { files } = selection
-    const file = files.find(({ name }) => name === atCursor?.name) ?? files[0]
-    return { file, among: files.map(({ name }) => name) }
-  }
-  return !atCursor || atCursor.isDirectory || atCursor.name === '..' ? null : { file: atCursor }
+  // Asked together, so both answer for the moment of the press.
+  const [selection, file] = await Promise.all([pane.readViewerSelection(), pane.refreshCursorEntry()])
+  if (selection.kind === 'unsettled' || !file || file.isDirectory || file.name === '..') return null
+  const among = selection.kind === 'files' ? selection.files.map(({ name }) => name) : []
+  // The rows can move while they're read, so the names have the last word.
+  return among.includes(file.name) ? { file, among } : { file }
 }

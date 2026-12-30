@@ -989,7 +989,7 @@
   },
   "commands.viewerNextFile.label": "Go to the next file in the folder",
   "@commands.viewerNextFile.label": {
-    "description": "Row in the Keyboard shortcuts list: what the key does in the file viewer window. The viewer shows one file of a folder; this key replaces it, in the same window, with the file listed after it in the folder (or with the next selected file, when several were selected before opening the viewer; the label leaves that out). Not to be confused with commands.viewerGoForward.label, which is about links followed between documents. The user can rebind or remove this key."
+    "description": "Row in the Keyboard shortcuts list: what the key does in the file viewer window. The viewer shows one file of a folder; this key replaces it, in the same window, with the file listed after it in the folder (or with the next selected file, when the viewer was opened on one of several selected files; the label leaves that out). Not to be confused with commands.viewerGoForward.label, which is about links followed between documents. The user can rebind or remove this key."
   },
   "commands.viewerPreviousFile.label": "Go to the previous file in the folder",
   "@commands.viewerPreviousFile.label": {
