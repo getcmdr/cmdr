@@ -705,7 +705,7 @@ pub(super) struct RefusedFolder<'p> {
 /// under it was made), the walker asks, as for a refused file; a Skip leaves
 /// the whole subtree out and the walk carries on with its siblings.
 ///
-/// The skip counts every file under it (one `scan_for_copy` of the source
+/// The skip counts every file under it (one scan of the source
 /// subtree, paid only on a skip) and records the folder as a skipped source,
 /// which a move's sweep spares whole: nothing of it was carried. Anything else,
 /// a refusal deeper down included (its own level asked about it), stands.
@@ -731,8 +731,12 @@ pub(super) async fn skip_if_folder_refused(
         return Err(error);
     }
     pool.drive(skip_if_refused(ctx, &subject, error)).await?;
-    let (files, bytes) = match pool.drive(source_volume.scan_for_copy(folder.source)).await {
-        Ok(scan) => (scan.file_count, scan.total_bytes),
+    // As the operation's own scan counted it: what the person's filter leaves out isn't skipped.
+    let boundary = ScanBoundary::silent().leaving_out(ctx.state.leaves_out());
+    let subtree = [folder.source.to_owned()];
+    let counted = source_volume.scan_for_copy_batch_with_boundary(&subtree, &boundary);
+    let (files, bytes) = match pool.drive(counted).await {
+        Ok(scan) => (scan.aggregate.file_count, scan.aggregate.total_bytes),
         // The skip stands either way; only its count is short.
         Err(e) => {
             log::warn!(
