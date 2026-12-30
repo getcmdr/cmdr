@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "Du har inte behörighet att läsa {path}, så det går inte att kopiera.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "Målet kanske inte har tillräckligt med utrymme",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

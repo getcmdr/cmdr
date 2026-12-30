@@ -12,7 +12,7 @@ use cmdr_fs::volume::BackendKind;
 
 use crate::carry_on_drive_tests::{Between, FILES, OnDisk, finished, stopped};
 use crate::testing::{app_path_buf, app_path_of};
-use crate::types::{ConflictResolution, NotTransferredItem, SourceItemOutcome, WriteOperationError};
+use crate::types::{ConflictResolution, NotTransferredItem, PermissionSide, SourceItemOutcome, WriteOperationError};
 use crate::undo_test_support::Route;
 
 fn assert_is_the_folder(item: &NotTransferredItem, path: &str) {
@@ -20,8 +20,15 @@ fn assert_is_the_folder(item: &NotTransferredItem, path: &str) {
     assert!(item.is_folder && item.holds_uncounted, "❗ it claims a count: {item:?}");
     assert_eq!(item.files, 1, "{item:?}");
     assert!(
-        matches!(item.reason, WriteOperationError::PermissionDenied { .. }),
-        "{item:?}"
+        matches!(
+            item.reason,
+            WriteOperationError::PermissionDenied {
+                side: Some(PermissionSide::Source),
+                refused_folder: None,
+                ..
+            }
+        ),
+        "❗ the source refused, and no folder's write rights are to blame: {item:?}"
     );
 }
 

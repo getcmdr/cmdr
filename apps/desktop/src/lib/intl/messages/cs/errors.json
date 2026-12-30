@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "Nemáte oprávnění číst {path}, takže tuto položku nelze zkopírovat.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "V cíli možná není dost místa",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

@@ -2650,6 +2650,7 @@ export type MessageKey =
   | 'errors.write.permissionDenied.message.named'
   | 'errors.write.permissionDenied.message.other'
   | 'errors.write.permissionDenied.message.sourceCopy'
+  | 'errors.write.permissionDenied.message.sourceCopyNamed'
   | 'errors.write.permissionDenied.message.sourceMove'
   | 'errors.write.permissionDenied.message.trash'
   | 'errors.write.permissionDenied.suggestion.default'

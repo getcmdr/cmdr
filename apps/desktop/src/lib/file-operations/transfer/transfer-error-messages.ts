@@ -286,9 +286,7 @@ function permissionDeniedMessage(
   progress: ProgressAtStop | null,
 ): FriendlyErrorMessage {
   const sourceSide = error.side === 'source' && op !== 'delete' && op !== 'trash'
-  const unnamed = sourceSide
-    ? w(`permissionDenied.message.${op === 'move' ? 'sourceMove' : op === 'copy' ? 'sourceCopy' : 'other'}`)
-    : forOperation('permissionDenied.message', op)
+  const unnamed = sourceSide ? sourceRefusedMessage(op, error.path) : forOperation('permissionDenied.message', op)
   const refused = error.refusedFolder
     ? w('permissionDenied.message.named', { folder: pathHtml(error.refusedFolder) })
     : unnamed
@@ -297,6 +295,15 @@ function permissionDeniedMessage(
     message: joinSentences([refused, ...deletedSoFar(op, progress)]),
     suggestion: w(`permissionDenied.suggestion.${permissionSuggestionKey(error.refusal, op, sourceSide)}`),
   }
+}
+
+/** The source refused. A copy names the file it can't read, since the picked folder can hold thousands. */
+function sourceRefusedMessage(op: TransferOperationType, path: string): string {
+  if (op === 'move') return w('permissionDenied.message.sourceMove')
+  if (op !== 'copy') return w('permissionDenied.message.other')
+  return path === ''
+    ? w('permissionDenied.message.sourceCopy')
+    : w('permissionDenied.message.sourceCopyNamed', { path: pathHtml(path) })
 }
 
 /** The advice half of `permissionDeniedMessage`: the errno's answer first, then the operation's. */

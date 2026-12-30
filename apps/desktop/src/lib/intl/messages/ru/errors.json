@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "У вас нет разрешения читать {path}, поэтому этот объект нельзя скопировать.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "Возможно, в целевом месте не хватит места",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

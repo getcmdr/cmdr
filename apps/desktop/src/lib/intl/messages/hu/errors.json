@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "Nincs engedélyed olvasni ezt: {path}, így nem másolható.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "Lehet, hogy nincs elég szabad hely a célhelyen",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

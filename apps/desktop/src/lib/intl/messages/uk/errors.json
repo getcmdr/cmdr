@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "У вас немає привілеїв, щоб прочитати {path}, тож скопіювати цей елемент неможливо.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "У місці призначення може не вистачити вільного місця",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

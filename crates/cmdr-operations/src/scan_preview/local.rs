@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::super::Operations;
-use super::super::error_classification::classify_io_error;
+use super::super::error_classification::{classify_io_error, refused_by_the_source};
 use super::super::event_sinks::ScanPreviewEventSink;
 use super::super::mount_boundary::refused_at;
 use super::super::scan_bridge::{ScanCounts, ScanPause, forward_scan_progress};
@@ -179,7 +179,15 @@ pub(crate) fn run_scan_preview(
             park_while_paused: &|| pause.park_while_paused(),
             // Typed and naming the entry, because a confirmed transfer waiting on
             // this preview reports exactly this as its own failure.
-            on_io_error: &|path, e| classify_io_error(&e, crate::wire_paths::engine_text(path)),
+            on_io_error: &|path, e| {
+                let path = crate::wire_paths::engine_text(path);
+                // A folder that won't list is the source's own refusal, ❌ not the destination's. A
+                // delete asks which folder keeps it from removing the item.
+                match e.kind() == std::io::ErrorKind::PermissionDenied && purpose != ScanPreviewPurpose::Delete {
+                    true => refused_by_the_source(&e, path),
+                    false => classify_io_error(&e, path),
+                }
+            },
             on_cancelled: &|| WriteOperationError::Cancelled {
                 message: "Operation cancelled by user".into(),
             },

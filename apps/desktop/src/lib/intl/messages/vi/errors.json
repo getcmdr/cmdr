@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "Bạn không có quyền đọc {path}, nên không thể sao chép mục này.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "Đích có thể không đủ dung lượng",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

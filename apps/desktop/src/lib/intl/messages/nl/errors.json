@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "Je hebt geen bevoegdheid om {path} te lezen, dus dit onderdeel kan niet worden gekopieerd.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "De bestemming heeft misschien niet genoeg ruimte",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

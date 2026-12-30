@@ -1851,6 +1851,11 @@ refusal rather than a write one), and the copy then falls back to its per-operat
 the operation's shape: ERR-4TEMD was a same-volume move out of a folder the user's macOS account can't change, and the
 copy told them to check the destination, which was fine. They finished the job with `sudo` in Terminal.
 
+❗ **A source that can't be read says so, ❌ never "here".** A native copy call answers one errno for both ends, so
+`classify_copy_io_error` opens the source once more after a refusal: when that is refused too, the error names the
+source, with `PermissionSide::Source` and no folder. A folder the scan can't list is the source's as well
+(`refused_by_the_source`). The message then names the file it couldn't read.
+
 The probe runs on the REFUSAL path only, so the happy path pays nothing: at most two `access(2)` calls plus the walk's
 stats, on a path the failing syscall just answered for. Backends that word their own refusals (MTP, SMB) carry no errno
 and no folder, since nothing there proved one.

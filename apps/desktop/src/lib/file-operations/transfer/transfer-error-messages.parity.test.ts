@@ -1866,6 +1866,24 @@ const cases: Case[] = [
     op: 'copy',
     expected: {
       title: 'Couldn’t access this location',
+      message: 'You don’t have permission to read /Volumes/share/private/a.txt, so it can’t be copied.',
+      suggestion: 'Check that you have access to this item and to the folder it’s in.',
+    },
+  },
+  {
+    name: 'permission_denied (the source refused a copy, and nobody said which file)',
+    error: {
+      type: 'permission_denied',
+      path: '',
+      message: 'm',
+      errno: null,
+      refusal: 'unclassified',
+      refusedFolder: null,
+      side: 'source',
+    },
+    op: 'copy',
+    expected: {
+      title: 'Couldn’t access this location',
       message: 'You don’t have permission to read this item, so it can’t be copied.',
       suggestion: 'Check that you have access to this item and to the folder it’s in.',
     },

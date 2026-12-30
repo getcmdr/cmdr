@@ -97,6 +97,38 @@ fn a_refused_read_is_the_files_own_only_where_the_answer_says_so() {
     }
 }
 
+/// A native call answers one errno for both ends, so a file nobody here may read used to read as a
+/// destination that takes no files.
+#[cfg(unix)]
+#[test]
+fn a_native_copy_of_a_file_that_cant_be_read_is_refused_by_the_source() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Root reads it all the same, as in a Linux container.
+    if cmdr_fs::testing::is_root() {
+        return;
+    }
+    let dir = cmdr_fs::testing::TestDir::new("refused_by_the_source");
+    let (source, destination) = (dir.join("a.txt"), dir.join("to/a.txt"));
+    std::fs::write(&source, b"x").expect("write");
+    let refused = std::io::Error::from_raw_os_error(libc::EACCES);
+    let classified = |mode| {
+        std::fs::set_permissions(&source, std::fs::Permissions::from_mode(mode)).expect("chmod");
+        classify_copy_io_error(&refused, &source, &destination)
+    };
+    let err = classified(0o000);
+    assert!(
+        matches!(&err, WriteOperationError::PermissionDenied { path, side: Some(PermissionSide::Source), refused_folder: None, .. }
+            if Path::new(path) == source),
+        "got {err:?}"
+    );
+    let err = classified(0o600);
+    assert!(
+        matches!(&err, WriteOperationError::PermissionDenied { path, side: None, .. } if Path::new(path) == destination),
+        "a readable source leaves only the destination: {err:?}"
+    );
+}
+
 /// Windows' own numbers for both.
 #[cfg(windows)]
 #[test]

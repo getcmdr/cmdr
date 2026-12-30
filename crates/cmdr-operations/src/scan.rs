@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use super::cancellable::run_cancellable_scoped;
 use super::endings::NotLanded;
-use super::error_classification::classify_io_error;
+use super::error_classification::refused_by_the_source;
 use super::event_sinks::OperationEventSink;
 use super::mount_boundary::refused_at;
 use super::protected_check::{self, Unchecked, Verdict};
@@ -214,7 +214,7 @@ fn scan_sources_internal(
             if is_left_out {
                 unreadable.borrow_mut().push(UnreadableFolder {
                     path: path.to_path_buf(),
-                    error: classify_io_error(error, crate::wire_paths::engine_text(path)),
+                    error: refused_by_the_source(error, crate::wire_paths::engine_text(path)),
                 });
             }
             is_left_out

@@ -3465,6 +3465,15 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "You don’t have permission to read {path}, so it can’t be copied.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "description": "Like errors.write.permissionDenied.message.sourceCopy, with the file or folder that couldn’t be read by its path. Plain text.",
+    "placeholders": {
+      "path": "the path of the file or folder that couldn’t be read"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.permissionDenied.message.sourceMove": {
     "description": "Body of the move error dialog when the SOURCE refused (the original couldn't be read or removed from its folder), as opposed to the destination refusing the write. Plain text. Uses a contraction (\"don't\"). Raw errors.* string (no ICU).",
     "screenshot": "error-message-example.png",

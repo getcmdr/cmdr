@@ -2217,6 +2217,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "Vous n’avez pas l’autorisation de lire {path}, cet élément ne peut donc pas être copié.",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "La destination n’a peut-être pas assez d’espace libre",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"

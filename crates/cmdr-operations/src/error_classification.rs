@@ -130,17 +130,31 @@ pub(crate) fn classify_refused_write(e: &std::io::Error, path: String, doing: &s
 pub(crate) fn classify_refused_read(e: &std::io::Error, path: String, doing: &str) -> WriteOperationError {
     match e.kind() {
         std::io::ErrorKind::NotFound => WriteOperationError::SourceNotFound { path },
-        std::io::ErrorKind::PermissionDenied => WriteOperationError::permission_denied(
-            path,
-            e.to_string(),
-            e.raw_os_error(),
-            None,
-            Some(PermissionSide::Source),
-        ),
+        std::io::ErrorKind::PermissionDenied => refused_by_the_source(e, path),
         _ => {
             let message = format!("Failed to {doing}: {e}").into();
             WriteOperationError::ReadError { path, message }
         }
+    }
+}
+
+/// `path`, a source, that couldn't be opened or listed for want of rights. ❗ No folder is named: what a
+/// person can write to says nothing about a read.
+pub(crate) fn refused_by_the_source(e: &std::io::Error, path: String) -> WriteOperationError {
+    let side = Some(PermissionSide::Source);
+    WriteOperationError::permission_denied(path, e.to_string(), e.raw_os_error(), None, side)
+}
+
+/// Whether `source` is a file that doesn't open for reading for want of rights. One more open, and only
+/// after a call that touches both ends was refused.
+#[cfg(any(unix, windows))]
+fn refuses_reading(source: &Path) -> bool {
+    let is_refused = |e: std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied;
+    match cmdr_fs::disk::symlink_metadata(source) {
+        // ❌ Never an open of anything else: one of a pipe waits for its other end.
+        Ok(metadata) if metadata.is_file() => cmdr_fs::disk::open(source).is_err_and(is_refused),
+        Ok(_) => false,
+        Err(e) => is_refused(e),
     }
 }
 
@@ -196,11 +210,15 @@ pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> W
 ///
 /// A refusal of the WRITE names the destination (read-only, full, a name it can't
 /// hold, no permission, occupied); a missing source, a dropped link, or anything
-/// unclassified names the source the user copied from. ❌ Don't give a platform
+/// unclassified names the source the user copied from. "No permission" is either's, so
+/// that one asks the source. ❌ Don't give a platform
 /// its own copy of this table: the macOS one drifted and sent `EROFS` to the user
 /// as a generic failure.
 #[cfg(any(unix, windows))]
 pub(super) fn classify_copy_io_error(err: &std::io::Error, source: &Path, destination: &Path) -> WriteOperationError {
+    if err.kind() == std::io::ErrorKind::PermissionDenied && refuses_reading(source) {
+        return refused_by_the_source(err, crate::wire_paths::engine_text(source));
+    }
     let refused_by_destination = matches!(
         err.kind(),
         std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::AlreadyExists

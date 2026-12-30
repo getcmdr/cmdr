@@ -2216,6 +2216,10 @@
   "@errors.write.permissionDenied.suggestion.sourceRead": {
     "sourceHash": "978e180"
   },
+  "errors.write.permissionDenied.message.sourceCopyNamed": "你没有权限读取 {path}，所以无法拷贝它。",
+  "@errors.write.permissionDenied.message.sourceCopyNamed": {
+    "sourceHash": "c069ea3"
+  },
   "errors.write.insufficientSpace.title": "目标位置可能没有足够的空间",
   "@errors.write.insufficientSpace.title": {
     "sourceHash": "9db6685"
