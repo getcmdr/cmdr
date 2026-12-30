@@ -394,12 +394,14 @@ pub(crate) fn end_cut(_app: AppHandle, was: ClipboardFiles, left: CutLeft) {
 
 /// The clipboard's mark would let any app, and Cmdr's next run, move what has those names now.
 pub(crate) fn take_off_cut(was: Vec<PathBuf>, rest: Vec<PathBuf>) {
-    later(move || {
-        leave_rest(&was, rest)?;
-        // Rewritten, the rest is a cut of its own by now; else the clipboard moved on, or is empty.
-        super::super::state::end_shrunk(&was);
-        Ok(())
-    });
+    later(move || shrink_cut(&was, rest));
+}
+
+fn shrink_cut(was: &[PathBuf], rest: Vec<PathBuf>) -> Result<(), ClipboardFilesError> {
+    leave_rest(was, rest)?;
+    // Rewritten, the rest is a cut of its own by now; else the clipboard moved on, or is empty.
+    super::super::state::end_shrunk(was);
+    Ok(())
 }
 
 /// Puts `rest` on the clipboard, cut, if it still holds the cut of `paths`; empties it when nothing's
@@ -607,6 +609,30 @@ mod tests {
         write_files(&paths, ClipboardIntent::Cut).expect("cut");
         leave_rest(&paths, Vec::new()).expect("left");
         assert!(read_back().paths.is_empty(), "nothing stayed, so the cut went");
+
+        // A cut file Cmdr took another way (F2, F6, F8) comes off the clipboard, and the others still move.
+        let take_first_another_way = || {
+            super::super::super::state::set_cut_state(paths.clone(), None);
+            super::super::super::cut_paste::note_left_for_good(&app_text(&paths[0]).expect("an app path"));
+            super::super::super::state::shrunk_cut().expect("the cut lost a file")
+        };
+        write_files(&paths, ClipboardIntent::Cut).expect("cut");
+        let (was, still_cut) = take_first_another_way();
+        assert_eq!(still_cut, rest());
+        shrink_cut(&was, still_cut).expect("shrunk");
+        let read = read_back();
+        assert_eq!(read.paths, rest());
+        assert!(read.marked_cut);
+        let held = super::super::super::state::held_cut(&read).expect("Cmdr's own cut");
+        assert!(held.waits && held.stays == [true]);
+        // After a newer copy, that copy stays and the cut is over.
+        write_files(&paths, ClipboardIntent::Copy).expect("copy");
+        let (was, still_cut) = take_first_another_way();
+        shrink_cut(&was, still_cut).expect("shrunk");
+        let read = read_back();
+        assert_eq!(read.paths, paths, "a copy stays");
+        assert!(!read.marked_cut);
+        assert_eq!(super::super::super::state::get_cut_state(), None);
 
         // Cmdr's own format, in the same test for the same reason: it and the files replace each
         // other, and only the very entry is taken off.

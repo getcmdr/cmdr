@@ -328,6 +328,12 @@ pub(crate) fn note_left_for_good(place: &str) {
 /// The clipboard names only what's still on the waiting cut, where other apps read its mark.
 pub(crate) fn shrink_waiting_cut() {
     if let Some((was, rest)) = super::state::shrunk_cut() {
+        // ❗ A unit test's clipboard is in memory. The computer's own never held its cut, which Windows' arm
+        // rightly reads as "the clipboard moved on" and ends the cut. `platform/windows.rs`'s CI test
+        // covers the real one.
+        if cfg!(test) {
+            return;
+        }
         super::platform::take_off_cut(was, rest);
     }
 }
