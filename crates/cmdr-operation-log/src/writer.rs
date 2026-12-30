@@ -50,8 +50,8 @@ use super::store::{OperationLogStoreError, build_tree_item_indexes, open_write_c
 use super::tree::status::BackfillRegistry;
 use super::tree::summary::{RowFacts, TreeDirRow};
 use super::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationAgent,
-    OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, LoggedNotTransferred, NotRollbackableReason,
+    OpKind, OperationAgent, OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
 };
 use cmdr_fs::entry::TagsChange;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -177,6 +177,8 @@ pub struct FinalizeOperation {
     /// in the alpha dialog (that label is formatted client-side from typed
     /// fields so it localizes).
     pub dev_summary: Option<String>,
+    /// What a copy or move couldn't transfer, however it ended.
+    pub not_transferred: Option<LoggedNotTransferred>,
 }
 
 /// One item's terminal outcome as a rollback resolved it: the row to update (by `seq`),

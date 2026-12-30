@@ -94,6 +94,8 @@ mod carry_on_archive_tests;
 #[cfg(test)]
 mod carry_on_drive_tests;
 #[cfg(test)]
+mod carry_on_history_tests;
+#[cfg(test)]
 mod carry_on_local_tests;
 #[cfg(test)]
 mod carry_on_only_some_files_tests;

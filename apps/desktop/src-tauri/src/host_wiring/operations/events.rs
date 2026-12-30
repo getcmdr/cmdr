@@ -312,6 +312,7 @@ mod tests {
             canceled,
             stopped_early: canceled,
             final_state,
+            not_sure: Vec::new(),
         }
     }
 

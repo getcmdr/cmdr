@@ -22,7 +22,7 @@ use super::retention::{self, RetentionLimitsSource};
 use super::rollback::reconcile_rolling_back_on_open;
 use super::store::{FileLook, OperationLogStore, OperationLogStoreError, Way};
 use super::tree::status::BackfillRegistry;
-use super::types::{NotRollbackableReason, OperationId, SearchCoverage, SearchCoverageReason};
+use super::types::{LoggedNotTransferred, NotRollbackableReason, OperationId, SearchCoverage, SearchCoverageReason};
 use super::writer::{
     BackFromPrivateName, EditRecorded, EditSave, FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter,
 };
@@ -367,6 +367,13 @@ impl OpJournal {
     #[must_use]
     pub fn is_recording(&self) -> bool {
         self.journal.is_some()
+    }
+
+    /// Hear what the transfer couldn't bring over ([`OperationJournal::record_not_transferred`]).
+    pub fn record_not_transferred(&self, list: LoggedNotTransferred) {
+        if let Some(journal) = &self.journal {
+            journal.record_not_transferred(&self.op_id, list);
+        }
     }
 
     /// Hear where the folders a transfer runs between really are ([`OperationJournal::record_ways`]).

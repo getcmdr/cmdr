@@ -754,13 +754,19 @@ var surfaceGuardedCrates = []struct {
 		// and `EditRecorded`, and `note_edit_original_gone`. An editing session outlives any open
 		// journal (it lasts days, across restarts), so neither `journal_open` nor an `OpJournal` can
 		// carry it, and the recording switch each save has to read sits in the handle.
+		//
+		// Raised 112 -> 116 on 2026-12-30 for a copy or move that did part of what it was asked (#261), all
+		// in `types`: `LoggedNotTransferred`, its `LoggedNotTransferredItem` and `LoggedNotSureItem`, and
+		// `NotTransferredReason`. The engine hands the list in with the ending, and the history, an undo's
+		// report, and the agents' answers read it back. No item row can stand in: what stayed has none, and a
+		// row would let an undo act on it.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  11,
 			PublicModules:  7,
-			SubsystemItems: 112,
+			SubsystemItems: 116,
 		},
 	},
 	{

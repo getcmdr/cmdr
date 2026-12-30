@@ -332,6 +332,7 @@ fn a_finalize_that_landed_first_wins() {
             items_skipped: None,
             bytes_total: 1,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
 

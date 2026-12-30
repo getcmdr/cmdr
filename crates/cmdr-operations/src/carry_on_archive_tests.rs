@@ -10,11 +10,12 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, Volume, root_volume_id};
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, NotTransferredReason, OperationId};
 
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::{TestOperations, app_path_buf, app_path_of, app_paths_of};
 use crate::types::{NotTransferred, VolumeCopyConfig, WriteOperationError};
+use crate::undo_test_support::Journaled;
 
 const FILES: [&str; 5] = ["d/a.txt", "d/bad.txt", "d/sub/ok.txt", "d/z.txt", "last.txt"];
 
@@ -117,7 +118,7 @@ async fn extract(path: &Path, format: ArchiveFormat, picked: &[&str]) -> Extract
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000_000, 10_000_000));
     let ended = crate::copy_volumes_with_progress(
         events.clone(),
-        &cmdr_operation_log::types::OperationId::from_wire("extract"),
+        &OperationId::from_wire("extract"),
         &state,
         archive(path, format),
         &app_paths_of(picked.iter().map(|name| path.join(name))),
@@ -131,7 +132,7 @@ async fn extract(path: &Path, format: ArchiveFormat, picked: &[&str]) -> Extract
     if ended.is_err() {
         *events.errors.lock_ignore_poison() = vec![
             crate::types::WriteErrorEvent::new(
-                &cmdr_operation_log::types::OperationId::from_wire("extract"),
+                &OperationId::from_wire("extract"),
                 crate::types::WriteOperationType::Copy,
                 WriteOperationError::Cancelled { message: "x".into() },
             )
@@ -266,7 +267,7 @@ async fn a_tar_gz_broken_halfway_lists_everything_left_and_isnt_finished() {
         };
         let ended = crate::copy_volumes_with_progress(
             events.clone(),
-            &cmdr_operation_log::types::OperationId::from_wire("broken"),
+            &OperationId::from_wire("broken"),
             &state,
             index,
             &app_paths_of(&picked),
@@ -298,10 +299,11 @@ async fn a_tar_gz_broken_halfway_lists_everything_left_and_isnt_finished() {
 async fn a_move_out_of_a_zip_leaves_the_damaged_entry_in_the_zip() {
     let dir = TestDir::new("carry-on-move-out");
     let path = damaged_zip(&dir);
-    let engine = TestOperations::with(|b| b.carrying_on_past_failures());
-    let events = Arc::new(CollectorEventSink::new());
+    let journaled = Journaled::with(|b| b.carrying_on_past_failures());
+    let events = journaled.events.clone();
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000_000, 10_000_000));
-    engine
+    let started = journaled
+        .engine
         .route_archive_move_out(
             events.clone(),
             root_volume_id(),
@@ -323,6 +325,11 @@ async fn a_move_out_of_a_zip_leaves_the_damaged_entry_in_the_zip() {
     let complete = events.complete.lock_ignore_poison().clone();
     assert_eq!(complete.len(), 1, "{:?}", events.errors.lock_ignore_poison());
     let list = complete[0].not_transferred.clone().expect("a list");
+    journaled.log.writer().flush_blocking().expect("the journal drains");
+    let detail = journaled.detail(&OperationId::from_wire(started.operation_id));
+    assert_eq!(detail.operation.execution_status, ExecutionStatus::PartlyDone);
+    let kept = detail.not_transferred.expect("❗ the history has the list too");
+    assert_eq!(kept.items[0].reason, NotTransferredReason::DamagedInArchive);
     assert_eq!((list.files, names(&list)), (1, vec!["d/bad.txt".to_owned()]));
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&path).expect("open")).expect("still a zip");
     let mut left: Vec<String> = zip

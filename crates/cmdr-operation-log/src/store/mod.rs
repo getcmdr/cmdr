@@ -7,11 +7,9 @@
 //! forward-migration ladder (the `migrations` submodule) and app-side case folding with NO custom
 //! collation, keeping the file `sqlite3`-inspectable. Full rationale: `DETAILS.md`.
 //!
-//! One writer thread owns the single write connection
-//! ([`OperationLogWriter`](super::writer)); reads go through short-lived
-//! read-only connections. This handle ([`OperationLogStore`]) owns the schema
-//! lifecycle (migrate on open; set aside and recreate only a genuinely
-//! unparseable file) and offers direct reads for tests and the dump bin.
+//! One writer thread owns the single write connection ([`OperationLogWriter`](super::writer)); reads go through
+//! short-lived read-only connections. This handle ([`OperationLogStore`]) owns the schema lifecycle (migrate on open;
+//! set aside and recreate only a genuinely unparseable file) and offers direct reads for tests and the dump bin.
 
 pub(crate) mod agents;
 pub(crate) mod attributes_codec;
@@ -22,6 +20,7 @@ mod dirs;
 mod edited_file;
 mod escape_mark;
 mod migrations;
+pub(crate) mod not_transferred;
 pub(crate) mod originals;
 mod rename_names;
 mod rollback_unit;
@@ -45,9 +44,9 @@ pub use dirs::reconstruct_dir_path;
 pub(crate) use dirs::{find_dir, intern_child_dir, intern_dir, join_leaf_text, resolve_dir};
 #[cfg(test)]
 pub(crate) use dirs::{find_dir_as, intern_dir_as};
-pub(crate) use migrations::stamp_holds_an_edit;
 #[cfg(test)]
 pub(crate) use migrations::{MIGRATIONS, Migration, run_migrations};
+pub(crate) use migrations::{stamp_holds_a_partly_done, stamp_holds_an_edit};
 pub(crate) use rename_names::{
     FirstOwner, awaits_leaving, half_undone_pairs, items_awaiting_reversal, name_given_back, row_leading_to,
 };

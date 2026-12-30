@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::journal::read_journal;
+use super::not_transferred::not_transferred_json;
 use super::own::may_hear_of;
 use crate::budget::fit_to_result_budget;
 use crate::ctx::{CallCtx, ToolAnswer};
@@ -113,6 +114,9 @@ pub(crate) enum ExecutionStatusFilter {
     Queued,
     Running,
     Done,
+    // ❗ Not in the schema an agent reads: the app stops at a failure, so no operation of its ends like this.
+    #[schemars(skip)]
+    PartlyDone,
     Failed,
     Canceled,
 }
@@ -123,6 +127,7 @@ impl ExecutionStatusFilter {
             Self::Queued => ExecutionStatus::Queued,
             Self::Running => ExecutionStatus::Running,
             Self::Done => ExecutionStatus::Done,
+            Self::PartlyDone => ExecutionStatus::PartlyDone,
             Self::Failed => ExecutionStatus::Failed,
             Self::Canceled => ExecutionStatus::Canceled,
         }
@@ -402,14 +407,25 @@ impl Tool for OperationsGetTool {
         // one tool result. Cut by size and report it; `totalItems` stays the honest
         // denominator and `offset` fetches the rest.
         let total = detail.total_items as usize;
-        let fitted = fit_to_result_budget(std::mem::take(&mut detail.items), budget);
+        let not_transferred = detail.not_transferred.take();
+        // The list of what stayed is what the call may be about, and the rows have an `offset` for the rest.
+        let not_transferred = not_transferred.map(|list| not_transferred_json(&list, budget / 2));
+        let left = if not_transferred.is_some() { budget / 2 } else { budget };
+        let fitted = fit_to_result_budget(std::mem::take(&mut detail.items), left);
         let returned = fitted.items.len();
         detail.items = fitted.items;
         let mut value = wire(&detail);
+        // Only of an operation that has a list. ❗ Before anything joins, while it's the last field.
+        if let Some(fields) = value.as_object_mut() {
+            fields.remove("notTransferred");
+        }
         value["operation"] = operation_as_a_tool_says_it(&detail.operation);
         value["total"] = total.into();
         value["returned"] = returned.into();
         value["truncated"] = (returned < total).into();
+        if let Some(list) = not_transferred {
+            value["notTransferred"] = list;
+        }
         value
     }
 }
@@ -424,16 +440,13 @@ pub async fn operations_get(host: &Host, ctx: &CallCtx, params: &Value) -> ToolA
     json::run::<OperationsGetTool>(host, ctx, params).await
 }
 
-/// One journal row as the job tools answer it, for `operation_status`'s outcome.
+/// One operation as the journal has it, without its item rows, for `operation_status`'s outcome.
 pub(crate) async fn journaled_operation<R: Send + 'static>(
     host: &Host,
     op_id: &OperationId,
-) -> Result<Option<OperationRow>, Failure<R>> {
+) -> Result<Option<query::OperationDetail>, Failure<R>> {
     let id = op_id.clone();
-    read_journal(host, None, move |conn| {
-        cmdr_operation_log::store::read_operation(conn, &id)
-    })
-    .await
+    read_journal(host, None, move |conn| query::get_operation(conn, &id, 0, 0)).await
 }
 
 /// An operation as a tool answers it: `operationId`, the name `operations_get` and

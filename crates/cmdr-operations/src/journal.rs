@@ -23,6 +23,7 @@ use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
 use super::endings::{Endings, HeaderCounts, ItemEnding};
 use super::scope::OpScope;
+use super::state::WriteOperationState;
 use super::trash_landing::TrashLanding;
 use super::types::{WriteOperationError, WriteOperationType};
 use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
@@ -632,14 +633,26 @@ pub(super) fn finalize_op_recorded(
 }
 
 /// [`finalize_op_recorded`] for a transfer that ended with `failed`, or with nothing wrong.
-pub(super) fn finalize_transfer(
-    scope: &OpScope,
-    kind: OpKind,
-    failed: Option<&WriteOperationError>,
-    endings: &Endings,
-) {
-    endings.failed_with(failed);
-    finalize_op_recorded(scope, kind, execution_status_from_error(failed), endings);
+pub(super) fn finalize_transfer(state: &WriteOperationState, kind: OpKind, failed: Option<&WriteOperationError>) {
+    state.endings.failed_with(failed);
+    let execution_status = with_what_stayed(state, execution_status_from_error(failed));
+    finalize_op_recorded(state.scope(), kind, execution_status, &state.endings);
+}
+
+/// Hands the history what a transfer couldn't bring over (`carry_on.rs`), and answers the status it ended
+/// with: ❗ one that went through is only partly done where it left something behind. Every finalize of
+/// a copy or move goes through it.
+pub(super) fn with_what_stayed(state: &WriteOperationState, execution_status: ExecutionStatus) -> ExecutionStatus {
+    let Some(left) = state.carry_on.not_transferred() else {
+        return execution_status;
+    };
+    if let Some(journal) = state.scope().journal() {
+        journal.record_not_transferred(left.for_the_log());
+    }
+    match execution_status {
+        ExecutionStatus::Done => ExecutionStatus::PartlyDone,
+        stopped => stopped,
+    }
 }
 
 /// [`finalize_op_recorded`] for an op of one item that no engine state follows (a rename, a new

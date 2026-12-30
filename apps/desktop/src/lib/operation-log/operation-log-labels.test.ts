@@ -115,6 +115,19 @@ describe('operationSummary', () => {
     expect(summary).toBe('Moved 1 item, then stopped (1,200 planned)')
   })
 
+  it('never reads a partly done operation as one that did everything', () => {
+    const summary = operationSummary({
+      kind: 'copy',
+      archiveSubkind: null,
+      itemCount: 700,
+      itemsDone: 696,
+      itemsSkipped: 4,
+      originalsKept: 0,
+      executionStatus: 'partlyDone',
+    })
+    expect(summary).toBe('Copied 696 items, then stopped (700 planned)')
+  })
+
   it('names the file that was edited in another app', () => {
     const edit = {
       kind: 'edit',
@@ -227,6 +240,7 @@ describe('enum labels', () => {
       queued: 'Queued',
       running: 'Running',
       done: 'Finished',
+      partlyDone: 'Didn’t finish',
       failed: 'Didn’t finish',
       canceled: 'Canceled',
     }

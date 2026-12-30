@@ -115,6 +115,7 @@ fn open_record_finalize_round_trips_one_operation() {
             items_skipped: None,
             bytes_total: 2048,
             dev_summary: Some("Copy 3 items".to_string()),
+            not_transferred: None,
         })
         .expect("finalize");
     assert_eq!(
@@ -261,6 +262,7 @@ fn finalize_counts_split_by_row_role() {
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
     assert_eq!(
@@ -444,6 +446,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
 
@@ -709,6 +712,7 @@ fn finalize_done(writer: &OperationLogWriter, op_id: &str) -> FinalizeOutcome {
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize")
 }

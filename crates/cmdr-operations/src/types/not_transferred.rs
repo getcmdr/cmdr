@@ -1,6 +1,9 @@
 //! What a copy or move couldn't transfer and carried on past: the list its result has
 //! (`carry_on.rs` fills it). Only an engine told to carry on ever makes one.
 
+use cmdr_operation_log::types::{
+    LoggedNotSureItem, LoggedNotTransferred, LoggedNotTransferredItem, NotTransferredReason,
+};
 use serde::{Deserialize, Serialize};
 
 use super::WriteOperationError;
@@ -61,3 +64,50 @@ pub struct NotTransferredItem {
 
 /// How many items one operation lists. Past it they are only counted.
 pub(crate) const NOT_TRANSFERRED_CAP: usize = 500;
+
+impl NotTransferred {
+    /// The list as the history keeps it and an agent gets it: each reason as a kind, without the OS's words.
+    pub fn for_the_log(&self) -> LoggedNotTransferred {
+        let item = |item: &NotTransferredItem| LoggedNotTransferredItem {
+            path: item.path.clone(),
+            is_folder: item.is_folder,
+            files: item.files as u64,
+            holds_uncounted: item.holds_uncounted,
+            reason: kind_of(&item.reason),
+            original_stands: item.original_stands,
+        };
+        let not_sure = |item: &NotSureItem| LoggedNotSureItem {
+            path: item.path.clone(),
+            is_folder: item.is_folder,
+            place: item.place.clone(),
+        };
+        LoggedNotTransferred {
+            files: self.files as u64,
+            items: self.items.iter().map(item).collect(),
+            not_sure: self.not_sure.iter().map(not_sure).collect(),
+        }
+    }
+}
+
+/// Only what `carry_on.rs` goes on past ever gets here, so the rest has no kind of its own.
+fn kind_of(error: &WriteOperationError) -> NotTransferredReason {
+    use NotTransferredReason as Kind;
+    use WriteOperationError as E;
+    match error {
+        E::SourceNotFound { .. } => Kind::SourceGone,
+        E::SourceDamaged { .. } => Kind::SourceDamaged,
+        E::PermissionDenied { .. } => Kind::PermissionDenied,
+        E::FileLocked { .. } => Kind::Locked,
+        E::FileInUse { .. } | E::DeletePending { .. } => Kind::InUse,
+        E::NameTooLong { .. } => Kind::NameTooLong,
+        E::InvalidName { .. } => Kind::NameRefused,
+        E::DestinationExists { .. } => Kind::PlaceTaken,
+        E::CantTellIfSameFile { .. } => Kind::CantTellIfSameFile,
+        E::SourceChanged { .. } => Kind::SourceChanged,
+        E::SourceInColdStorage { .. } => Kind::InColdStorage,
+        E::LinkNeedsConsent { .. } | E::LinksNeedDeveloperMode { .. } => Kind::LinkRefused,
+        E::SymlinkLoop { .. } => Kind::LinkLoop,
+        E::ArchiveEntryDamaged { .. } => Kind::DamagedInArchive,
+        _ => Kind::Other,
+    }
+}

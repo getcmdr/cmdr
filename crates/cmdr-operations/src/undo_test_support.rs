@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_operation_log::query::{OperationItemView, get_operation};
+use cmdr_operation_log::query::{OperationDetail, OperationItemView, get_operation};
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
@@ -157,11 +157,15 @@ impl Journaled {
 
     /// The rows of `id`, as the history dialog reads them.
     pub(crate) fn items(&self, id: &OperationId) -> Vec<OperationItemView> {
+        self.detail(id).items
+    }
+
+    /// `id` as the history dialog reads it.
+    pub(crate) fn detail(&self, id: &OperationId) -> OperationDetail {
         let conn = open_read_connection(self.log.db()).expect("a read connection");
         get_operation(&conn, id, 1_000, 0)
             .expect("reads")
             .expect("it's journaled")
-            .items
     }
 }
 

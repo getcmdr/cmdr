@@ -176,6 +176,7 @@ mod tests {
                 originals_kept: 0,
                 error: None,
                 skipped: SkipList::Unrecorded,
+                not_transferred: None,
             },
         );
     }

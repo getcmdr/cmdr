@@ -232,7 +232,7 @@ impl crate::Operations {
                 };
 
                 let failed = result.as_ref().err();
-                journal::finalize_transfer(state.scope(), OpKind::Move, failed, &state.endings);
+                journal::finalize_transfer(&state, OpKind::Move, failed);
 
                 match result {
                     Ok(()) => {}

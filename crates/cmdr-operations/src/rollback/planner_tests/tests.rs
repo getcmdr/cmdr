@@ -754,6 +754,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
     rig.writer.flush_blocking().expect("flush");
@@ -900,6 +901,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
     rig.writer.flush_blocking().expect("flush");
@@ -991,6 +993,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
     rig.writer.flush_blocking().expect("flush");

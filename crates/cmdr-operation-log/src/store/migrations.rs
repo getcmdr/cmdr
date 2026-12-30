@@ -108,7 +108,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         description: "operation_items.outcome may read pending: a metadata write recorded before it happens",
         up: migrate_v12_pending_outcome,
     },
-    // ❗ 13 is taken: [`HOLDS_AN_EDIT`]. The next step is 14.
+    // ❗ 13 and 14 are taken: [`HOLDS_AN_EDIT`] and [`HOLDS_A_PARTLY_DONE`]. The next step is 15.
 ];
 
 /// The version of a journal that holds an `edit` operation (a server's file edited in the person's own
@@ -119,6 +119,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
 /// know, so it has to refuse a journal with one; but on the ladder, the number would hide the history of
 /// everybody who goes back a version, also of those who never edited such a file. It changes no table.
 pub(crate) const HOLDS_AN_EDIT: u32 = 13;
+
+/// The version of a journal that holds an operation that ended `partly_done` (#261). Like
+/// [`HOLDS_AN_EDIT`]: no step, stamped by the transaction that writes the first such ending
+/// ([`stamp_holds_a_partly_done`]), so an older build refuses the file, ❌ never reads the job as done.
+pub(crate) const HOLDS_A_PARTLY_DONE: u32 = 14;
 
 /// The columns of `operations` outside the ladder, each with its type.
 ///
@@ -132,26 +137,38 @@ pub(crate) const HOLDS_AN_EDIT: u32 = 13;
 /// - `items_skipped`: how many items the operation left out (#2549).
 /// - `ways`: where the folders a transfer ran between really were (`ways.rs`, #2596).
 /// - `originals_kept`: how many of a move's items it only copied so far (`writer/originals_left.rs`, #2552).
-const BESIDE_THE_LADDER: [(&str, &str); 3] = [
+/// - `files_not_transferred`: how many files a copy or move left behind for a failure (`not_transferred.rs`, #261).
+const BESIDE_THE_LADDER: [(&str, &str); 4] = [
     ("items_skipped", "INTEGER"),
     ("ways", "TEXT"),
     ("originals_kept", "INTEGER"),
+    ("files_not_transferred", "INTEGER"),
 ];
 
-/// Bring a journal up to what this build reads and writes: the ladder, then the columns outside it.
+/// Bring a journal up to what this build reads and writes: the ladder, then the columns and the table outside it.
 pub(crate) fn migrate_to_current(conn: &Connection) -> Result<(), OperationLogStoreError> {
-    climb(conn, MIGRATIONS, HOLDS_AN_EDIT)?;
+    climb(conn, MIGRATIONS, HOLDS_A_PARTLY_DONE)?;
     for (name, kind) in BESIDE_THE_LADDER {
         add_beside_the_ladder(conn, name, kind)?;
     }
+    conn.execute_batch(super::not_transferred::TABLE)?;
     Ok(())
 }
 
 /// Marks the journal as one that holds an edit. ❗ `tx` is the transaction that writes the entry, so no
 /// crash leaves one without the other.
 pub(crate) fn stamp_holds_an_edit(tx: &Connection) -> Result<(), OperationLogStoreError> {
-    if read_schema_version(tx)? < HOLDS_AN_EDIT {
-        stamp_schema_version(tx, HOLDS_AN_EDIT)?;
+    stamp_at_least(tx, HOLDS_AN_EDIT)
+}
+
+/// Marks the journal as one that holds a partly done operation, in the transaction `tx` that writes it.
+pub(crate) fn stamp_holds_a_partly_done(tx: &Connection) -> Result<(), OperationLogStoreError> {
+    stamp_at_least(tx, HOLDS_A_PARTLY_DONE)
+}
+
+fn stamp_at_least(tx: &Connection, version: u32) -> Result<(), OperationLogStoreError> {
+    if read_schema_version(tx)? < version {
+        stamp_schema_version(tx, version)?;
     }
     Ok(())
 }

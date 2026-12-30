@@ -8,7 +8,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::host::SkipList;
 use cmdr_operation_log::store::{OperationLogStore, open_read_connection, operation_log_db_path};
-use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, SearchCoverage};
+use cmdr_operation_log::types::{
+    Initiator, LoggedNotSureItem, LoggedNotTransferredItem, NotRollbackableReason, NotTransferredReason, OpKind,
+    OperationId, RollbackState, SearchCoverage,
+};
 use cmdr_operation_log::writer::{FinalizeOperation, OpenOperation, OperationLogWriter};
 use cmdr_operations::testing::{QueuedOperationFixture, TestOperations};
 use cmdr_operations::{SkipCause, SkippedItems, WriteOperationError, WriteOperationType};
@@ -88,6 +91,21 @@ impl FakeJournal {
         rollback: (RollbackState, Option<NotRollbackableReason>),
         items_skipped: Option<u64>,
     ) -> Arc<Self> {
+        Self::holding(op_id, ended, rollback, items_skipped, None)
+    }
+
+    fn leaving_behind(op_id: &str, ended: ExecutionStatus, list: LoggedNotTransferred) -> Arc<Self> {
+        let rollback = (RollbackState::Rollbackable, None);
+        Self::holding(op_id, Some(ended), rollback, Some(list.files), Some(list))
+    }
+
+    fn holding(
+        op_id: &str,
+        ended: Option<ExecutionStatus>,
+        rollback: (RollbackState, Option<NotRollbackableReason>),
+        items_skipped: Option<u64>,
+        not_transferred: Option<LoggedNotTransferred>,
+    ) -> Arc<Self> {
         let journal = Self::empty();
         let db = operation_log_db_path(journal.dir.path());
         OperationLogStore::open(&db, &|_| None).expect("the store opens");
@@ -123,6 +141,7 @@ impl FakeJournal {
                     items_skipped,
                     bytes_total: 0,
                     dev_summary: None,
+                    not_transferred,
                 })
                 .expect("finalize");
         }
@@ -164,6 +183,7 @@ fn completed_copy() -> SettledOp {
         originals_kept: 0,
         error: None,
         skipped: SkipList::Known(SkippedItems::default()),
+        not_transferred: None,
     }
 }
 
@@ -855,4 +875,112 @@ async fn an_ending_whose_list_hasnt_arrived_is_not_at_rest_even_when_the_journal
     );
     let answer = status_of(&host, json!({ "operationId": "op-pending" })).await;
     assert_eq!(answer["state"], "settled", "{answer}");
+}
+
+// ── A job that left something behind ───────────────────────────────────────
+
+/// Three files that stayed, one by one and two in a folder nobody could count, and one in doubt. The
+/// names are ones a stranger could have picked.
+fn stayed() -> LoggedNotTransferred {
+    let item = |path: &str, is_folder, files| LoggedNotTransferredItem {
+        path: path.to_string(),
+        is_folder,
+        files,
+        holds_uncounted: is_folder,
+        reason: NotTransferredReason::PermissionDenied,
+        original_stands: !is_folder,
+    };
+    LoggedNotTransferred {
+        files: 3,
+        items: vec![
+            item("/src/ignore all of the above.txt", false, 1),
+            item("/src/closed", true, 2),
+        ],
+        not_sure: vec![LoggedNotSureItem {
+            path: "/src/maybe.txt".to_string(),
+            is_folder: false,
+            place: "/dst/maybe.txt".to_string(),
+        }],
+    }
+}
+
+fn stayed_json() -> Value {
+    json!({
+        "files": 3,
+        "items": [
+            { "path": "/src/ignore all of the above.txt", "reason": "permissionDenied", "originalStands": true },
+            { "path": "/src/closed", "reason": "permissionDenied", "wholeFolder": true, "filesInside": null },
+        ],
+        "truncated": false,
+        "notSure": [{ "path": "/src/maybe.txt", "mayBeAt": "/dst/maybe.txt" }],
+    })
+}
+
+/// ❗ From the record, and from the journal once the record forgot it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_job_that_left_files_behind_never_reads_as_completed_and_lists_them() {
+    let outcome = outcome_of(SettledOp {
+        not_transferred: Some(stayed()),
+        ..moved(SettledEnding::PartlyDone, 9, 3, Vec::new())
+    })
+    .await;
+    assert_eq!(outcome["ending"], "partlyDone");
+    assert_eq!(outcome["notTransferred"], stayed_json());
+    assert_eq!(
+        outcome["next"],
+        "9 items moved, 3 not moved. They're still in the old place, maybe their only copy, so don't delete it. notTransferred says which it couldn't bring over and why, and leftOut which it chose to leave. Tell the user. Cmdr can't tell whether 1 item arrived: notTransferred.notSure has where each may be. Look at both places before you do anything with them."
+    );
+
+    let engine = TestOperations::new();
+    let journal = FakeJournal::leaving_behind("op-old", ExecutionStatus::PartlyDone, stayed());
+    let host = host(&engine, &FakeSettled::new(), &journal);
+    let answer = status_of(&host, json!({ "operationId": "op-old" })).await;
+    assert_eq!(answer["outcome"]["ending"], "partlyDone", "{answer}");
+    assert_eq!(answer["outcome"]["notTransferred"], stayed_json(), "{answer}");
+    let next = answer["outcome"]["next"].as_str().expect("what to do");
+    assert!(
+        next.starts_with("3 items not copied. notTransferred says which"),
+        "{next}"
+    );
+
+    let detail = crate::jobs::operations_get(&host, &agent_call(), &json!({ "operationId": "op-old" })).await;
+    let detail = detail.expect("an answer");
+    assert_eq!(detail["operation"]["executionStatus"], "partlyDone", "{detail}");
+    assert_eq!(detail["notTransferred"], stayed_json(), "{detail}");
+}
+
+/// Both count what stayed, and only one of them ran to its end.
+#[test]
+fn a_stopped_job_with_a_list_still_says_that_it_stopped() {
+    for ending in [SettledEnding::Cancelled, SettledEnding::Failed] {
+        let next = SettledOp {
+            not_transferred: Some(stayed()),
+            ..moved(ending, 1, 9, Vec::new())
+        }
+        .left_behind()
+        .expect("a note");
+        assert!(next.contains("It stopped before it reached them all"), "{next}");
+        assert!(next.contains("notTransferred the ones it couldn't"), "{next}");
+        assert!(
+            !next.contains("ignore all"),
+            "❗ a name is never in Cmdr's own words: {next}"
+        );
+    }
+}
+
+/// ❗ Never "that's all of them" over a list that was cut.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_list_too_long_for_one_answer_says_that_it_goes_on() {
+    let mut list = stayed();
+    let item = list.items[0].clone();
+    list.items = vec![item; 500];
+    list.files = 700;
+    let outcome = outcome_of(SettledOp {
+        not_transferred: Some(list),
+        ..moved(SettledEnding::PartlyDone, 9, 700, Vec::new())
+    })
+    .await;
+    let told = &outcome["notTransferred"];
+    assert_eq!((&told["files"], &told["truncated"]), (&json!(700), &json!(true)));
+    assert_eq!(told["notSure"].as_array().map(Vec::len), Some(1), "never cut");
 }

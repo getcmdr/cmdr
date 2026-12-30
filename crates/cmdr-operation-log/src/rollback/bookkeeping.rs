@@ -8,11 +8,14 @@
 
 use cmdr_fs::entry::TagsChange;
 use cmdr_fs::metadata::AttributesChange;
+use rusqlite::Connection;
 
 use super::super::capture::compute_eligibility;
+use super::super::store::not_transferred::read_not_transferred;
 use super::super::store::{OperationRow, RollbackUnit};
 use super::super::types::{
-    EntryType, ExecutionStatus, ItemOutcome, OpKind, OperationId, RollbackState, RowRole, SearchCoverage, SkipReason,
+    EntryType, ExecutionStatus, ItemOutcome, LoggedNotSureItem, OpKind, OperationId, RollbackState, RowRole,
+    SearchCoverage, SkipReason,
 };
 use super::super::writer::{FinalizeOperation, ItemOutcomeUpdate, JournalItem, OperationLogWriter};
 use super::skips::SkipTally;
@@ -48,6 +51,8 @@ pub(super) struct RunAcc {
     skipped: u64,
     /// Items still awaiting reversal that the run's selection left out.
     pub(super) left_out: u64,
+    /// What the original was never sure of ([`RollbackReport::not_sure`]).
+    not_sure: Vec<LoggedNotSureItem>,
     files_walked: u64,
     files_reversed: u64,
     /// Files that are home while their moved copy stayed: skipped, yet brought back.
@@ -68,6 +73,16 @@ pub(super) struct RunAcc {
 }
 
 impl RunAcc {
+    /// Reads what `original` was never sure of, for the report. A read that fails costs the report that.
+    pub(super) fn hear_what_was_unsure(&mut self, conn: &Connection, original: &OperationId) {
+        match read_not_transferred(conn, original) {
+            Ok(list) => self.not_sure = list.map(|list| list.not_sure).unwrap_or_default(),
+            Err(e) => {
+                log::warn!(target: "operation_log", "rollback: what the op wasn't sure of didn't read: {e}");
+            }
+        }
+    }
+
     /// What decides the state the original ends in. A file that's home counts as come back though
     /// its moved copy stayed, or a stop right after it would leave the operation reading as
     /// untouched.
@@ -90,6 +105,7 @@ impl RunAcc {
             canceled: ended == ExecutionStatus::Canceled,
             stopped_early: ended != ExecutionStatus::Done,
             final_state,
+            not_sure: self.not_sure,
         }
     }
 
@@ -273,6 +289,7 @@ pub(super) fn finalize_inverse(
         items_skipped: Some(totals.item_count.saturating_sub(totals.items_done)),
         bytes_total: 0,
         dev_summary: None,
+        not_transferred: None,
     }) {
         log::warn!(target: "operation_log", "rollback: finalize inverse op failed: {e}");
     }

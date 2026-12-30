@@ -12,7 +12,7 @@ use cmdr_fs::volume::VolumeId;
 use rusqlite::{Connection, OptionalExtension};
 
 use super::items::insert_one_item;
-use super::op_state::{apply_finalize, apply_open};
+use super::op_state::{apply_open, finalize_in};
 use super::tree_summary::{SummaryBatch, read_row_facts};
 use super::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter, WriteMessage, writer_gone};
 use crate::store::{OperationLogStoreError, stamp_holds_an_edit};
@@ -186,7 +186,7 @@ fn create(conn: &Connection, save: &EditSave) -> Result<(), OperationLogStoreErr
     summary.add_inserted(&facts);
     summary.finish(conn, &save.op_id);
     let (rollback_state, not_rollbackable_reason) = save.original.eligibility();
-    apply_finalize(
+    finalize_in(
         conn,
         &FinalizeOperation {
             op_id: save.op_id.clone(),
@@ -202,6 +202,7 @@ fn create(conn: &Connection, save: &EditSave) -> Result<(), OperationLogStoreErr
             items_skipped: Some(0),
             bytes_total: bytes_of(save),
             dev_summary: None,
+            not_transferred: None,
         },
     )?;
     Ok(())

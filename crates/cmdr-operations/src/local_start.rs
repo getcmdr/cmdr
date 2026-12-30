@@ -233,6 +233,7 @@ impl Operations {
                     // It died in the middle of who knows what.
                     Err(_) => state_for_net.endings.something_unaccounted(),
                 }
+                let execution_status = journal::with_what_stayed(&state_for_net, execution_status);
                 let scope = state_for_net.scope();
                 journal::finalize_op_recorded(scope, op_kind, execution_status, &state_for_net.endings);
 

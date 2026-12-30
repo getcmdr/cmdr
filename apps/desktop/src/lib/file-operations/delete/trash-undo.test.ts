@@ -53,6 +53,7 @@ function operation(overrides: Partial<OperationUndoOutcome> = {}): OperationUndo
     skips: [],
     stoppedEarly: false,
     finalState: 'rolledBack',
+    notSure: [],
     refusal: null,
     ...overrides,
   }

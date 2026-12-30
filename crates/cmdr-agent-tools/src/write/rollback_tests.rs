@@ -520,6 +520,7 @@ impl SettledOps for HoldsTheEnd {
             originals_kept: 0,
             error: None,
             skipped: SkipList::Pending,
+            not_transferred: None,
         })
     }
 

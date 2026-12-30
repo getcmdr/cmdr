@@ -41,11 +41,15 @@ use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use super::store::fold_name;
+use super::store::not_transferred::read_not_transferred;
 use super::store::{
     IS_HISTORY_SQL, ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow,
     fill_beside_the_row, join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
-use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
+use super::types::{
+    EntryType, ExecutionStatus, Initiator, ItemOutcome, LoggedNotTransferred, OpKind, RollbackState, RowRole,
+    SkipReason,
+};
 use crate::types::OperationId;
 
 // The item tree: its summary status and backfill, which the hosts drive and wire, and
@@ -136,6 +140,8 @@ pub struct OperationDetail {
     /// The op's total item count (all `row_role`s), so a paged UI knows whether
     /// more items exist beyond the returned slice.
     pub total_items: u32,
+    /// What a copy or move couldn't transfer. `None` for one that left nothing behind for a failure.
+    pub not_transferred: Option<LoggedNotTransferred>,
 }
 
 /// One item row with its interned dir prefixes resolved to full paths and real
@@ -310,6 +316,7 @@ pub fn get_operation(
         operation,
         items,
         total_items,
+        not_transferred: read_not_transferred(conn, op_id)?,
     }))
 }
 

@@ -63,6 +63,7 @@ function operation(operationId: string, restored: number, skipped = 0): UndoRepo
     skips: skipped > 0 ? [{ reason: 'drift', count: skipped, exampleName: 'invoice-2026.pdf' }] : [],
     stoppedEarly: false,
     finalState: skipped > 0 ? 'partiallyRolledBack' : 'rolledBack',
+    notSure: [],
     refusal: null,
   }
 }

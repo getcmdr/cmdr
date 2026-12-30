@@ -617,6 +617,16 @@ impl Endings {
                 },
             };
         }
+        // It went through, and says out of how many: "696 of 700". What it did counts as a finished one's.
+        if execution_status == ExecutionStatus::PartlyDone {
+            let done = totals.done();
+            return HeaderCounts {
+                item_count: Some(planned_items.max(totals.settled()) as u64),
+                items_done: done as u64,
+                items_skipped,
+                bytes_total: if done == 0 { 0 } else { planned_bytes },
+            };
+        }
         let done = totals.moved() + totals.removed;
         if planned_items == 0 {
             return HeaderCounts {

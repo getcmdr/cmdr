@@ -20,6 +20,7 @@ function outcome(overrides: Partial<OperationUndoOutcome> = {}): OperationUndoOu
     skips: [],
     stoppedEarly: false,
     finalState: 'rolledBack',
+    notSure: [],
     refusal: null,
     ...overrides,
   }

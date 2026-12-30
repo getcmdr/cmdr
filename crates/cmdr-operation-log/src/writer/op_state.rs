@@ -4,7 +4,7 @@
 use rusqlite::Connection;
 
 use super::{FinalizeOperation, FinalizeOutcome, OpenOperation};
-use crate::store::{OperationLogStoreError, items_awaiting_reversal};
+use crate::store::{OperationLogStoreError, items_awaiting_reversal, not_transferred, stamp_holds_a_partly_done};
 use crate::types::{
     ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole, SearchCoverage,
     SearchCoverageReason, TreeSummaryState,
@@ -44,7 +44,22 @@ pub(super) fn apply_finalize(
     conn: &Connection,
     f: &FinalizeOperation,
 ) -> Result<FinalizeOutcome, OperationLogStoreError> {
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    let outcome = finalize_in(&tx, f)?;
+    tx.commit()?;
+    Ok(outcome)
+}
+
+/// [`apply_finalize`] inside a transaction of the caller's: the status, its list, and the version that
+/// says an older build can't read them are one step.
+pub(super) fn finalize_in(tx: &Connection, f: &FinalizeOperation) -> Result<FinalizeOutcome, OperationLogStoreError> {
+    if f.execution_status == ExecutionStatus::PartlyDone {
+        stamp_holds_a_partly_done(tx)?;
+    }
+    if let Some(list) = &f.not_transferred {
+        not_transferred::write(tx, &f.op_id, list)?;
+    }
+    tx.execute(
         "UPDATE operations SET
             execution_status = ?2,
             rollback_state = ?3,
@@ -77,7 +92,7 @@ pub(super) fn apply_finalize(
             f.items_skipped.map(|c| c as i64),
         ],
     )?;
-    read_rows_written(conn, &f.op_id)
+    read_rows_written(tx, &f.op_id)
 }
 
 fn read_rows_written(conn: &Connection, op_id: &OperationId) -> Result<FinalizeOutcome, OperationLogStoreError> {
