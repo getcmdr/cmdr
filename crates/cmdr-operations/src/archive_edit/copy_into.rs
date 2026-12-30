@@ -604,7 +604,7 @@ impl crate::Operations {
                                     hooks_for_blocking.note_unchanged(should_delete);
                                     return Ok((should_delete.then(HashMap::new), stays_out));
                                 }
-                                apply_edit(working, zip, &plan.changeset, &hooks_for_blocking)?;
+                                apply_edit(working, zip, &plan.changeset, &*hooks_for_blocking)?;
                                 let in_the_zip =
                                     should_delete.then(|| hooks_for_blocking.held_by_source(&plan.changeset));
                                 Ok((in_the_zip, stays_out))

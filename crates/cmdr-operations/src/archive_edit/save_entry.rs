@@ -21,7 +21,7 @@ use cmdr_fs::volume::VolumeId;
 
 use super::edit_error::EditError;
 use super::engine::run_managed_edit;
-use super::opened_zip::{apply_edit_with, open_for_edit, still_the_same};
+use super::opened_zip::{apply_edit, open_for_edit, still_the_same};
 use super::placing::{RemoteCommitProgress, RemoteProgressObserver};
 use super::remote_tail::{LandedNote, RemoteCommit, ZipLanded};
 use crate::state::WriteOperationState;
@@ -184,7 +184,7 @@ fn write_into(
         ..Changeset::default()
     };
     hooks.written.clone_from(&name);
-    apply_edit_with(working, zip, &changeset, &hooks)?;
+    apply_edit(working, zip, &changeset, &hooks)?;
     let built = hooks.built.lock_ignore_poison().take();
     // `check_built` stops an edit that has none.
     let look = built.ok_or_else(|| unreadable(working, "the new zip wasn't looked at"))?;

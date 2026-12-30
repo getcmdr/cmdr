@@ -440,7 +440,7 @@ impl crate::Operations {
                                 }
                                 open_for_apply();
                             }
-                            apply_edit(working, zip, &changeset, &hooks_for_blocking)
+                            apply_edit(working, zip, &changeset, &*hooks_for_blocking)
                         },
                     )
                     .await

@@ -6,7 +6,6 @@ use std::path::Path;
 use cmdr_archive::mutator::{self, Changeset, MutationHooks, OriginalZip};
 
 use super::edit_error::{EditError, of_mutation};
-use super::engine::MutatorHooks;
 
 /// Opens the zip at `working` for an edit, ❗ before anything is planned against it:
 /// the plan and the rewrite then stand on one zip, and one saved in between is
@@ -17,16 +16,6 @@ pub(super) fn open_for_edit(working: &Path) -> Result<OriginalZip, EditError> {
 
 /// Applies `changeset` to `original`, opened at `working`.
 pub(super) fn apply_edit(
-    working: &Path,
-    original: OriginalZip,
-    changeset: &Changeset,
-    hooks: &MutatorHooks,
-) -> Result<(), EditError> {
-    apply_edit_with(working, original, changeset, hooks)
-}
-
-/// [`apply_edit`] under hooks of the caller's own.
-pub(super) fn apply_edit_with(
     working: &Path,
     original: OriginalZip,
     changeset: &Changeset,
