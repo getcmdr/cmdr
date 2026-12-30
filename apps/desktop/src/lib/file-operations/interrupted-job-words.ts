@@ -124,12 +124,18 @@ function whatHappened(job: InterruptedJob): string {
   })
 }
 
+/** The sentences of `operationLog.interrupted.next` a job takes. */
+function stateOf(kind: CutOffKind, isLone: boolean): string {
+  if (isLone && kind === 'copy') return 'copyOne'
+  if (isLone && kind === 'move') return 'moveOne'
+  return kind === 'trash' ? 'setAside' : kind
+}
+
 /** How the files are now, and what to do. */
 function whatNow(job: InterruptedJob): string {
   const kind = kindOf(job)
-  const isLone = isLoneFile(job.summary.items)
   return tString('operationLog.interrupted.next', {
-    state: kind === 'copy' && isLone ? 'copyOne' : kind === 'move' && isLone ? 'moveOne' : kind,
+    state: stateOf(kind, isLoneFile(job.summary.items)),
     skipAll: tString('fileOperations.transferProgress.conflictSkipAll'),
   })
 }
