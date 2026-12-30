@@ -91,12 +91,9 @@ Umbrella-level files:
 - `renamed-items-back.ts`: says once per item that it has a name again after a batch rename that was cut off had left it
   hidden. Drains the backend's queue at start and on each nudge, since most turn up before the window does, and stays
   until dismissed. BE: `crates/cmdr-operations/DETAILS.md` § "An item parked under a private name".
-- `interrupted-jobs.ts` + `InterruptedJobsToastContent.svelte`: the one message at the start after a crash or a force
-  quit, naming the job it cut off, or their count and the newest one, with a way to the Operation log. It names the job
-  with the queue row's own words (`queue/row-items.ts`, `reversal-wording.ts`), and says that what arrived stays only
-  for a copy or a synchronize run (a local move to another disk gathers everything in `.cmdr-staging-<op>` first, and a
-  lone file lands whole or not at all). ❌ Never that a half copy is gone. BE: `crates/cmdr-operations/DETAILS.md` §
-  "Telling the person what a crash cut off".
+- `interrupted-jobs.ts` + `InterruptedJobsToastContent.svelte`: the one message at the start after a crash, a force
+  quit, or a power cut. `interrupted-job-words.ts` words it: § "The message after a crash". BE:
+  `crates/cmdr-operations/DETAILS.md` § "Telling the person what a crash cut off".
 
 ## S3 cost line
 
@@ -804,3 +801,25 @@ unmounts the dialog partway through, and the async function keeps running.
   `deriveds.js`, 2026-12-07.
 
 The write config’s optional destination leaf follows `transfer/DETAILS.md` § "Single-item destinations".
+
+## The message after a crash
+
+One job gets three answers: what happened, how its files are now, and what to do. Several get their count, the first
+three by name, and what to do. Each claim rests on what the engine leaves, so a change there has to come back here:
+
+- **A copy**: the originals are never touched. A lone file lands whole at the end, so nothing is said to have arrived;
+  several items, or one that may be a folder, land one by one.
+- **An extract** is a copy of one file as its queue row has it, but lands file by file (`InterruptedJob.extracts`). In a
+  folder of its own, a second run makes a second folder, so the first is the incomplete one.
+- **A move**: every file is whole in the old place, the new one, or both. Between two disks of this computer everything
+  gathers in `.cmdr-staging-<op>` before any original goes; between other drives each original goes once its copy is
+  there. ❌ Never "your original is safe": it may be gone already. "Skip all" on the second try leaves both copies, and
+  ❌ the text never suggests overwriting, since what's there may be another file.
+- **A delete or a trash**: one item after the other.
+- **A compress or a change inside a zip**: the archive takes its name, or its change, in one step at the end.
+- **A synchronize run** compares again, so starting it over does only what's left.
+- **An undo** goes on from the operation log, the one place that can finish it. That's when the log is the primary
+  button, as for several jobs; else the message says it all, and Dismiss is.
+
+"Closed" is true for a crash, a force quit, and a power cut. ❌ Never that a half copy is gone: its drive may not be
+back yet.

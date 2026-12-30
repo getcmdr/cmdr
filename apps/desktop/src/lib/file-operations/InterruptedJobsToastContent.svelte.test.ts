@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
-import type { InterruptedJobs, OperationItems } from '#lib/ipc/bindings.js'
+import type { InterruptedJob, OperationItems } from '#lib/ipc/bindings.js'
 import { toastSpeech } from '#lib/ui/toast/toast-speech.js'
 
 const { dismissToast, openOperationLog } = vi.hoisted(() => ({ dismissToast: vi.fn(), openOperationLog: vi.fn() }))
@@ -21,19 +21,19 @@ const oneFile: OperationItems = {
 }
 const threeItems: OperationItems = { ...oneFile, count: 3, kinds: null, names: [] }
 
-function job(over: Partial<InterruptedJobs> = {}): InterruptedJobs {
+function job(over: Partial<InterruptedJob> = {}, items: OperationItems | null = oneFile): InterruptedJob {
   return {
-    count: 1,
     operationType: 'copy',
     reverses: null,
-    summary: { source: 'trip.mov', destination: 'Movies', items: oneFile },
+    extracts: false,
+    summary: { source: 'trip.mov', destination: 'Movies', items },
     ...over,
   }
 }
 
 let mounted: ReturnType<typeof mount> | null = null
 
-async function show(jobs: InterruptedJobs): Promise<HTMLElement> {
+async function show(...jobs: InterruptedJob[]): Promise<HTMLElement> {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mounted = mount(InterruptedJobsToastContent, { target, props: { toastId: 'toast-1', jobs } })
@@ -41,8 +41,12 @@ async function show(jobs: InterruptedJobs): Promise<HTMLElement> {
   return target
 }
 
+function buttons(target: HTMLElement): HTMLButtonElement[] {
+  return [...target.querySelectorAll('button')]
+}
+
 function press(target: HTMLElement, label: string): void {
-  const button = [...target.querySelectorAll('button')].find((b) => b.textContent.trim() === label)
+  const button = buttons(target).find((b) => b.textContent.trim() === label)
   if (!button) throw new Error(`no button ${label}`)
   button.click()
 }
@@ -57,60 +61,108 @@ afterEach(() => {
 })
 
 describe('InterruptedJobsToastContent', () => {
-  it('names one job, where it went, and what stays', async () => {
-    const target = await show(job({ summary: { source: null, destination: null, items: threeItems } }))
-    expect(toastSpeech(target)).toBe(
-      'An operation didn’t finish last time Copying: 3 items, to testnas/Movies Whatever had already arrived is still there.',
+  it('says of one file what happened, that the original is safe, and what to do', async () => {
+    expect(toastSpeech(await show(job()))).toBe(
+      'Copying was cut off Cmdr closed before it finished copying trip.mov to testnas/Movies. ' +
+        'Your original is safe. To finish, copy it again.',
     )
   })
 
-  it('promises nothing about a lone file, which lands whole or not at all', async () => {
-    const target = await show(job())
-    expect(toastSpeech(target)).toBe('An operation didn’t finish last time Copying: trip.mov, to testnas/Movies')
-  })
-
-  it('counts several and names the newest', async () => {
-    const target = await show(job({ count: 1234 }))
-    const text = toastSpeech(target)
-    expect(text).toContain('1,234 operations didn’t finish last time')
-    expect(text).toContain('The newest one: Copying: trip.mov')
-  })
-
-  it('promises that things stay only where they arrive one by one', async () => {
-    const cases: [InterruptedJobs, boolean][] = [
-      [job(), false],
-      [job({ summary: { source: null, destination: null, items: threeItems } }), true],
-      // A lone folder's files land one by one, and one item of an unknown kind may be a folder.
-      [
-        job({ summary: { source: null, destination: null, items: { ...oneFile, kinds: { files: 0, folders: 1 } } } }),
-        true,
-      ],
-      [job({ summary: { source: null, destination: null, items: { ...oneFile, kinds: null } } }), true],
-      // A move to another drive on this computer gathers everything in a hidden folder first.
-      [job({ operationType: 'move' }), false],
-      [job({ operationType: 'sync', summary: { source: 'Photos', destination: 'Backup', items: null } }), true],
-      [
-        job({ operationType: 'delete', summary: { source: null, destination: null, items: { ...oneFile, to: null } } }),
-        false,
-      ],
-      [job({ operationType: 'compress' }), false],
-      [job({ summary: { source: null, destination: null, items: { ...oneFile, zipEdit: 'copy' } } }), false],
-      [job({ reverses: 'copy' }), false],
+  it('says that some files may have arrived only where they land one by one', async () => {
+    const folder = { ...oneFile, kinds: { files: 0, folders: 1 } }
+    const cases: [string, InterruptedJob, boolean][] = [
+      ['one file', job(), false],
+      ['three items', job({}, threeItems), true],
+      ['a folder', job({}, folder), true],
+      ['one item that may be a folder', job({}, { ...oneFile, kinds: null }), true],
+      // An archive reads as one file, and its files land one by one.
+      ['an extract', job({ extracts: true }), true],
+      ['a zip', job({ operationType: 'compress' }), false],
     ]
-    for (const [jobs, stays] of cases) {
-      const target = await show(jobs)
-      expect(toastSpeech(target).includes('still there'), JSON.stringify(jobs)).toBe(stays)
+    for (const [name, one, some] of cases) {
+      const said = toastSpeech(await show(one))
+      expect(said.includes('some files may have arrived already'), name).toBe(some)
     }
   })
 
-  it('words an undo as an undo, and a synchronize run by its two sides', async () => {
-    const undo = await show(job({ reverses: 'move' }))
-    expect(toastSpeech(undo)).toContain('Putting files back: trip.mov')
-    const sync = job({
-      operationType: 'sync',
-      summary: { source: '~/Photos', destination: 'Backup/Photos', items: null },
+  it('gives every other kind of job its own sentences', async () => {
+    const gone = { ...oneFile, to: null }
+    const cases: [InterruptedJob, string, string][] = [
+      [
+        job({ operationType: 'move' }),
+        'Moving was cut off Cmdr closed before it finished moving trip.mov to testnas/Movies.',
+        'in its old place or already in the new one',
+      ],
+      [
+        job({ operationType: 'move' }, threeItems),
+        'finished moving 3 items to testnas/Movies.',
+        'in its old place, in the new one, or in both. To finish, move what’s still in the old place. If Cmdr asks about files that are already there, “Skip all” leaves',
+      ],
+      [job({ extracts: true }), 'Extracting was cut off', 'extract it again'],
+      [job({ operationType: 'delete' }, gone), 'finished deleting trip.mov.', 'delete what’s left'],
+      [
+        job({ operationType: 'trash' }, gone),
+        'Moving to trash was cut off Cmdr closed before it finished this: Moving to trash: trip.mov.',
+        'still in its old place',
+      ],
+      [job({ operationType: 'compress' }), 'compressing trip.mov into testnas/Movies.', 'compress again'],
+      [
+        job({ operationType: 'archive_edit' }, { ...gone, from: '~/big.zip', zipEdit: 'delete' }),
+        'Deleting was cut off Cmdr closed before it finished changing the archive ~/big.zip.',
+        'changes all at once',
+      ],
+      [
+        job({
+          operationType: 'sync',
+          summary: { source: '~/Photos', destination: 'Backup/Photos', items: null },
+        }),
+        'synchronizing ~/Photos with Backup/Photos.',
+        'synchronize the same two folders again',
+      ],
+      [
+        job({ operationType: 'move', reverses: 'move' }, gone),
+        'Putting files back was cut off Cmdr closed before it finished this: Putting files back: trip.mov.',
+        'roll back what’s left',
+      ],
+      [job({ operationType: 'tag' }, gone), 'this: Changing tags: trip.mov.', 'do again what’s missing'],
+    ]
+    for (const [one, happened, next] of cases) {
+      const said = toastSpeech(await show(one))
+      expect(said).toContain(happened)
+      expect(said).toContain(next)
+    }
+  })
+
+  it('counts what it can’t name', async () => {
+    const bare = job({
+      operationType: 'move',
+      summary: { source: null, destination: null, items: { ...threeItems, to: null } },
     })
-    expect(toastSpeech(await show(sync))).toContain('Synchronizing: ~/Photos, to Backup/Photos')
+    expect(toastSpeech(await show(bare))).toContain('finished this: Moving: 3 items.')
+  })
+
+  it('names the first three of several, and counts the rest', async () => {
+    const said = toastSpeech(await show(...Array.from({ length: 5 }, () => job())))
+    expect(said).toContain('5 jobs didn’t finish Cmdr closed before it finished these:')
+    expect(said.split('Copying: trip.mov, to testnas/Movies')).toHaveLength(4)
+    expect(said).toContain('and 2 more')
+    expect(said).toContain('start each one again')
+    expect(toastSpeech(await show(job(), job(), job()))).not.toContain('more')
+  })
+
+  it('makes the log the first choice only where it helps next', async () => {
+    const undo = job({ operationType: 'move', reverses: 'move' })
+    for (const [jobs, primary] of [
+      [[job()], 'Dismiss'],
+      [[undo], 'Open operation log'],
+      [[job(), job()], 'Open operation log'],
+    ] as const) {
+      expect(
+        buttons(await show(...jobs))
+          .at(-1)
+          ?.textContent.trim(),
+      ).toBe(primary)
+    }
   })
 
   it('opens the operation log and goes, or only goes', async () => {

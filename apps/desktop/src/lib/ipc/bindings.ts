@@ -6900,24 +6900,11 @@ export const commands = {
    */
   takeRenamedItemsBack: () => __TAURI_INVOKE<RenamedItemBack[]>('take_renamed_items_back'),
   /**
-   *  The jobs a crash or a force quit cut off, for one message. `None` when there are none, and on every
-   *  call after the first: each is told once. The main window calls it at start and on
+   *  The jobs a crash or a force quit cut off, newest first, for one message. Empty when there are none, and
+   *  on every call after the first: each is told once. The main window calls it at start and on
    *  `interrupted-jobs-found`.
    */
-  takeInterruptedJobs: () =>
-    __TAURI_INVOKE<{
-      // How many. A synchronize run is one, however many operations it logged.
-      count: number
-      // The newest one's.
-      operationType: WriteOperationType
-      // The kind of the operation the newest one was undoing, for a rollback.
-      reverses: OpKind | null
-      /**
-       *  The newest one's. Holds the name of a lone item only. A rollback's are the items it was putting
-       *  back or deleting, without a destination.
-       */
-      summary: OperationSummaryText
-    } | null>('take_interrupted_jobs'),
+  takeInterruptedJobs: () => __TAURI_INVOKE<InterruptedJob[]>('take_interrupted_jobs'),
   /**
    *  Send one user message to a thread and stream the answer. `conversation_id` is `None`
    *  to start a fresh thread; the resolved id comes back here, and every event the turn
@@ -17981,17 +17968,16 @@ export type Installer =
   // macOS itself: the item sits in its read-only system trees.
   | { type: 'macOs' }
 
-// The jobs a crash or a force quit cut off: how many, and what the newest one's queue row said.
-export type InterruptedJobs = {
-  // How many. A synchronize run is one, however many operations it logged.
-  count: number
-  // The newest one's.
+// One job a crash or a force quit cut off, by what its queue row said.
+export type InterruptedJob = {
   operationType: WriteOperationType
-  // The kind of the operation the newest one was undoing, for a rollback.
+  // The kind of the operation it was undoing, for a rollback.
   reverses: OpKind | null
+  // It was taking files out of the archive `summary` names, one by one.
+  extracts: boolean
   /**
-   *  The newest one's. Holds the name of a lone item only. A rollback's are the items it was putting
-   *  back or deleting, without a destination.
+   *  Holds the name of a lone item only. A rollback's are the items it was putting back or
+   *  deleting, without a destination.
    */
   summary: OperationSummaryText
 }

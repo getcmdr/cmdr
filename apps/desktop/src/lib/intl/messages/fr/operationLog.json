@@ -629,13 +629,29 @@
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
   },
-  "operationLog.interrupted.title": "{count, plural, one {Une opération ne s’est pas terminée la dernière fois} many {{countText} opérations ne se sont pas terminées la dernière fois} other {{countText} opérations ne se sont pas terminées la dernière fois}}",
-  "@operationLog.interrupted.title": {
-    "sourceHash": "527fae0"
+  "operationLog.interrupted.titleOne": "Interrompu : {action}",
+  "@operationLog.interrupted.titleOne": {
+    "sourceHash": "0107e13"
   },
-  "operationLog.interrupted.newest": "La plus récente :",
-  "@operationLog.interrupted.newest": {
-    "sourceHash": "23b0c41"
+  "operationLog.interrupted.title": "{count, plural, one {{countText} opération ne s’est pas terminée} many {{countText} opérations ne se sont pas terminées} other {{countText} opérations ne se sont pas terminées}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "e0ea48c"
+  },
+  "operationLog.interrupted.extracting": "Extraction",
+  "@operationLog.interrupted.extracting": {
+    "sourceHash": "e9549ac"
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {Cmdr s’est fermé avant d’avoir fini de copier {what} vers {place}.} extract {Cmdr s’est fermé avant d’avoir fini d’extraire {what} vers {place}.} move {Cmdr s’est fermé avant d’avoir fini de déplacer {what} vers {place}.} delete {Cmdr s’est fermé avant d’avoir fini de supprimer {what}.} compress {Cmdr s’est fermé avant d’avoir fini de compresser {what} dans {place}.} archiveEdit {Cmdr s’est fermé avant d’avoir fini de modifier l’archive {place}.} sync {Cmdr s’est fermé avant d’avoir fini de synchroniser {what} avec {place}.} other {Cmdr s’est fermé avant la fin de ceci : {job}.}}",
+  "@operationLog.interrupted.happened": {
+    "sourceHash": "635ea0d"
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {Votre original est intact. Pour terminer, copiez-le à nouveau.} copy {Vos originaux sont intacts, et certains fichiers sont peut-être déjà arrivés. Pour terminer, relancez la même copie. Si Cmdr vous interroge sur des fichiers déjà présents, choisissez « {skipAll} ».} extract {L’archive est intacte, et certains fichiers sont peut-être déjà arrivés. Pour terminer, extrayez-la à nouveau. Si un deuxième dossier apparaît, c’est le premier qui est incomplet.} moveOne {Le fichier est entier, à son ancien emplacement ou déjà au nouveau. S’il est encore à l’ancien, déplacez-le à nouveau.} move {Chaque fichier est entier, à son ancien emplacement, au nouveau ou aux deux. Pour terminer, déplacez ce qui est encore à l’ancien emplacement. Si Cmdr vous interroge sur des fichiers déjà présents, « {skipAll} » laisse les deux tels quels.} delete {Une partie a peut-être déjà disparu, et le reste est toujours là. Pour terminer, supprimez ce qui reste.} trash {Une partie a peut-être déjà été déplacée, et le reste est toujours à son ancien emplacement. Pour terminer, supprimez ce qui reste.} compress {Vos originaux sont intacts. Une archive ne reçoit son nom qu’une fois complète. Si la nouvelle n’est pas là, relancez la compression.} archiveEdit {Une archive change d’un seul coup, tout à la fin. Ouvrez-la pour voir si la modification y est, et sinon, refaites-la.} sync {Certains fichiers sont peut-être déjà à jour, et les autres sont tels qu’ils étaient. Pour terminer, synchronisez à nouveau les deux mêmes dossiers. Cmdr les compare d’abord et ne fait donc que ce qui reste.} undo {Une partie est peut-être déjà annulée, et le reste est tel qu’il était. Pour terminer, ouvrez l’historique des opérations et revenez en arrière sur le reste.} other {Une partie est peut-être déjà faite, et le reste est tel qu’il était. Jetez un œil, et refaites ce qui manque.}}",
+  "@operationLog.interrupted.next": {
+    "sourceHash": "44157e5"
+  },
+  "operationLog.interrupted.severalHappened": "Cmdr s’est fermé avant la fin de ceci :",
+  "@operationLog.interrupted.severalHappened": {
+    "sourceHash": "a3093da"
   },
   "operationLog.interrupted.job": "{action} : {what}",
   "@operationLog.interrupted.job": {
@@ -645,9 +661,13 @@
   "@operationLog.interrupted.jobTo": {
     "sourceHash": "44eaa9f"
   },
-  "operationLog.interrupted.arrivedStays": "Ce qui était déjà arrivé y est toujours.",
-  "@operationLog.interrupted.arrivedStays": {
-    "sourceHash": "e98fc3c"
+  "operationLog.interrupted.more": "{count, plural, one {et {countText} autre} many {et {countText} autres} other {et {countText} autres}}",
+  "@operationLog.interrupted.more": {
+    "sourceHash": "ef18403"
+  },
+  "operationLog.interrupted.severalNext": "Ce qui était fait reste fait, et le reste est tel qu’il était. Pour terminer, relancez chaque opération. Si Cmdr vous interroge sur des fichiers déjà présents, « {skipAll} » les laisse tels quels. L’historique des opérations montre ce qui était déjà fait.",
+  "@operationLog.interrupted.severalNext": {
+    "sourceHash": "3a64357"
   },
   "operationLog.interrupted.dismiss": "Ignorer",
   "@operationLog.interrupted.dismiss": {

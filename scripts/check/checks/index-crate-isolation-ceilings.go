@@ -1008,7 +1008,7 @@ var surfaceGuardedCrates = []struct {
 		// enums are the app's commands' own wire types.
 		//
 		// Raised to 153 root promises and 83 methods on 2026-12-30 for the message after a crash
-		// (#2670): `take_interrupted_jobs` and its one answer, `InterruptedJobs`. Only the engine can read
+		// (#2670): `take_interrupted_jobs` and its one answer, `InterruptedJob`. Only the engine can read
 		// the note it wrote of a job, and count a synchronize run's operations as one.
 		Ceilings: surfaceCeilings{
 			RootPromises:   153,

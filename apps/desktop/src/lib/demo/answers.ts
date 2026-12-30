@@ -205,7 +205,7 @@ export const appAnswers = {
   pruneFontMetrics: () => 0,
   // The demo's ledger lives as long as the page, so no crash leaves it an item to bring back.
   takeRenamedItemsBack: empty,
-  takeInterruptedJobs: () => null,
+  takeInterruptedJobs: () => [],
   takeStateRecoveries: empty,
   // The browser connects by its own proxy settings.
   takeRefusedProxy: none,

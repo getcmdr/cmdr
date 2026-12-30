@@ -15,22 +15,21 @@ use serde::{Deserialize, Serialize};
 use super::manager::{OperationDescriptor, OperationItems, OperationSummaryText};
 use super::types::WriteOperationType;
 
-/// The jobs a crash or a force quit cut off: how many, and what the newest one's queue row said.
+/// One job a crash or a force quit cut off, by what its queue row said.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 #[allow(
     missing_docs,
     reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
 )]
-pub struct InterruptedJobs {
-    /// How many. A synchronize run is one, however many operations it logged.
-    pub count: u32,
-    /// The newest one's.
+pub struct InterruptedJob {
     pub operation_type: WriteOperationType,
-    /// The kind of the operation the newest one was undoing, for a rollback.
+    /// The kind of the operation it was undoing, for a rollback.
     pub reverses: Option<OpKind>,
-    /// The newest one's. Holds the name of a lone item only. A rollback's are the items it was putting
-    /// back or deleting, without a destination.
+    /// It was taking files out of the archive `summary` names, one by one.
+    pub extracts: bool,
+    /// Holds the name of a lone item only. A rollback's are the items it was putting back or
+    /// deleting, without a destination.
     pub summary: OperationSummaryText,
 }
 
@@ -41,10 +40,23 @@ pub struct InterruptedJobs {
 struct JobSaid {
     operation_type: WriteOperationType,
     summary: OperationSummaryText,
+    /// A copy that's an extract: its one source reads as a file, and lands file by file.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    extracts: bool,
 }
 
 /// What `descriptor`'s operation notes in its journal.
 pub(super) fn note_of(descriptor: &OperationDescriptor) -> JobNote {
+    note(descriptor, false)
+}
+
+/// [`note_of`] for the copy that is an extract. Noted before the operation registers, since the first
+/// note counts.
+pub(super) fn note_of_extract(descriptor: &OperationDescriptor) -> JobNote {
+    note(descriptor, true)
+}
+
+fn note(descriptor: &OperationDescriptor, extracts: bool) -> JobNote {
     let mut summary = descriptor.summary.clone();
     if let Some(items) = &mut summary.items
         && items.count != 1
@@ -55,6 +67,7 @@ pub(super) fn note_of(descriptor: &OperationDescriptor) -> JobNote {
     let said = JobSaid {
         operation_type: descriptor.operation_type,
         summary,
+        extracts,
     };
     JobNote {
         run: descriptor.operation_id.clone(),
@@ -63,14 +76,15 @@ pub(super) fn note_of(descriptor: &OperationDescriptor) -> JobNote {
 }
 
 impl super::Operations {
-    /// What the last run never finished, for one message. `None` when it finished everything, or what it
-    /// didn't was stopped by somebody. Once: a second call answers `None`, and so does every later run.
-    pub fn take_interrupted_jobs(&self) -> Option<InterruptedJobs> {
+    /// What the last run never finished, newest first, for one message. A synchronize run is one job,
+    /// however many operations it logged. Empty when it finished everything, or what it didn't was
+    /// stopped by somebody. Once: a second call answers nothing, and so does every later run.
+    pub fn take_interrupted_jobs(&self) -> Vec<InterruptedJob> {
         jobs_of(self.operation_log().take_interrupted())
     }
 }
 
-fn jobs_of(operations: Vec<InterruptedOperation>) -> Option<InterruptedJobs> {
+fn jobs_of(operations: Vec<InterruptedOperation>) -> Vec<InterruptedJob> {
     // Per job, its newest operation.
     let mut jobs: BTreeMap<OperationId, InterruptedOperation> = BTreeMap::new();
     let age = |op: &InterruptedOperation| (op.operation.started_at, op.operation.op_id.clone());
@@ -83,22 +97,18 @@ fn jobs_of(operations: Vec<InterruptedOperation>) -> Option<InterruptedJobs> {
             jobs.insert(run, op);
         }
     }
-    let count = u32::try_from(jobs.len()).unwrap_or(u32::MAX);
-    let newest = jobs.into_values().max_by_key(age)?;
-    let row = &newest.operation;
-    let said = newest.job.as_ref().and_then(|job| {
-        serde_json::from_str::<JobSaid>(&job.text)
-            // ❌ Never the error's own text, which can quote a file's name.
-            .inspect_err(|e| {
-                let (kind, column) = (e.classify(), e.column());
-                log::warn!(target: "operation_log", "what a cut-off job was doing doesn't read: {kind:?} at {column}");
-            })
-            .ok()
-    });
+    let mut jobs: Vec<_> = jobs.into_values().collect();
+    jobs.sort_by_key(|op| std::cmp::Reverse(age(op)));
+    jobs.into_iter().map(job_of).collect()
+}
+
+fn job_of(op: InterruptedOperation) -> InterruptedJob {
+    let row = &op.operation;
     let JobSaid {
         operation_type,
         mut summary,
-    } = said.unwrap_or_else(|| JobSaid {
+        extracts,
+    } = op.job.as_ref().and_then(read_note).unwrap_or_else(|| JobSaid {
         operation_type: type_of(row.kind, row.archive_subkind),
         summary: OperationSummaryText {
             items: Some(OperationItems {
@@ -111,19 +121,30 @@ fn jobs_of(operations: Vec<InterruptedOperation>) -> Option<InterruptedJobs> {
             }),
             ..OperationSummaryText::default()
         },
+        extracts: false,
     });
-    if newest.reverses.is_some() {
+    if op.reverses.is_some() {
         summary.destination = None;
         if let Some(items) = &mut summary.items {
             items.to = None;
         }
     }
-    Some(InterruptedJobs {
-        count,
+    InterruptedJob {
         operation_type,
-        reverses: newest.reverses,
+        reverses: op.reverses,
+        extracts,
         summary,
-    })
+    }
+}
+
+fn read_note(job: &JobNote) -> Option<JobSaid> {
+    serde_json::from_str(&job.text)
+        // ❌ Never the error's own text, which can quote a file's name.
+        .inspect_err(|e| {
+            let (kind, column) = (e.classify(), e.column());
+            log::warn!(target: "operation_log", "what a cut-off job was doing doesn't read: {kind:?} at {column}");
+        })
+        .ok()
 }
 
 /// The type of an operation with no note.

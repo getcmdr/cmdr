@@ -627,13 +627,29 @@
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
   },
-  "operationLog.interrupted.title": "{count, plural, other {上次有 {countText} 项操作未完成}}",
-  "@operationLog.interrupted.title": {
-    "sourceHash": "527fae0"
+  "operationLog.interrupted.titleOne": "已中断：{action}",
+  "@operationLog.interrupted.titleOne": {
+    "sourceHash": "0107e13"
   },
-  "operationLog.interrupted.newest": "最近一项：",
-  "@operationLog.interrupted.newest": {
-    "sourceHash": "23b0c41"
+  "operationLog.interrupted.title": "{count, plural, other {{countText} 项操作未完成}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "e0ea48c"
+  },
+  "operationLog.interrupted.extracting": "正在解压",
+  "@operationLog.interrupted.extracting": {
+    "sourceHash": "e9549ac"
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {Cmdr 在拷贝完成前关闭了：{what}，目标：{place}。} extract {Cmdr 在解压完成前关闭了：{what}，目标：{place}。} move {Cmdr 在移动完成前关闭了：{what}，目标：{place}。} delete {Cmdr 在删除完成前关闭了：{what}。} compress {Cmdr 在压缩完成前关闭了：{what}，目标：{place}。} archiveEdit {Cmdr 在改完这个压缩文件前关闭了：{place}。} sync {Cmdr 在同步完成前关闭了：{what} 和 {place}。} other {Cmdr 在这项操作完成前关闭了：{job}。}}",
+  "@operationLog.interrupted.happened": {
+    "sourceHash": "635ea0d"
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {你的原文件是安全的。要完成，再拷贝一次就好。} copy {你的原文件是安全的，有些文件可能已经到了。要完成，请重新开始同样的拷贝。如果 Cmdr 问起已经在那里的文件，请选择“{skipAll}”。} extract {压缩文件是安全的，有些文件可能已经到了。要完成，请再解压一次。如果因此多出一个文件夹，不完整的是先前那个。} moveOne {文件是完整的，要么在原来的位置，要么已经在新位置。如果还在原来的位置，请再移动一次。} move {每个文件都是完整的，在原来的位置、新位置，或者两处都有。要完成，请移动还在原来位置的内容。如果 Cmdr 问起已经在那里的文件，“{skipAll}”会让两边都保持原样。} delete {有一部分可能已经删除，其余的还在。要完成，请删除剩下的内容。} trash {有一部分可能已经移走，其余的还在原来的位置。要完成，请删除剩下的内容。} compress {你的原文件是安全的。压缩文件只有在完整之后才会得到自己的名称，所以如果没看到新的压缩文件，请再压缩一次。} archiveEdit {压缩文件会在最后一步一次性更改。请打开它看看更改是否已经在里面，如果没有，请再改一次。} sync {有些文件可能已经处理好，其余的保持原样。要完成，请再同步一次这两个文件夹。Cmdr 会先比较，所以只会处理剩下的部分。} undo {有一部分可能已经回滚，其余的保持原样。要完成，请打开操作日志，回滚其余项目。} other {有一部分可能已经完成，其余的保持原样。请看一看，把缺的部分再做一次。}}",
+  "@operationLog.interrupted.next": {
+    "sourceHash": "44157e5"
+  },
+  "operationLog.interrupted.severalHappened": "Cmdr 在这些操作完成前关闭了：",
+  "@operationLog.interrupted.severalHappened": {
+    "sourceHash": "a3093da"
   },
   "operationLog.interrupted.job": "{action}：{what}",
   "@operationLog.interrupted.job": {
@@ -643,9 +659,13 @@
   "@operationLog.interrupted.jobTo": {
     "sourceHash": "44eaa9f"
   },
-  "operationLog.interrupted.arrivedStays": "已经传到的内容仍在那里。",
-  "@operationLog.interrupted.arrivedStays": {
-    "sourceHash": "e98fc3c"
+  "operationLog.interrupted.more": "{count, plural, other {还有 {countText} 项}}",
+  "@operationLog.interrupted.more": {
+    "sourceHash": "ef18403"
+  },
+  "operationLog.interrupted.severalNext": "已经完成的部分会保留，其余的保持原样。要完成，请重新开始每一项。如果 Cmdr 问起已经在那里的文件，“{skipAll}”会让它们保持原样。操作日志会显示已经完成了哪些。",
+  "@operationLog.interrupted.severalNext": {
+    "sourceHash": "3a64357"
   },
   "operationLog.interrupted.dismiss": "关闭",
   "@operationLog.interrupted.dismiss": {

@@ -631,13 +631,29 @@
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
   },
-  "operationLog.interrupted.title": "{count, plural, one {Een bewerking is de vorige keer niet voltooid} other {{countText} bewerkingen zijn de vorige keer niet voltooid}}",
-  "@operationLog.interrupted.title": {
-    "sourceHash": "527fae0"
+  "operationLog.interrupted.titleOne": "Onderbroken: {action}",
+  "@operationLog.interrupted.titleOne": {
+    "sourceHash": "0107e13"
   },
-  "operationLog.interrupted.newest": "De nieuwste:",
-  "@operationLog.interrupted.newest": {
-    "sourceHash": "23b0c41"
+  "operationLog.interrupted.title": "{count, plural, one {{countText} bewerking is niet voltooid} other {{countText} bewerkingen zijn niet voltooid}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "e0ea48c"
+  },
+  "operationLog.interrupted.extracting": "Bezig met uitpakken",
+  "@operationLog.interrupted.extracting": {
+    "sourceHash": "e9549ac"
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {Cmdr is gesloten voordat het klaar was met het kopiëren van {what} naar {place}.} extract {Cmdr is gesloten voordat het klaar was met het uitpakken van {what} naar {place}.} move {Cmdr is gesloten voordat het klaar was met het verplaatsen van {what} naar {place}.} delete {Cmdr is gesloten voordat het klaar was met het verwijderen van {what}.} compress {Cmdr is gesloten voordat het klaar was met het comprimeren van {what} in {place}.} archiveEdit {Cmdr is gesloten voordat het klaar was met het wijzigen van het archief {place}.} sync {Cmdr is gesloten voordat het klaar was met het synchroniseren van {what} met {place}.} other {Cmdr is gesloten voordat dit klaar was: {job}.}}",
+  "@operationLog.interrupted.happened": {
+    "sourceHash": "635ea0d"
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {Je origineel is veilig. Kopieer het opnieuw om het af te maken.} copy {Je originelen zijn veilig, en sommige bestanden zijn misschien al aangekomen. Start dezelfde kopie opnieuw om het af te maken. Vraagt Cmdr naar bestanden die er al staan, kies dan ‘{skipAll}’.} extract {Het archief is veilig, en sommige bestanden zijn misschien al aangekomen. Pak het opnieuw uit om het af te maken. Komt er zo een tweede map bij, dan is de eerste de onvolledige.} moveOne {Het bestand is heel en staat op de oude plek of al op de nieuwe. Staat het nog op de oude plek, verplaats het dan opnieuw.} move {Elk bestand is heel en staat op de oude plek, op de nieuwe of op allebei. Verplaats wat nog op de oude plek staat om het af te maken. Vraagt Cmdr naar bestanden die er al staan, dan laat ‘{skipAll}’ ze allebei zoals ze zijn.} delete {Een deel is misschien al weg, en de rest staat er nog. Verwijder wat over is om het af te maken.} trash {Een deel is misschien al verplaatst, en de rest staat nog op de oude plek. Verwijder wat over is om het af te maken.} compress {Je originelen zijn veilig. Een archief krijgt pas zijn naam als het compleet is. Staat het nieuwe er niet, comprimeer dan opnieuw.} archiveEdit {Een archief verandert in één keer, helemaal aan het eind. Open het om te zien of de wijziging erin zit, en doe het opnieuw als dat niet zo is.} sync {Sommige bestanden zijn misschien al klaar, en de rest is zoals die was. Synchroniseer dezelfde twee mappen opnieuw om het af te maken. Cmdr vergelijkt ze eerst en doet dus alleen wat nog moet.} undo {Een deel is misschien al teruggedraaid, en de rest is zoals die was. Open het bewerkingenlogboek en draai de rest terug om het af te maken.} other {Een deel is misschien al gedaan, en de rest is zoals die was. Kijk even en doe opnieuw wat ontbreekt.}}",
+  "@operationLog.interrupted.next": {
+    "sourceHash": "44157e5"
+  },
+  "operationLog.interrupted.severalHappened": "Cmdr is gesloten voordat dit klaar was:",
+  "@operationLog.interrupted.severalHappened": {
+    "sourceHash": "a3093da"
   },
   "operationLog.interrupted.job": "{action}: {what}",
   "@operationLog.interrupted.job": {
@@ -648,9 +664,13 @@
   "@operationLog.interrupted.jobTo": {
     "sourceHash": "44eaa9f"
   },
-  "operationLog.interrupted.arrivedStays": "Wat al was aangekomen, staat er nog.",
-  "@operationLog.interrupted.arrivedStays": {
-    "sourceHash": "e98fc3c"
+  "operationLog.interrupted.more": "{count, plural, one {en nog {countText}} other {en nog {countText}}}",
+  "@operationLog.interrupted.more": {
+    "sourceHash": "ef18403"
+  },
+  "operationLog.interrupted.severalNext": "Wat gedaan was, blijft gedaan, en de rest is zoals die was. Start elke bewerking opnieuw om die af te maken. Vraagt Cmdr naar bestanden die er al staan, dan laat ‘{skipAll}’ ze zoals ze zijn. Het bewerkingenlogboek laat zien wat al gedaan was.",
+  "@operationLog.interrupted.severalNext": {
+    "sourceHash": "3a64357"
   },
   "operationLog.interrupted.dismiss": "Sluit",
   "@operationLog.interrupted.dismiss": {

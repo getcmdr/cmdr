@@ -422,7 +422,7 @@ pub use routing::resolve_dest_path;
 pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, ReversibilityUnknown};
 
 // What the last run never finished (`interrupted_jobs.rs`).
-pub use interrupted_jobs::InterruptedJobs;
+pub use interrupted_jobs::InterruptedJob;
 
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{

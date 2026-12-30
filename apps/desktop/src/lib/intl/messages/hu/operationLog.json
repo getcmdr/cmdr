@@ -628,13 +628,29 @@
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
   },
-  "operationLog.interrupted.title": "{count, plural, one {Egy művelet legutóbb nem fejeződött be} other {{countText} művelet legutóbb nem fejeződött be}}",
-  "@operationLog.interrupted.title": {
-    "sourceHash": "527fae0"
+  "operationLog.interrupted.titleOne": "Félbeszakadt: {action}",
+  "@operationLog.interrupted.titleOne": {
+    "sourceHash": "0107e13"
   },
-  "operationLog.interrupted.newest": "A legújabb:",
-  "@operationLog.interrupted.newest": {
-    "sourceHash": "23b0c41"
+  "operationLog.interrupted.title": "{count, plural, one {{countText} művelet nem fejeződött be} other {{countText} művelet nem fejeződött be}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "e0ea48c"
+  },
+  "operationLog.interrupted.extracting": "Kicsomagolás",
+  "@operationLog.interrupted.extracting": {
+    "sourceHash": "e9549ac"
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {A Cmdr bezárult, mielőtt végzett volna a másolással: {what}, ide: {place}.} extract {A Cmdr bezárult, mielőtt végzett volna a kicsomagolással: {what}, ide: {place}.} move {A Cmdr bezárult, mielőtt végzett volna az áthelyezéssel: {what}, ide: {place}.} delete {A Cmdr bezárult, mielőtt végzett volna a törléssel: {what}.} compress {A Cmdr bezárult, mielőtt végzett volna a tömörítéssel: {what}, ide: {place}.} archiveEdit {A Cmdr bezárult, mielőtt végzett volna az archívum módosításával: {place}.} sync {A Cmdr bezárult, mielőtt végzett volna a szinkronizálással: {what} és {place}.} other {A Cmdr bezárult, mielőtt végzett volna ezzel: {job}.}}",
+  "@operationLog.interrupted.happened": {
+    "sourceHash": "635ea0d"
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {Az eredeti biztonságban van. A befejezéshez másold át újra.} copy {Az eredetik biztonságban vannak, és lehet, hogy néhány fájl már meg is érkezett. A befejezéshez indítsd el újra ugyanezt a másolást. Ha a Cmdr olyan fájlokra kérdez rá, amelyek már ott vannak, válaszd ezt: „{skipAll}”.} extract {Az archívum biztonságban van, és lehet, hogy néhány fájl már meg is érkezett. A befejezéshez csomagold ki újra. Ha így egy második mappa is létrejön, az első a hiányos.} moveOne {A fájl ép: a régi helyén van, vagy már az újon. Ha még a régi helyén van, helyezd át újra.} move {Minden fájl ép: a régi helyén van, az újon, vagy mindkettőn. A befejezéshez helyezd át, ami még a régi helyén van. Ha a Cmdr olyan fájlokra kérdez rá, amelyek már ott vannak, ez mindkettőt úgy hagyja, ahogy van: „{skipAll}”.} delete {Egy része talán már törlődött, a többi még megvan. A befejezéshez töröld, ami maradt.} trash {Egy része talán már átkerült, a többi még a régi helyén van. A befejezéshez töröld, ami maradt.} compress {Az eredetik biztonságban vannak. Egy archívum csak akkor kapja meg a nevét, amikor teljesen elkészült, így ha az új nincs ott, tömöríts újra.} archiveEdit {Egy archívum egyszerre változik meg, a legvégén. Nyisd meg, és nézd meg, benne van-e a módosítás. Ha nincs, végezd el újra.} sync {Lehet, hogy néhány fájl már kész, a többi olyan, amilyen volt. A befejezéshez szinkronizáld újra ugyanezt a két mappát. A Cmdr először összehasonlítja őket, így csak azt végzi el, ami még hátravan.} undo {Lehet, hogy egy része már vissza van görgetve, a többi olyan, amilyen volt. A befejezéshez nyisd meg a műveletnaplót, és görgesd vissza, ami maradt.} other {Lehet, hogy egy része már kész, a többi olyan, amilyen volt. Nézd meg, és pótold, ami hiányzik.}}",
+  "@operationLog.interrupted.next": {
+    "sourceHash": "44157e5"
+  },
+  "operationLog.interrupted.severalHappened": "A Cmdr bezárult, mielőtt végzett volna ezekkel:",
+  "@operationLog.interrupted.severalHappened": {
+    "sourceHash": "a3093da"
   },
   "operationLog.interrupted.job": "{action}: {what}",
   "@operationLog.interrupted.job": {
@@ -645,9 +661,13 @@
   "@operationLog.interrupted.jobTo": {
     "sourceHash": "44eaa9f"
   },
-  "operationLog.interrupted.arrivedStays": "Ami már megérkezett, az ott is maradt.",
-  "@operationLog.interrupted.arrivedStays": {
-    "sourceHash": "e98fc3c"
+  "operationLog.interrupted.more": "{count, plural, one {és még {countText}} other {és még {countText}}}",
+  "@operationLog.interrupted.more": {
+    "sourceHash": "ef18403"
+  },
+  "operationLog.interrupted.severalNext": "Ami elkészült, az úgy is marad, a többi pedig olyan, amilyen volt. A befejezéshez indítsd el mindegyiket újra. Ha a Cmdr olyan fájlokra kérdez rá, amelyek már ott vannak, ez úgy hagyja őket, ahogy vannak: „{skipAll}”. A műveletnapló megmutatja, mi készült már el.",
+  "@operationLog.interrupted.severalNext": {
+    "sourceHash": "3a64357"
   },
   "operationLog.interrupted.dismiss": "Elvetés",
   "@operationLog.interrupted.dismiss": {

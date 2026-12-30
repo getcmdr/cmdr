@@ -14,7 +14,7 @@ use super::test_support::{DISK, Scene, WITHIN, refusal, settled};
 use crate::RetryOutcome;
 use crate::carry_on_retry_tests::refusing_names_once;
 use crate::event_sinks::CollectorEventSink;
-use crate::testing::app_path_buf;
+use crate::testing::{TestOperationLog, TestOperations, app_path_buf};
 use crate::types::{ExtractLanding, VolumeCopyConfig, WriteOperationError};
 
 const PASSWORD: &str = "test-password";
@@ -270,4 +270,26 @@ async fn a_start_refuses_what_it_can_see() {
         "{inside:?}"
     );
     assert!(events.settled.lock_ignore_poison().is_empty(), "nothing was registered");
+}
+
+/// An extract's row reads as a copy of one file, yet its files land one by one, so the message after a
+/// crash has to know it for what it is (#2670).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cut_off_extract_is_told_as_one() {
+    let log = TestOperationLog::opened("extract-cut-off");
+    let scene = Scene::journaling_into(&log);
+    scene.archive("photos.zip", &build_zip(&[stored("a.txt", b"a".to_vec())]));
+    scene.extract("photos.zip", ExtractLanding::OwnFolder).await;
+    log.writer().flush_blocking().expect("flush");
+    let conn = cmdr_fs::sqlite_util::open(log.db()).expect("a connection");
+    conn.execute(
+        "UPDATE operations SET execution_status = 'running', ended_at = NULL",
+        [],
+    )
+    .expect("as a crash leaves it");
+
+    let next = TestOperations::journaling_into(&log.after_a_crash("extract-cut-off-next"));
+    let jobs = next.take_interrupted_jobs();
+    assert_eq!((jobs.len(), jobs[0].extracts), (1, true));
+    assert_eq!(jobs[0].summary.items.as_ref().expect("items").names, ["photos.zip"]);
 }

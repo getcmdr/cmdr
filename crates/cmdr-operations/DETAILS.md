@@ -2004,7 +2004,7 @@ Root promises (153), by who needs them:
 - **Renaming a Finder tag across files** (2): `TagRenameConfig` and `TagRenameReach` (`src/tag_rename/CLAUDE.md`).
 - **Comparing a clash's files** (4): `CompareVolumes` (`WriteConflictEvent::compare_volumes`), `ConflictCompareVerdict`,
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
-- **What a crash cut off** (1): `InterruptedJobs`, the one message at the next start (§ "Telling the person what a crash
+- **What a crash cut off** (1): `InterruptedJob`, the one message at the next start (§ "Telling the person what a crash
   cut off").
 - **`host`** (1): the public module below.
 
@@ -5337,8 +5337,10 @@ crash cut off"), ❌ never from this sweep's records: a leftover names no operat
 - **What it's named by**: the manager notes the queue row's `OperationSummaryText` on the operation's `OpScope` as it
   registers, and `OpScope::open_journal` writes it beside the row. ❗ Its JSON is durable (`JobSaid`); one that doesn't
   read, or was never noted, falls back to the row's kind and item count.
+- **An extract notes that it is one** (`note_of_extract`, from `copy_start.rs`): its row says "copy" and one file, yet
+  its files land one by one, which the message has to know.
 - **A synchronize run is one job**: its parts' scopes (`OpScope::sibling`) carry the run's note, and
-  `take_interrupted_jobs` counts by run.
+  `take_interrupted_jobs` answers one job per run.
 - **Stopped on purpose says nothing**: `cancel_write_operation` and the quit's `cancel_all` mark the job by id.
 - **A job that never left the queue isn't told**: it has no row, and it changed nothing.
 - **It never waits for the sweep, and the message says nothing of half copies**: the sweep may still be running, or hold

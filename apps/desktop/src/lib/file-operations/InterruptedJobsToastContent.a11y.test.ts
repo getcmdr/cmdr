@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, it, vi } from 'vitest'
 import { mount, tick } from 'svelte'
-import type { InterruptedJobs } from '#lib/ipc/bindings.js'
+import type { InterruptedJob } from '#lib/ipc/bindings.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
 vi.mock('#lib/ui/toast/index.js', () => ({ dismissToast: (): void => {} }))
@@ -11,10 +11,11 @@ vi.mock('#lib/operation-log/operation-log-trigger.svelte.js', () => ({ openOpera
 import InterruptedJobsToastContent from './InterruptedJobsToastContent.svelte'
 
 const summary = { source: 'Photos', destination: 'Backup', items: null }
-const cases: Record<string, InterruptedJobs> = {
-  'one job': { count: 1, operationType: 'copy', reverses: null, summary },
-  'several jobs': { count: 3, operationType: 'sync', reverses: null, summary },
-  'an undo': { count: 1, operationType: 'move', reverses: 'move', summary: { ...summary, destination: null } },
+const copy: InterruptedJob = { operationType: 'copy', reverses: null, extracts: false, summary }
+const cases: Record<string, InterruptedJob[]> = {
+  'one job': [copy],
+  'several jobs': [copy, copy, copy, copy, copy],
+  'an undo': [{ ...copy, operationType: 'move', reverses: 'move', summary: { ...summary, destination: null } }],
 }
 
 beforeEach(() => {

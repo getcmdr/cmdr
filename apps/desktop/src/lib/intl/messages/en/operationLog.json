@@ -1047,21 +1047,50 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
-  "operationLog.interrupted.title": "{count, plural, one {An operation didn’t finish last time} other {{countText} operations didn’t finish last time}}",
-  "@operationLog.interrupted.title": {
-    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Its headline. The operation itself is named on the line below. Honest and calm: it says only that the work didn’t finish. \"Last time\" is the last time Cmdr ran. Avoid the words \"error\" and \"failed\". Sentence case, no full stop.",
+  "operationLog.interrupted.titleOne": "{action} was cut off",
+  "@operationLog.interrupted.titleOne": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Its headline when one job was cut off, like \"Copying was cut off\". Calm: it didn't finish, and nothing blames anybody. If your language can't build a sentence on {action}, put it after a colon (\"Interrupted: Copying\"). Avoid the words \"error\" and \"failed\". No full stop.",
     "placeholders": {
-      "count": "how many operations were cut off; picks the plural form",
+      "action": "what the job was doing, already translated, like \"Copying\", \"Moving to trash\", or \"Putting files back\""
+    }
+  },
+  "operationLog.interrupted.title": "{count, plural, one {{countText} job didn’t finish} other {{countText} jobs didn’t finish}}",
+  "@operationLog.interrupted.title": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Its headline when several jobs were cut off. A job is one copy, move, delete, and so on that the person started. Calm and plain. Avoid the words \"error\" and \"failed\". No full stop.",
+    "placeholders": {
+      "count": "how many jobs were cut off, at least two; picks the plural form",
       "countText": "the same number, formatted, like \"3\""
     }
   },
-  "operationLog.interrupted.newest": "The newest one:",
-  "@operationLog.interrupted.newest": {
-    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Shown only when several operations were cut off, on a line of its own above the name of the one that started last, which reads like \"Copying: trip.mov, to Backup/Movies\". \"One\" is an operation. Keep the colon."
+  "operationLog.interrupted.extracting": "Extracting",
+  "@operationLog.interrupted.extracting": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. What a job was doing: taking the files out of an archive (zip, 7z, and so on). Fills {action} in the headline and in the line that names the job, beside words like \"Copying\" (queue.row.label), so use the same form as those."
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {Cmdr closed before it finished copying {what} to {place}.} extract {Cmdr closed before it finished extracting {what} to {place}.} move {Cmdr closed before it finished moving {what} to {place}.} delete {Cmdr closed before it finished deleting {what}.} compress {Cmdr closed before it finished compressing {what} into {place}.} archiveEdit {Cmdr closed before it finished changing the archive {place}.} sync {Cmdr closed before it finished synchronizing {what} with {place}.} other {Cmdr closed before it finished this: {job}.}}",
+  "@operationLog.interrupted.happened": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. The first sentence under the headline: what happened. \"Closed\" has to be true after a crash, a force quit, and a power cut, so don't say who or what closed it. The place is a path that can't take a case ending, so word the sentence so that any path can follow. The other branch is for a move to the trash, an undo, a rename, a tag change, and the like.",
+    "placeholders": {
+      "kind": "what kind of job it was; picks the sentence",
+      "what": "a file or folder name, or a count like \"3 items\"; for the sync branch, a folder as a path",
+      "place": "where it went, as a path, like \"Backup/Movies\"; for the archiveEdit branch, the archive itself",
+      "job": "the job in a few words, already translated, like \"Putting files back: trip.mov\""
+    }
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {Your original is safe. To finish, copy it again.} copy {Your originals are safe, and some files may have arrived already. To finish, start the same copy again. If Cmdr asks about files that are already there, pick “{skipAll}”.} extract {The archive is safe, and some files may have arrived already. To finish, extract it again. If that makes a second folder, the first one is the incomplete one.} moveOne {The file is whole, in its old place or already in the new one. If it’s still in the old place, move it again.} move {Each file is whole, in its old place, in the new one, or in both. To finish, move what’s still in the old place. If Cmdr asks about files that are already there, “{skipAll}” leaves both as they are.} delete {Some of it may be gone already, and the rest is still there. To finish, delete what’s left.} trash {Some of it may have moved already, and the rest is still in its old place. To finish, delete what’s left.} compress {Your originals are safe. An archive gets its name only once it’s complete, so if the new one isn’t there, compress again.} archiveEdit {An archive changes all at once, at the very end. Open it to see whether the change is there, and if it isn’t, make it again.} sync {Some files may be done already, and the rest are as they were. To finish, synchronize the same two folders again. Cmdr compares them first, so it only does what’s left.} undo {Some of it may be undone already, and the rest is as it was. To finish, open the operation log and roll back what’s left.} other {Some of it may be done already, and the rest is as it was. Take a look, and do again what’s missing.}}",
+  "@operationLog.interrupted.next": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. The sentences after operationLog.interrupted.happened: how the files are now, and what to do. Every claim here is checked against what the app does, so don't promise more: \"may\" stays a \"may\". copyOne and moveOne are one single file; copy and move are several files or a folder. The trash branch follows a sentence that names the trash (or the Recycle Bin), and its \"delete\" is the everyday action that moves things there.",
+    "placeholders": {
+      "state": "what kind of job it was; picks the sentences",
+      "skipAll": "the label of the \"Skip all\" button in the question Cmdr asks when a file is already there, already translated"
+    }
+  },
+  "operationLog.interrupted.severalHappened": "Cmdr closed before it finished these:",
+  "@operationLog.interrupted.severalHappened": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Shown when several jobs were cut off, above a list with one job per line, like \"Copying: trip.mov, to Backup/Movies\". \"Closed\" has to be true after a crash, a force quit, and a power cut. Keep the colon."
   },
   "operationLog.interrupted.job": "{action}: {what}",
   "@operationLog.interrupted.job": {
-    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Names the operation when it has no destination, as in \"Deleting: trip.mov\" or \"Putting files back: 3 items\".",
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Names a job that has no destination, as in \"Deleting: trip.mov\" or \"Putting files back: 3 items\": a line in the list of several, and in the Operation log.",
     "placeholders": {
       "action": "what it was doing, already translated, like \"Copying\" or \"Moving to trash\"",
       "what": "what it did it to: a file or folder name, or a count like \"3 items\""
@@ -1069,16 +1098,27 @@
   },
   "operationLog.interrupted.jobTo": "{action}: {what}, to {place}",
   "@operationLog.interrupted.jobTo": {
-    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Names the operation when it has a destination, as in \"Copying: trip.mov, to Backup/Movies\". The place is a path that can't take a case ending, so word the \"to\" part so that any path can follow it.",
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Names a job that has a destination, as in \"Copying: trip.mov, to Backup/Movies\": a line in the list of several, and in the Operation log. The place is a path that can’t take a case ending, so word the \"to\" part so that any path can follow it.",
     "placeholders": {
       "action": "what it was doing, already translated, like \"Copying\" or \"Moving\"",
       "what": "what it did it to: a file or folder name, or a count like \"3 items\"",
       "place": "the folder it went to, as a path, like \"~/Movies\" or \"Backup/Movies\""
     }
   },
-  "operationLog.interrupted.arrivedStays": "Whatever had already arrived is still there.",
-  "@operationLog.interrupted.arrivedStays": {
-    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. The line under the operation, only for a copy or a synchronize run: the files that had landed at the destination before the cut stay there. It must not promise anything about a half-copied file. A full sentence."
+  "operationLog.interrupted.more": "{count, plural, one {and {countText} more} other {and {countText} more}}",
+  "@operationLog.interrupted.more": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. The last line of the list of jobs that were cut off, after the first three.",
+    "placeholders": {
+      "count": "how many more jobs there are; picks the plural form",
+      "countText": "the same number, formatted, like \"2\""
+    }
+  },
+  "operationLog.interrupted.severalNext": "What was done stays done, and the rest is as it was. To finish, start each one again. If Cmdr asks about files that are already there, “{skipAll}” leaves them as they are. The operation log shows what was already done.",
+  "@operationLog.interrupted.severalNext": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Shown under the list of several jobs that were cut off: how the files are now, and what to do. The operation log is the history of file operations; use the same name as operationLog.dialog.title.",
+    "placeholders": {
+      "skipAll": "the label of the \"Skip all\" button in the question Cmdr asks when a file is already there, already translated"
+    }
   },
   "operationLog.interrupted.dismiss": "Dismiss",
   "@operationLog.interrupted.dismiss": {

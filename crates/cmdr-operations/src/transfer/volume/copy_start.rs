@@ -239,6 +239,12 @@ impl crate::Operations {
             preview_id: config.preview_id.clone(),
             reverses: None,
         };
+        // Only an extract plans its sources at its turn.
+        if matches!(at_turn, SourcesAtTurn::Planned(_)) {
+            state
+                .scope()
+                .note_job(crate::interrupted_jobs::note_of_extract(&descriptor));
+        }
 
         // Deferred start: the manager spawns this only once both lanes are free.
         let events_for_op = Arc::clone(&events);

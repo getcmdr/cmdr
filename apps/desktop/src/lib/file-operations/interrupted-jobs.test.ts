@@ -4,11 +4,11 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InterruptedJobs } from '#lib/ipc/bindings.js'
+import type { InterruptedJob } from '#lib/ipc/bindings.js'
 
 const { addToast, takeInterruptedJobs } = vi.hoisted(() => ({
   addToast: vi.fn(),
-  takeInterruptedJobs: vi.fn<() => Promise<InterruptedJobs | null>>(),
+  takeInterruptedJobs: vi.fn<() => Promise<InterruptedJob[]>>(),
 }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast, dismissToast: vi.fn() }))
 
@@ -25,16 +25,13 @@ vi.mock('./InterruptedJobsToastContent.svelte', () => ({ default: 'content' }))
 
 import { startInterruptedJobsNotice } from './interrupted-jobs'
 
-const jobs: InterruptedJobs = {
-  count: 1,
-  operationType: 'copy',
-  reverses: null,
-  summary: { source: 'a', destination: 'b', items: null },
-}
+const jobs: InterruptedJob[] = [
+  { operationType: 'copy', reverses: null, extracts: false, summary: { source: 'a', destination: 'b', items: null } },
+]
 
 beforeEach(() => {
   vi.clearAllMocks()
-  takeInterruptedJobs.mockResolvedValue(null)
+  takeInterruptedJobs.mockResolvedValue([])
 })
 
 describe('startInterruptedJobsNotice', () => {

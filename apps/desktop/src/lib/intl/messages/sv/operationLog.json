@@ -630,13 +630,29 @@
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
   },
-  "operationLog.interrupted.title": "{count, plural, one {En åtgärd blev inte klar förra gången} other {{countText} åtgärder blev inte klara förra gången}}",
-  "@operationLog.interrupted.title": {
-    "sourceHash": "527fae0"
+  "operationLog.interrupted.titleOne": "Avbröts: {action}",
+  "@operationLog.interrupted.titleOne": {
+    "sourceHash": "0107e13"
   },
-  "operationLog.interrupted.newest": "Den senaste:",
-  "@operationLog.interrupted.newest": {
-    "sourceHash": "23b0c41"
+  "operationLog.interrupted.title": "{count, plural, one {{countText} åtgärd blev inte klar} other {{countText} åtgärder blev inte klara}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "e0ea48c"
+  },
+  "operationLog.interrupted.extracting": "Extraherar",
+  "@operationLog.interrupted.extracting": {
+    "sourceHash": "e9549ac"
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {Cmdr stängdes innan det var klart med att kopiera {what} till {place}.} extract {Cmdr stängdes innan det var klart med att extrahera {what} till {place}.} move {Cmdr stängdes innan det var klart med att flytta {what} till {place}.} delete {Cmdr stängdes innan det var klart med att radera {what}.} compress {Cmdr stängdes innan det var klart med att komprimera {what} till {place}.} archiveEdit {Cmdr stängdes innan det var klart med att ändra arkivet {place}.} sync {Cmdr stängdes innan det var klart med att synkronisera {what} med {place}.} other {Cmdr stängdes innan det här var klart: {job}.}}",
+  "@operationLog.interrupted.happened": {
+    "sourceHash": "635ea0d"
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {Ditt original är tryggt. Kopiera det igen för att bli klar.} copy {Dina original är trygga, och en del filer kan redan ha kommit fram. Starta samma kopiering igen för att bli klar. Om Cmdr frågar om filer som redan finns där väljer du ”{skipAll}”.} extract {Arkivet är tryggt, och en del filer kan redan ha kommit fram. Extrahera det igen för att bli klar. Om det då blir en mapp till är det den första som är ofullständig.} moveOne {Filen är hel, på sin gamla plats eller redan på den nya. Om den är kvar på den gamla platsen flyttar du den igen.} move {Varje fil är hel, på sin gamla plats, på den nya eller på båda. Flytta det som är kvar på den gamla platsen för att bli klar. Om Cmdr frågar om filer som redan finns där lämnar ”{skipAll}” båda som de är.} delete {En del kan redan vara borta, och resten finns kvar. Radera det som är kvar för att bli klar.} trash {En del kan redan ha flyttats, och resten ligger kvar på sin gamla plats. Radera det som är kvar för att bli klar.} compress {Dina original är trygga. Ett arkiv får sitt namn först när det är komplett, så om det nya inte finns där komprimerar du igen.} archiveEdit {Ett arkiv ändras i ett enda steg, allra sist. Öppna det och se om ändringen finns där. Om inte gör du den igen.} sync {En del filer kan redan vara klara, och resten är som de var. Synkronisera samma två mappar igen för att bli klar. Cmdr jämför dem först och gör bara det som återstår.} undo {En del kan redan vara ångrat, och resten är som det var. Öppna åtgärdsloggen och ångra resten för att bli klar.} other {En del kan redan vara gjort, och resten är som det var. Ta en titt och gör om det som saknas.}}",
+  "@operationLog.interrupted.next": {
+    "sourceHash": "44157e5"
+  },
+  "operationLog.interrupted.severalHappened": "Cmdr stängdes innan det här var klart:",
+  "@operationLog.interrupted.severalHappened": {
+    "sourceHash": "a3093da"
   },
   "operationLog.interrupted.job": "{action}: {what}",
   "@operationLog.interrupted.job": {
@@ -647,9 +663,13 @@
   "@operationLog.interrupted.jobTo": {
     "sourceHash": "44eaa9f"
   },
-  "operationLog.interrupted.arrivedStays": "Det som redan hade kommit fram finns kvar.",
-  "@operationLog.interrupted.arrivedStays": {
-    "sourceHash": "e98fc3c"
+  "operationLog.interrupted.more": "{count, plural, one {och {countText} till} other {och {countText} till}}",
+  "@operationLog.interrupted.more": {
+    "sourceHash": "ef18403"
+  },
+  "operationLog.interrupted.severalNext": "Det som var gjort är gjort, och resten är som det var. Starta varje åtgärd igen för att bli klar. Om Cmdr frågar om filer som redan finns där lämnar ”{skipAll}” dem som de är. Åtgärdsloggen visar vad som redan var gjort.",
+  "@operationLog.interrupted.severalNext": {
+    "sourceHash": "3a64357"
   },
   "operationLog.interrupted.dismiss": "Avfärda",
   "@operationLog.interrupted.dismiss": {

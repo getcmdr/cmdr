@@ -1,6 +1,6 @@
 /**
- * The one message at the start after a crash or a force quit: which job it cut off, or how many and
- * the newest one.
+ * The one message at the start after a crash or a force quit: which jobs it cut off, how their
+ * files are, and what to do.
  *
  * The operation log knows them once it opened (`crates/cmdr-operations/src/interrupted_jobs.rs`),
  * which can be before this window listens or after it asked, so this module asks at start and again
@@ -12,7 +12,7 @@
  */
 
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import type { InterruptedJobs } from '#lib/ipc/bindings.js'
+import type { InterruptedJob } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { onInterruptedJobsFound, takeInterruptedJobs } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
@@ -21,7 +21,7 @@ import InterruptedJobsToastContent from './InterruptedJobsToastContent.svelte'
 const log = getAppLogger('fileOperations')
 
 async function ask(): Promise<void> {
-  let jobs: InterruptedJobs | null
+  let jobs: InterruptedJob[]
   try {
     jobs = await takeInterruptedJobs()
   } catch (error) {
@@ -29,7 +29,7 @@ async function ask(): Promise<void> {
     log.warn("Couldn't ask which jobs a crash cut off: {error}", { error })
     return
   }
-  if (jobs === null) return
+  if (jobs.length === 0) return
   // It stays until dismissed: right after a start nobody may be looking yet, and it's said once.
   addToast(InterruptedJobsToastContent, {
     id: 'interrupted-jobs',

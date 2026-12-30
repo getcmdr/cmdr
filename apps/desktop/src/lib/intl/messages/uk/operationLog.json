@@ -628,13 +628,29 @@
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
   },
-  "operationLog.interrupted.title": "{count, plural, =1 {Минулого разу операція не завершилася} one {Минулого разу не завершилася {countText} операція} few {Минулого разу не завершилися {countText} операції} many {Минулого разу не завершилося {countText} операцій} other {Минулого разу не завершилося {countText} операції}}",
-  "@operationLog.interrupted.title": {
-    "sourceHash": "527fae0"
+  "operationLog.interrupted.titleOne": "Перервано: {action}",
+  "@operationLog.interrupted.titleOne": {
+    "sourceHash": "0107e13"
   },
-  "operationLog.interrupted.newest": "Найновіша:",
-  "@operationLog.interrupted.newest": {
-    "sourceHash": "23b0c41"
+  "operationLog.interrupted.title": "{count, plural, one {Не завершилася {countText} операція} few {Не завершилися {countText} операції} many {Не завершилося {countText} операцій} other {Не завершилося {countText} операції}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "e0ea48c"
+  },
+  "operationLog.interrupted.extracting": "Розпакування",
+  "@operationLog.interrupted.extracting": {
+    "sourceHash": "e9549ac"
+  },
+  "operationLog.interrupted.happened": "{kind, select, copy {Cmdr закрився, не закінчивши копіювання {what}, куди: {place}.} extract {Cmdr закрився, не закінчивши розпакування {what}, куди: {place}.} move {Cmdr закрився, не закінчивши переміщення {what}, куди: {place}.} delete {Cmdr закрився, не закінчивши видалення {what}.} compress {Cmdr закрився, не закінчивши архівування {what}, куди: {place}.} archiveEdit {Cmdr закрився, не закінчивши зміну архіву {place}.} sync {Cmdr закрився, не закінчивши синхронізацію {what} і {place}.} other {Cmdr закрився, не закінчивши це: {job}.}}",
+  "@operationLog.interrupted.happened": {
+    "sourceHash": "635ea0d"
+  },
+  "operationLog.interrupted.next": "{state, select, copyOne {Оригінал у безпеці. Щоб закінчити, скопіюйте його ще раз.} copy {Оригінали в безпеці, а деякі файли, можливо, уже на місці. Щоб закінчити, запустіть те саме копіювання ще раз. Якщо Cmdr спитає про файли, які там уже є, виберіть «{skipAll}».} extract {Архів у безпеці, а деякі файли, можливо, уже на місці. Щоб закінчити, розпакуйте його ще раз. Якщо при цьому з’явиться друга папка, неповна — перша.} moveOne {Файл цілий: він на старому місці або вже на новому. Якщо він досі на старому місці, перемістіть його ще раз.} move {Кожен файл цілий: він на старому місці, на новому або на обох. Щоб закінчити, перемістіть те, що лишилося на старому місці. Якщо Cmdr спитає про файли, які там уже є, «{skipAll}» залишить обидва як є.} delete {Частину, можливо, уже видалено, а решта на місці. Щоб закінчити, видаліть те, що лишилося.} trash {Частину, можливо, уже переміщено, а решта на старому місці. Щоб закінчити, видаліть те, що лишилося.} compress {Оригінали в безпеці. Архів отримує свою назву, лише коли повністю готовий. Якщо нового архіву немає, запустіть архівування ще раз.} archiveEdit {Архів змінюється весь одразу, у самому кінці. Відкрийте його й подивіться, чи є там зміна. Якщо немає, внесіть її ще раз.} sync {Деякі файли, можливо, уже готові, а решта лишилася як була. Щоб закінчити, синхронізуйте ті самі дві папки ще раз. Cmdr спершу порівняє їх і зробить лише те, що лишилося.} undo {Частину, можливо, уже відкочено, а решта лишилася як була. Щоб закінчити, відкрийте журнал операцій і відкотіть решту.} other {Частину, можливо, уже зроблено, а решта лишилася як була. Перевірте й повторіть те, чого бракує.}}",
+  "@operationLog.interrupted.next": {
+    "sourceHash": "44157e5"
+  },
+  "operationLog.interrupted.severalHappened": "Cmdr закрився, не закінчивши це:",
+  "@operationLog.interrupted.severalHappened": {
+    "sourceHash": "a3093da"
   },
   "operationLog.interrupted.job": "{action} {what}",
   "@operationLog.interrupted.job": {
@@ -644,9 +660,13 @@
   "@operationLog.interrupted.jobTo": {
     "sourceHash": "44eaa9f"
   },
-  "operationLog.interrupted.arrivedStays": "Усе, що вже потрапило на місце, там і залишилося.",
-  "@operationLog.interrupted.arrivedStays": {
-    "sourceHash": "e98fc3c"
+  "operationLog.interrupted.more": "{count, plural, one {і ще {countText}} few {і ще {countText}} many {і ще {countText}} other {і ще {countText}}}",
+  "@operationLog.interrupted.more": {
+    "sourceHash": "ef18403"
+  },
+  "operationLog.interrupted.severalNext": "Що було зроблено, те зроблено, а решта лишилася як була. Щоб закінчити, запустіть кожну операцію ще раз. Якщо Cmdr спитає про файли, які там уже є, «{skipAll}» залишить їх як є. Журнал операцій показує, що вже було зроблено.",
+  "@operationLog.interrupted.severalNext": {
+    "sourceHash": "3a64357"
   },
   "operationLog.interrupted.dismiss": "Закрити",
   "@operationLog.interrupted.dismiss": {

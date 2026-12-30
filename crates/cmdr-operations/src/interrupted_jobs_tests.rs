@@ -51,12 +51,13 @@ fn said(run: &str, operation_type: WriteOperationType, names: [&str; 2]) -> JobN
         text: serde_json::to_string(&JobSaid {
             operation_type,
             summary,
+            extracts: false,
         })
         .expect("serializes"),
     }
 }
 
-fn type_and_names(job: &InterruptedJobs) -> (WriteOperationType, Option<&str>, Option<&str>) {
+fn type_and_names(job: &InterruptedJob) -> (WriteOperationType, Option<&str>, Option<&str>) {
     let OperationSummaryText {
         source, destination, ..
     } = &job.summary;
@@ -106,17 +107,18 @@ async fn a_copy_cut_off_in_its_only_file_is_named_once_whoever_started_it() {
         .await;
 
         let (next_log, next) = next_start(&log);
-        let jobs = next.take_interrupted_jobs().expect("the copy didn't finish");
-        assert_eq!(jobs.count, 1);
-        assert_eq!(jobs.operation_type, WriteOperationType::Copy);
-        assert_eq!(jobs.reverses, None);
-        let items = jobs.summary.items.expect("its items");
+        let [job] = &next.take_interrupted_jobs()[..] else {
+            panic!("the copy didn't finish");
+        };
+        assert_eq!(job.operation_type, WriteOperationType::Copy);
+        assert_eq!((job.reverses, job.extracts), (None, false));
+        let items = job.summary.items.clone().expect("its items");
         assert_eq!((items.count, items.names), (1, vec!["trip.mov".to_string()]));
         assert_eq!(items.to.as_deref(), Some("Right/Movies"));
-        assert!(next.take_interrupted_jobs().is_none(), "a second ask");
+        assert!(next.take_interrupted_jobs().is_empty(), "a second ask");
 
         let (_log, after_that) = next_start(&next_log);
-        assert!(after_that.take_interrupted_jobs().is_none(), "a second crash");
+        assert!(after_that.take_interrupted_jobs().is_empty(), "a second crash");
     }
 }
 
@@ -139,12 +141,12 @@ fn a_cancel_or_a_quit_says_nothing_even_when_the_crash_beats_the_ending() {
     engine.cancel_all_write_operations();
     log.writer().flush_blocking().expect("flush");
 
-    assert!(next_start(&log).1.take_interrupted_jobs().is_none());
+    assert!(next_start(&log).1.take_interrupted_jobs().is_empty());
 }
 
 /// A synchronize run logs its copies, its deletes, and more, each as its own operation.
 #[test]
-fn a_synchronize_run_is_one_job_and_the_newest_job_is_the_one_named() {
+fn a_synchronize_run_is_one_job_and_the_newest_job_comes_first() {
     let log = TestOperationLog::opened("interrupted-jobs-many");
     let engine = TestOperations::journaling_into(&log);
     let run = engine.new_state();
@@ -160,17 +162,19 @@ fn a_synchronize_run_is_one_job_and_the_newest_job_is_the_one_named() {
         .expect("open");
     log.writer().flush_blocking().expect("flush");
 
-    let jobs = next_start(&log).1.take_interrupted_jobs().expect("two jobs");
-    assert_eq!(jobs.count, 2);
+    let jobs = next_start(&log).1.take_interrupted_jobs();
+    assert_eq!(jobs.len(), 2);
     let expected = (WriteOperationType::Sync, Some("Photos"), Some("Backup"));
-    assert_eq!(type_and_names(&jobs), expected);
+    assert_eq!(type_and_names(&jobs[0]), expected);
+    assert_eq!(jobs[1].operation_type, WriteOperationType::Move);
 
     // And a Cancel of the run, which has no row of its own, reaches its parts.
     engine.register_state("sync", run);
     engine.cancel_write_operation(&OperationId::from_wire("sync"), false);
     log.writer().flush_blocking().expect("flush");
-    let jobs = next_start(&log).1.take_interrupted_jobs().expect("the older one");
-    assert_eq!((jobs.count, jobs.operation_type), (1, WriteOperationType::Move));
+    let jobs = next_start(&log).1.take_interrupted_jobs();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].operation_type, WriteOperationType::Move);
 }
 
 /// One from before the notes were kept, or whose note doesn't read, still counts its items.
@@ -192,9 +196,9 @@ fn a_job_without_a_readable_note_goes_by_its_row() {
             );
         }
         log.writer().flush_blocking().expect("flush");
-        let jobs = next_start(&log).1.take_interrupted_jobs().expect("a job");
-        assert_eq!(jobs.operation_type, WriteOperationType::Move);
-        let items = jobs.summary.items.expect("its items");
+        let job = next_start(&log).1.take_interrupted_jobs().remove(0);
+        assert_eq!(job.operation_type, WriteOperationType::Move);
+        let items = job.summary.items.expect("its items");
         assert_eq!((items.count, items.names.len(), items.to), (3, 0, None));
     }
 }
@@ -215,9 +219,12 @@ fn a_cut_off_rollback_names_no_destination() {
         .expect("open");
     writer.flush_blocking().expect("flush");
 
-    let jobs = next_start(&log).1.take_interrupted_jobs().expect("the undo");
-    assert_eq!((jobs.count, jobs.reverses), (1, Some(OpKind::Move)));
-    assert_eq!(type_and_names(&jobs), (WriteOperationType::Move, Some("a.txt"), None));
+    let jobs = next_start(&log).1.take_interrupted_jobs();
+    assert_eq!((jobs.len(), jobs[0].reverses), (1, Some(OpKind::Move)));
+    assert_eq!(
+        type_and_names(&jobs[0]),
+        (WriteOperationType::Move, Some("a.txt"), None)
+    );
 }
 
 /// The words in every journal out there: a rename of a field would lose them.
