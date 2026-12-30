@@ -73,7 +73,7 @@ mod tests {
             assert_eq!(OsErrorClass::of_io(&refused), Some(OsErrorClass::AccessDenied));
             assert!(refuse_listing(Path::new(r"C:\scratch\unreadable-folder\open")).is_ok());
             drop(guard);
-            assert!(refuse_listing(Path::new(listed)).is_ok(), "{held} opens again");
+            assert!(refuse_listing(Path::new(listed)).is_ok(), "open again: {held}");
         }
     }
 }
