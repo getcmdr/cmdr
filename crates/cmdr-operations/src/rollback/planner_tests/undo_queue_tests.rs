@@ -215,7 +215,7 @@ async fn a_waiting_retry_that_is_cancelled_leaves_a_partial_undo_to_try_again() 
     seed_rename(&writer, "op", vec![file_unit(0, "v", "/c.txt", "v", "/d.txt", 4)]);
     let op = OperationId::from_wire("op");
     writer
-        .set_rollback_state(&op, RollbackState::PartiallyRolledBack, None)
+        .set_rollback_state(&op, RollbackState::PartiallyRolledBack)
         .expect("an earlier try got partway");
     let engine = Operations::builder(volumes.clone(), Arc::clone(&events) as _)
         .operation_log(log)

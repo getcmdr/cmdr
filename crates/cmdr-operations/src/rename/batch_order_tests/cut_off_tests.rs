@@ -260,7 +260,7 @@ async fn die_at_every_step_of_the_undo(batch: &Batch, made: bool) -> usize {
             .expect("a row");
         let id = OperationId::from_wire(&operation);
         writer
-            .set_rollback_state(&id, RollbackState::RollingBack, None)
+            .set_rollback_state(&id, RollbackState::RollingBack)
             .expect("rolling back");
         let reversal = crate::rollback::Reversal::on(&app.engine, "dying");
         drive.dies_at(at_rename, made);

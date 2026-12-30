@@ -90,7 +90,7 @@ fn follow(conn: &mut Connection, back: &BackFromPrivateName) -> Result<(), Opera
                     true => RollbackState::PartiallyRolledBack,
                     false => RollbackState::RolledBack,
                 };
-                super::op_state::apply_set_rollback_state(&tx, &op_id, state, None)?;
+                super::op_state::apply_set_rollback_state(&tx, &op_id, state)?;
             }
         }
         // An undo was cut off, and its item has the name it had before, or one beside it: the

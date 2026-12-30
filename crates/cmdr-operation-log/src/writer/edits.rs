@@ -218,7 +218,7 @@ fn roll_back(conn: &Connection, op_id: &OperationId) -> Result<(), OperationLogS
         "UPDATE operation_items SET outcome = ?3, rollback_skip_reason = NULL WHERE op_id = ?1 AND seq = ?2",
         rusqlite::params![op_id, THE_FILE, ItemOutcome::RolledBack.as_token()],
     )?;
-    super::op_state::apply_set_rollback_state(conn, op_id, RollbackState::RolledBack, None)?;
+    super::op_state::apply_set_rollback_state(conn, op_id, RollbackState::RolledBack)?;
     conn.execute(
         "UPDATE operations SET outcome_generation = outcome_generation + 1 WHERE op_id = ?1",
         rusqlite::params![op_id],
@@ -256,7 +256,7 @@ fn refresh(conn: &Connection, save: &EditSave, state: RollbackState) -> Result<(
             "UPDATE operation_items SET outcome = ?3, rollback_skip_reason = NULL WHERE op_id = ?1 AND seq = ?2",
             rusqlite::params![save.op_id, THE_FILE, ItemOutcome::Done.as_token()],
         )?;
-        super::op_state::apply_set_rollback_state(conn, &save.op_id, RollbackState::Rollbackable, None)?;
+        super::op_state::apply_set_rollback_state(conn, &save.op_id, RollbackState::Rollbackable)?;
     }
     conn.execute(
         "UPDATE operations SET ended_at = ?2, bytes_total = ?3, outcome_generation = outcome_generation + 1

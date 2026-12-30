@@ -492,7 +492,7 @@ async fn a_crash_after_a_selective_pass_never_reads_as_untouched() {
         .expect("the gate takes it");
     // A second pass set the op rolling back, then the app died before it wrote anything.
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("set");
     rig.writer.flush_blocking().expect("flush");
 

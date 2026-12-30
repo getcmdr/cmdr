@@ -257,7 +257,7 @@ async fn an_undo_a_crash_cut_off_after_it_removed_something_never_says_nothing_c
     let op_id = OperationId::from_wire("op");
     let inverse = OperationId::from_wire("inv-1");
     rig.writer
-        .set_rollback_state(&op_id, RollbackState::RollingBack, None)
+        .set_rollback_state(&op_id, RollbackState::RollingBack)
         .expect("claim");
     rig.writer
         .open_operation(OpenOperation {

@@ -115,17 +115,16 @@ fn read_rows_written(conn: &Connection, op_id: &OperationId) -> Result<FinalizeO
     })
 }
 
-/// Transition an op's `rollback_state` + nullable reason (rollback). A no-op if the
+/// Transition an op's `rollback_state`, clearing its reason (rollback). A no-op if the
 /// op_id is unknown (the row count is 0, not an error).
 pub(super) fn apply_set_rollback_state(
     conn: &Connection,
     op_id: &OperationId,
     state: RollbackState,
-    reason: Option<NotRollbackableReason>,
 ) -> Result<(), OperationLogStoreError> {
     conn.execute(
-        "UPDATE operations SET rollback_state = ?2, not_rollbackable_reason = ?3 WHERE op_id = ?1",
-        rusqlite::params![op_id, state.as_token(), reason.and_then(NotRollbackableReason::stored)],
+        "UPDATE operations SET rollback_state = ?2, not_rollbackable_reason = NULL WHERE op_id = ?1",
+        rusqlite::params![op_id, state.as_token()],
     )?;
     Ok(())
 }

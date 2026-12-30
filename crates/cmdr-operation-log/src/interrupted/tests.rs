@@ -305,7 +305,7 @@ fn an_interrupted_rollback_ends_but_never_becomes_rollbackable_and_its_original_
     crashed.left("op", OpKind::Move, ExecutionStatus::Done, None, false);
     crashed
         .writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("rolling back");
     // The inverse reversed the one row and crashed before it finalized.
     crashed.left("undo", OpKind::Move, ExecutionStatus::Running, Some("op"), false);

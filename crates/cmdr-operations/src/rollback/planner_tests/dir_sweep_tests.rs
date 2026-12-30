@@ -139,7 +139,7 @@ async fn a_sweep_dropped_midway_leaves_the_op_partly_rolled_back_after_relaunch(
     );
     // What the gate leaves behind when it lets a run start.
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("flip to rolling back");
 
     let runner = HangMidSweep {

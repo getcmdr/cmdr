@@ -309,7 +309,7 @@ fn prune_takes_an_ops_summary_and_gc_keeps_a_survivors_own_folders() {
 
 fn reconciled(j: &Journal, op_id: &str) -> RollbackState {
     j.writer
-        .set_rollback_state(&OperationId::from_wire(op_id), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire(op_id), RollbackState::RollingBack)
         .expect("rolling back");
     reconcile_rolling_back_on_open(&j.writer);
     read_operation(&j.read(), &test_op_id(op_id))
@@ -374,7 +374,7 @@ fn the_status_says_why_a_summary_cant_be_read_yet() {
     registry.report(&test_op_id("op"), progress);
     assert_eq!(status("op"), Some(TreeSummaryStatus::Building(progress)));
     j.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("rolling back");
     assert_eq!(
         status("op"),

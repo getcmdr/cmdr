@@ -263,7 +263,6 @@ enum WriteMessage {
     SetRollbackState {
         op_id: OperationId,
         state: RollbackState,
-        reason: Option<NotRollbackableReason>,
         reply: mpsc::Sender<()>,
     },
     ClaimRollback {
@@ -404,22 +403,16 @@ impl OperationLogWriter {
         rx.recv().map_err(writer_gone)
     }
 
-    /// Transition an operation's `rollback_state` (+ nullable reason). Blocks for
-    /// the reply, so it doubles as a barrier: on return the change is durable. The
-    /// rollback engine uses it to set `rolling_back` (as late as possible, at
-    /// a successful spawn), to reset on a synchronous spawn failure, and to resolve
-    /// the original op when the inverse finalizes.
-    pub fn set_rollback_state(
-        &self,
-        op_id: &OperationId,
-        state: RollbackState,
-        reason: Option<NotRollbackableReason>,
-    ) -> Result<(), OperationLogStoreError> {
+    /// Transition an operation's `rollback_state`, clearing any reason it couldn't be
+    /// rolled back. Blocks for the reply, so it doubles as a barrier: on return the
+    /// change is durable. The rollback engine uses it to reset on a synchronous spawn
+    /// failure, and to resolve the original op when the inverse finalizes; the flip to
+    /// `rolling_back` is `claim_rollback`'s.
+    pub fn set_rollback_state(&self, op_id: &OperationId, state: RollbackState) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::SetRollbackState {
             op_id: op_id.clone(),
             state,
-            reason,
             reply: tx,
         })?;
         rx.recv().map_err(writer_gone)
@@ -592,13 +585,8 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
         WriteMessage::RetractSources { op_id, sources, reply } => {
             let _ = reply.send(apply_retract_sources(conn, &op_id, &sources));
         }
-        WriteMessage::SetRollbackState {
-            op_id,
-            state,
-            reason,
-            reply,
-        } => {
-            if let Err(e) = apply_set_rollback_state(conn, &op_id, state, reason) {
+        WriteMessage::SetRollbackState { op_id, state, reply } => {
+            if let Err(e) = apply_set_rollback_state(conn, &op_id, state) {
                 log::warn!(target: "operation_log", "set_rollback_state({op_id}) failed: {e}");
             }
             let _ = reply.send(());

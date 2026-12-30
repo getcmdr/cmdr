@@ -304,7 +304,7 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
         let writer = ran.log.writer();
         let id = OperationId::from_wire(&ran.operation);
         writer
-            .set_rollback_state(&id, RollbackState::RollingBack, None)
+            .set_rollback_state(&id, RollbackState::RollingBack)
             .expect("rolling back");
         let runner = crate::rollback::Reversal::on(&ran.engine, "dying");
         drive.dies_at(at_rename, made);
@@ -570,11 +570,7 @@ async fn roll_back_every_choice(batch: &'static Batch, part: u32, parts: usize) 
             .expect("read")
             .expect("a row");
         writer
-            .set_rollback_state(
-                &OperationId::from_wire(&ran.operation),
-                RollbackState::RollingBack,
-                None,
-            )
+            .set_rollback_state(&OperationId::from_wire(&ran.operation), RollbackState::RollingBack)
             .expect("rolling back");
         let selection = RollbackSelection {
             base: SelectionBase::Nothing,

@@ -219,7 +219,7 @@ fn an_expired_original_leaves_an_undone_entry_alone() {
         let rig = Rig::new();
         rig.log.record_edit_save(save(10, 100));
         rig.writer()
-            .set_rollback_state(&test_op_id("edit"), state, None)
+            .set_rollback_state(&test_op_id("edit"), state)
             .expect("set");
         assert!(!rig.log.note_edit_original_gone(&test_op_id("edit")));
         assert_eq!(rig.entry().expect("there").rollback_state, state);
@@ -254,7 +254,7 @@ fn a_save_after_the_undo_belongs_to_another_entry() {
     let rig = Rig::new();
     rig.log.record_edit_save(save(10, 100));
     rig.writer()
-        .set_rollback_state(&test_op_id("edit"), RollbackState::RolledBack, None)
+        .set_rollback_state(&test_op_id("edit"), RollbackState::RolledBack)
         .expect("set");
     assert_eq!(rig.log.record_edit_save(save(25, 160)), EditRecorded::AlreadyRolledBack);
     assert_eq!(rig.rows()[0].size, Some(10));
@@ -279,7 +279,7 @@ fn a_save_after_a_held_back_undo_can_be_undone_like_the_first() {
         )
         .expect("held back");
     writer
-        .set_rollback_state(&test_op_id("edit"), RollbackState::PartiallyRolledBack, None)
+        .set_rollback_state(&test_op_id("edit"), RollbackState::PartiallyRolledBack)
         .expect("set");
 
     assert_eq!(rig.log.record_edit_save(save(25, 160)), EditRecorded::Refreshed);

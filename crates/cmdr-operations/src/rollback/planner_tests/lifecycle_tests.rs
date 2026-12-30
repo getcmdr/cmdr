@@ -327,7 +327,7 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
         .record_items(&OperationId::from_wire("op"), rows)
         .expect("record original items");
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("set rolling_back");
     for &(inv_id, started_at, outcomes) in inverses {
         rig.writer
@@ -538,7 +538,7 @@ async fn reconcile_with_no_inverse_row_returns_to_rollbackable_and_a_reissue_res
         )
         .expect("record");
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("set");
     rig.writer.flush_blocking().expect("flush");
     rig.put_originals("op").await;
@@ -579,7 +579,7 @@ async fn retention_cannot_prune_a_rollbacks_source_mid_stream() {
     rig.put_originals("op").await;
     // The op is mid-rollback...
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("set");
     // ...and a retention pass runs that WOULD prune it by age (ended_at 200 is well
     // before the cutoff). It must skip a `rolling_back` op so the source rows a live
@@ -614,7 +614,7 @@ async fn retention_cannot_prune_a_rollbacks_source_mid_stream() {
     // Reset to rollbackable (as the reconcile would) and run the rollback to
     // completion: it restores every item because the rows were never pruned.
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::Rollbackable, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::Rollbackable)
         .expect("reset");
     let report = rig.rollback("op").await;
     assert_eq!(report.reversed, 2, "both source rows were still there to reverse");

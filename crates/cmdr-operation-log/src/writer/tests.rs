@@ -455,7 +455,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
 
     // Transition to rolling_back, then to partially_rolled_back.
     writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("set rolling_back");
     let op = read_operation(store.conn(), &test_op_id("op"))
         .expect("read")
@@ -482,7 +482,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
         )
         .expect("set outcomes");
     writer
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::PartiallyRolledBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::PartiallyRolledBack)
         .expect("set partial");
 
     let op = read_operation(store.conn(), &test_op_id("op"))
@@ -543,7 +543,7 @@ fn reconcile_reads_find_rolling_back_ops_and_their_inverse() {
         .expect("open inv");
     // Leave `orig` mid-rollback; `inv` is the (unfinalized) inverse.
     writer
-        .set_rollback_state(&OperationId::from_wire("orig"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("orig"), RollbackState::RollingBack)
         .expect("set");
 
     let rolling: Vec<_> = ops_in_rolling_back(store.conn())

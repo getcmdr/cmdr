@@ -140,7 +140,7 @@ fn open_resolves_an_operation_a_crash_left_rolling_back() {
         .record_items(&OperationId::from_wire("op"), item("a.txt"))
         .expect("record");
     crashed
-        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack)
         .expect("mark rolling back");
     crashed.shutdown();
 

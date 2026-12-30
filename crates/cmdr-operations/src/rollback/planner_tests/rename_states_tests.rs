@@ -275,7 +275,7 @@ impl Play<'_> {
         let id = OperationId::from_wire(&self.op);
         let writer = &self.rig.writer;
         writer
-            .set_rollback_state(&id, RollbackState::RollingBack, None)
+            .set_rollback_state(&id, RollbackState::RollingBack)
             .expect("rolling back");
         let hands = Hands {
             volume: &self.volume,
@@ -361,7 +361,7 @@ impl Play<'_> {
             false => RollbackState::PartiallyRolledBack,
         };
         let id = OperationId::from_wire(&self.op);
-        self.rig.writer.set_rollback_state(&id, state, None).expect("a state");
+        self.rig.writer.set_rollback_state(&id, state).expect("a state");
     }
 
     async fn check(&mut self, when: &str, report: Option<RollbackReport>, only_some: bool) {

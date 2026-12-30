@@ -38,7 +38,7 @@ pub(super) fn abandon_run(
         InverseTotals::default(),
     );
     let final_state = untouched_state(original.rollback_state);
-    let _ = writer.set_rollback_state(&original.operation_id(), final_state, None);
+    let _ = writer.set_rollback_state(&original.operation_id(), final_state);
     RunAcc::default().into_report(ExecutionStatus::Failed, final_state)
 }
 

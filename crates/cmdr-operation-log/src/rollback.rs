@@ -724,7 +724,7 @@ pub async fn execute_rollback_with_selection(
 
     let stopped = canceled || read_failed;
     let final_state = resolve_final_state(acc.tally(), stopped, original.rollback_state);
-    if let Err(e) = writer.set_rollback_state(&original.operation_id(), final_state, None) {
+    if let Err(e) = writer.set_rollback_state(&original.operation_id(), final_state) {
         log::warn!(target: "operation_log", "rollback: resolve original state failed: {e}");
     }
 

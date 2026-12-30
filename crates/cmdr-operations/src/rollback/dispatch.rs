@@ -49,7 +49,7 @@ impl Drop for UnrunReversal {
         // The gate admits only `rollbackable` and `partially_rolled_back`, so the state it
         // read is the one to go back to.
         let op_id = OperationId::from_wire(original.op_id.as_str());
-        if let Err(e) = self.writer.set_rollback_state(&op_id, original.rollback_state, None) {
+        if let Err(e) = self.writer.set_rollback_state(&op_id, original.rollback_state) {
             log::warn!(target: "operation_log", "rollback: giving back an unrun claim failed: {e}");
         }
         if let Some(report) = self.report.take() {

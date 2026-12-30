@@ -440,7 +440,7 @@ fn size_prune_skips_a_rolling_back_op() {
     // The oldest op is mid-rollback; two newer ops add bulk.
     journal_bulk_op(&writer, 0, 200);
     writer
-        .set_rollback_state(&OperationId::from_wire("op-0"), RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op-0"), RollbackState::RollingBack)
         .expect("set rolling_back");
     journal_bulk_op(&writer, 1, 200);
     journal_bulk_op(&writer, 2, 200);

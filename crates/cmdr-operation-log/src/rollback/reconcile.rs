@@ -34,7 +34,7 @@ pub fn reconcile_rolling_back_on_open(writer: &OperationLogWriter) {
     for op in stuck {
         let op_id = op.operation_id();
         let resolved = reconcile_one(&conn, &op_id);
-        if let Err(e) = writer.set_rollback_state(&op_id, resolved, None) {
+        if let Err(e) = writer.set_rollback_state(&op_id, resolved) {
             log::warn!(target: "operation_log", "rollback reconcile: set state for {} failed: {e}", op.op_id);
         } else {
             log::info!(target: "operation_log", "rollback reconcile: {} left rolling_back ⇒ {resolved:?}", op.op_id);

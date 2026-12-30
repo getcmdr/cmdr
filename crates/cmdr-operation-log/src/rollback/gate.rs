@@ -239,7 +239,7 @@ where
         Err(refusal) => {
             // The inverse never started — put back the state the op held (a partial
             // op stays partial) so a retry isn't refused, BEFORE returning the typed error.
-            if let Err(e) = writer.set_rollback_state(op_id, untouched_state(plan.original.rollback_state), None) {
+            if let Err(e) = writer.set_rollback_state(op_id, untouched_state(plan.original.rollback_state)) {
                 log::warn!(target: "operation_log", "rollback: reset after failed spawn failed: {e}");
             }
             Err(refusal)

@@ -84,7 +84,7 @@ fn an_undo_that_stored_rollbackable_is_still_refused_first() {
         })
         .expect("open");
     rig.writer
-        .set_rollback_state(&OperationId::from_wire("undo"), RollbackState::Rollbackable, None)
+        .set_rollback_state(&OperationId::from_wire("undo"), RollbackState::Rollbackable)
         .expect("store the old shape");
 
     assert_eq!(rig.refusal_of("undo"), RollbackRefusal::IsARollback);
