@@ -218,3 +218,5 @@ German runs 20–35% longer than English. Look at these against the pseudolocale
 
 - Tentative, settled without the reference pile: `Vorherige Datei` / `Nächste Datei`, after the catalog's own
   `Vorheriger` / `Nächster Tab`. Confirm against a German image viewer.
+- The status-bar hint leaves `Datei` out: `N Nächste · P Vorherige` (`viewer.statusBar.hint.next`). Confirm it reads
+  well without the noun.

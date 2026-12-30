@@ -8223,6 +8223,8 @@ export type MessageKey =
   | 'viewer.statusBar.badge.wrap'
   | 'viewer.statusBar.badge.wrapTooltip'
   | 'viewer.statusBar.hint.image'
+  | 'viewer.statusBar.hint.next'
+  | 'viewer.statusBar.hint.previous'
   | 'viewer.statusBar.hint.search'
   | 'viewer.statusBar.hint.tail'
   | 'viewer.statusBar.hint.wrap'

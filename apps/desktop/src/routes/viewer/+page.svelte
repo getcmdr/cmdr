@@ -1633,6 +1633,7 @@
         {isIndexing}
         wordWrap={scroll.wordWrap}
         indexingTimeoutSecs={INDEXING_TIMEOUT_SECS}
+        canStep={stepping.canStep}
     />
 </main>
 

@@ -166,6 +166,8 @@ describe('viewer toolbar + status bar (en)', () => {
     expect(tString('viewer.statusBar.hint.wrap', { key: () => 'W' })).toBe('W wrap')
     expect(tString('viewer.statusBar.hint.tail', { key: () => 'F' })).toBe('F tail')
     expect(tString('viewer.statusBar.hint.search', { key: () => '⌘F' })).toBe('⌘F search')
+    expect(tString('viewer.statusBar.hint.next', { key: () => 'N' })).toBe('N next')
+    expect(tString('viewer.statusBar.hint.previous', { key: () => 'P' })).toBe('P previous')
   })
 })
 

@@ -430,6 +430,14 @@
   "@viewer.statusBar.hint.search": {
     "sourceHash": "a638ec6"
   },
+  "viewer.statusBar.hint.next": "<key></key> další",
+  "@viewer.statusBar.hint.next": {
+    "sourceHash": "38978ed"
+  },
+  "viewer.statusBar.hint.previous": "<key></key> předchozí",
+  "@viewer.statusBar.hint.previous": {
+    "sourceHash": "1fb8c9a"
+  },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
     "sourceHash": "ece2cad",

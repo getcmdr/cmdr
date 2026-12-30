@@ -284,6 +284,11 @@ the ordinary `viewer_open`, reason `step`.
   a picture, which is what lets the toolbar offer it as one again.
 - **The ends say so in a notice**, never by wrapping around: the folder's last or first file, or the selected files'
   (`AtEnd`'s `amongSelected`) when the window was opened on a selection. A step that goes somewhere takes it down.
+- **The status bar names the keys ("N next · P previous") only where they fit**, in every view: each part shows when the
+  Go menu's row of that way is enabled and its key is set. The hint sits in `.step-room`, the space the other texts
+  leave free (`flex: 1 1 0`, its extra gap taken back by a negative margin), so it can't push, wrap, or shrink them. A
+  hint wider than that room gets `visibility: hidden`: it still has a width to measure, and VoiceOver and Copy leave it
+  out. ❌ Not `display: none`, which would measure as fitting and flicker.
 - The followed links belonged to the file before, so Back / Forward start over (`navigation.start`).
 - The Go menu greys with `viewerSetStepState`, pushed like the history: after a step while this window has focus, and on
   its focus-gain, when the folder may have changed.

@@ -534,13 +534,13 @@
   },
   "viewer.step.lastSelected": "That’s the last of the selected files.",
   "@viewer.step.lastSelected": {
-    "description": "Short notice that pops up briefly when the user presses the Next file key (N) in the file viewer. They had selected several files before opening the viewer, so it only goes through those, and it already shows the last one. Compare viewer.step.lastFile, for a whole folder.",
+    "description": "Short notice that pops up briefly when the user presses the Next file key (N) in the file viewer. They opened the viewer on one of several selected files, so it only goes through those, and it already shows the last one. Compare viewer.step.lastFile, for a whole folder.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
   "viewer.step.firstSelected": "That’s the first of the selected files.",
   "@viewer.step.firstSelected": {
-    "description": "Short notice that pops up briefly when the user presses the Previous file key (P) in the file viewer. They had selected several files before opening the viewer, so it only goes through those, and it already shows the first one. The counterpart of viewer.step.lastSelected.",
+    "description": "Short notice that pops up briefly when the user presses the Previous file key (P) in the file viewer. They opened the viewer on one of several selected files, so it only goes through those, and it already shows the first one. The counterpart of viewer.step.lastSelected.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -703,6 +703,20 @@
     "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\". This part says which key opens the find bar. Translate only the action word; keep it as short as \"search\". The empty <key></key> tag is where that key (⌘F) shows, as a small key cap; keep the empty tag.",
     "placeholders": {},
     "screenshot": "viewer-search.png"
+  },
+  "viewer.statusBar.hint.next": "<key></key> next",
+  "@viewer.statusBar.hint.next": {
+    "description": "One part of the status-bar hint \"N next · P previous\", shown in every view of the file viewer when there's room (the app joins the parts with middle dots). This part says which key goes on to the next file of the folder. Use the word for \"next\" from menu.viewer.nextFile, in the form it takes for a file, without the noun and as short as possible. The empty <key></key> tag is where that key shows, as a small key cap (the user can change the key); keep the empty tag.",
+    "placeholders": {},
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.statusBar.hint.previous": "<key></key> previous",
+  "@viewer.statusBar.hint.previous": {
+    "description": "One part of the status-bar hint \"N next · P previous\", shown in every view of the file viewer when there's room. This part says which key goes back to the previous file of the folder. Use the word for \"previous\" from menu.viewer.previousFile, in the form it takes for a file, without the noun and as short as possible. The empty <key></key> tag is where that key shows, as a small key cap (the user can change the key); keep the empty tag.",
+    "placeholders": {},
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {

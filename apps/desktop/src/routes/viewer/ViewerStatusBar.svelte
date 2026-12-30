@@ -1,7 +1,8 @@
 <!--
     Bottom status bar for the viewer: filename, line / byte counts, the backend
     badge (in memory / indexed / streaming), an optional word-wrap badge, and the
-    keyboard shortcut hint.
+    keyboard shortcut hints. "N next · P previous" shows only while the other texts
+    leave room for it.
 
     Presentational only. The page owns the underlying session state and passes it
     in as props.
@@ -10,13 +11,14 @@
 <script lang="ts">
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import Size from '#lib/ui/Size.svelte'
-    import type { MediaDimensions, ViewerContentKind } from '#lib/ipc/bindings.js'
+    import type { MediaDimensions, ViewerCanStep, ViewerContentKind } from '#lib/ipc/bindings.js'
     import { isMediaKind, mediaKindLabel, formatMediaDimensions } from './media-view'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { ViewerDisplayMode } from './viewer-view-mode'
     import type { Snippet } from 'svelte'
     import Trans from '#lib/intl/Trans.svelte'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
+    import { useInlineSize } from '#lib/utils/inline-size-action.js'
     import { commandHasShortcut, shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 
     interface Props {
@@ -39,6 +41,8 @@
         wordWrap: boolean
         /** Indexing timeout in seconds, surfaced in the streaming-badge tooltips. */
         indexingTimeoutSecs: number
+        /** Which ways there's a file to go on to, as the Go menu's rows have it. */
+        canStep: ViewerCanStep
     }
 
     const {
@@ -52,6 +56,7 @@
         isIndexing,
         wordWrap,
         indexingTimeoutSecs,
+        canStep,
     }: Props = $props()
 
     const isMedia = $derived(mode === 'media' && isMediaKind(kind))
@@ -61,12 +66,19 @@
     const wrapBound = $derived(commandHasShortcut('viewer.toggleWordWrap'))
     const tailBound = $derived(commandHasShortcut('viewer.toggleTail'))
     const searchBound = $derived(commandHasShortcut('viewer.search'))
+    const showNext = $derived(canStep.next && commandHasShortcut('viewer.nextFile'))
+    const showPrevious = $derived(canStep.previous && commandHasShortcut('viewer.previousFile'))
+    // What the other texts leave free, and what the step hint needs. Neither depends on whether it shows.
+    let stepRoom = $state(0)
+    let stepWidth = $state(0)
 </script>
 
 <!-- Non-clickable: a chip's deep link opens Settings, which this restricted window can't create. -->
 {#snippet wrapChip(_children: Snippet)}<ShortcutChip commandId="viewer.toggleWordWrap" size="sm" clickable={false} />{/snippet}
 {#snippet tailChip(_children: Snippet)}<ShortcutChip commandId="viewer.toggleTail" size="sm" clickable={false} />{/snippet}
 {#snippet searchChip(_children: Snippet)}<ShortcutChip commandId="viewer.search" size="sm" clickable={false} />{/snippet}
+{#snippet nextChip(_children: Snippet)}<ShortcutChip commandId="viewer.nextFile" size="sm" clickable={false} />{/snippet}
+{#snippet previousChip(_children: Snippet)}<ShortcutChip commandId="viewer.previousFile" size="sm" clickable={false} />{/snippet}
 
 <div class="status-bar type-caption" aria-label={tString('viewer.statusBar.ariaLabel')}>
     <span>{fileName}</span>
@@ -114,6 +126,14 @@
             >
         {/if}
     {/if}
+    {#if showNext || showPrevious}
+        <span class="step-room" use:useInlineSize={{ onResize: (px) => (stepRoom = px) }}>
+            <span class="step-hint" class:no-room={stepWidth > stepRoom} use:useInlineSize={{ onResize: (px) => (stepWidth = px) }}>
+                {#if showNext}<span class="hint-part"><Trans key="viewer.statusBar.hint.next" snippets={{ key: nextChip }} /></span>{/if}
+                {#if showPrevious}<span class="hint-part"><Trans key="viewer.statusBar.hint.previous" snippets={{ key: previousChip }} /></span>{/if}
+            </span>
+        </span>
+    {/if}
     {#if isMedia && kind === 'image'}
         <span class="shortcut-hint">{tString('viewer.statusBar.hint.image')}</span>
     {:else if mode === 'text'}
@@ -153,8 +173,43 @@
         color: var(--color-text-tertiary);
     }
 
+    /* The free space of the bar, and nothing more: it starts from zero and only grows, and the
+       negative margin takes back the gap it would add, so no other text gives way to it. */
+    .step-room {
+        display: flex;
+        justify-content: flex-end;
+        flex: 1 1 0;
+        min-width: 0;
+        margin-right: calc(-1 * var(--spacing-lg));
+        overflow: hidden;
+        color: var(--color-text-tertiary);
+    }
+
+    .step-hint {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    /* `visibility`, so it keeps its width to be measured by, and VoiceOver and Copy leave it out. */
+    .step-hint.no-room {
+        visibility: hidden;
+    }
+
+    /* With no hint after it, the gap to take back is the one before it, and the hint brings its own. */
+    .step-room:last-child {
+        margin-right: 0;
+        margin-left: calc(-1 * var(--spacing-lg));
+    }
+
+    .step-room:last-child .step-hint::before {
+        content: '';
+        display: inline-block;
+        width: var(--spacing-lg);
+    }
+
     /* The middle dot between parts is decoration: the second `content` hides it from screen readers
        where WebKit knows the alt-text form, and the first keeps it on an older one. */
+    .step-room:not(:last-child) .step-hint::after,
     .hint-part + .hint-part::before {
         content: ' · ';
         content: ' · ' / '';

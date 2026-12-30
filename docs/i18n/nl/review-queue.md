@@ -308,3 +308,5 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 
 - `Vorig bestand` / `Volgend bestand` sit right below `Vorige` / `Volgende` (Back / Forward, `menu.go.back`,
   `menu.go.forward`) in the viewer's Go menu. Confirm the two pairs stay apart for a reader.
+- The status-bar hint has no noun, so it reads `volgende` / `vorige` (`viewer.statusBar.hint.next`), not the menu's
+  `Volgend` / `Vorig`. Confirm.

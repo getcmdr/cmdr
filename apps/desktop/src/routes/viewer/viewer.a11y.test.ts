@@ -231,6 +231,7 @@ describe('ViewerStatusBar a11y', () => {
         isIndexing: props.isIndexing,
         wordWrap: props.wordWrap,
         indexingTimeoutSecs: 5,
+        canStep: { previous: true, next: true },
       },
     })
     return target

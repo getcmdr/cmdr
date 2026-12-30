@@ -3,23 +3,35 @@ import { mount, tick, unmount } from 'svelte'
 import { withPlatform } from '#lib/platform/test-platform.js'
 
 import ViewerStatusBar from './ViewerStatusBar.svelte'
-import type { MediaDimensions, ViewerContentKind } from '#lib/ipc/bindings.js'
+import type { MediaDimensions, ViewerCanStep, ViewerContentKind } from '#lib/ipc/bindings.js'
 import type { ViewerDisplayMode } from './viewer-view-mode'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
+import { installLayoutMock } from '#lib/test-layout.js'
 
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
   getFileSizeFormat: () => 'binary',
 }))
 
-// The viewer's two remappable keys, as the live chips read them; `null` = turned off. Every other
+// The viewer's remappable keys, as the live chips read them; `null` = turned off. Every other
 // command (the fixed `viewer.search`) keeps its real key for the platform under test.
-const viewerKeys = vi.hoisted((): { wrap: string | null; tail: string | null } => ({ wrap: 'W', tail: 'F' }))
+type Keys = Record<'wrap' | 'tail' | 'next' | 'previous', string | null>
+const { defaultKeys, viewerKeys } = vi.hoisted(() => {
+  const defaults: Keys = { wrap: 'W', tail: 'F', next: 'N', previous: 'P' }
+  return { defaultKeys: defaults, viewerKeys: { ...defaults } }
+})
 vi.mock('#lib/shortcuts/reactive-shortcuts.svelte.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/shortcuts/reactive-shortcuts.svelte.js')>()
   type Id = Parameters<typeof actual.getLiveShortcutsReactive>[0]
+  const slots: Partial<Record<Id, keyof Keys>> = {
+    'viewer.toggleWordWrap': 'wrap',
+    'viewer.toggleTail': 'tail',
+    'viewer.nextFile': 'next',
+    'viewer.previousFile': 'previous',
+  }
   const bindingsOf = (id: Id): string[] => {
-    if (id !== 'viewer.toggleWordWrap' && id !== 'viewer.toggleTail') return actual.getLiveShortcutsReactive(id)
-    const key = id === 'viewer.toggleWordWrap' ? viewerKeys.wrap : viewerKeys.tail
+    const slot = slots[id]
+    if (!slot) return actual.getLiveShortcutsReactive(id)
+    const key = viewerKeys[slot]
     return key === null ? [] : [key]
   }
   return {
@@ -37,6 +49,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  Object.assign(viewerKeys, defaultKeys)
   _setLocaleForTests(null)
 })
 
@@ -50,6 +63,7 @@ interface MountOpts {
   currentMode?: 'fullLoad' | 'byteSeek' | 'lineIndex'
   isIndexing?: boolean
   wordWrap?: boolean
+  canStep?: ViewerCanStep
 }
 
 function mountStatusBar(opts: MountOpts = {}) {
@@ -68,9 +82,17 @@ function mountStatusBar(opts: MountOpts = {}) {
       isIndexing: opts.isIndexing ?? false,
       wordWrap: opts.wordWrap ?? false,
       indexingTimeoutSecs: 5,
+      canStep: opts.canStep ?? { previous: false, next: false },
     },
   })
   return { target, instance }
+}
+
+function hintParts(target: HTMLElement): { text: string; keys: string[] }[] {
+  return Array.from(target.querySelectorAll('.hint-part'), (part) => ({
+    text: part.textContent,
+    keys: Array.from(part.querySelectorAll('kbd'), (k) => k.textContent),
+  }))
 }
 
 describe('ViewerStatusBar', () => {
@@ -144,18 +166,6 @@ describe('ViewerStatusBar', () => {
 
   // The text-mode hint names the keys the user has, not the defaults (#441), each as a key cap.
   describe('text-mode key hint', () => {
-    afterEach(() => {
-      viewerKeys.wrap = 'W'
-      viewerKeys.tail = 'F'
-    })
-
-    function hintParts(target: HTMLElement): { text: string; keys: string[] }[] {
-      return Array.from(target.querySelectorAll('.hint-part'), (part) => ({
-        text: part.textContent,
-        keys: Array.from(part.querySelectorAll('kbd'), (k) => k.textContent),
-      }))
-    }
-
     it('lists wrap, tail, and search, each key in a chip', async () => {
       const { target, instance } = mountStatusBar()
       await tick()
@@ -238,6 +248,83 @@ describe('ViewerStatusBar search hint', () => {
 
     expect(target.querySelector('.shortcut-hint')?.textContent).toContain(hint)
 
+    void unmount(instance)
+  })
+})
+
+// "N next · P previous": the first thing to go when the bar is short of room (#1136).
+describe('ViewerStatusBar step hint', () => {
+  const bothWays = { previous: true, next: true }
+  const room = (free: number, needs = 120) =>
+    installLayoutMock({ '.step-room': { clientWidth: free }, '.step-hint': { clientWidth: needs } })
+  const stepHint = (target: HTMLElement) => target.querySelector<HTMLElement>('.step-hint')
+  const stepParts = (target: HTMLElement) => {
+    const hint = stepHint(target)
+    return hint ? hintParts(hint).map((part) => part.text) : []
+  }
+
+  it.each([
+    ['text', 'text'],
+    ['text', 'binary'],
+    ['text', 'hex'],
+    ['image', 'media'],
+    ['pdf', 'media'],
+    ['markdown', 'media'],
+  ] as const)('names both keys over a %s file in the %s view', async (kind, mode) => {
+    room(400)
+    const { target, instance } = mountStatusBar({ kind, mode, canStep: bothWays })
+    await tick()
+
+    expect(stepParts(target)).toEqual(['N next', 'P previous'])
+    expect(stepHint(target)?.classList.contains('no-room')).toBe(false)
+    void unmount(instance)
+  })
+
+  it.each([
+    [{ previous: false, next: true }, ['N next']],
+    [{ previous: true, next: false }, ['P previous']],
+    [{ previous: false, next: false }, []],
+  ])('names only the ways there is a file: %o', async (canStep, parts) => {
+    room(400)
+    const { target, instance } = mountStatusBar({ canStep })
+    await tick()
+    expect(stepParts(target)).toEqual(parts)
+    void unmount(instance)
+  })
+
+  it('shows the keys the person set, and drops one turned off', async () => {
+    room(400)
+    viewerKeys.next = 'J'
+    viewerKeys.previous = null
+    const { target, instance } = mountStatusBar({ canStep: bothWays })
+    await tick()
+    expect(stepParts(target)).toEqual(['J next'])
+    void unmount(instance)
+  })
+
+  it('is gone with both keys turned off', async () => {
+    viewerKeys.next = null
+    viewerKeys.previous = null
+    const { target, instance } = mountStatusBar({ canStep: bothWays })
+    await tick()
+    expect(target.querySelector('.step-room')).toBeNull()
+    void unmount(instance)
+  })
+
+  it('goes when the room left by the other texts is too narrow, and comes back with it', async () => {
+    const layout = room(119)
+    const { target, instance } = mountStatusBar({ canStep: bothWays })
+    await tick()
+    expect(stepHint(target)?.classList.contains('no-room')).toBe(true)
+
+    layout.resize('.step-room', { clientWidth: 120 })
+    await tick()
+    expect(stepHint(target)?.classList.contains('no-room')).toBe(false)
+
+    // A longer key, or a bigger font.
+    layout.resize('.step-hint', { clientWidth: 121 })
+    await tick()
+    expect(stepHint(target)?.classList.contains('no-room')).toBe(true)
     void unmount(instance)
   })
 })

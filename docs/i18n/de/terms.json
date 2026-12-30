@@ -5124,7 +5124,7 @@
   "previous-next": {
     "chosen": "vorherig",
     "accept": ["nächst", "Weiter"],
-    "forms": "agrees with its noun: Vorheriger / Nächster Treffer, Vorherige / Nächste Datei (the file viewer's Go menu), zur nächsten Datei; wizard Next → Weiter",
+    "forms": "agrees with its noun: Vorheriger / Nächster Treffer, Vorherige / Nächste Datei (the file viewer's Go menu), zur nächsten Datei; the viewer's status-bar hint Nächste / Vorherige, with Datei left out; wizard Next → Weiter",
     "confidence": "tentative",
     "sources": "catalog, used throughout (viewer.search.previous, menu.tab.previousTab, commands.queueCursorUp.label, onboarding.wizard.next); not checked against the reference pile"
   }
