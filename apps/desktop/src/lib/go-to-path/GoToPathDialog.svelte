@@ -475,6 +475,7 @@
     onkeydown={handleKeydown}
     containerStyle="width: 560px"
     resizable="horizontal"
+    fillBody
 >
     {#snippet title()}{tString('goToPath.dialog.title')}{/snippet}
 
@@ -614,14 +615,18 @@
 
         display: flex;
         flex-direction: column;
-        /* Room for the box's focus ring: the dialog's body scrolls, so it would cut the ring off. */
+        flex: 1 1 auto;
+        min-height: 0;
+        /* Room for the box's focus ring: the dialog's body would cut the ring off. */
         padding-top: var(--spacing-xxs);
     }
 
-    /* Ten rows and the pinned one, whatever is in it. */
+    /* Ten rows and the pinned one, whatever is in it. A low window takes rows from the list, so the
+       pinned one and the line below stay in sight. */
     .well {
         margin-top: var(--spacing-md);
-        height: calc(11 * var(--spacing-row-height));
+        flex: 0 1 calc(11 * var(--spacing-row-height));
+        min-height: calc(3 * var(--spacing-row-height));
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -774,6 +779,7 @@
     }
 
     .hint {
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
         gap: var(--spacing-xs);
