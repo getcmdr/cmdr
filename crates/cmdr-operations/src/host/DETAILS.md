@@ -149,19 +149,20 @@ slot of its own, and nothing inside it names the app's accessor.
 - **Engine-wide facts go through `EngineEvents`**: operations changed, busy volumes changed, a transfer started /
   finished on volumes (indexing priority), leftovers the sweep kept (a move's staging folder, or an unfinished landing
   kept under a ` (recovered)` name), how comparing a clash's files goes (its progress and its verdict: a retry runs from
-  a command that holds no op's sink), an instant mutation settled (analytics, as an `InstantMutationFact` of categories
-  only), a rollback's reversal settled (analytics: the initiator, whether it was narrowed, and its `RollbackReport`,
-  from the managed inverse's single exit in `rollback.rs`; an answer reads only counts and states, never a skip's
-  example file), an error report, and the scan bridge's scanning-phase `write-progress` (one op's event, but the
-  preview's worker that produces it holds no op's sink). Per-op events stay on `OperationEventSink`. Every method is
-  required and returns at once, and is called with no engine lock held, with two exceptions: the busy set reports under
-  its dedupe lock, so a stale set can never land last (`host/events.rs`), and the queue snapshot goes out under the
-  manager's `sent` lock for the same reason (`crates/cmdr-operations/DETAILS.md` § "Lifecycle status and
-  `operations-changed`"). (The per-op sink has the one other: a transfer's progress emits under its ledger's `sent`
-  lock, for the same reason; `transfer/transfer_driver/progress.rs::LeafProgressLedger::emit`.) **Decision: one seam for
-  every engine-wide fact**, as `cmdr-index` routes its own through one `EventSink`. The instant-op analytics go here
-  too, not through `VolumeHost::analytics()`: that seam's `&[(&str, &str)]` pairs are for backend counters, and the
-  count bucket and property types are app policy.
+  a command that holds no op's sink), a place an instant rename or a rollback emptied (`item_left`: the clipboard's cut
+  drops it), an instant mutation settled (analytics, as an `InstantMutationFact` of categories only), a rollback's
+  reversal settled (analytics: the initiator, whether it was narrowed, and its `RollbackReport`, from the managed
+  inverse's single exit in `rollback.rs`; an answer reads only counts and states, never a skip's example file), an error
+  report, and the scan bridge's scanning-phase `write-progress` (one op's event, but the preview's worker that produces
+  it holds no op's sink). Per-op events stay on `OperationEventSink`. Every method is required and returns at once, and
+  is called with no engine lock held, with two exceptions: the busy set reports under its dedupe lock, so a stale set
+  can never land last (`host/events.rs`), and the queue snapshot goes out under the manager's `sent` lock for the same
+  reason (`crates/cmdr-operations/DETAILS.md` § "Lifecycle status and `operations-changed`"). (The per-op sink has the
+  one other: a transfer's progress emits under its ledger's `sent` lock, for the same reason;
+  `transfer/transfer_driver/progress.rs::LeafProgressLedger::emit`.) **Decision: one seam for every engine-wide fact**,
+  as `cmdr-index` routes its own through one `EventSink`. The instant-op analytics go here too, not through
+  `VolumeHost::analytics()`: that seam's `&[(&str, &str)]` pairs are for backend counters, and the count bucket and
+  property types are app policy.
 - **Error reports are typed facts** (`host/error_report.rs`): the engine never calls `log_error!` (the app's macro, at
   its crate root), it names what happened as an `OperationErrorReport`, grouped by what it means for the person: an op
   failed, a displaced original is stranded under its aside name, a transfer is stuck on a silent backend, or a contained

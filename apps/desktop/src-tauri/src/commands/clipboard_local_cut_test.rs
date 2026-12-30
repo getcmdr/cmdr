@@ -10,6 +10,7 @@ use crate::operations_host::app_engine;
 use crate::test_support::{AppTestDir, wait_until_async};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operations::host::EngineEvents as _;
 use cmdr_operations::testing::CollectorEventSink;
 use cmdr_operations::{ConflictResolution, OperationEventSink, VolumeCopyConfig};
 use std::path::Path;
@@ -421,4 +422,73 @@ async fn a_renamed_file_is_off_the_cut() {
     let read = board.paste_read().await;
     assert_eq!(read.paths, [crate::test_support::native_app_path(&cut[1]).wire()]);
     assert!(read.is_cut);
+}
+
+/// An agent's rename goes through the engine alone, past the window's command.
+#[tokio::test]
+async fn a_file_an_agent_renamed_is_off_the_cut() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_agent");
+    let (cut, _to) = files(&dir, &["a.txt", "b.txt"]);
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    app_engine()
+        .rename_managed_as(
+            cmdr_operation_log::new_operation_id(),
+            crate::test_support::native_app_path(&cut[0]),
+            cmdr_operations::RenameTarget::edited_name("z.txt".to_string()),
+            false,
+            cmdr_fs::volume::root_volume_id_ref().clone(),
+            Initiator::Agent,
+        )
+        .await
+        .expect("renamed");
+    std::fs::write(&cut[0], b"new").expect("a newcomer");
+
+    let read = board.paste_read().await;
+    assert_eq!(read.paths, [crate::test_support::native_app_path(&cut[1]).wire()]);
+    assert!(read.is_cut);
+}
+
+/// An undo reports each place it empties as the engine's fact.
+#[tokio::test]
+async fn a_file_an_undo_took_back_is_off_the_cut() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_undo");
+    let (cut, _to) = files(&dir, &["a.txt", "b.txt"]);
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    let place = crate::test_support::native_app_path(&cut[0]);
+    crate::host_wiring::operations::events::TauriEngineEvents::new(None).item_left(&place);
+    let read = board.paste_read().await;
+    assert_eq!(read.paths, [crate::test_support::native_app_path(&cut[1]).wire()]);
+}
+
+/// Windows: the clipboard moved on from a cut that lost a file, so another app's cut of a newcomer with
+/// that name isn't Cmdr's cut any more.
+#[tokio::test]
+async fn a_cut_that_lost_files_ends_once_the_clipboard_moved_on() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_shrunk");
+    let (cut, _to) = files(&dir, &["a.txt"]);
+    clipboard::set_cut_state(cut.clone(), None);
+    clipboard::end_shrunk(&cut);
+    assert!(clipboard::get_cut_state().is_some(), "a whole cut stays");
+    clipboard::cut_paste::note_left_for_good(&crate::test_support::native_app_path(&cut[0]).wire());
+    clipboard::end_shrunk(&cut);
+
+    let explorers = cut.clone();
+    let read = read_for_paste(
+        move || {
+            Ok(ClipboardFiles {
+                paths: explorers,
+                marked_cut: true,
+                write_count: None,
+            })
+        },
+        |_, _| {},
+    )
+    .await
+    .expect("a read");
+    assert!(read.is_cut && read.paths.len() == 1, "Explorer's cut moves");
 }

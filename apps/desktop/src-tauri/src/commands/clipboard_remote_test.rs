@@ -625,3 +625,19 @@ async fn items_nobody_could_ask_about_stay_and_ask_at_the_next_paste() {
         assert_eq!(back.paths, expected, "reported: {reported}");
     }
 }
+
+/// A phone can take minutes to say what a stopped move left. ⌘V until then asks the person.
+#[tokio::test]
+async fn a_paste_asks_while_the_source_hasnt_answered() {
+    let _turn = TURN.lock().await;
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+    let mark = EntryMark::of(&store::read_remote().expect("the cut"));
+    // Two moves of it stopped, and each asks.
+    for _ in 0..2 {
+        clipboard::entry_is_asked_about(&mark);
+    }
+    clipboard::entry_is_known(&mark);
+    assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    clipboard::entry_is_known(&mark);
+    assert!(written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+}

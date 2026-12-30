@@ -35,11 +35,12 @@ pub(crate) mod cut_paste;
 
 pub use state::{clear_cut_state, get_cut_state, set_cut_state};
 pub(crate) use state::{
-    entry_is_unsure, hand_entry_on, held_cut, left_the_entry, set_entry, still_holds_entry, use_up_entry,
+    entry_is_asked_about, entry_is_known, entry_is_unsure, hand_entry_on, held_cut, left_the_entry, set_entry,
+    still_holds_entry, use_up_entry,
 };
 
 #[cfg(test)]
-pub(crate) use state::{end_handed_over, entry_rewritten, leave_cut};
+pub(crate) use state::{end_handed_over, end_shrunk, entry_rewritten, leave_cut};
 
 /// Whether files go on the clipboard to be copied or moved on paste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

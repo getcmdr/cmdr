@@ -7,6 +7,7 @@
 //! `rename_used`. Cmdr's answer is `TauriEngineEvents`, in the app's
 //! `host_wiring::operations::events`.
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;
@@ -50,6 +51,12 @@ pub trait EngineEvents: Send + Sync {
     /// launch no window listens yet, so the host keeps it until one asks.
     fn renamed_item_back(&self, notice: RenamedItemBack);
 
+    /// What was at `place` got another name or place, or was deleted, by an op whose sink reports no
+    /// sources: an instant rename, or a rollback, item by item. A rename that runs as a move or a zip
+    /// edit reports nothing here. [`Self::instant_mutation_settled`] or [`Self::rollback_settled`]
+    /// follows once per op.
+    fn item_left(&self, place: &AppPath);
+
     /// An instant metadata op (rename, new folder, new file) finished, however
     /// it ended. Exactly one per op, from the wrapper around its whole driver.
     fn instant_mutation_settled(&self, fact: InstantMutationFact);
@@ -91,6 +98,7 @@ impl EngineEvents for NoEngineEvents {
     fn transfer_finished(&self, _volume_ids: &[VolumeId]) {}
     fn leftovers_kept(&self, _notice: LeftoversKeptEvent) {}
     fn renamed_item_back(&self, _notice: RenamedItemBack) {}
+    fn item_left(&self, _place: &AppPath) {}
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
     fn rollback_settled(&self, _initiator: Initiator, _narrowed: bool, _report: &RollbackReport) {}
     fn error_report(&self, _report: OperationErrorReport) {}

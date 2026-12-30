@@ -101,6 +101,11 @@ async fn a_whole_reversal_reports_once_unnarrowed_with_its_report() {
     assert!(!narrowed);
     assert_eq!((report.reversed, report.skipped, report.canceled), (1, 0, false));
     assert_eq!(report.final_state, RollbackState::RolledBack);
+    assert_eq!(
+        *engine.events().items_left.lock_ignore_poison(),
+        [cmdr_fs::app_path::AppPathBuf::from_wire("/b.txt").expect("an app path")],
+        "the undo emptied the place the rename had given it"
+    );
 }
 
 #[tokio::test]

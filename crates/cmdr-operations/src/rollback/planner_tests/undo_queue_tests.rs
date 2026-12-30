@@ -49,6 +49,7 @@ impl EngineEvents for HeldAtTheEmptyQueue {
     fn transfer_finished(&self, _: &[VolumeId]) {}
     fn renamed_item_back(&self, _: RenamedItemBack) {}
     fn leftovers_kept(&self, _: LeftoversKeptEvent) {}
+    fn item_left(&self, _place: &cmdr_fs::app_path::AppPath) {}
     fn instant_mutation_settled(&self, _: InstantMutationFact) {}
     fn rollback_settled(&self, _: Initiator, _: bool, _: &RollbackReport) {}
     fn error_report(&self, _: OperationErrorReport) {}
@@ -183,6 +184,7 @@ impl EngineEvents for StateAtEveryChange {
     fn transfer_finished(&self, _: &[VolumeId]) {}
     fn renamed_item_back(&self, _: RenamedItemBack) {}
     fn leftovers_kept(&self, _: LeftoversKeptEvent) {}
+    fn item_left(&self, _place: &cmdr_fs::app_path::AppPath) {}
     fn instant_mutation_settled(&self, _: InstantMutationFact) {}
     fn rollback_settled(&self, _: Initiator, _: bool, _: &RollbackReport) {}
     fn error_report(&self, _: OperationErrorReport) {}

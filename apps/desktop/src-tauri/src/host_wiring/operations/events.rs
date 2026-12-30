@@ -5,6 +5,7 @@
 //! event, which feed indexing's "a transfer trumps me" gauge, and which become a
 //! PostHog capture under which name.
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::VolumeId;
 use serde_json::{Value, json};
 use tauri::AppHandle;
@@ -80,7 +81,13 @@ impl EngineEvents for TauriEngineEvents {
         renamed_items_back::queue(self.app.as_ref(), notice);
     }
 
+    fn item_left(&self, place: &AppPath) {
+        // The op's settle follows, and rewrites the clipboard once for all of them.
+        crate::clipboard::cut_paste::note_left_for_good(&place.wire());
+    }
+
     fn instant_mutation_settled(&self, fact: InstantMutationFact) {
+        crate::clipboard::cut_paste::shrink_waiting_cut();
         let props = instant_props(fact);
         // The event name is a LITERAL in each arm, never a variable holding one: the
         // `analytics-event-catalog` check reads emitters by matching `capture("…")`, so
@@ -96,6 +103,7 @@ impl EngineEvents for TauriEngineEvents {
     }
 
     fn rollback_settled(&self, initiator: Initiator, narrowed: bool, report: &RollbackReport) {
+        crate::clipboard::cut_paste::shrink_waiting_cut();
         crate::analytics::events::capture("operation_rollback_run", rollback_props(initiator, narrowed, report));
     }
 

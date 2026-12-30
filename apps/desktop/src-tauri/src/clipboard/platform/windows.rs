@@ -394,7 +394,12 @@ pub(crate) fn end_cut(_app: AppHandle, was: ClipboardFiles, left: CutLeft) {
 
 /// The clipboard's mark would let any app, and Cmdr's next run, move what has those names now.
 pub(crate) fn take_off_cut(was: Vec<PathBuf>, rest: Vec<PathBuf>) {
-    later(move || leave_rest(&was, rest));
+    later(move || {
+        leave_rest(&was, rest)?;
+        // Rewritten, the rest is a cut of its own by now; else the clipboard moved on, or is empty.
+        super::super::state::end_shrunk(&was);
+        Ok(())
+    });
 }
 
 /// Puts `rest` on the clipboard, cut, if it still holds the cut of `paths`; empties it when nothing's

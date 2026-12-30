@@ -138,6 +138,8 @@ sends a batch of one per item (`WriteSourceItemsDoneEvent::of_one`), which its f
 - `renamed_item_back` → a queue the main window drains (`operations_host/renamed_items_back.rs`: `take_renamed_items_back`, nudged by
   `renamed-items-back-queued`). ❌ Not an event alone: the sweep finds most of these before a window exists.
 - `conflict_compare_progress` / `conflict_compared` → `write-conflict-compare-progress` / `write-conflict-compared`.
+- `item_left` → off the clipboard's waiting cut (`clipboard/DETAILS.md` § "Files Cmdr took another way"); the two
+  settles after it then rewrite Windows' clipboard once.
 - `instant_mutation_settled` → `rename_used` / `folder_created` / `file_created`, with the `initiator`, `target`, and
   `outcome` tokens `analytics/DETAILS.md` § "Starter event set" catalogs.
 - `error_report` → `log_error!`, one arm per `OperationErrorReport` variant, each with the message and target the
