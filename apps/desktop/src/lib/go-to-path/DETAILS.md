@@ -7,8 +7,10 @@ smoke checklist.
 
 - `go-to-path.ts`: `goToPath(explorer, input)` handler: resolve → switch on the typed `kind` → navigate via the shared
   primitives → record the resolved target into recents. Plus the pure helpers (see below).
-- `GoToPathDialog.svelte`: the modal: auto-focused textbox (clipboard-prefilled when the clipboard resolves to a real
-  path), up to 10 recent rows (digit chip + middle-truncated path + `[x]`), live inline ancestor warning.
+- `GoToPathDialog.svelte`: the modal: auto-focused box (clipboard-prefilled when the clipboard resolves to a real path),
+  the list, and the line below it. § What the list shows.
+- `folder-lookup.svelte.ts`: what happens between a keystroke and the answers to it. § A typed name.
+- `place-text.ts`: `isPathText`, and a path as a row shows it (`~`, name and folder, the cut a narrow row shortens at).
 - `GoToPathAncestorToastContent.svelte`: INFO toast for the nearest-ancestor outcome. Props `requested` and `landed`.
   Code-formats the paths; renders the back hint as a live `nav.back` `ShortcutChip`.
 - `recent-paths-state.svelte.ts`: `$state` mirror of the backend recents store. `loadRecentPaths` / `addRecentPath` /
@@ -36,26 +38,53 @@ On any successful jump (directory/file/ancestor) the RESOLVED target is recorded
 refused jump records nothing (and the ancestor jump shows no "landed on" toast), so recents never offer a path that
 didn't work.
 
-While typing, a debounced (`RESOLVE_DEBOUNCE_MS`, wrapped in `withTimeout`) resolve drives the live line below the box:
-the `warning` for a `nearestAncestor`, and an `info` line naming the real destination when a `directory` or `file`
-carries `crossedLink` (a `..` right after a symlink lands beside the link's target, where `ls` lands, so the box's text
-alone would mislead; the backend decides, `src-tauri/src/go_to_path/DETAILS.md`). Nothing for a plain hit. The same
-`resolve_go_to_path` command serves both the live preview and the actual jump (one source of truth, no drift).
+While a path is typed, a debounced (`RESOLVE_DEBOUNCE_MS`, wrapped in `withTimeout`) resolve drives the row and the line
+below the list: the `warning` for a `nearestAncestor`, and an `info` line naming the real destination when a `directory`
+or `file` carries `crossedLink` (a `..` right after a symlink lands beside the link's target, where `ls` lands, so the
+box's text alone would mislead; the backend decides, `src-tauri/src/go_to_path/DETAILS.md`). Nothing for a plain hit.
+The same `resolve_go_to_path` command serves both the live preview and the actual jump (one source of truth, no drift).
+
+## What the list shows
+
+Designed on #2098, approved by David (2026-12-30). The box's text picks the mode, and the list keeps its height in each:
+
+- **Empty**: the recents with their digits. Nothing is highlighted, so Enter does nothing until ↑ or ↓ picks one.
+- **A path** (`isPathText`: a leading `/` or `~`, `./`, `../`, a lone `.` or `..`, a scheme, a Windows drive or
+  `\\server`, on every OS): the one place it leads to. Enter goes by the text, through the same resolver as the row.
+- **A name**, everything else (`.config`, `src/lib`, `2024`): the places it offers, and "Search files for…" pinned
+  below. That row opens ⌘F over the whole drive, with the drive's root as its scope: an empty scope means the current
+  folder there.
+
+A visited row has a quiet clock, which gives way to its × on the highlighted row. The × is a button beside the listbox,
+laid over the row's end by its index: a listbox option may not hold a focusable control. Tab reaches the highlighted
+row's × only.
+
+## A typed name
+
+`folder-lookup.svelte.ts` asks two things per text: what it names in the current folder (`resolveGoToPath`), and the
+ranked rows (`findFoldersByName`), which takes the first answer along.
+
+- **The first row's place is held for the current folder's answer** for `NAMED_HERE_HOLD_MS`. Later than that, the rows
+  show without it, and it's appended when it comes.
+- **Visits that couldn't be read in time** (`visitsPending`) are asked for again with `wait`, and appended.
+- **Highlight**: the first row; the file search only once nothing more can come (`done`), or Enter could open a search a
+  moment before the folder shows up.
+- **Before the first answer** the old rows stay on screen without a highlight (CSS holds its color 60 ms, so it doesn't
+  blink per keystroke). Arrow presses are kept for the answer, and Enter waits `ENTER_LIMIT_MS` at most.
+- **One look into the current folder at a time**, the newest text next: each look at a hung drive parks a backend thread
+  for the resolver's 2 s.
+- **After a ×** the text is asked again instead of taking the row out: the folder can stay for another reason.
 
 ## Pure helpers (unit-tested)
 
-- `digitToRecentIndex(inputValue, key, recentsCount, modifierHeld?)`: empty box + `'1'..'9'` → 0..8, `'0'` → 9;
-  out-of-range / non-empty box / non-digit / modifier → `null`.
 - `shouldPrefillClipboard(resolution)`: `directory` / `file` → `true`, else `false`.
 
 ## Recents UI
 
-- Rows are middle-truncated for display (`useShortenMiddle`, `preferBreakAt: '/'`) with the full path in a `title`
-  tooltip (`tooltipWhenTruncated`).
-- **Keyboard access.** The row body is out of the tab order (`tabindex="-1"`): the digit keys (1-9, 0) are the keyboard
-  path to jumping a recent, so tabbing every row body would be redundant. The `[x]` remove button keeps its natural tab
-  order (a real `<button>` with `aria-label="Remove from list"` and a `--shadow-focus` `:focus-visible` ring) so
-  keyboard-only users can remove a recent (digits can't express "remove"). Removing the row refocuses the textbox.
+- Each row shows the whole path, `~` for home, its head shortened before its last folder, and the full path in a tooltip
+  when cut.
+- **Keyboard access.** ↑ and ↓ pick a row, Enter opens it, and Tab reaches the picked row's ×. Removing a row refocuses
+  the box.
 
 - **Dedupe is a raw path-string compare**, so on case-insensitive APFS `/Users/x/Foo` and `/Users/x/foo` can show as two
   recents. Accepted.
@@ -69,8 +98,8 @@ alone would mislead; the backend decides, `src-tauri/src/go_to_path/DETAILS.md`)
 - **The backend owns resolution; the frontend switches on the typed `kind`** and never on a message string
   (smart-backend / thin-frontend). `GoToPathResolution`'s discriminator is the contract; the wording (`reason`, the
   toast copy) is for the user.
-- **The digit→recent jump is guarded by the empty box, not by a modifier.** No valid path starts with a digit (paths
-  start with `/`, `~`, or `.`), so once any character is in the box, digits are ordinary input. Confirmed with David.
+- **A digit goes into the box** and the recent with that number becomes the first row (David, 2026-12-22): one key more
+  than a direct jump, and `2024` can be a folder's name.
 - **The ancestor toast's back hint is a live `nav.back` chip** (`ShortcutChip commandId`, non-clickable), never
   hardcoded: a chip is a claim about what pressing it does NOW, so it follows a rebind even on a visible toast, and the
   line goes away when the command is unbound (`commandHasShortcut`). Same rule as every shortcut in prose:
@@ -81,7 +110,8 @@ alone would mislead; the backend decides, `src-tauri/src/go_to_path/DETAILS.md`)
 A command with a native menu accelerator AND a `command-registry` shortcut fires both paths on macOS. The
 `showGoToPathDialog` callback in `+page.svelte` guards with `if (show && showGoToPathDialog) return`, so a double-fire
 opens the dialog exactly once. The native `Go to folder…` menu item carries ⌘G as an accelerator, so this guard is what
-keeps a single ⌘G press from opening the dialog twice.
+keeps a single ⌘G press from opening the dialog twice. Over the open dialog the dispatcher refuses the command
+(`dialog-command-gate.ts`), so the dialog answers ⌘G itself: focus goes back to the box.
 
 ## Manual smoke checklist
 
@@ -96,9 +126,9 @@ Run through this after any change to the dialog, the handler, or the recents mir
    lands on the file (not opened).
 6. Type a non-existent path (for example `/tmp/nope/a.txt`) → the inline warning shows the closest existing ancestor.
    Press `Enter` → the pane jumps to that ancestor and an INFO toast appears with the `nav.back` shortcut.
-7. With the box empty, press `1` → jumps to the most recent path; `0` → jumps to the tenth. With any character typed,
-   digits are ordinary input (no jump).
-8. Click a recent row → jumps immediately. Click a row's `[x]` → removes the entry without jumping.
+7. Type `2`, press `Enter` → the second recent opens. Type part of a visited folder's name → it's listed with a clock,
+   the first row is highlighted, and `Enter` opens it. Type nonsense → "Search files for…" is highlighted and opens ⌘F.
+8. Click a recent row → jumps immediately. Click a row's × → removes the entry (or forgets the visits) without jumping.
 9. Rebind `nav.back` in Settings > Keyboard shortcuts, trigger the ancestor toast again → the toast shows the new combo,
    an already-visible one too. Remove every `nav.back` binding → the toast drops its "Press … to go back." line.
 
@@ -125,8 +155,8 @@ over a tilde-expanded, base-dir-joined path). A scheme input joins onto the pane
   protocol toggle on what the scheme spells out (`server-form.ts::formFromPrefill`). ❗ A server path nothing saved is
   an ADDRESS, not a dead end: someone pasted a link to a server they haven't added yet. The accepted scheme set is
   `address-parser.ts`'s alone; don't restate it here.
-- Everything else, including a bare hostname: `null`, and the local resolver owns it. A bare hostname is a legal
-  RELATIVE path, and Go to path has always resolved those.
+- Everything else, including a bare hostname: `null`. A bare hostname is a folder's name to the dialog, and a legal
+  RELATIVE path to the resolver.
 
 ❗ **A saved list that won't answer opens the sheet rather than guessing**: one extra step for the user, ❌ never a
 wrong destination.

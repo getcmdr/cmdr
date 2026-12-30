@@ -3,13 +3,13 @@
   "@goToPath.dialog.title": {
     "sourceHash": "26fc1cf"
   },
-  "goToPath.dialog.inputAriaLabel": "Шлях для переходу",
+  "goToPath.dialog.inputAriaLabel": "Назва папки або шлях для переходу",
   "@goToPath.dialog.inputAriaLabel": {
-    "sourceHash": "ac4d152"
+    "sourceHash": "096055e"
   },
-  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Введіть або вставте шлях, наприклад C:\\Users} other {Введіть або вставте шлях, наприклад ~/Documents}}",
+  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Введіть назву папки або шлях, наприклад C:\\Users} other {Введіть назву папки або шлях, наприклад ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
-    "sourceHash": "b0126b3"
+    "sourceHash": "e5a206e"
   },
   "goToPath.dialog.recentsAriaLabel": "Недавні шляхи",
   "@goToPath.dialog.recentsAriaLabel": {
@@ -18,6 +18,50 @@
   "goToPath.dialog.removeFromList": "Вилучити зі списку",
   "@goToPath.dialog.removeFromList": {
     "sourceHash": "82963c7"
+  },
+  "goToPath.dialog.listAriaLabel": "Папки",
+  "@goToPath.dialog.listAriaLabel": {
+    "sourceHash": "c4d6bb2"
+  },
+  "goToPath.dialog.moreAriaLabel": "Інші способи пошуку",
+  "@goToPath.dialog.moreAriaLabel": {
+    "sourceHash": "9055684"
+  },
+  "goToPath.dialog.forgetVisits": "Забути відвідування цієї папки",
+  "@goToPath.dialog.forgetVisits": {
+    "sourceHash": "e81daaa"
+  },
+  "goToPath.dialog.youAreHere": "Ви тут",
+  "@goToPath.dialog.youAreHere": {
+    "sourceHash": "3879f81"
+  },
+  "goToPath.dialog.searchFiles": "Знайти файли: «{query}»…",
+  "@goToPath.dialog.searchFiles": {
+    "sourceHash": "302b3d5"
+  },
+  "goToPath.dialog.noRecents": "Тут зʼявлятимуться папки, до яких ви переходите.",
+  "@goToPath.dialog.noRecents": {
+    "sourceHash": "e8dd3a4"
+  },
+  "goToPath.dialog.noMatch": "Серед папок, які памʼятає Cmdr, немає збігів із «{query}», і тут нічого з такою назвою немає.",
+  "@goToPath.dialog.noMatch": {
+    "sourceHash": "d2bae49"
+  },
+  "goToPath.dialog.stillLooking": "Пошук інших папок…",
+  "@goToPath.dialog.stillLooking": {
+    "sourceHash": "d12693c"
+  },
+  "goToPath.dialog.goingSoon": "Перехід почнеться, щойно зʼявляться назви папок…",
+  "@goToPath.dialog.goingSoon": {
+    "sourceHash": "b88a456"
+  },
+  "goToPath.dialog.resultCount": "{count, plural, one {# результат} few {# результати} many {# результатів} other {# результату}}",
+  "@goToPath.dialog.resultCount": {
+    "sourceHash": "9a719be"
+  },
+  "goToPath.dialog.resultCountMore": "{count, plural, one {Понад # результат} few {Понад # результати} many {Понад # результатів} other {Понад # результату}}",
+  "@goToPath.dialog.resultCountMore": {
+    "sourceHash": "7923e43"
   },
   "goToPath.dialog.cancel": "Скасувати",
   "@goToPath.dialog.cancel": {

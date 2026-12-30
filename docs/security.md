@@ -256,14 +256,21 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
 (feeding the importance scorer). Privacy posture:
 
 - **Local-only, and no agent gets them.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
-  disk, in a store of their own that no index can delete from (`crates/cmdr-visits/CLAUDE.md`). Only the user forgetting
-  the drive takes them; clearing, rebuilding, or evicting an index doesn't, nor does an agent's forget. The user's own
-  backups (Time Machine) include that file; nothing else copies it. Nothing from that file goes to the maintainer, to
-  PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record folders being
-  opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a folder's rank and
-  the other reasons for it, never how often or how recently the folder was opened
-  (`apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits
-  are one part of the rank, so the score an agent gets has one decimal: a second one would give the count away.
+  disk, in a store of their own that no index can delete from (`crates/cmdr-visits/CLAUDE.md`). Only the user takes
+  them: a whole drive's by forgetting the drive, one folder's with its × in "Go to folder"; clearing, rebuilding, or
+  evicting an index doesn't, nor does an agent's forget. The user's own backups (Time Machine) include that file;
+  nothing else copies it. Nothing from that file goes to the maintainer, to PostHog analytics, or into error reports.
+  It's not telemetry. (An error report's log lines do record folders being opened, with names redacted as § Shared
+  redactor says.) An agent, whichever AI it runs on, gets a folder's rank and the other reasons for it, never how often
+  or how recently the folder was opened (`apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs` walks
+  the reads an agent can make). Visits are one part of the rank, so the score an agent gets has one decimal: a second
+  one would give the count away.
+- **On screen in one place.** "Go to folder" (⌘G) lists visited folders whose names match what's typed, most visited
+  first, each with a clock. So someone looking at the screen, or at a recording of it, can see that a folder was opened
+  and roughly how it ranks, never a count or a time. Only the app's own window asks for that list
+  (`find_folders_by_name`); no agent's tool does. The × (`forget_folder_visits`) deletes the folder's row, overwrites it
+  in the file (`secure_delete`), and takes it out of an older build's store too. Recents are a list of their own, with
+  their own ×.
 - **What an agent does see of folders being opened.** What's open right now: both panes, their tabs, and the folders
   Cmdr holds a list of, never since when. In a chat, that's kept for each message of it, with the message's time. On a
   turn the user started, it can also work a pane's Back. In the log lines and the recent errors it reads, a path that

@@ -3,13 +3,13 @@
   "@goToPath.dialog.title": {
     "sourceHash": "26fc1cf"
   },
-  "goToPath.dialog.inputAriaLabel": "Sökväg att gå till",
+  "goToPath.dialog.inputAriaLabel": "Mappnamn eller sökväg att gå till",
   "@goToPath.dialog.inputAriaLabel": {
-    "sourceHash": "ac4d152"
+    "sourceHash": "096055e"
   },
-  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Skriv eller klistra in en sökväg, t.ex. C:\\Users} other {Skriv eller klistra in en sökväg, t.ex. ~/Documents}}",
+  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Skriv ett mappnamn eller en sökväg, t.ex. C:\\Users} other {Skriv ett mappnamn eller en sökväg, t.ex. ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
-    "sourceHash": "b0126b3"
+    "sourceHash": "e5a206e"
   },
   "goToPath.dialog.recentsAriaLabel": "Senaste sökvägar",
   "@goToPath.dialog.recentsAriaLabel": {
@@ -18,6 +18,50 @@
   "goToPath.dialog.removeFromList": "Ta bort från listan",
   "@goToPath.dialog.removeFromList": {
     "sourceHash": "82963c7"
+  },
+  "goToPath.dialog.listAriaLabel": "Mappar",
+  "@goToPath.dialog.listAriaLabel": {
+    "sourceHash": "c4d6bb2"
+  },
+  "goToPath.dialog.moreAriaLabel": "Fler sätt att söka",
+  "@goToPath.dialog.moreAriaLabel": {
+    "sourceHash": "9055684"
+  },
+  "goToPath.dialog.forgetVisits": "Glöm besöken i den här mappen",
+  "@goToPath.dialog.forgetVisits": {
+    "sourceHash": "e81daaa"
+  },
+  "goToPath.dialog.youAreHere": "Du är här",
+  "@goToPath.dialog.youAreHere": {
+    "sourceHash": "3879f81"
+  },
+  "goToPath.dialog.searchFiles": "Sök filer efter ”{query}”…",
+  "@goToPath.dialog.searchFiles": {
+    "sourceHash": "302b3d5"
+  },
+  "goToPath.dialog.noRecents": "Mappar du går till visas här.",
+  "@goToPath.dialog.noRecents": {
+    "sourceHash": "e8dd3a4"
+  },
+  "goToPath.dialog.noMatch": "Ingen mapp som Cmdr minns matchar ”{query}”, och inget här har det namnet.",
+  "@goToPath.dialog.noMatch": {
+    "sourceHash": "d2bae49"
+  },
+  "goToPath.dialog.stillLooking": "Söker efter fler mappar…",
+  "@goToPath.dialog.stillLooking": {
+    "sourceHash": "d12693c"
+  },
+  "goToPath.dialog.goingSoon": "Går dit så snart mappnamnen är här…",
+  "@goToPath.dialog.goingSoon": {
+    "sourceHash": "b88a456"
+  },
+  "goToPath.dialog.resultCount": "{count, plural, one {# resultat} other {# resultat}}",
+  "@goToPath.dialog.resultCount": {
+    "sourceHash": "9a719be"
+  },
+  "goToPath.dialog.resultCountMore": "{count, plural, one {Mer än # resultat} other {Mer än # resultat}}",
+  "@goToPath.dialog.resultCountMore": {
+    "sourceHash": "7923e43"
   },
   "goToPath.dialog.cancel": "Avbryt",
   "@goToPath.dialog.cancel": {

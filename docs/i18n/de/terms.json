@@ -2711,9 +2711,6 @@
       "chosen": "einfügen",
       "accept": ["Einfügen", "eingefügt", "füge"],
       "note": "Nautilus, Thunar, and Dolphin all say Einfügen (nautilus.po, thunar.po, kconfigwidgets6.po)."
-    },
-    "exceptions": {
-      "goToPath.dialog.inputPlaceholder": "its windows and other branches still say einsetzen, a macOS word on Windows and Linux; they should say einfügen like menu.edit.paste (queued as a per-OS follow-up to #1638)"
     }
   },
   "path": {

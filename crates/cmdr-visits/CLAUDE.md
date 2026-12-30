@@ -3,16 +3,17 @@
 Which folders the person opened in Cmdr, how often, and when: one small `visits-{volume_id}.db` per drive in the app
 data dir. The person's own data, which no scan can bring back, so it's a store of its own and no index owns it.
 
-- `lib.rs`: `VisitStore`: `note` and `save`, `counts`, `forget_drive`, and the launch-time move of older visits.
+- `lib.rs`: `VisitStore`: `note` and `save`, `visits`, `forget_folder`, `forget_drive`, and the launch-time move of
+  older visits.
 - `file.rs`: the file: its format, opening, setting a damaged one aside.
 - `older_builds.rs`: moves visits out of the `importance-{id}.db` that builds before 0.59.0 kept them in.
 - `testdata/visits-0.66.0.db`: written by 0.66.0's own code.
 
 ## Must-knows
 
-- ❗ **`forget_drive` is the only thing that deletes visits, and only for a person's own request.** ❌ Never for
-  clearing, rebuilding, or evicting an index, nor for an agent's tool. The index can't: it has no name for these files
-  and no dependency on this crate, and gets counts through `cmdr_index::importance::VisitCounts`.
+- ❗ **`forget_drive` and `forget_folder` are the only things that delete visits, and only for a person's own request.**
+  ❌ Never for clearing, rebuilding, or evicting an index, nor for an agent's tool. The index can't: it has no name for
+  these files and no dependency on this crate, and gets counts through `cmdr_index::importance::VisitCounts`.
 - ❗ **The file format is frozen**: older builds open this same file after a downgrade. ❌ No table change, no new
   schema version, no move. An addition has to be one 0.66.0 ignores. `tests.rs` holds this.
 - **Not a cache.** ❌ Never delete to recover: a damaged file is set aside as `{name}.unsound-{n}`, and only a forget

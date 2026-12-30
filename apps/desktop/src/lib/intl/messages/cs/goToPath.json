@@ -3,13 +3,13 @@
   "@goToPath.dialog.title": {
     "sourceHash": "26fc1cf"
   },
-  "goToPath.dialog.inputAriaLabel": "Cesta, kam přejít",
+  "goToPath.dialog.inputAriaLabel": "Název složky nebo cesta, kam přejít",
   "@goToPath.dialog.inputAriaLabel": {
-    "sourceHash": "ac4d152"
+    "sourceHash": "096055e"
   },
-  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Zadejte nebo vložte cestu, například C:\\Users} other {Zadejte nebo vložte cestu, např. ~/Documents}}",
+  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Zadejte název složky nebo cestu, například C:\\Users} other {Zadejte název složky nebo cestu, například ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
-    "sourceHash": "b0126b3"
+    "sourceHash": "e5a206e"
   },
   "goToPath.dialog.recentsAriaLabel": "Poslední cesty",
   "@goToPath.dialog.recentsAriaLabel": {
@@ -18,6 +18,50 @@
   "goToPath.dialog.removeFromList": "Odstranit ze seznamu",
   "@goToPath.dialog.removeFromList": {
     "sourceHash": "82963c7"
+  },
+  "goToPath.dialog.listAriaLabel": "Složky",
+  "@goToPath.dialog.listAriaLabel": {
+    "sourceHash": "c4d6bb2"
+  },
+  "goToPath.dialog.moreAriaLabel": "Další možnosti hledání",
+  "@goToPath.dialog.moreAriaLabel": {
+    "sourceHash": "9055684"
+  },
+  "goToPath.dialog.forgetVisits": "Zapomenout návštěvy této složky",
+  "@goToPath.dialog.forgetVisits": {
+    "sourceHash": "e81daaa"
+  },
+  "goToPath.dialog.youAreHere": "Tady jste",
+  "@goToPath.dialog.youAreHere": {
+    "sourceHash": "3879f81"
+  },
+  "goToPath.dialog.searchFiles": "Hledat soubory „{query}“…",
+  "@goToPath.dialog.searchFiles": {
+    "sourceHash": "302b3d5"
+  },
+  "goToPath.dialog.noRecents": "Tady se objeví složky, do kterých přejdete.",
+  "@goToPath.dialog.noRecents": {
+    "sourceHash": "e8dd3a4"
+  },
+  "goToPath.dialog.noMatch": "Žádná složka, kterou si Cmdr pamatuje, neodpovídá „{query}“ a nic tady nemá takový název.",
+  "@goToPath.dialog.noMatch": {
+    "sourceHash": "d2bae49"
+  },
+  "goToPath.dialog.stillLooking": "Hledají se další složky…",
+  "@goToPath.dialog.stillLooking": {
+    "sourceHash": "d12693c"
+  },
+  "goToPath.dialog.goingSoon": "Přejde se tam, jakmile budou názvy složek k dispozici…",
+  "@goToPath.dialog.goingSoon": {
+    "sourceHash": "b88a456"
+  },
+  "goToPath.dialog.resultCount": "{count, plural, one {# výsledek} few {# výsledky} many {# výsledku} other {# výsledků}}",
+  "@goToPath.dialog.resultCount": {
+    "sourceHash": "9a719be"
+  },
+  "goToPath.dialog.resultCountMore": "{count, plural, one {Více než # výsledek} few {Více než # výsledky} many {Více než # výsledku} other {Více než # výsledků}}",
+  "@goToPath.dialog.resultCountMore": {
+    "sourceHash": "7923e43"
   },
   "goToPath.dialog.cancel": "Zrušit",
   "@goToPath.dialog.cancel": {

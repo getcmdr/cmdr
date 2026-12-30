@@ -3,13 +3,13 @@
   "@goToPath.dialog.title": {
     "sourceHash": "26fc1cf"
   },
-  "goToPath.dialog.inputAriaLabel": "Đường dẫn cần đi tới",
+  "goToPath.dialog.inputAriaLabel": "Tên thư mục hoặc đường dẫn để đi tới",
   "@goToPath.dialog.inputAriaLabel": {
-    "sourceHash": "ac4d152"
+    "sourceHash": "096055e"
   },
-  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Nhập hoặc dán một đường dẫn, ví dụ C:\\Users} other {Nhập hoặc dán một đường dẫn, ví dụ ~/Documents}}",
+  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Nhập tên thư mục hoặc đường dẫn, ví dụ C:\\Users} other {Nhập tên thư mục hoặc đường dẫn, ví dụ ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
-    "sourceHash": "b0126b3"
+    "sourceHash": "e5a206e"
   },
   "goToPath.dialog.recentsAriaLabel": "Đường dẫn gần đây",
   "@goToPath.dialog.recentsAriaLabel": {
@@ -18,6 +18,50 @@
   "goToPath.dialog.removeFromList": "Gỡ bỏ khỏi danh sách",
   "@goToPath.dialog.removeFromList": {
     "sourceHash": "82963c7"
+  },
+  "goToPath.dialog.listAriaLabel": "Thư mục",
+  "@goToPath.dialog.listAriaLabel": {
+    "sourceHash": "c4d6bb2"
+  },
+  "goToPath.dialog.moreAriaLabel": "Cách tìm kiếm khác",
+  "@goToPath.dialog.moreAriaLabel": {
+    "sourceHash": "9055684"
+  },
+  "goToPath.dialog.forgetVisits": "Quên các lần mở thư mục này",
+  "@goToPath.dialog.forgetVisits": {
+    "sourceHash": "e81daaa"
+  },
+  "goToPath.dialog.youAreHere": "Bạn đang ở đây",
+  "@goToPath.dialog.youAreHere": {
+    "sourceHash": "3879f81"
+  },
+  "goToPath.dialog.searchFiles": "Tìm kiếm tệp với “{query}”…",
+  "@goToPath.dialog.searchFiles": {
+    "sourceHash": "302b3d5"
+  },
+  "goToPath.dialog.noRecents": "Các thư mục bạn đi tới sẽ xuất hiện ở đây.",
+  "@goToPath.dialog.noRecents": {
+    "sourceHash": "e8dd3a4"
+  },
+  "goToPath.dialog.noMatch": "Không có thư mục nào Cmdr nhớ khớp với “{query}”, và ở đây cũng không có gì mang tên đó.",
+  "@goToPath.dialog.noMatch": {
+    "sourceHash": "d2bae49"
+  },
+  "goToPath.dialog.stillLooking": "Đang tìm thêm thư mục…",
+  "@goToPath.dialog.stillLooking": {
+    "sourceHash": "d12693c"
+  },
+  "goToPath.dialog.goingSoon": "Sẽ đi tới đó ngay khi có tên các thư mục…",
+  "@goToPath.dialog.goingSoon": {
+    "sourceHash": "b88a456"
+  },
+  "goToPath.dialog.resultCount": "{count, plural, other {# kết quả}}",
+  "@goToPath.dialog.resultCount": {
+    "sourceHash": "9a719be"
+  },
+  "goToPath.dialog.resultCountMore": "{count, plural, other {Hơn # kết quả}}",
+  "@goToPath.dialog.resultCountMore": {
+    "sourceHash": "7923e43"
   },
   "goToPath.dialog.cancel": "Hủy",
   "@goToPath.dialog.cancel": {

@@ -468,9 +468,10 @@ so `getIcons` answers every id with the app's bundled generic folder or document
   unavailable keeps the dialog's AI mode off.
 - Go to folder (⌘G / Ctrl+G) and its recent paths are the engine's too, by the desktop's own rules
   (`cmdr_fs::go_to_path`; `crates/cmdr-demo/DETAILS.md` § Go to path), so a typed path navigates, a missing one lands on
-  its nearest folder with the app's toast, and recents last the visit, the Selection dialog's too. So are "Calculate
-  folder sizes" (every size is already the fold's exact one, so it answers at once with nothing to count, as a Mac with
-  a full index does) and Settings' operation-log toggle (live on the engine's log).
+  its nearest folder with the app's toast, a folder's name offers what the pane's folder holds (the page counts no
+  visits, so no visited rows), and recents last the visit, the Selection dialog's too. So are "Calculate folder sizes"
+  (every size is already the fold's exact one, so it answers at once with nothing to count, as a Mac with a full index
+  does) and Settings' operation-log toggle (live on the engine's log).
 
 ## Writes
 

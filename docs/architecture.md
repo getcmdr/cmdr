@@ -133,7 +133,8 @@ All under `apps/desktop/src/lib/`.
   `apps/desktop/src/lib/settings/sections/TextEditorSelect.svelte`. See `apps/desktop/src/lib/text-editor/CLAUDE.md`
 - `about-this/`: the "Tell me about this" card (⌘⇧I, Ctrl+Shift+Enter elsewhere): renders the streamed plan, facts,
   removal row, footer actions, and AI take, with no rule of its own. See `apps/desktop/src/lib/about-this/CLAUDE.md`
-- `go-to-path/`: "Go to folder" (⌘G) dialog + handler: thin presenter over backend `resolve_go_to_path`, recents mirror
+- `go-to-path/`: "Go to folder" (⌘G) dialog + handler: a path through backend `resolve_go_to_path`, a folder's name
+  through `find_folders_by_name`; recents mirror
 - `query-ui/`: Shared filter-and-act-on primitives for Search and Selection: `QueryBar`, `ModeChips`, `QueryResults`,
   recent-items, `createQueryFilterState()`
 - `query-ui/filter-chips/`: Filter chip popover subsystem (size/modified/scope/pattern)
@@ -368,8 +369,8 @@ All under `apps/desktop/src-tauri/src/`.
   `apps/desktop/src-tauri/src/multi_rename/CLAUDE.md`
 - `sync/`: Synchronize folders' desktop host (⌥⇧F5): the dialog's sessions (walk, grid, review, the plan as the write
   engine's steps) and the presets file, over `crates/cmdr-sync`. `apps/desktop/src-tauri/src/sync/CLAUDE.md`
-- `go_to_path/`: "Go to folder" backend: pure path resolution + fixed-cap recent-paths store. IPC in
-  `commands/go_to_path.rs`
+- `go_to_path/`: "Go to folder" backend: path resolution, what a folder's name offers (ranked by `cmdr_fs::go_to_name`),
+  and the fixed-cap recent-paths store. IPC in `commands/go_to_path.rs`
 - `recents/`: The persisted recents list all three of those keep (dedupe, cap, durable JSON file, quarantine). A
   consumer supplies the entry type and its dedupe key. See `apps/desktop/src-tauri/src/recents/CLAUDE.md`
 - `font_metrics/`: the font metrics store's on-disk cache, hosting `cmdr-brief-columns` (Brief column widths)

@@ -286,6 +286,8 @@ store (`InMemoryVolume::subtree_totals`, counting the way `cmdr-index`'s aggrega
   classifies over the answers.
 - `~` is the tree's `home`; spelling is POSIX (`typed_paths.rs`'s `DemoTypedPaths`, the `TypedPathHost` the write
   dialogs' destination box reads through too). No archive branch: the demo browses no archives.
+- **By name** (`find_folders_by_name`): the desktop's ranking (`cmdr_fs::go_to_name`) over the recents and the pane's
+  folder. The page counts no visits, so there are no visited rows and `forget_folder_visits` has nothing to do.
 - **Recent paths** (`get_recent_paths`, `add_recent_path`, `remove_recent_path`, `clear_recent_paths`) last the session,
   by `cmdr-recents`' rules over the resolved path, capped at 10 (the desktop's `MAX_RECENTS`).
 - **The Selection dialog's recent selections** (`selection_recents.rs`) likewise: in memory for the visit, by

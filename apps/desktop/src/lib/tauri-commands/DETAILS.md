@@ -238,8 +238,8 @@ commands, and notable non-obvious placements.
   buttons).
 - **`git.ts`**: git-browser commands (`getGitRepoInfo`, `subscribeGitState` / `unsubscribeGitState`,
   `getGitStatusForPaths`) plus `onGitStateChanged` over the per-repo `git-state-changed` event.
-- **`go-to-path.ts`**: ⌘G path resolution (`resolveGoToPath`) and the persisted recent-paths list (`getRecentPaths`,
-  `addRecentPath`, `removeRecentPath`).
+- **`go-to-path.ts`**: ⌘G path resolution (`resolveGoToPath`), what a folder's name offers (`findFoldersByName`,
+  `forgetFolderVisits`), and the persisted recent-paths list (`getRecentPaths`, `addRecentPath`, `removeRecentPath`).
 - **`tags.ts`**: macOS Finder color tags: `toggleTags` (toggle a color across paths) and `enrichTags` (patch fresh tag
   data into a cached listing).
 - **`updates.ts`**: the updater, on every OS: `checkForUpdate(trigger)` (a typed `UpdateCheckOutcome`, managed policy

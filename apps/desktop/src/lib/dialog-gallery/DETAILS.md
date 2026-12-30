@@ -368,8 +368,8 @@ Some dialogs still act for real, because the ACTION lives inside the component r
 supplies. Dismissing `commercial-reminder` or `expiration` records the real flag; `extension-change` writes the real
 "always allow" setting; `license` activates and resets keys for real; `crash-report`'s Send skips the upload in dev but
 still writes settings and deletes a pending crash file; `mkdir-confirmation` / `new-file-confirmation` create a real
-folder or file (inside the fixture directory); removing a row from `go-to-path`'s recents removes it for real. Each of
-those rows carries a `note` saying so. Don't silence one by adding a preview branch to the component.
+folder or file (inside the fixture directory); an × in `go-to-path` removes a recent, or forgets a folder's visits, for
+real. Each of those rows carries a `note` saying so. Don't silence one by adding a preview branch to the component.
 
 The store-seeded rows are where this bites hardest, because the whole point is that the real component runs: `feedback`
 and `error-report` really send (to `localhost:8787` in a dev build, so with no local api-server up you get the

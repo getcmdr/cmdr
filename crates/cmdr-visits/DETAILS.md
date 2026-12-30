@@ -15,7 +15,8 @@ It sits beside `cmdr-index`, on `cmdr-fs` alone, and neither knows the other:
 - Not a module of `cmdr-fs`: that's vocabulary, and this is a store with a lifecycle.
 
 `VisitStore` is the whole surface, and the surface is capped (`index-crate-isolation`). A second way to delete visits
-(#343's "Folder visits: Clear") belongs beside `forget_drive`, again for a person's own request alone.
+(#343's "Folder visits: Clear") belongs beside `forget_drive` and `forget_folder`, again for a person's own request
+alone. `visits` answers counts and times; the scorer's `VisitCounts` seam passes on the counts alone.
 
 ## The file
 
@@ -81,6 +82,20 @@ In a host that keeps the index's caches in the data dir too, the old file sits w
 visit rows (`ImportanceStoreError::HoldsVisits`, `volume_files::holds_visit_rows`).
 
 Every crash point is a test in `older_builds_tests.rs`; `tests.rs` has the schemas that shipped (2 and 3).
+
+## Forgetting one folder
+
+`forget_folder` is the × on a visited row in "Go to folder" (#2098). It deletes the row, never the table's shape, so
+every build that opens the file still can. What keeps the folder from coming back:
+
+- **Visits still waiting** are dropped, or the next save would write them.
+- **An older combined file that hasn't moved** loses the row FIRST: were it to refuse after the row went, the next
+  launch's move would add it again. A damaged one is left alone, since the move sets it aside unread.
+- **The ledger's rows** (`split_rows`) for the folder go too, since they name it. A combined file restored from a backup
+  later counts as new then, and brings its history back, as a restored visits file does.
+
+`secure_delete` overwrites the row in the file, so the path isn't left in its free space. A copy set aside as
+`.unsound-{n}` may still name the folder; nothing reads one, and forgetting the drive deletes it.
 
 ## Forgetting a drive
 
