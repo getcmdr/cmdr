@@ -308,6 +308,15 @@ describe('doneSkippedLines of "Copy the rest"', () => {
   })
 })
 
+describe('doneSkippedLines of "Move the rest"', () => {
+  it('says that the originals of what was already there are still in their folder too', () => {
+    const moved = event({ operationType: 'move', filesSkipped: 341, filesBroughtBefore: 341 })
+    expect(doneSkippedLines(moved)).toEqual([
+      '341 files were already there, and their originals stayed where they were',
+    ])
+  })
+})
+
 describe('doneSkippedLines of a copy of only some files (#707)', () => {
   it('says what the filter left out on a line of its own, apart from the skips', () => {
     expect(doneSkippedLines(event({ leftOutByFilter: 88 }))).toEqual([

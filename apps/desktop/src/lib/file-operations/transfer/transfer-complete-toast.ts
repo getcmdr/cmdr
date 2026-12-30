@@ -153,7 +153,7 @@ export function composeTransferCompleteToast(input: TransferCompleteToastInput):
   const ownLine = input.operationType === 'sync'
   const outcome = joinSentences([
     composeOutcome(input),
-    ...broughtBeforeSentences(input.filesBroughtBefore),
+    ...broughtBeforeSentences(input.filesBroughtBefore, input.operationType === 'move'),
     ...(ownLine ? [] : unlisted),
     ...leftBehindInCompletion(input),
     ...(ownLine ? [] : leftBehind),

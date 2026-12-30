@@ -148,6 +148,13 @@ describe('"Copy the rest" and "Move the rest"', () => {
     expect(said).not.toMatch(/skipped/i)
   })
 
+  it('say that a move left the originals of those files where they were, so they’re in both places', () => {
+    const input = { filesProcessed: 3000, filesSkipped: 341, filesBroughtBefore: 341 }
+    expect(composeTransferCompleteToast({ operationType: 'move', ...input })).toBe(
+      'Move complete: moved 2,659 files. 341 files were already there, and their originals stayed where they were.',
+    )
+  })
+
   it('count every picked file at the target, the ones the stopped job brought included', () => {
     const input = { filesProcessed: 3000, filesSkipped: 362, filesBroughtBefore: 361 }
     expect(composeTransferCompleteToast({ operationType: 'copy', ...input })).toBe(

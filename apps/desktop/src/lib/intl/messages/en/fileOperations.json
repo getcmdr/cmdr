@@ -1519,6 +1519,15 @@
       "countText": "the same number, already formatted for display (e.g. 1,234)"
     }
   },
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} file was already there, and its original stayed where it was} other {{countText} files were already there, and their originals stayed where they were}}",
+  "@fileOperations.transferProgress.doneBroughtBeforeMove": {
+    "description": "Like doneBroughtBefore, but for a move (“Move the rest”). These files had arrived the first time, before the move stopped, and Cmdr hadn’t removed their originals. This run left both alone, so each of them is in both places now, and the person may want to delete the originals. A neutral fact, no full stop.",
+    "placeholders": {
+      "count": "how many files, used only to pick the plural form",
+      "countText": "the same number, already formatted for display (e.g. 1,234)"
+    }
+  },
+
   "fileOperations.transferProgress.undo": "Undo",
   "@fileOperations.transferProgress.undo": {
     "description": "Button in a finished operation's progress dialog that reverses what the operation did (asks for confirmation first). Short control label, a verb.",

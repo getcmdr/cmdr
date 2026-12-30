@@ -123,7 +123,7 @@ export function doneSkippedLines(event: WriteCompleteEvent): string[] {
   }
   const counted = countedSkips(event)
   return [
-    ...broughtBeforeLines(event.filesBroughtBefore),
+    ...broughtBeforeLines(event.filesBroughtBefore, event.operationType === 'move'),
     ...(counted === null ? [] : [counted]),
     ...leftOutByFilterSentences(event.leftOutByFilter),
     ...lockedKeptSentences(event.lockedKept),

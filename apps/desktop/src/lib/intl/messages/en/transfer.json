@@ -328,6 +328,15 @@
       "countText": "the same number, already formatted for display (e.g. 1,234)"
     }
   },
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} file was already there, and its original stayed where it was.} other {{countText} files were already there, and their originals stayed where they were.}}",
+  "@transfer.broughtBeforeMove": {
+    "description": "Like transfer.broughtBefore, but for a move (“Move the rest”). These files had arrived the first time, before the move stopped, and Cmdr hadn’t removed their originals. This run left both alone, so each of them is in both places now, and the person may want to delete the originals. A neutral fact, with a full stop.",
+    "placeholders": {
+      "count": "how many files, used only to pick the plural form",
+      "countText": "the same number, already formatted for display (e.g. 1,234)"
+    }
+  },
+
   "transfer.lockedSkipped": "{count, plural, one {{countText} locked item stayed where it was.} other {{countText} locked items stayed where they were.}}",
   "@transfer.lockedSkipped": {
     "description": "Extra sentence appended to the move-complete toast when some of the moved items were Locked (Finder's Locked checkbox, which protects a file from being changed or deleted) and the user chose to skip them instead of unlocking them for the move. Those items are still in their original folder, unchanged. Keep it calm: nothing went wrong, the user asked for this. Use the same word for Locked as Finder does in your language.",
