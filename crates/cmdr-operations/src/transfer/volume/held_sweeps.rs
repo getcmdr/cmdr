@@ -22,6 +22,7 @@ use super::super::super::journal::{self, TransferRoots};
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
 use super::super::super::state::WriteOperationState;
+use super::super::super::stream_losses::leaves_streams_behind;
 use super::super::super::types::{TransferRole, WriteOperationError, WriteOperationType};
 use super::super::left_in_source::LeftInSource;
 use super::super::originals_progress::OriginalsProgress;
@@ -54,6 +55,9 @@ pub(super) struct HeldSweeps {
     pub(super) journal_volumes: Option<(VolumeId, VolumeId)>,
     /// The originals that stay for want of a date alone, `None` where nobody is asked about them.
     undated: Option<UndatedNotes>,
+    /// Nobody was warned about the streams this move leaves behind, so an original that holds some
+    /// stays (`stream_losses.rs`).
+    keeps_streams: bool,
     /// Asked between a barrier and its first delete, and after a sweep that
     /// read something as already gone (`local_mounts.rs`).
     mounts: LocalMounts,
@@ -84,12 +88,15 @@ impl HeldSweeps {
         left_in_source: Arc<Mutex<LeftInSource>>,
         displaced: Arc<DisplacedLedger>,
         journal_volumes: Option<(VolumeId, VolumeId)>,
+        warned_of_lost_streams: bool,
     ) -> Self {
         let interval = state.barriers.interval();
         let mounts = LocalMounts::capture(&*source_volume, &*dest_volume, journal_volumes.as_ref());
         let undated = UndatedNotes::of(&state, journal_volumes.as_ref(), &source_volume, &dest_volume);
+        let keeps_streams = !warned_of_lost_streams && leaves_streams_behind(&*source_volume, &*dest_volume);
         Self {
             undated,
+            keeps_streams,
             mounts,
             state,
             events,
@@ -266,6 +273,7 @@ impl HeldSweeps {
             &held.carried,
             Sparing {
                 held: None,
+                keeps_streams: self.keeps_streams,
                 undated: None,
                 skipped: &held.skipped,
                 locked: &self.locked,
@@ -310,15 +318,16 @@ impl HeldSweeps {
             let folder = leftover_folder_name(&held.source, held.is_dir);
             let mut left = self.left_in_source.lock_ignore_poison();
             left.note_named(folder.clone(), kept.appeared, kept.changed);
-            left.note_packed(folder, 0, 0, kept.unproven, 0);
+            left.note_packed(folder.clone(), 0, 0, kept.unproven, 0);
+            left.note_streams_kept_in(folder, kept.for_streams);
         }
         self.note_undated(held, &kept.undated).await;
         // What the sweep kept is what keeps the source standing: a Skip, a
-        // newcomer, a change, a file nothing can vouch for, or an item no path reaches. ❌ Never inferred from "it was a move", and ❌
-        // never a fresh probe: on an object store that is a billed request per
-        // source the estimate doesn't count.
-        let source_removed =
-            kept.appeared + kept.changed + kept.unproven + kept.unreached == 0 && held.skipped.is_empty();
+        // newcomer, a change, a file nothing can vouch for, an item no path reaches, or streams that didn't
+        // go along. ❌ Never inferred from "it was a move", and ❌ never a fresh probe: on an object
+        // store that is a billed request per source the estimate doesn't count.
+        let source_removed = kept.appeared + kept.changed + kept.unproven + kept.unreached + kept.for_streams == 0
+            && held.skipped.is_empty();
         if source_removed {
             self.gone.fetch_add(1, Ordering::Relaxed);
         }

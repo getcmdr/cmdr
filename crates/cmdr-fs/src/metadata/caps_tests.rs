@@ -73,8 +73,39 @@ fn worth_keeping_counts_only_what_a_person_would_miss() {
         mode: Some(0o755),
         flags: UserFlags::HIDDEN,
         xattrs: vec![xattr("com.apple.metadata:_kMDItemUserTags")],
+        other_streams: true,
     };
-    assert_eq!(carried.worth_keeping(Some(at(2_000)), 0o644), MetadataClasses::ALL);
+    assert_eq!(
+        carried.worth_keeping(Some(at(2_000)), 0o644),
+        MetadataClasses::ALL | MetadataClasses::OTHER_STREAMS
+    );
+}
+
+/// A source that reports them puts them at risk wherever a copy goes, and one that doesn't is never
+/// asked: macOS and Linux have no such streams, so ❌ no read per file there.
+#[test]
+fn another_programs_streams_are_asked_about_on_windows_alone() {
+    let ntfs_like = MetadataCaps {
+        reports: MetadataClasses::OTHER_STREAMS,
+        ..MetadataCaps::NONE
+    };
+    assert!(MetadataAsk::for_copy(ntfs_like, MetadataCaps::ALL).mentions(MetadataClasses::OTHER_STREAMS));
+    let ask = MetadataAsk::for_copy(crate::metadata::LOCAL_DISK_CAPS, MetadataCaps::NONE);
+    assert_eq!(
+        ask.mentions(MetadataClasses::OTHER_STREAMS),
+        cfg!(target_os = "windows")
+    );
+}
+
+/// They're said, never carried, so nothing tries to put them on an item.
+#[test]
+fn streams_alone_are_nothing_to_put_on() {
+    let carried = CarriedMetadata {
+        other_streams: true,
+        ..CarriedMetadata::default()
+    };
+    assert!(carried.is_empty());
+    assert!(!carried.restricted_to(MetadataClasses::ALL).other_streams);
 }
 
 #[test]

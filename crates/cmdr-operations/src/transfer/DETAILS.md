@@ -768,17 +768,26 @@ NAS.
 
 ### Extra data streams
 
-`../stream_losses.rs` (#1841). An NTFS file or folder can hold data beside its own bytes: Windows' alternate data
+`../stream_losses.rs` (#1841, #2321). An NTFS file or folder can hold data beside its own bytes: Windows' alternate data
 streams, where a tagger, a sync client, or a backup tool keeps its own. `CopyFileExW` carries a file's streams, except
 onto a drive that has none (FAT, exFAT, some shares), where it drops them and reports success. File Explorer asks first
 there; Cmdr says it, twice:
+
+- **Onto a server, a phone, or a bucket, and in every synchronize**, the volume engine sends no stream at all, so the
+  ones that hold no attribute stay behind (`Dropped::OtherPrograms`; Finder tags and comments travel as attributes, and
+  what becomes of those is `volume/DETAILS.md` § "Copies keep the source's metadata"). Same line, same note, same rule
+  for a move's originals. The texts say that the data wasn't copied, ❌ never that the destination can't store it: many
+  SMB servers can, and it's Cmdr that doesn't send it.
 
 - **Before anything is copied or moved**: once the dialog's scan is done, `Operations::find_stream_left_behind` looks
   through its items for one that holds a stream, and the dialog shows a yellow line naming it, with a move's own words
   (the originals go, so the data goes). Never a block.
 - **On completion**, for a copy and a move the person was warned about: `LostMetadataClass::AlternateStreams` joins the
   one calm note every lost class gets (`volume/DETAILS.md` § "Copies keep the source's metadata"), counted per landed
-  file and created folder off the SOURCE, so a move has its count before Phase 4 deletes the originals.
+  file and created folder off the SOURCE, so a move has its count before Phase 4 deletes the originals. It has a
+  sentence of its own in the toast. A synchronize passes on this one class of its parts' notes
+  (`../synchronize/tally.rs`): a run repeats, and one that said each time that the server keeps no creation dates would
+  be noise.
 
 - **A move deletes an original that would lose streams only after a warning** (#2325). The dialog says whether its line
   was on screen when the person confirmed (`VolumeCopyConfig::warned_of_lost_streams`). Without that word (a quick
@@ -786,6 +795,10 @@ there; Cmdr says it, twice:
   each original right before it goes (`DestinationStreams::would_lose`, `SourceSweep::sparing_streams`): one with
   streams stays, and so does a folder with its own, counted only when nothing in it stays anyway. The completion counts
   them (`streamsKeptCount`) in place of the note: nothing was lost.
+  - **Through volumes** the sweep asks the same (`Sparing::keeps_streams`, `would_lose_on_volume`): each file right
+    before its last look and delete, a link, and a folder once it's empty, which again counts only then. What it keeps
+    is on the record every other kept original is on (`LeftInSource::originals_kept`), and like those it has a row, so
+    an undo finds the original in its place and leaves both files.
   - ❗ **Doubt keeps the original**, the other way round from the note's count: streams that couldn't be listed, or a
     destination that can't say whether it keeps them.
 - **Decision: a line, a note, and originals that stay, ❌ no question mid-transfer.** **Why**: the note's own rule (same
@@ -804,9 +817,13 @@ there; Cmdr says it, twice:
   opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them
   (❌ not by the source sweep, above). ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`,
   or behind a junction there, would otherwise answer as `C:`, and a move would lose the data without a word.
-- **The dialog's look is per destination drive, then once per scan**: a drive that keeps streams answers with no file
-  opened. Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with
-  the scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
+- **The volume engine asks a Windows disk alone.** `MetadataClasses::OTHER_STREAMS` is in the `reports` of an NTFS
+  volume's `metadata_caps` and of no other, so a copy off one lists each file's streams once, on the handle its read
+  holds, and ❌ nothing is asked on macOS and Linux. Pinned by `volume/other_streams_tests.rs`.
+- **The dialog's look is per destination, then once per scan and kind of loss**: a drive that keeps streams answers with
+  no file opened, and so does a path into an archive, since a move there keeps such originals whatever anyone was told.
+  Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with the
+  scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
   with the dialog), so nothing has to cancel it. Only the boot drive's scan lists its items; every other drive's counts
   them through its volume (`CachedScanResult::native_tops`), so the look walks those again, only when the destination
   drops streams.
@@ -820,7 +837,8 @@ there; Cmdr says it, twice:
   a move into a zip, keep each original that has a stream that counts (`../packed_originals.rs`).
 - Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)
   and `crates/cmdr-fs/src/extra_streams/`, whose record reader is tested everywhere. No test can mount a FAT stick, so
-  its cells preset the drive's answer; Wine keeps no streams at all.
+  its cells preset the drive's answer; Wine keeps no streams at all. The volume engine's half is
+  `volume/other_streams_tests.rs`.
 
 ### Named destinations
 

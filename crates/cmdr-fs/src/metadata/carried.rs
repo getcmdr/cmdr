@@ -29,6 +29,9 @@ pub struct CarriedMetadata {
     pub flags: UserFlags,
     /// The extended attributes, provenance excluded; on Linux only `user.*`.
     pub xattrs: Vec<Xattr>,
+    /// Another program keeps data beside the item ([`MetadataClasses::OTHER_STREAMS`]). ❗ Said, never
+    /// carried: it's there for the loss note, so [`Self::is_empty`] doesn't count it.
+    pub other_streams: bool,
 }
 
 impl CarriedMetadata {
@@ -64,6 +67,8 @@ impl CarriedMetadata {
         };
         Self {
             xattrs,
+            other_streams: wanted.contains(MetadataClasses::OTHER_STREAMS)
+                && crate::extra_streams::holds_another_programs_stream(file),
             ..Self::of_local_stat(meta)
         }
         .restricted_to(wanted)
@@ -84,10 +89,11 @@ impl CarriedMetadata {
         if !wanted.contains(MetadataClasses::XATTRS) {
             self.xattrs = Vec::new();
         }
+        self.other_streams &= wanted.contains(MetadataClasses::OTHER_STREAMS);
         self
     }
 
-    /// Whether the set carries nothing at all, the common case for a source
+    /// Whether there's nothing in the set to put on an item, the common case for a source
     /// that can't report a class.
     pub fn is_empty(&self) -> bool {
         self.created.is_none() && self.mode.is_none() && self.flags.is_empty() && self.xattrs.is_empty()
@@ -97,7 +103,7 @@ impl CarriedMetadata {
     /// dropped it, for an item last modified at `modified` on a volume where a
     /// fresh file gets `default_mode`: a creation date before the last edit (an
     /// equal one is what a dropped date looks like anyway), a mode a fresh file
-    /// wouldn't get, any user flag, and any xattr but the quarantine. What the
+    /// wouldn't get, any user flag, any xattr but the quarantine, and another program's stream. What the
     /// loss note counts (the app's `transfer/volume/DETAILS.md` § "Copies keep
     /// the source's metadata"); a class this set doesn't carry is never in it.
     pub fn worth_keeping(&self, modified: Option<SystemTime>, default_mode: u32) -> MetadataClasses {
@@ -116,6 +122,9 @@ impl CarriedMetadata {
         }
         if self.xattrs.iter().any(|xattr| !is_download_mark(&xattr.name)) {
             worth = worth | MetadataClasses::XATTRS;
+        }
+        if self.other_streams {
+            worth = worth | MetadataClasses::OTHER_STREAMS;
         }
         worth
     }
@@ -146,6 +155,7 @@ impl CarriedMetadata {
             mode: None,
             flags: UserFlags::NONE,
             xattrs: platform::xattrs_at(path),
+            other_streams: false,
         }
     }
 
@@ -168,6 +178,7 @@ impl CarriedMetadata {
             mode: platform::mode_of(meta),
             flags: platform::flags_of(meta),
             xattrs: Vec::new(),
+            other_streams: false,
         }
     }
 }

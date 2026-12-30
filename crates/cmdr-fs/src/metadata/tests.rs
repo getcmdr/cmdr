@@ -304,6 +304,7 @@ mod macos {
                 name: "user.app".into(),
                 value: b"app value".to_vec(),
             }],
+            other_streams: false,
         }
     }
 

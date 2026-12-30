@@ -51,6 +51,21 @@ pub use platform::holds_extra_stream_at;
 /// When nothing could say.
 pub use platform::try_holds_extra_stream_at;
 
+/// [`holds_extra_stream`], but for the streams that hold attributes (`crate::metadata::stream_names`):
+/// what a copy that carries those, and no stream, leaves behind.
+pub use platform::holds_another_programs_stream;
+
+/// [`holds_another_programs_stream`] for the item at `path` itself, as [`holds_extra_stream_at`] asks.
+pub use platform::holds_another_programs_stream_at;
+
+/// [`holds_another_programs_stream`] for whoever is about to delete the item, as
+/// [`try_holds_extra_stream_at`] asks.
+///
+/// # Errors
+///
+/// When nothing could say.
+pub use platform::try_holds_another_programs_stream_at;
+
 /// Copies every stream of the open `from` onto the open `to`, a new item, but for the ones that hold
 /// attributes (`crate::metadata::stream_names`), which go on with the metadata: another program's
 /// data, and Windows' own marks. For a path that lands an item without Windows' own copy. ❗ Before

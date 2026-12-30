@@ -12,7 +12,10 @@
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::endings::{Endings, ItemEnding, LeftOut, LeftOutCounts, Stayed};
-use super::super::types::{MayBeDeletedItems, RecoveredOriginal, SourceItemOutcome, TrashRefusedItems};
+use super::super::types::{
+    LostMetadata, LostMetadataClass, MayBeDeletedItems, MetadataLeftBehind, RecoveredOriginal, SourceItemOutcome,
+    TrashRefusedItems,
+};
 use super::part_sink::PartSink;
 
 /// A step nothing could be done for, and no reason came with it.
@@ -33,6 +36,8 @@ pub(super) struct Tally {
     /// ([`TrashRefusedItems`]): the completion says these apart.
     pub(super) refused: Option<TrashRefusedItems>,
     pub(super) may_be_deleted: Option<MayBeDeletedItems>,
+    /// The items that landed without another program's data streams, which their originals keep.
+    lost_streams: u32,
     /// The originals a stop left under another name, for the run's cancel report.
     pub(super) recovered: Vec<RecoveredOriginal>,
 }
@@ -72,6 +77,7 @@ impl Tally {
     /// Adds what a part's driver said as it ended.
     pub(super) fn take_ending(&mut self, sink: &PartSink) {
         self.bytes += sink.bytes_completed();
+        self.lost_streams = self.lost_streams.saturating_add(sink.lost_streams());
         MayBeDeletedItems::add(&mut self.may_be_deleted, sink.take_may_be_deleted());
         self.recovered.extend(sink.take_recovered());
     }
@@ -106,6 +112,7 @@ impl Tally {
         self.out_of_reach += other.out_of_reach;
         self.without_reason += other.without_reason;
         self.bytes += other.bytes;
+        self.lost_streams = self.lost_streams.saturating_add(other.lost_streams);
         self.refused = match (self.refused.take(), other.refused) {
             (Some(so_far), Some(more)) => Some(so_far.and(more)),
             (so_far, more) => so_far.or(more),
@@ -119,8 +126,19 @@ impl Tally {
     /// `reason`.
     pub(super) fn undone(mut self, reason: Option<SkipReason>) -> Self {
         self.left_out.add(reason.map_or(FAILED, LeftOut::Because), self.done());
-        (self.landed, self.removed) = (0, 0);
+        (self.landed, self.removed, self.lost_streams) = (0, 0, 0);
         self
+    }
+
+    /// What the run's completion says stayed behind. ❗ The streams alone (#2321): a run repeats, and
+    /// one that said each time that the server keeps no creation dates would be noise.
+    pub(super) fn left_behind(&self) -> Option<MetadataLeftBehind> {
+        (self.lost_streams > 0).then(|| MetadataLeftBehind {
+            classes: vec![LostMetadata {
+                class: LostMetadataClass::AlternateStreams,
+                item_count: self.lost_streams,
+            }],
+        })
     }
 
     /// Whether anything inside a folder was left out for one of `reasons`.

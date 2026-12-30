@@ -536,6 +536,7 @@ impl Volume for InMemoryVolume {
             CarriedMetadata {
                 xattrs: entry.extra.xattrs.clone(),
                 flags: entry.extra.flags,
+                other_streams: entry.extra.other_streams,
                 ..CarriedMetadata::default()
             }
             .restricted_to(wanted.intersection(self.metadata_caps.reports))

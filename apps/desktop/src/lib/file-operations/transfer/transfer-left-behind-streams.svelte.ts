@@ -1,12 +1,12 @@
 /**
- * The transfer dialog's word about extra data the destination can't store (Windows' alternate data
- * streams on a FAT or exFAT stick, #1841), said while the originals are all still there. Asked once
- * the scan preview is done, and again as the typed destination settles; the backend looks through
- * the scanned items only for a drive that can't hold streams.
+ * The transfer dialog's word about extra data that won't go along (Windows' alternate data streams, on
+ * their way to a FAT or exFAT stick, #1841, or to a server, a phone, or a bucket, #2321), said while the
+ * originals are all still there. Asked once the scan preview is done, and again as the typed destination
+ * settles; the backend looks through the scanned items only for a destination that won't get them.
  *
  * A hint, ❌ never a gate: `null` until an answer for the scan and destination on screen lands, and
  * whenever one doesn't come. Someone who confirms a copy first hears it from the completion toast
- * (`transfer.metadataClass.alternateStreams`), and a move confirmed without the line keeps every
+ * (`transfer.streamsNotCopied`), and a move confirmed without the line keeps every
  * original that would lose something (`warnedOfLostStreams`, #2325). Debounced, latest-wins. Created
  * synchronously in the dialog's init so its `$effect` is tracked.
  */

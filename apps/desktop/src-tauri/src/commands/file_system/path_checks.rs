@@ -89,8 +89,8 @@ async fn destination_folder(volume_id: &VolumeId, dir: &str) -> Option<cmdr_fs::
     }
 }
 
-/// The name of one scanned item whose extra data (Windows' alternate data streams) the drive
-/// holding `dir` on `volume_id` can't store, for the transfer dialog's line before anything is
+/// The name of one scanned item whose extra data (Windows' alternate data streams) won't go along to
+/// `dir` on `volume_id`, for the transfer dialog's line before anything is
 /// copied or moved (`cmdr_operations::Operations::find_stream_left_behind`). `None` when nothing
 /// would stay behind, and whenever nobody can say. Only Windows ever finds one.
 ///

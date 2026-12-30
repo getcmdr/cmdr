@@ -33,7 +33,7 @@ const MOST_WORDS: usize = 64 * 1024;
 
 /// See the re-export in `../mod.rs`.
 pub fn holds_extra_stream(file: &File) -> bool {
-    list_streams(file).unwrap_or(false)
+    judge_streams(file, records::names_an_extra_stream).unwrap_or(false)
 }
 
 /// See the re-export in `../mod.rs`.
@@ -42,11 +42,30 @@ pub fn holds_extra_stream_at(path: &Path) -> bool {
 }
 
 /// See the re-export in `../mod.rs`.
+pub fn holds_another_programs_stream(file: &File) -> bool {
+    judge_streams(file, records::names_another_programs_stream).unwrap_or(false)
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn holds_another_programs_stream_at(path: &Path) -> bool {
+    open_item_itself(path).is_ok_and(|item| holds_another_programs_stream(&item))
+}
+
+/// See the re-export in `../mod.rs`.
 pub fn try_holds_extra_stream_at(path: &Path) -> io::Result<bool> {
+    or_none_without_streams(path, records::names_an_extra_stream)
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn try_holds_another_programs_stream_at(path: &Path) -> io::Result<bool> {
+    or_none_without_streams(path, records::names_another_programs_stream)
+}
+
+fn or_none_without_streams(path: &Path, judge: fn(&[u8]) -> Option<bool>) -> io::Result<bool> {
     let item = open_item_itself(path)?;
     // The refusal reads the same on FAT, which has no streams to list, and on NTFS having trouble.
     // Only the volume tells them apart.
-    list_streams(&item).or_else(|refusal| match volume_of_open_keeps_extra_streams(&item) {
+    judge_streams(&item, judge).or_else(|refusal| match volume_of_open_keeps_extra_streams(&item) {
         Some(false) => Ok(false),
         Some(true) | None => Err(refusal),
     })
@@ -61,12 +80,10 @@ enum Listed {
     TooMany,
 }
 
-/// Whether `file`'s list of streams names an extra one.
-fn list_streams(file: &File) -> io::Result<bool> {
+/// What `judge` says of `file`'s list of streams.
+fn judge_streams(file: &File, judge: fn(&[u8]) -> Option<bool>) -> io::Result<bool> {
     match read_records(file)? {
-        Listed::Records(bytes) => {
-            records::names_an_extra_stream(&bytes).ok_or_else(|| io::ErrorKind::InvalidData.into())
-        }
+        Listed::Records(bytes) => judge(&bytes).ok_or_else(|| io::ErrorKind::InvalidData.into()),
         Listed::Nothing => Ok(false),
         // A list this long holds more than the file's bytes and a download mark.
         Listed::TooMany => Ok(true),

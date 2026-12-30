@@ -1533,23 +1533,24 @@ ONCE more (one round trip per folder) and deletes only a ledgered file whose lis
 goes only once nothing stays in it, through the empty-only `Volume::delete_directory`. What stays is the user's only
 copy of something, and the completion event counts it through `AppearedDuringMove` (`../left_in_source.rs`, shared with
 the local engine): an entry the walk never saw APPEARED (a whole unknown folder counts once), a ledgered file that no
-longer matches CHANGED, and a merge Skip is spared without being counted. A top-level FILE source gets the same check
-with `get_metadata` before the copy and again before its delete (`stamp_file`, `look_at_file`); a stamp that couldn't be
-taken keeps the file. **Decision/Why an mtime**: both reads ask the same backend about the same file the same way, so a
-coarse clock truncates both alike. **A file without a size or a date stays** (`StillThe::CantTell`, counted as
-`unproven`): two missing dates are equal, and a save of the same length would go unseen. So a move off a phone that
-dates nothing leaves its originals there, and the person is asked what becomes of them (§ "Originals without a date"). A
-node number nobody gives drops out. The gaps: a same-size save inside one listing second on a server (a node number
-still catches a save by rename), a backend whose listing is served from a cache that missed the change (MTP invalidates
-on the device's `ObjectInfoChanged` events, and a device that sends none can show a stale stamp), and the round trip
-between the last look and the delete. Without the ledger, a recursive `remove_tree` deleted whatever the folder held
-when the copy ended, including a file saved over after its copy and a download that landed mid-copy. Pinned by
-`move_source_drift_tests.rs` (changed, appeared, a top-level file, and a clean move). A link is a leaf here too: any
-entry that might be a folder or a link asks `Volume::entry_kind` (`kind_of`), and a carried link is deleted as the link,
-❌ never walked, so a backend whose listing follows links (the walk copied the target) still leaves the target alone
-(`link_following_backend_tests.rs`). An into-zip move reads its sources outside the merge walk, so it stamps them up
-front with `stamp_source` (the same listing-per-folder walk, links never followed) and sweeps with the same
-`sweep_carried_source`, which there alone also asks a `HeldByArchive` whether the zip holds all of an original:
+longer matches CHANGED, and a merge Skip is spared without being counted. An original that holds another program's data
+streams stays too, unless the person was told that they don't go along (`../DETAILS.md` § "Extra data streams"). A
+top-level FILE source gets the same check with `get_metadata` before the copy and again before its delete (`stamp_file`,
+`look_at_file`); a stamp that couldn't be taken keeps the file. **Decision/Why an mtime**: both reads ask the same
+backend about the same file the same way, so a coarse clock truncates both alike. **A file without a size or a date
+stays** (`StillThe::CantTell`, counted as `unproven`): two missing dates are equal, and a save of the same length would
+go unseen. So a move off a phone that dates nothing leaves its originals there, and the person is asked what becomes of
+them (§ "Originals without a date"). A node number nobody gives drops out. The gaps: a same-size save inside one listing
+second on a server (a node number still catches a save by rename), a backend whose listing is served from a cache that
+missed the change (MTP invalidates on the device's `ObjectInfoChanged` events, and a device that sends none can show a
+stale stamp), and the round trip between the last look and the delete. Without the ledger, a recursive `remove_tree`
+deleted whatever the folder held when the copy ended, including a file saved over after its copy and a download that
+landed mid-copy. Pinned by `move_source_drift_tests.rs` (changed, appeared, a top-level file, and a clean move). A link
+is a leaf here too: any entry that might be a folder or a link asks `Volume::entry_kind` (`kind_of`), and a carried link
+is deleted as the link, ❌ never walked, so a backend whose listing follows links (the walk copied the target) still
+leaves the target alone (`link_following_backend_tests.rs`). An into-zip move reads its sources outside the merge walk,
+so it stamps them up front with `stamp_source` (the same listing-per-folder walk, links never followed) and sweeps with
+the same `sweep_carried_source`, which there alone also asks a `HeldByArchive` whether the zip holds all of an original:
 `../../archive_edit/DETAILS.md`.
 
 **Each original is asked about right before it goes** (#2531, `source_sweep/last_look.rs`). A folder's listing is as old
@@ -2294,9 +2295,9 @@ The mechanics:
 - **The native engine counts one class**: local to local keeps everything local disk can hold, but a FAT or exFAT drive
   can't hold Windows' extra data streams (§ "Extra data streams" in `../DETAILS.md`). A server-side copy counts nothing
   (the store keeps its own metadata).
-- **Not counted yet**: another program's data streams on a file this engine copies from NTFS to a server, a phone, or a
-  bucket, on a move too, which then deletes the original. Its local source reads the file's bytes and its xattrs, ❌ not
-  the other streams (the windows-port plan, § "Windows build state").
+- **Another program's data streams are said, never carried** (Windows, #2321): a stream's outline and `folder_metadata`
+  answer `CarriedMetadata::other_streams` for `MetadataClasses::OTHER_STREAMS`, which no destination stores. The rule
+  for a move's originals, and the texts: `../DETAILS.md` § "Extra data streams".
 
 **Folders keep their source's dates too, set AFTER their contents land.** Writing a child bumps its folder's date on
 every real store, so a folder dated when it's created lists "now" by the end of the copy.

@@ -30,7 +30,7 @@ pub(crate) struct LeftInSource {
     unproven: u32,
     /// Originals wearing something their archive doesn't hold, each counted once.
     not_held: u32,
-    /// Originals whose extra data streams the destination's drive can't store, each counted once.
+    /// Originals whose extra data streams didn't go along, each counted once.
     streams_kept: u32,
     /// The archive the originals went into wasn't found as it was made.
     archive_unconfirmed: bool,
@@ -86,11 +86,15 @@ impl LeftInSource {
     /// Records originals under one top-level source that stay for their extra data streams, beside
     /// what [`Self::note`] counts there.
     pub(crate) fn note_streams_kept(&mut self, source: &Path, source_is_dir: bool, count: u32) {
+        self.note_streams_kept_in(folder_holding(source, source_is_dir), count);
+    }
+
+    /// [`Self::note_streams_kept`] for a caller that names the folder itself, as [`Self::note_named`].
+    pub(crate) fn note_streams_kept_in(&mut self, folder: String, count: u32) {
         if count == 0 {
             return;
         }
         self.streams_kept += count;
-        let folder = folder_holding(source, source_is_dir);
         // As in `note_packed`: files picked side by side share one folder.
         if !self.folders.contains(&folder) {
             self.folders.push(folder);

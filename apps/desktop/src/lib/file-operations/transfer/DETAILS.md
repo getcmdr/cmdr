@@ -1402,14 +1402,16 @@ in yellow under the path box, ❌ never blocking Confirm:
 the single item's own name ends in stays. Trimmed too, an untouched box landed `spaced ` as `spaced`, another file's
 name (#1842).
 
-## Extra data the destination can't store
+## Extra data that won't go along
 
 On Windows, a FAT or exFAT stick holds files' own bytes alone, so the alternate data streams other apps keep with them
-don't arrive (#1841; why a line and not a question: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data
-streams"). `transfer-left-behind-streams.svelte.ts` asks `findStreamLeftBehind` once the scan is done, and again as the
-typed destination settles; a yellow line under the path box names one such item, with a move's own ending, since a move
-loses the data. ❌ Never blocks Confirm, and ❌ never waits: a person faster than the answer hears it from the
-completion toast. It asks nothing on macOS and Linux, in rename mode, or for a compress.
+don't arrive (#1841). Nor do they on a server, a phone, or a bucket, where Cmdr doesn't send them (#2321), so no text
+here says that the destination can't store them (why a line and not a question:
+`crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data streams"). `transfer-left-behind-streams.svelte.ts` asks
+`findStreamLeftBehind` once the scan is done, and again as the typed destination settles; a yellow line under the path
+box names one such item, with a move's own ending, since a move loses the data. ❌ Never blocks Confirm, and ❌ never
+waits: a person faster than the answer hears it from the completion toast. It asks nothing on macOS and Linux, in rename
+mode, or for a compress.
 
 **A move tells the backend whether the person had seen the line** (`warnedOfLostStreams`, #2325), and without that word
 the backend keeps every original that would lose something. The line counts once it has been on screen for a second

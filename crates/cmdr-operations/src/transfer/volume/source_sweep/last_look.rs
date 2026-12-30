@@ -323,6 +323,8 @@ pub(super) enum FileNow {
     Undated,
     /// The zip it went into has no place for one of its flags, or for something else it wears.
     NotHeld,
+    /// It holds another program's data streams, which nobody was told stay behind.
+    HoldsStreams,
     /// Gone already, which leaves the verdict to the delete.
     Gone,
 }

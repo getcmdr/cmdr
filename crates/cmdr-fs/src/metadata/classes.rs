@@ -21,7 +21,11 @@ impl MetadataClasses {
     pub const FLAGS: Self = Self(1 << 2);
     /// The extended attributes.
     pub const XATTRS: Self = Self(1 << 3);
-    /// Every class.
+    /// Whether an item holds another program's data stream (Windows, `crate::extra_streams`). ❗ Not in
+    /// [`Self::ALL`]: a read stream only says that it's there, and no destination stores one, so a volume
+    /// that reports it makes a copy ask about it wherever it goes. Only a Windows disk does.
+    pub const OTHER_STREAMS: Self = Self(1 << 4);
+    /// Every class a copy can carry.
     pub const ALL: Self = Self(Self::CREATED.0 | Self::MODE.0 | Self::FLAGS.0 | Self::XATTRS.0);
 
     /// Whether the set is empty.

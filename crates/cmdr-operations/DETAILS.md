@@ -179,14 +179,14 @@ The full top-level inventory is here:
   `get_operation_status`), `summary.rs` (what the queue row says an operation acts on, § "What a row says it acts on"),
   `operation_intent.rs` (`OperationIntent`, `PauseGate`), `sync_primitives.rs` (std's sync primitives, or Shuttle's
   under `--features shuttle`, § "Thread interleavings (Shuttle)"), `human_wait.rs` (how long a person, or a volume that
-  left, has kept the operation waiting), `stream_losses.rs` (the extra data streams a FAT or exFAT destination drops, §
-  "Extra data streams" in `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the metadata a
-  destination couldn't keep, for the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the source's
-  metadata"), `metadata_walk.rs` (what Change attributes and Tag rename share: the walk's `Stop`, the ChangingAttributes
-  progress frame, and the terminal event), `mounted_walk.rs` (keeps a walk over a volume out of a link back up its own
-  path on a share the OS mounted), `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount
-  is a wall"; a Change attributes walk steps around one instead), `home_folder.rs` (the home folder no delete, trash,
-  move, or rename touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver),
+  left, has kept the operation waiting), `stream_losses.rs` (the extra data streams a transfer leaves behind, § "Extra
+  data streams" in `src/transfer/DETAILS.md`), `metadata_losses.rs` (per-class counts of the metadata a destination
+  couldn't keep, for the completion's note: `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"),
+  `metadata_walk.rs` (what Change attributes and Tag rename share: the walk's `Stop`, the ChangingAttributes progress
+  frame, and the terminal event), `mounted_walk.rs` (keeps a walk over a volume out of a link back up its own path on a
+  share the OS mounted), `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount is a
+  wall"; a Change attributes walk steps around one instead), `home_folder.rs` (the home folder no delete, trash, move,
+  or rename touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver),
   `attributes/` (Change attributes, the recursive mode, flags, and DOS change: `src/attributes/DETAILS.md`),
   `tag_rename/` (renaming a Finder tag across files, and the dialog's count: `src/tag_rename/CLAUDE.md`).
 - What a moving compress packed, for the delete of its originals: `packed_originals.rs`, `packed_attributes.rs` for what

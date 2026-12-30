@@ -679,7 +679,7 @@
                 (activeOperationType === 'move' && isInsideSignedPackage(sourceFolderPath))),
     )
 
-    // What the destination's drive can't store of the scanned items, said before anything is
+    // Extra data of the scanned items that won't go along, said before anything is
     // copied or moved. Never blocks Confirm.
     const leftBehindStreams = createTransferLeftBehindStreams({
         getFinishedPreviewId: () =>
@@ -743,7 +743,7 @@
               }),
     )
 
-    /** The line about extra data the destination can't store, as it's on screen. */
+    /** The line about extra data that won't go along, as it's on screen. */
     const streamsLine = $derived(pathError || targetRefusal ? null : leftBehindStreams.warning)
     /** What the person was told a move loses. A copy's line says nothing about losing anything. */
     const toldOfLoss = createNoticedLine(() => (activeOperationType === 'move' ? streamsLine : null))

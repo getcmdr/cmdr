@@ -16,7 +16,7 @@ afterAll(() => {
 })
 
 describe('a move that kept originals for what they wear', () => {
-  it('counts the originals a drive can’t store all of, which nobody was warned about', () => {
+  it('counts the originals whose extra data didn’t go along, which nobody was warned about', () => {
     const moved = (streamsKeptCount: number) =>
       composeTransferCompleteToast({
         operationType: 'move',
@@ -37,11 +37,9 @@ describe('a move that kept originals for what they wear', () => {
         },
       })
     expect(moved(1)).toBe(
-      'Moved 3 files. 1 item stays where it is, in “Work”: the destination drive can’t store its extra data from other apps (alternate data streams).',
+      'Moved 3 files. 1 item stays where it is, in “Work”: its extra data from other apps (alternate data streams) wasn’t copied.',
     )
-    expect(moved(2)).toContain(
-      '2 items stay where they are, in “Work”: the destination drive can’t store their extra data',
-    )
+    expect(moved(2)).toContain('2 items stay where they are, in “Work”: their extra data')
   })
 
   it('says after a move into a zip which originals the archive has no place for', () => {

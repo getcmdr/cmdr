@@ -366,7 +366,7 @@ pub enum LostMetadataClass {
     /// A folder's modification date.
     FolderDates,
     /// Windows' alternate data streams: what another app keeps beside a file's or folder's own
-    /// bytes. The download mark (`Zone.Identifier`) never counts.
+    /// bytes, and what no copy to a server, a phone, or a bucket carries. The download mark (`Zone.Identifier`) never counts.
     AlternateStreams,
 }
 
@@ -421,8 +421,8 @@ pub struct AppearedDuringMove {
     /// alternate data streams. Counted by the delete of a compress's originals and by a move into
     /// a zip.
     pub not_held_count: u32,
-    /// How many originals a move left where they were because the destination's drive can't store
-    /// their alternate data streams, and the person confirmed without having been told
+    /// How many originals a move left where they were because their alternate data streams didn't
+    /// go along (a drive that can't store them, or a server, a phone, or a bucket, where Cmdr sends none), and the person confirmed without having been told
     /// (`VolumeCopyConfig::warned_of_lost_streams`). Their contents did arrive.
     pub streams_kept_count: u32,
     /// Only the delete of a compress's originals sets it: the archive they went into wasn't

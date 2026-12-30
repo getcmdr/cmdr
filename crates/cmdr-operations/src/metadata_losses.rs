@@ -61,6 +61,8 @@ pub(crate) struct FolderLosses {
     pub(crate) modified: bool,
     pub(crate) xattrs: bool,
     pub(crate) flags: bool,
+    /// Another program's data streams.
+    pub(crate) other_streams: bool,
 }
 
 /// Per-class counts of items that arrived without something worth keeping.
@@ -79,6 +81,7 @@ impl MetadataLosses {
             (LostMetadataClass::Permissions, MetadataClasses::MODE),
             (LostMetadataClass::LockedAndHidden, MetadataClasses::FLAGS),
             (LostMetadataClass::ExtendedAttributes, MetadataClasses::XATTRS),
+            (LostMetadataClass::AlternateStreams, MetadataClasses::OTHER_STREAMS),
         ] {
             if lost.contains(engine) {
                 self.bump(class);
@@ -87,7 +90,7 @@ impl MetadataLosses {
     }
 
     /// A FOLDER the operation created arrived without its creation date, its
-    /// modification date, its xattrs, its flags, or any mix of them.
+    /// modification date, its xattrs, its flags, another program's streams, or any mix of them.
     pub(crate) fn note_folder(&self, lost: FolderLosses) {
         if lost.created {
             self.bump(LostMetadataClass::CreationDates);
@@ -101,9 +104,12 @@ impl MetadataLosses {
         if lost.flags {
             self.bump(LostMetadataClass::LockedAndHidden);
         }
+        if lost.other_streams {
+            self.bump(LostMetadataClass::AlternateStreams);
+        }
     }
 
-    /// A file or a folder landed without its extra data streams (`stream_losses.rs`).
+    /// A file or a folder of the native engine's landed without its extra data streams (`stream_losses.rs`).
     pub(crate) fn note_streams(&self) {
         self.bump(LostMetadataClass::AlternateStreams);
     }

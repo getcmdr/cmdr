@@ -68,6 +68,17 @@ pub(super) fn names_an_extra_stream(records: &[u8]) -> Option<bool> {
     }
 }
 
+/// Whether `records` name a stream that counts and that no attribute is kept in
+/// (`crate::metadata::stream_names`). `None` once a record makes no sense.
+pub(super) fn names_another_programs_stream(records: &[u8]) -> Option<bool> {
+    let streams = named_streams(records)?;
+    // ❗ A name that is no text is no attribute's: nothing carries it as one.
+    Some(streams.iter().any(|stream| match String::from_utf16(&stream.name) {
+        Ok(name) => counts(&name, stream.size) && xattr_of_stream(&name).is_none(),
+        Err(_) => true,
+    }))
+}
+
 /// Every named stream of data in `records`. `None` once a record makes no sense.
 pub(super) fn named_streams(records: &[u8]) -> Option<Vec<NamedStream>> {
     const COLON: u16 = b':' as u16;
@@ -257,6 +268,41 @@ mod tests {
         ] {
             assert!(named(name), "{name:?}");
         }
+    }
+
+    /// Finder tags, comments, and the rest of a Mac's attributes travel as attributes (#1375), so a copy
+    /// that carries those leaves only the others behind (#2321).
+    #[test]
+    fn only_a_stream_that_holds_no_attribute_is_another_programs() {
+        for (names, others) in [
+            (&["::$DATA"][..], false),
+            (&["::$DATA", ":Zone.Identifier:$DATA"], false),
+            (&["::$DATA", ":com.dropbox.attrs:$DATA"], false),
+            (&["::$DATA", ":com.apple.metadata\u{F022}_kMDItemUserTags:$DATA"], false),
+            (
+                &[
+                    "::$DATA",
+                    ":com.apple.metadata\u{F022}kMDItemFinderComment:$DATA",
+                    ":user.note:$DATA",
+                ],
+                false,
+            ),
+            (&["::$DATA", ":AFP_AfpInfo:$DATA", ":AFP_Resource:$DATA"], false),
+            (&["::$DATA", ":extra:$DATA"], true),
+            (&[":AFP_AfpInfo:$DATA", ":extra:$DATA"], true),
+        ] {
+            assert_eq!(
+                names_another_programs_stream(&records(names)),
+                Some(others),
+                "{names:?}"
+            );
+        }
+        assert_eq!(names_another_programs_stream(&records(&["no colon"])), None);
+        assert_eq!(names_another_programs_stream(&[0; 64]), Some(false));
+        // Half a character, which nobody reads as an attribute's name.
+        let mut half = records(&[":user.x:$DATA"]);
+        half[STREAM_NAME + 12..STREAM_NAME + 14].copy_from_slice(&0xD800u16.to_le_bytes());
+        assert_eq!(names_another_programs_stream(&half), Some(true));
     }
 
     /// A list the filesystem filled nothing into: every byte is still zero.

@@ -55,7 +55,7 @@ fn a_copy_of_plain_files_onto_a_drive_without_streams_says_nothing() {
 
 /// Moves `sources` into `dst` through the staging engine, as a move to another drive runs.
 fn move_to(
-    state: &Arc<crate::state::WriteOperationState>,
+    state: &Arc<WriteOperationState>,
     sources: &[PathBuf],
     dst: &Path,
     warned: bool,
@@ -188,7 +188,7 @@ fn a_cancel_counts_the_originals_that_stay_for_their_streams() {
     /// Cancels at the first original that goes.
     struct CancelAtTheFirstRemoval {
         inner: CollectorEventSink,
-        state: Arc<crate::state::WriteOperationState>,
+        state: Arc<WriteOperationState>,
     }
     impl OperationEventSink for CancelAtTheFirstRemoval {
         fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
@@ -274,7 +274,7 @@ fn a_folder_that_would_lose_its_own_streams_stays_without_its_files() {
 #[test]
 fn a_preview_that_is_gone_holds_no_stream() {
     let engine = TestOperations::new();
-    assert_eq!(engine.stream_in_preview("nobody's preview"), None);
+    assert_eq!(engine.stream_in_preview("nobody's preview", Dropped::All), None);
     let dir = TestDir::new("stream_losses_gone");
     fs::write(dir.join("a.txt"), "a").expect("a file");
     engine.register_local_root();
@@ -286,6 +286,42 @@ fn a_preview_that_is_gone_holds_no_stream() {
         ),
         None
     );
+}
+
+/// A server, a phone, or a bucket gets no other program's streams, whatever it could store, while the
+/// attributes go along. A move into an archive keeps the originals whatever anyone was told, so the
+/// line about a loss isn't for one.
+#[test]
+fn a_transfer_off_this_computer_leaves_other_programs_streams_behind() {
+    use cmdr_fs::metadata::MetadataCaps;
+    use cmdr_fs::volume::InMemoryVolume;
+
+    let engine = TestOperations::new();
+    for caps in [MetadataCaps::NONE, MetadataCaps::ALL] {
+        let server = InMemoryVolume::new("Server").with_metadata_caps(caps);
+        engine
+            .volumes()
+            .register(&test_volume_id("server"), Arc::new(server) as Arc<dyn Volume>);
+        let at = |dir: &str| engine.dropped_at(&test_volume_id("server"), &crate::testing::app_path_buf(dir));
+        assert_eq!(at("/docs"), Some(Dropped::OtherPrograms));
+        assert_eq!(at("/docs/old.zip/inner"), None);
+    }
+    let nowhere = engine.dropped_at(&test_volume_id("gone"), &crate::testing::app_path_buf("/docs"));
+    assert_eq!(nowhere, None);
+}
+
+/// One scan is asked about two destinations, and what a stick drops isn't what a server doesn't get.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scan_keeps_one_answer_per_kind_of_loss() {
+    let dir = TestDir::new("stream_losses_two_kinds");
+    fs::write(dir.join("a.txt"), "a").expect("a file");
+    let engine = TestOperations::new();
+    engine.register_local_root();
+    let preview = finished_scan(&engine, &test_volume_id("root"), &dir.join("a.txt")).await;
+    let look = |dropped, holds: bool| engine.first_in_preview(&preview, dropped, |_| holds);
+    assert_eq!(look(Dropped::All, true).as_deref(), Some("a.txt"));
+    assert_eq!(look(Dropped::OtherPrograms, false), None);
+    assert_eq!(look(Dropped::All, false).as_deref(), Some("a.txt"), "kept");
 }
 
 /// A transfer's finished scan of `source` on `volume_id`.
@@ -339,7 +375,7 @@ async fn the_look_reaches_every_item_on_the_boot_drive_and_on_another() {
             let preview = finished_scan(&engine, &test_volume_id(volume_id), &work).await;
             let holds = |path: &Path| path.file_name().is_some_and(|name| name == wanted);
             assert_eq!(
-                engine.first_in_preview(&preview, holds).as_deref(),
+                engine.first_in_preview(&preview, Dropped::All, holds).as_deref(),
                 found,
                 "{wanted} on {volume_id}"
             );
@@ -357,7 +393,6 @@ mod on_ntfs {
     use crate::scan_cache::ScanPreviewState;
     use crate::scan_preview::run_scan_preview;
     use crate::scan_watchdog::{SCAN_INACTIVITY_LIMIT, ScanTarget, ScanWatchdog};
-    use crate::state::WriteOperationState;
     use crate::types::{LostMetadata, LostMetadataClass, MetadataLeftBehind, ScanPreviewPurpose, WriteOperationConfig};
 
     fn write_stream(item: &Path, name: &str) {
@@ -571,6 +606,26 @@ mod on_ntfs {
         assert!(done.appeared_during_move.is_none());
     }
 
+    /// Before a transfer to a server: a tag alone goes along, another program's data doesn't.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_dialog_names_an_item_whose_streams_a_server_doesnt_get() {
+        let (_dir, work, _dst) = fixture();
+        tag(&work.join("plain.txt"));
+        let engine = TestOperations::new();
+        engine.register_local_root();
+        let server: Arc<dyn Volume> = Arc::new(cmdr_fs::volume::InMemoryVolume::new("Server"));
+        engine.volumes().register(&test_volume_id("server"), server);
+        for (sources, found) in [
+            (vec![work.join("web.txt"), work.join("plain.txt")], None),
+            (vec![work.clone()], Some("tagged.txt")),
+        ] {
+            let preview = finished_preview(&engine, sources);
+            let dir = crate::testing::app_path_buf("/docs");
+            let said = engine.find_stream_left_behind(&preview, &test_volume_id("server"), &dir);
+            assert_eq!(said.as_deref(), found);
+        }
+    }
+
     /// The dialog's look through a finished preview names one item, skips the download mark, and
     /// says nothing for a drive that keeps streams.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -587,7 +642,7 @@ mod on_ntfs {
             (vec![work.clone()], Some("tagged.txt")),
         ] {
             let preview = finished_preview(&engine, sources);
-            assert_eq!(engine.stream_in_preview(&preview).as_deref(), found);
+            assert_eq!(engine.stream_in_preview(&preview, Dropped::All).as_deref(), found);
             assert_eq!(
                 engine.find_stream_left_behind(
                     &preview,

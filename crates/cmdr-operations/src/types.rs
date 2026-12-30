@@ -675,7 +675,7 @@ pub struct VolumeCopyConfig {
     /// (`WriteOperationConfig::packed_by`).
     #[serde(default)]
     pub remember_originals: bool,
-    /// Move only: the transfer dialog's line about extra data the destination's drive can't store
+    /// Move only: the transfer dialog's line about extra data that won't go along
     /// (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
     /// was told, and the move keeps every original that would lose some
     /// (`appearedDuringMove.streamsKeptCount` counts them).

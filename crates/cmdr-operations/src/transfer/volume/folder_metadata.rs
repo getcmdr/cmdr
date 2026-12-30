@@ -221,7 +221,7 @@ impl Stamped {
 /// and with the archive's quarantine in place of any a sidecar names; and its
 /// flags (Hidden, Locked), asked only when the destination keeps a folder's,
 /// since a share answers them with a round trip a loss count alone doesn't
-/// earn. Also answers whether the source was asked at all.
+/// earn. A Windows disk says whether another program keeps data beside it. Also answers whether the source was asked at all.
 async fn source_set(
     source_volume: &Arc<dyn Volume>,
     dest_volume: &Arc<dyn Volume>,
@@ -235,7 +235,7 @@ async fn source_set(
     let wanted = source_volume
         .metadata_caps()
         .reports
-        .intersection(MetadataClasses::XATTRS | flags);
+        .intersection(MetadataClasses::XATTRS | MetadataClasses::OTHER_STREAMS | flags);
     if wanted.is_empty() {
         return (CarriedMetadata::default(), false);
     }
@@ -285,6 +285,7 @@ fn note_losses(
         // Asked only of a destination that keeps them (`source_set`), so only
         // a refusal is a loss here.
         flags: !carried.flags.is_empty() && flags == ClassOutcome::Refused,
+        other_streams: carried.other_streams && !caps.folder_stores.contains(MetadataClasses::OTHER_STREAMS),
     });
 }
 

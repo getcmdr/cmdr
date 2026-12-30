@@ -16,6 +16,18 @@ pub fn holds_extra_stream_at(_path: &Path) -> bool {
     false
 }
 
+/// No item holds one here.
+#[inline]
+pub fn holds_another_programs_stream(_file: &File) -> bool {
+    false
+}
+
+/// No item holds one here.
+#[inline]
+pub fn holds_another_programs_stream_at(_path: &Path) -> bool {
+    false
+}
+
 /// No item holds one here, so there's nothing to fail at.
 ///
 /// # Errors
@@ -23,6 +35,16 @@ pub fn holds_extra_stream_at(_path: &Path) -> bool {
 /// Never here.
 #[inline]
 pub fn try_holds_extra_stream_at(_path: &Path) -> std::io::Result<bool> {
+    Ok(false)
+}
+
+/// No item holds one here, so there's nothing to fail at.
+///
+/// # Errors
+///
+/// Never here.
+#[inline]
+pub fn try_holds_another_programs_stream_at(_path: &Path) -> std::io::Result<bool> {
     Ok(false)
 }
 

@@ -29,9 +29,8 @@
 
 import { offersAskFinder } from '../delete/ask-finder'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
-import { formatConjunctionList, formatUnitList } from '#lib/intl/list-format.js'
+import { formatUnitList } from '#lib/intl/list-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
-import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type {
   AlreadyGone,
@@ -41,7 +40,6 @@ import type {
   DurabilityUnconfirmed,
   LockedKept,
   LeftOutOfArchive,
-  LostMetadataClass,
   MetadataLeftBehind,
   RecoveredOriginal,
   SkipReasonCount,
@@ -56,6 +54,7 @@ import { leftOutSentences } from './compress-left-out'
 import { composeExtractOutcome } from './extract-complete-toast'
 import { leftOutByFilterSentences } from './left-out-by-filter'
 import { lockedKeptSentences } from './locked-kept'
+import { metadataLeftBehindSentences } from './metadata-left-behind'
 import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence, trashRefusedReasons } from './trash-refused-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
@@ -145,17 +144,19 @@ export function composeTransferCompleteToast(input: TransferCompleteToastInput):
     ...unlistedInArchiveSentences(input.unlistedInArchive),
     ...sourceUncheckedSentences(input.sourceUnchecked),
   ]
+  const leftBehind = metadataLeftBehindSentences(input)
   // A synchronize's outcome ends without a period, so no sentence can follow it on its line.
   const ownLine = input.operationType === 'sync'
-  const sentences = joinSentences([
+  const outcome = joinSentences([
     composeOutcome(input),
     ...(ownLine ? [] : unlisted),
     ...leftBehindInCompletion(input),
+    ...(ownLine ? [] : leftBehind),
+    ...lockedKeptSentences(input.lockedKept),
   ])
-  const outcome = joinSentences([withMetadataLeftBehind(sentences, input), ...lockedKeptSentences(input.lockedKept)])
   return [
     outcome,
-    ...(ownLine ? unlisted : []),
+    ...(ownLine ? [...unlisted, ...leftBehind] : []),
     ...leftOutByFilterSentences(input.leftOutByFilter),
     ...skipReasonSentences(input.skipReasons),
     ...(input.keptAside ?? []).map(keptAsideLine),
@@ -339,35 +340,6 @@ function completionToastCarriesMore(
   )
 }
 
-/** The catalog name of each metadata class, as it reads inside the note's list. */
-const METADATA_CLASS_KEYS: Record<LostMetadataClass, MessageKey> = {
-  creationDates: 'transfer.metadataClass.creationDates',
-  permissions: 'transfer.metadataClass.permissions',
-  lockedAndHidden: 'transfer.metadataClass.lockedAndHidden',
-  extendedAttributes: 'transfer.metadataClass.extendedAttributes',
-  folderDates: 'transfer.metadataClass.folderDates',
-  alternateStreams: 'transfer.metadataClass.alternateStreams',
-}
-
-/**
- * Appends the note about what the destination couldn't store, when it couldn't store something
- * a source item had (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` §
- * "Copies keep the source's metadata"). Names
- * the classes in the backend's order and never the counts: the log carries those.
- *
- * ❗ A move has a sentence of its own: its originals are gone, so "stayed behind" would send the
- * person looking for their tags in the old place.
- */
-function withMetadataLeftBehind(
-  toast: string,
-  { operationType, metadataLeftBehind: left }: Pick<TransferCompleteToastInput, 'operationType' | 'metadataLeftBehind'>,
-): string {
-  if (!left || left.classes.length === 0) return toast
-  const classes = formatConjunctionList(left.classes.map((lost) => tString(METADATA_CLASS_KEYS[lost.class])))
-  const key = operationType === 'move' ? 'transfer.metadataLeftBehindAfterMove' : 'transfer.metadataLeftBehind'
-  return `${toast} ${tString(key, { classes })}`
-}
-
 /**
  * The warning beside a trash that took some items and was refused the rest.
  * `null` when nothing was refused, which is the ordinary ending.
@@ -418,7 +390,7 @@ function saysWhatStayedApart(operationType: TransferOperationType): boolean {
 }
 
 /** What a move left in the source, a sentence per kind: what appeared there, what changed, what may have, then
- *  what the archive or the destination's drive can't hold all of. */
+ *  what the archive can't hold all of, or what didn't go along. */
 function leftBehindSentences(left: AppearedDuringMove | null | undefined): string[] {
   if (!left) return []
   const where = { scope: left.folderCount > 1 ? 'manyFolders' : 'oneFolder', folderName: left.folderName }
@@ -461,7 +433,7 @@ function leftBehindSentences(left: AppearedDuringMove | null | undefined): strin
   }
   if (left.streamsKeptCount > 0) {
     sentences.push(
-      tString('transfer.notHeldByDrive', {
+      tString('transfer.keptForStreams', {
         ...where,
         countText: formatNumber(left.streamsKeptCount),
         count: left.streamsKeptCount,

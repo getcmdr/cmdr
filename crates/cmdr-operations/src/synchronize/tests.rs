@@ -13,7 +13,9 @@ use super::test_support::{Rig, in_memory, in_replacement, reasons, verdict_for, 
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::target_binding::TargetExpectation;
-use crate::types::{SourceItemOutcome, WriteOperationError, WriteOperationType};
+use crate::types::{
+    LostMetadata, LostMetadataClass, MetadataLeftBehind, SourceItemOutcome, WriteOperationError, WriteOperationType,
+};
 
 use SyncSide::{Left, Right};
 
@@ -1011,4 +1013,51 @@ async fn a_finished_run_counts_its_skips_per_reason() {
         [(SkipReason::DirNotEmpty, 1), (SkipReason::Drift, 2)],
         "in the order they came up"
     );
+}
+
+/// A run copies through the engine that sends no other program's data streams (Windows), so its
+/// completion says how many items landed without theirs, both ways together, and nothing for the
+/// rest a server can't keep: a run repeats (#2321).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_run_says_how_many_items_landed_without_another_programs_streams() {
+    use cmdr_fs::metadata::{CarriedMetadata, MetadataCaps, MetadataClasses, UserFlags};
+    use cmdr_fs::volume::InMemoryVolume;
+
+    let disk = |name| {
+        in_memory(name).with_metadata_caps(MetadataCaps {
+            reports: MetadataClasses::OTHER_STREAMS | MetadataClasses::FLAGS,
+            ..MetadataCaps::NONE
+        })
+    };
+    let rig = Rig::with(disk("Left"), disk("Right")).await;
+    let mut steps = Vec::new();
+    for (side, name, other_streams) in [
+        (Left, "tagged.txt", true),
+        (Left, "plain.txt", false),
+        (Right, "back.txt", true),
+    ] {
+        rig.file(side, name, b"bytes").await;
+        let volume = rig.volume(side).as_any().downcast_ref::<InMemoryVolume>();
+        volume.expect("an in-memory side").set_carried_metadata(
+            &rig.path(side, name),
+            CarriedMetadata {
+                other_streams,
+                flags: UserFlags::HIDDEN,
+                ..CarriedMetadata::default()
+            },
+        );
+        steps.push(rig.copy(side, name, false).await);
+    }
+
+    let (events, _) = rig.run(steps).await;
+
+    completed_once(&events);
+    let left = events.complete.lock_ignore_poison()[0].metadata_left_behind.clone();
+    let expected = MetadataLeftBehind {
+        classes: vec![LostMetadata {
+            class: LostMetadataClass::AlternateStreams,
+            item_count: 2,
+        }],
+    };
+    assert_eq!(left, Some(expected));
 }

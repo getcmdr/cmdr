@@ -25,6 +25,9 @@
 //!   something the zip lacks, asked right before it goes. A folder's own tags keep
 //!   the folder, ❌ never what's in it.
 //!
+//! - **For its streams** (a move nobody was warned about, `source_sweep/sparing.rs`): an original that
+//!   holds another program's data, asked right before it goes too, a link and a folder by its own.
+//!
 //! ❗ Each file is asked about once more right before its own delete
 //! (`source_sweep/last_look.rs`): the listing is old by then. On a server the
 //! files of one folder go a few side by side (`crate::removal::going_together`),
@@ -44,7 +47,6 @@
 //! had listed may be hours old by then.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -67,9 +69,11 @@ use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use crate::removal::{ListingAge, Stamp, StillThe};
 
 mod last_look;
+mod sparing;
 mod undated;
 
 use last_look::{FileNow, FolderRows, LinkNow, Notes, look_at_file};
+pub(crate) use sparing::Sparing;
 
 /// What the sweep left in one source folder.
 // DEFAULT-OK: zero is "the sweep has left nothing here yet", true of a sweep
@@ -85,6 +89,8 @@ pub(crate) struct FolderLeftovers {
     /// Originals the zip they went into doesn't hold all of. Always 0 for a move
     /// between drives.
     pub(crate) not_held: u32,
+    /// Originals that hold another program's data streams, which nobody was told stay behind.
+    pub(crate) for_streams: u32,
     /// Of the `unproven` ones, those that only lack a date (`undated_originals.rs`).
     pub(super) undated: Vec<AppPathBuf>,
     /// Some reading took a `NotFound` as "already gone". A drive that left
@@ -210,6 +216,7 @@ struct Sweep<'s> {
     state: &'s WriteOperationState,
     volume: &'s Arc<dyn Volume>,
     held: Option<&'s HeldByArchive<'s>>,
+    keeps_streams: bool,
     undated: Option<&'s UndatedCheck<'s>>,
     removals: &'s Removals<'s>,
     skipped: &'s HashSet<AppPathBuf>,
@@ -404,6 +411,13 @@ impl Sweep<'_> {
                                 left.unproven += 1;
                                 Ok(true)
                             }
+                            Ok(LinkNow::There(StillThe::Same)) if self.spares_streams_of(&path_app).await => {
+                                if self.halts() {
+                                    return Advanced::Halted;
+                                }
+                                left.for_streams += 1;
+                                Ok(true)
+                            }
                             Ok(LinkNow::There(StillThe::Same)) => {
                                 self.remove_entry(&path_app).await.at_source(&*path_app).map(|()| false)
                             }
@@ -489,6 +503,10 @@ impl Sweep<'_> {
             }
             let later = &doomed_app[nth * together + group.len()..];
             let held = self.held_among(group, later, left).await?;
+            // A stop cuts such a question short, so its answer says nothing then.
+            if self.halts() {
+                return Err(Cut::Halted);
+            }
             remains |= held.len() < group.len();
             let mut notes = Notes {
                 left: &mut *left,
@@ -504,12 +522,7 @@ impl Sweep<'_> {
                 None => Ok(true),
             };
         }
-        // Asked only now: what's in the folder doesn't depend on it, and its own tags can change
-        // while the files go.
-        if let Some(held) = self.held
-            && !held.holds_folder(&**volume, &dir_app).await.at_source(&*dir_app)?
-        {
-            left.not_held += 1;
+        if self.keeps_folder(&dir_app, left).await? {
             return Ok(true);
         }
         // Everything the move carried is gone, so the folder goes too, and the
@@ -592,45 +605,6 @@ fn note_outcome(
     }
 }
 
-/// What a move into a zip asks before anything goes.
-impl Sweep<'_> {
-    /// The ones among `files` that may go; the others are counted in `left`. `later`: the files
-    /// whose turn comes after them.
-    async fn held_among<'f>(
-        &self,
-        files: &'f [AppPathBuf],
-        later: &[AppPathBuf],
-        left: &mut FolderLeftovers,
-    ) -> Result<Cow<'f, [AppPathBuf]>, PathedVolumeError> {
-        let Some(held) = self.held else {
-            return Ok(Cow::Borrowed(files));
-        };
-        let mut going = Vec::with_capacity(files.len());
-        for (index, file) in files.iter().enumerate() {
-            let next = files[index + 1..].iter().chain(later);
-            if held.holds_file(&**self.volume, file, next).await.at_source(file)? {
-                going.push(file.clone());
-            } else {
-                left.not_held += 1;
-            }
-        }
-        Ok(Cow::Owned(going))
-    }
-}
-
-/// What one move's sweeps ask about an original before it goes.
-#[derive(Clone, Copy)]
-pub(crate) struct Sparing<'s> {
-    /// What the zip holds, for a move into one; `None` for a move between drives.
-    pub(crate) held: Option<&'s HeldByArchive<'s>>,
-    /// For the delete a person asked for after a move: what may go without a date.
-    pub(crate) undated: Option<&'s UndatedCheck<'s>>,
-    /// A merge's Skips, which stay.
-    pub(crate) skipped: &'s HashSet<AppPathBuf>,
-    /// What the person agreed to unlock.
-    pub(crate) locked: &'s LockedPlan,
-}
-
 /// Removes one moved top-level source from what the move carried, but for what
 /// `sparing` keeps and whatever appeared or changed since. Answers what stayed.
 ///
@@ -654,6 +628,7 @@ pub(crate) async fn sweep_carried_source(
 ) -> Result<Swept, PathedVolumeError> {
     let Sparing {
         held,
+        keeps_streams,
         undated,
         skipped,
         locked,
@@ -662,6 +637,7 @@ pub(crate) async fn sweep_carried_source(
         state,
         volume,
         held,
+        keeps_streams,
         undated,
         removals,
         skipped,
@@ -730,6 +706,13 @@ async fn sweep_once(
                 if sweep.left_out_behind(source, &mut left) {
                     return Ok(SweepRun::Through(left));
                 }
+                if sweep.spares_streams_of(source).await {
+                    if sweep.halts() {
+                        return Ok(SweepRun::Halted);
+                    }
+                    left.for_streams = 1;
+                    return Ok(SweepRun::Through(left));
+                }
                 delete_top_level().await
             }
             Ok(_) | Err(VolumeError::NotFound(_)) => sweep_moved_folder(sweep, source, ledger).await,
@@ -752,6 +735,15 @@ async fn sweep_once(
                     look = look_at_file(sweep, source, *before).await?;
                 }
             }
+            if let FileNow::Unchanged = look
+                && sweep.keeps_streams
+            {
+                look = match sweep.spares_streams_of(source).await {
+                    true => FileNow::HoldsStreams,
+                    // Asking takes an open, and someone may have saved it meanwhile.
+                    false => look_at_file(sweep, source, *before).await?,
+                };
+            }
             // A stop cuts a look short, so its answer says nothing then.
             if sweep.state.work_stopped() {
                 return Ok(SweepRun::Halted);
@@ -766,6 +758,7 @@ async fn sweep_once(
                     left.undated.push(source.to_owned());
                 }
                 FileNow::NotHeld => left.not_held = 1,
+                FileNow::HoldsStreams => left.for_streams = 1,
             }
             if left != FolderLeftovers::default() {
                 return Ok(SweepRun::Through(left));

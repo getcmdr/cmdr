@@ -27,7 +27,7 @@ async function finishScan(): Promise<void> {
   await flushMicrotasks()
 }
 
-describe('extra data the destination can’t store', () => {
+describe('extra data that won’t go along', () => {
   it.each([
     ['copy', 'The copies won’t have it.'],
     ['move', 'A move loses it.'],
@@ -42,7 +42,7 @@ describe('extra data the destination can’t store', () => {
 
     await vi.waitFor(() => {
       expect(line()).toBe(
-        `This drive can’t store the extra data some apps keep with files (alternate data streams), like with “ads.txt”. ${ending}`,
+        `The extra data some apps keep with files (alternate data streams) won’t go along, like with “ads.txt”. ${ending}`,
       )
     })
   })

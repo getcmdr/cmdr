@@ -611,7 +611,7 @@ impl Volume for LocalWindowsVolume {
     }
 
     /// A folder's xattrs, and its Hidden attribute (its read-only bit is Explorer's customization
-    /// marker, so never Locked): what it reports beyond its listing entry
+    /// marker, so never Locked), and whether another program keeps data beside it: what it reports beyond its listing entry
     /// (`crate::item_metadata`, shared with the POSIX sibling).
     fn folder_metadata<'a>(
         &'a self,
@@ -624,7 +624,7 @@ impl Volume for LocalWindowsVolume {
                 return CarriedMetadata::default();
             };
             if wanted
-                .intersection(MetadataClasses::XATTRS | MetadataClasses::FLAGS)
+                .intersection(MetadataClasses::XATTRS | MetadataClasses::FLAGS | MetadataClasses::OTHER_STREAMS)
                 .is_empty()
             {
                 return CarriedMetadata::default();
@@ -659,7 +659,9 @@ impl Volume for LocalWindowsVolume {
         }
         MetadataCaps {
             stores: caps.stores.without(MetadataClasses::XATTRS),
-            reports: caps.reports.without(MetadataClasses::XATTRS),
+            reports: caps
+                .reports
+                .without(MetadataClasses::XATTRS | MetadataClasses::OTHER_STREAMS),
             folder_stores: caps.folder_stores.without(MetadataClasses::XATTRS),
             ..caps
         }

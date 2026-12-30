@@ -86,9 +86,9 @@ the next section.
   folder links behind, and an Overwrite left a broken one under its scratch name. Pinned by `disk_windows_test.rs`,
   `cmdr-operations`' `overwrite_folder_link_tests.rs`, and `rollback_tests.rs`.
 - `extra_streams/`: whether an item holds Windows' alternate data streams, whether a volume can, and carrying the ones
-  that hold no attribute. ❗ Before a delete only `try_holds_extra_stream_at`, which reports what it couldn't read; the
-  others answer "none" then. What a transfer does with the answer: `crates/cmdr-operations/src/transfer/DETAILS.md` §
-  "Extra data streams".
+  that hold no attribute. ❗ Before a delete only the `try_` ones, which report what they couldn't read; the others
+  answer "none" then. What a transfer does with the answer: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra
+  data streams".
 - `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`. `src/entry/shown_size.rs`:
   `ShownSizes::of`, the ONE copy of the "Size display" rule (logical / physical with a content fallback / smart, where a
   dataless file shows its content size), and `ShownSums`, whose subset-never-passes-the-whole property test pins #1357.

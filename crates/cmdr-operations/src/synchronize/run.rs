@@ -154,6 +154,7 @@ pub(super) async fn drive(op: Admitted) {
             events.emit_complete(WriteCompleteEvent {
                 refused: tally.refused.take(),
                 may_be_deleted: tally.may_be_deleted.take(),
+                metadata_left_behind: tally.left_behind(),
                 out_of_reach: state.out_of_reach([]),
                 kept_aside,
                 unlisted_in_archive,

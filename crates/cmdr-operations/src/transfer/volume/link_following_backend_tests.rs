@@ -484,6 +484,7 @@ async fn stamp_then_sweep_spares_a_link_target(source: Arc<dyn Volume>, root: &P
         &carried,
         super::source_sweep::Sparing {
             held: None,
+            keeps_streams: false,
             undated: None,
             skipped: &Default::default(),
             locked: &crate::locked_sources::LockedPlan::none(),

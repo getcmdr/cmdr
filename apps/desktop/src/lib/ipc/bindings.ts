@@ -1094,8 +1094,8 @@ export const commands = {
   getNameRules: (volumeId: string | null, dir: string) =>
     __TAURI_INVOKE<NameRules>('get_name_rules', { volumeId, dir }),
   /**
-   *  The name of one scanned item whose extra data (Windows' alternate data streams) the drive
-   *  holding `dir` on `volume_id` can't store, for the transfer dialog's line before anything is
+   *  The name of one scanned item whose extra data (Windows' alternate data streams) won't go along to
+   *  `dir` on `volume_id`, for the transfer dialog's line before anything is
    *  copied or moved (`cmdr_operations::Operations::find_stream_left_behind`). `None` when nothing
    *  would stay behind, and whenever nobody can say. Only Windows ever finds one.
    *
@@ -3400,7 +3400,7 @@ export const commands = {
        */
       rememberOriginals?: boolean
       /**
-       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  Move only: the transfer dialog's line about extra data that won't go along
        *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
        *  was told, and the move keeps every original that would lose some
        *  (`appearedDuringMove.streamsKeptCount` counts them).
@@ -3496,7 +3496,7 @@ export const commands = {
        */
       rememberOriginals?: boolean
       /**
-       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  Move only: the transfer dialog's line about extra data that won't go along
        *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
        *  was told, and the move keeps every original that would lose some
        *  (`appearedDuringMove.streamsKeptCount` counts them).
@@ -3592,7 +3592,7 @@ export const commands = {
        */
       rememberOriginals?: boolean
       /**
-       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  Move only: the transfer dialog's line about extra data that won't go along
        *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
        *  was told, and the move keeps every original that would lose some
        *  (`appearedDuringMove.streamsKeptCount` counts them).
@@ -3684,7 +3684,7 @@ export const commands = {
        */
       rememberOriginals?: boolean
       /**
-       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  Move only: the transfer dialog's line about extra data that won't go along
        *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
        *  was told, and the move keeps every original that would lose some
        *  (`appearedDuringMove.streamsKeptCount` counts them).
@@ -3791,7 +3791,7 @@ export const commands = {
        */
       rememberOriginals?: boolean
       /**
-       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  Move only: the transfer dialog's line about extra data that won't go along
        *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
        *  was told, and the move keeps every original that would lose some
        *  (`appearedDuringMove.streamsKeptCount` counts them).
@@ -10874,8 +10874,8 @@ export type AppearedDuringMove = {
    */
   notHeldCount: number
   /**
-   *  How many originals a move left where they were because the destination's drive can't store
-   *  their alternate data streams, and the person confirmed without having been told
+   *  How many originals a move left where they were because their alternate data streams didn't
+   *  go along (a drive that can't store them, or a server, a phone, or a bucket, where Cmdr sends none), and the person confirmed without having been told
    *  (`VolumeCopyConfig::warned_of_lost_streams`). Their contents did arrive.
    */
   streamsKeptCount: number
@@ -19964,7 +19964,7 @@ export type LostMetadataClass =
   | 'folderDates'
   /**
    *  Windows' alternate data streams: what another app keeps beside a file's or folder's own
-   *  bytes. The download mark (`Zone.Identifier`) never counts.
+   *  bytes, and what no copy to a server, a phone, or a bucket carries. The download mark (`Zone.Identifier`) never counts.
    */
   | 'alternateStreams'
 
@@ -35152,7 +35152,7 @@ export type VolumeCopyConfig = {
    */
   rememberOriginals?: boolean
   /**
-   *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+   *  Move only: the transfer dialog's line about extra data that won't go along
    *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
    *  was told, and the move keeps every original that would lose some
    *  (`appearedDuringMove.streamsKeptCount` counts them).

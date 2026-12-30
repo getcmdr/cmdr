@@ -522,6 +522,7 @@ impl InMemoryVolume {
             mode: (entry.metadata.permissions != 0).then_some(entry.metadata.permissions),
             flags: entry.extra.flags,
             xattrs: entry.extra.xattrs.clone(),
+            other_streams: entry.extra.other_streams,
         }
     }
 
@@ -539,6 +540,7 @@ impl InMemoryVolume {
             entry.metadata.permissions = mode;
         }
         entry.extra.flags = entry.extra.flags | carried.flags;
+        entry.extra.other_streams |= carried.other_streams;
         for xattr in carried.xattrs {
             entry.extra.xattrs.retain(|kept| kept.name != xattr.name);
             entry.extra.xattrs.push(xattr);

@@ -267,9 +267,9 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays where it is} other {stay where they are}}, in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}: the destination drive can’t store {count, plural, one {its} other {their}} extra data from other apps (alternate data streams).",
-  "@transfer.notHeldByDrive": {
-    "description": "Sentence in the toast after a move to a drive that holds file contents alone (a FAT or exFAT USB stick), only on Windows. Some originals had an alternate data stream: a Windows feature that lets an app keep its own hidden data beside a file. The files themselves arrived whole on the drive. A move would normally delete the originals, and that extra data with them, so Cmdr kept those originals where they were: the user has them in both places. Nothing went wrong and nothing is lost, so keep it calm. Follows the move’s own sentence (“Moved 3 files.”). Word \"N items stay where they are, in X\" as in transfer.notHeldByArchive, and the extra data as in transfer.metadataClass.alternateStreams.",
+  "transfer.keptForStreams": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays where it is} other {stay where they are}}, in {scope, select, manyFolders {“{folderName}” and other source folders} other {“{folderName}”}}: {count, plural, one {its} other {their}} extra data from other apps (alternate data streams) wasn’t copied.",
+  "@transfer.keptForStreams": {
+    "description": "Sentence in the toast after a move, only on Windows. Some originals had an alternate data stream: a Windows feature that lets an app keep its own hidden data beside a file. The files themselves arrived whole, but that extra data didn’t: Cmdr doesn’t send it to a server, a phone, or a cloud bucket, and a FAT or exFAT USB stick has no place for it. Say only that it wasn’t copied, and don’t blame the destination: many servers could store it. A move would normally delete the originals, and that extra data with them, so Cmdr kept those originals where they were: the user has them in both places. Nothing went wrong and nothing is lost, so keep it calm. Follows the move’s own sentence (“Moved 3 files.”). Word \"N items stay where they are, in X\" as in transfer.notHeldByArchive, and the extra data as in transfer.streamsNotCopied.",
     "placeholders": {
       "countText": "number of items kept in the source, ready to drop into the sentence (e.g. 1,234)",
       "count": "the same number of items (decides singular or plural for the noun, the verb, and the pronoun)",
@@ -584,9 +584,15 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
-  "transfer.metadataClass.alternateStreams": "extra data from other apps (alternate data streams)",
-  "@transfer.metadataClass.alternateStreams": {
-    "description": "One kind of file information a copy couldn’t carry to its destination, as it appears inside the list in transfer.metadataLeftBehind (“…, so they stayed behind: {classes}.”), so write it as a lowercase noun phrase that reads in a list after a colon. Only Windows shows it, for a copy onto a FAT or exFAT USB stick. This one: alternate data streams, a Windows feature that lets an app keep its own hidden data beside a file. Use the same words as in fileOperations.transferDialog.streamsLeftBehind, with Microsoft’s own term in your language in the parentheses.",
+  "transfer.streamsNotCopied": "Extra data from other apps (alternate data streams) wasn’t copied.",
+  "@transfer.streamsNotCopied": {
+    "description": "Sentence of its own in the toast after a copy or a folder synchronize, only on Windows. At least one item had an alternate data stream: a Windows feature that lets an app keep its own hidden data beside a file. The files themselves arrived whole; only that extra data didn’t, and the originals still have it. Cmdr doesn’t send it to a server, a phone, or a cloud bucket, and a FAT or exFAT USB stick has no place for it. Say only that it wasn’t copied, and don’t blame the destination: many servers could store it. Keep it calm: nothing went wrong. Use the same words as in fileOperations.transferDialog.streamsLeftBehind, with Microsoft’s own term in your language in the parentheses. After a move, transfer.streamsNotMoved shows instead.",
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.streamsNotMoved": "Extra data from other apps (alternate data streams) wasn’t copied, so the moved items no longer have it.",
+  "@transfer.streamsNotMoved": {
+    "description": "Like transfer.streamsNotCopied, after a move: the originals are gone, and that extra data with them. The dialog said so before the user confirmed (fileOperations.transferDialog.streamsLeftBehind). So never say it stayed behind or can be found somewhere: say the moved items don’t have it anymore, in the words of transfer.metadataLeftBehindAfterMove. Keep it calm and matter-of-fact.",
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   }

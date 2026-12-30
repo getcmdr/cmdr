@@ -65,17 +65,25 @@ pub(crate) fn apply_metadata_at(
 
 /// What the folder at `path` (the OS's path) carries beyond its listing entry, among
 /// `wanted`'s xattrs and flags: one stat, which answers the flags, and one xattr listing plus
-/// a read per name when the xattrs are asked for. Anything but a folder carries nothing here.
+/// a read per name when the xattrs are asked for, and on Windows one stream listing for another
+/// program's data. Anything but a folder carries nothing here.
 pub(crate) fn folder_metadata_at(path: &Path, wanted: MetadataClasses) -> CarriedMetadata {
-    let wanted = wanted.intersection(MetadataClasses::XATTRS | MetadataClasses::FLAGS);
+    let wanted = wanted.intersection(MetadataClasses::XATTRS | MetadataClasses::FLAGS | MetadataClasses::OTHER_STREAMS);
     if wanted.is_empty() {
         return CarriedMetadata::default();
     }
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() && wanted.contains(MetadataClasses::XATTRS) => {
-            CarriedMetadata::of_local_dir(path, &meta).restricted_to(wanted)
-        }
-        Ok(meta) if meta.is_dir() => CarriedMetadata::of_local_stat(&meta).restricted_to(wanted),
-        _ => CarriedMetadata::default(),
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => meta,
+        _ => return CarriedMetadata::default(),
+    };
+    let carried = match wanted.contains(MetadataClasses::XATTRS) {
+        true => CarriedMetadata::of_local_dir(path, &meta),
+        false => CarriedMetadata::of_local_stat(&meta),
+    };
+    CarriedMetadata {
+        other_streams: wanted.contains(MetadataClasses::OTHER_STREAMS)
+            && cmdr_fs::extra_streams::holds_another_programs_stream_at(path),
+        ..carried
     }
+    .restricted_to(wanted)
 }

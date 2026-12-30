@@ -20,9 +20,9 @@ use super::super::event_sinks::{OperationEventSink, SinkDecorator};
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    CancelRollback, MayBeDeletedItems, RecoveredOriginal, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent,
-    WriteErrorEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
-    WriteSourceItemDoneEvent,
+    CancelRollback, LostMetadataClass, MayBeDeletedItems, RecoveredOriginal, SourceItemOutcome, WriteCancelledEvent,
+    WriteCompleteEvent, WriteErrorEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 
 /// The run's progress counters: what finished parts and skipped steps counted,
@@ -163,6 +163,17 @@ impl PartSink {
             .lock_ignore_poison()
             .as_ref()
             .map_or(0, |c| c.bytes_processed)
+    }
+
+    /// How many items the driver's completion said landed without another program's data streams.
+    pub(super) fn lost_streams(&self) -> u32 {
+        let completed = self.completed.lock_ignore_poison();
+        let left = completed.as_ref().and_then(|c| c.metadata_left_behind.as_ref());
+        left.into_iter()
+            .flat_map(|left| &left.classes)
+            .filter(|lost| lost.class == LostMetadataClass::AlternateStreams)
+            .map(|lost| lost.item_count)
+            .sum()
     }
 
     /// What the driver said may be deleted for good, once, whether it completed or was stopped.

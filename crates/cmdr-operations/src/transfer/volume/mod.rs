@@ -386,6 +386,10 @@ mod extract_mark_of_the_web_tests;
 #[cfg(test)]
 mod metadata_loss_tests;
 
+/// Another program's data beside a file (Windows): what a move does with the original.
+#[cfg(test)]
+mod other_streams_tests;
+
 /// An agent's copy never dereferences a link inside a tree, on any route (#1993 M8b1).
 #[cfg(test)]
 mod agent_link_tests;

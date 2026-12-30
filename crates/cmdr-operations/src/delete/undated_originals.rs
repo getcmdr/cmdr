@@ -130,6 +130,7 @@ pub(super) async fn delete_undated_originals(
                 };
                 let sparing = Sparing {
                     held: None,
+                    keeps_streams: false,
                     undated: Some(&check),
                     skipped: &nothing_skipped,
                     locked: &LockedPlan::none(),

@@ -38,6 +38,7 @@ const EXECUTABLE: u32 = 0o755;
 fn sources() -> Vec<(&'static str, MetadataCaps)> {
     vec![
         ("local", LocalPosixVolume::METADATA_CAPS),
+        ("local on Windows", windows_disk_caps()),
         ("SMB without named streams", cmdr_smb::volume::SmbVolume::METADATA_CAPS),
         ("SMB with named streams", cmdr_smb::volume::SmbVolume::NAMED_STREAM_CAPS),
         ("SFTP", cmdr_sftp::SftpVolume::METADATA_CAPS),
@@ -49,6 +50,17 @@ fn sources() -> Vec<(&'static str, MetadataCaps)> {
         ("git", MetadataCaps::MODE_REPORTER),
         ("MTP / WebDAV", MetadataCaps::NONE),
     ]
+}
+
+/// What `cmdr_fs::metadata`'s Windows arm says of an NTFS disk, which this file's platforms can't ask.
+fn windows_disk_caps() -> MetadataCaps {
+    let kept = MetadataClasses::CREATED | MetadataClasses::FLAGS | MetadataClasses::XATTRS;
+    MetadataCaps {
+        stores: kept,
+        reports: kept | MetadataClasses::OTHER_STREAMS,
+        folder_stores: kept,
+        ..MetadataCaps::ALL
+    }
 }
 
 /// Every backend a copy can write to (git and archives are read-only here).
@@ -109,6 +121,7 @@ async fn seed(source: &InMemoryVolume, caps: MetadataCaps) {
             mode: Some(EXECUTABLE),
             flags: UserFlags::HIDDEN,
             xattrs: vec![tag()],
+            other_streams: true,
         },
     );
     let album = Path::new("/album");
@@ -128,6 +141,7 @@ async fn seed(source: &InMemoryVolume, caps: MetadataCaps) {
             } else {
                 Vec::new()
             },
+            other_streams: true,
             ..CarriedMetadata::default()
         },
     );
@@ -169,11 +183,13 @@ async fn copy(
 
 /// The engine classes a FILE carries, with the person-facing class each one
 /// reports as.
-const FILE_CLASSES: [(MetadataClasses, LostMetadataClass); 4] = [
+const FILE_CLASSES: [(MetadataClasses, LostMetadataClass); 5] = [
     (MetadataClasses::CREATED, LostMetadataClass::CreationDates),
     (MetadataClasses::MODE, LostMetadataClass::Permissions),
     (MetadataClasses::FLAGS, LostMetadataClass::LockedAndHidden),
     (MetadataClasses::XATTRS, LostMetadataClass::ExtendedAttributes),
+    // Its place in the note is after the folder dates (`expected_losses`).
+    (MetadataClasses::OTHER_STREAMS, LostMetadataClass::AlternateStreams),
 ];
 
 /// What the caps say the completion must report: per class, the file if its
@@ -182,7 +198,7 @@ const FILE_CLASSES: [(MetadataClasses, LostMetadataClass); 4] = [
 fn expected_losses(source: MetadataCaps, dest: MetadataCaps) -> Option<MetadataLeftBehind> {
     let mut counts = std::collections::BTreeMap::<u8, (LostMetadataClass, u32)>::new();
     let mut bump = |order: u8, class: LostMetadataClass| counts.entry(order).or_insert((class, 0)).1 += 1;
-    for (order, (engine, class)) in (0u8..).zip(FILE_CLASSES) {
+    for (order, (engine, class)) in [0u8, 1, 2, 3, 5].into_iter().zip(FILE_CLASSES) {
         if source.reports.contains(engine) && !dest.stores.contains(engine) {
             bump(order, class);
         }
@@ -192,6 +208,9 @@ fn expected_losses(source: MetadataCaps, dest: MetadataCaps) -> Option<MetadataL
     }
     if source.reports.contains(MetadataClasses::XATTRS) && !dest.folder_stores.contains(MetadataClasses::XATTRS) {
         bump(3, LostMetadataClass::ExtendedAttributes);
+    }
+    if source.reports.contains(MetadataClasses::OTHER_STREAMS) {
+        bump(5, LostMetadataClass::AlternateStreams);
     }
     if !dest.folder_dates {
         bump(4, LostMetadataClass::FolderDates);

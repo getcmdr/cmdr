@@ -328,6 +328,7 @@ pub async fn move_volumes_with_progress(
         Arc::clone(&left_in_source),
         Arc::clone(&displaced),
         state.journal_volumes.clone(),
+        config.warned_of_lost_streams,
     ));
 
     // Live in-flight table + stall watchdog, the same registration
@@ -855,6 +856,10 @@ pub async fn move_volumes_with_progress(
                     journal.note_originals_kept(undated_count);
                 }
                 state.scope().stores().undated_originals().keep(operation_id, undated);
+            }
+            // After the question above, which goes by whether an original is the only one wearing something.
+            if !config.warned_of_lost_streams {
+                state.metadata_losses.streams_stayed_with_their_originals();
             }
             let appeared_during_move = left_in_source.lock_ignore_poison().appeared_during_move();
             events.emit_complete(WriteCompleteEvent {
