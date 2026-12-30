@@ -182,7 +182,7 @@ async fn a_name_offers_the_folders_on_screen() {
     call(&demo, "list_directory_start_streaming", started).await;
     let args = json!({
         "input": "load", "baseDir": "/Users/you", "namedHere": null, "wait": false,
-        "pane": { "listingId": "pane-1", "includeHidden": false },
+        "pane": { "listingId": "pane-1", "volumeId": "root", "includeHidden": false },
     });
     // The listing lands on a task of its own.
     let found = tokio::time::timeout(std::time::Duration::from_secs(30), async {

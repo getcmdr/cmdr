@@ -66,6 +66,8 @@ struct Drive {
 pub struct PaneRows {
     /// The pane's listing.
     pub listing_id: String,
+    /// The drive it's on.
+    pub volume_id: String,
     /// Whether the pane shows hidden files.
     pub include_hidden: bool,
 }
@@ -193,15 +195,27 @@ fn folders_on_screen(
     home: Option<&AppPath>,
     drives: &[Drive],
 ) -> Vec<AppPathBuf> {
-    let leads_there = |path: &AppPath| {
-        let holds_it = |drive: &Drive| !drive.lists_shares && path.is_on_volume(&drive.root);
-        (path.kind() != PathKind::Scheme || drives.iter().any(holds_it)) && !app_path_routes_over_its_parent(path)
+    let Some(drive) = drives.iter().find(|drive| drive.id.as_str() == pane.volume_id) else {
+        return Vec::new();
+    };
+    if drive.lists_shares {
+        return Vec::new();
+    }
+    let goes_to = |path: &AppPath| {
+        if app_path_routes_over_its_parent(path) {
+            return None;
+        }
+        // ❗ A phone's rows over MTP count from its storage: `/DCIM` there is no folder of this computer.
+        if drive.root.kind() == PathKind::Scheme && path.kind() != PathKind::Scheme {
+            return drive.root.join_relative(&*path.strip_volume_prefix(path.root())?).ok();
+        }
+        Some(path.to_owned())
     };
     let id = ListingId::from_wire(pane.listing_id.as_str());
     let found = listings.with_rows(&id, pane.include_hidden, |rows| {
         let folders = rows.iter().filter(|entry| entry.is_directory);
         let named = folders.map(|entry| (entry.name.shown(), &*entry.path));
-        matching_on_screen(text, named, home, leads_there)
+        matching_on_screen(text, named, home, goes_to)
     });
     // The pane has moved on, and its next listing isn't in yet.
     found.unwrap_or_default()

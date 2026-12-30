@@ -18,12 +18,25 @@ import { resolveSearchScope, volumeRootsFrom } from '#lib/search/searchable-fold
 import type { ScopePresets } from '#lib/query-ui/query-dialog-config.js'
 import { resolveSearchTargetVolume, type SearchTargetVolume } from '#lib/search/search-target-volume.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
+import { volumeScheme } from '#lib/volume-scheme.js'
 import { getActiveTab } from '../tabs/tab-state-manager.svelte'
 import { explorerState } from './explorer-state.svelte'
 
 /** The focused pane's current directory path. Reactive. */
 export function getFocusedPanePath(): string {
   return getActiveTab(explorerState.getTabMgr(explorerState.getFocusedPane())).path
+}
+
+/**
+ * The focused pane's folder as a path that also says which drive it's on. A phone's pane over MTP
+ * holds its path as counted from the storage (`/DCIM`) once someone went into a folder there, which
+ * by itself names a folder of this computer. Reactive.
+ */
+export function getFocusedPaneAddress(): string {
+  const { path, volumeId } = getActiveTab(explorerState.getTabMgr(explorerState.getFocusedPane()))
+  if (volumeScheme(volumeId) !== 'mtp' || !path.startsWith('/')) return path
+  const storage = getVolumes().find((volume) => volume.id === volumeId)?.path
+  return storage === undefined ? path : storage + (path === '/' ? '' : path)
 }
 
 /** The focused pane's active-tab volume id. Reactive. */

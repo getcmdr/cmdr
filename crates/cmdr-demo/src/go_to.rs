@@ -133,7 +133,7 @@ impl DemoGoTo {
             let found = self.listings.with_rows(&id, pane.include_hidden, |rows| {
                 let folders = rows.iter().filter(|entry| entry.is_directory);
                 let named = folders.map(|entry| (entry.name.shown(), &*entry.path));
-                matching_on_screen(&asked.input, named, home.as_deref(), |_| true)
+                matching_on_screen(&asked.input, named, home.as_deref(), |folder| Some(folder.to_owned()))
             });
             found.unwrap_or_default()
         });

@@ -10,12 +10,21 @@
  * A `.svelte.test.ts` so the tab-manager `$state` proxies compile under runes.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { explorerState, _resetForTesting } from './explorer-state.svelte'
 import { createTabManager, getActiveTab, type TabManager } from '../tabs/tab-state-manager.svelte'
 import { createInitialTabState } from '../tabs/tab-operations'
 import { pushPath } from '../navigation/navigation-history'
-import { getFocusedPanePath, getFocusedPaneVolumeId, getFocusedPaneSearchScope } from './focused-pane-reads'
+import {
+  getFocusedPaneAddress,
+  getFocusedPanePath,
+  getFocusedPaneVolumeId,
+  getFocusedPaneSearchScope,
+} from './focused-pane-reads'
+
+vi.mock('#lib/stores/volume-store.svelte.js', () => ({
+  getVolumes: () => [{ id: 'mtp-0-5:65537', name: 'Test phone', path: 'mtp://0-5/65537', category: 'mobile_device' }],
+}))
 
 /** A tab manager whose single active tab sits at `path` on `volumeId`. */
 function mgrAt(path: string, volumeId = 'root'): TabManager {
@@ -36,6 +45,19 @@ describe('focused-pane reads', () => {
 
     explorerState.setFocusedPane('right')
     expect(getFocusedPanePath()).toBe('/right/dir')
+  })
+
+  /** `/DCIM` on a phone would name a folder of this computer to whoever gets only the path. */
+  it('getFocusedPaneAddress says which phone a folder is on', () => {
+    explorerState.setFocusedPane('left')
+    const address = (path: string, volumeId: string) => {
+      explorerState.setTabMgr('left', mgrAt(path, volumeId))
+      return getFocusedPaneAddress()
+    }
+    expect(address('/DCIM/Burst', 'mtp-0-5:65537')).toBe('mtp://0-5/65537/DCIM/Burst')
+    expect(address('/', 'mtp-0-5:65537')).toBe('mtp://0-5/65537')
+    expect(address('mtp://0-5/65537/DCIM', 'mtp-0-5:65537')).toBe('mtp://0-5/65537/DCIM')
+    expect(address('/DCIM', 'root')).toBe('/DCIM')
   })
 
   it('getFocusedPaneVolumeId reads the focused pane active-tab volume id', () => {

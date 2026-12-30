@@ -272,15 +272,15 @@ describe('GoToPathDialog', () => {
 
     it('asks about the rows the pane shows at that letter', async () => {
       let listingId = 'first'
-      const { target, cleanup } = setup({ getPaneRows: () => ({ listingId, includeHidden: true }) })
+      const { target, cleanup } = setup({ getPaneRows: () => ({ listingId, volumeId: 'root', includeHidden: true }) })
       type(target, 'l')
       await flush()
       listingId = 'second'
       type(target, 'la')
       await flush()
       expect(findFoldersByNameMock.mock.calls.map(([asked]) => (asked as { pane: unknown }).pane)).toEqual([
-        { listingId: 'first', includeHidden: true },
-        { listingId: 'second', includeHidden: true },
+        { listingId: 'first', volumeId: 'root', includeHidden: true },
+        { listingId: 'second', volumeId: 'root', includeHidden: true },
       ])
       cleanup()
     })

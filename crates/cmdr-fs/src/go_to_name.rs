@@ -218,13 +218,13 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
 /// host hands [`rank`] as [`Known::on_screen`]. One pass that copies only what it keeps, so a pane
 /// of 100,000 folders costs a keystroke a few milliseconds.
 ///
-/// `leads_there` says whether going to a folder by its path works. It's asked only of the ones
-/// that would be kept.
+/// `goes_to` says where going to a row's folder leads, for a pane whose rows name it another way,
+/// and `None` when no path does. It's asked only of the ones that would be kept.
 pub fn matching_on_screen<'a>(
     text: &str,
     folders: impl Iterator<Item = (Cow<'a, str>, &'a AppPath)>,
     home: Option<&AppPath>,
-    leads_there: impl Fn(&AppPath) -> bool,
+    goes_to: impl Fn(&AppPath) -> Option<AppPathBuf>,
 ) -> Vec<AppPathBuf> {
     let query = Query::parse(text);
     if query.phrase.is_empty() {
@@ -236,24 +236,24 @@ pub fn matching_on_screen<'a>(
         _ if c.is_ascii() => fold(c),
         _ => *folds.entry(c).or_insert_with(|| fold(c)),
     };
-    let mut best: Vec<(Quality, Cow<'a, str>, &'a AppPath)> = Vec::with_capacity(MOST_ON_SCREEN + 1);
+    let mut best: Vec<(Quality, Cow<'a, str>, AppPathBuf)> = Vec::with_capacity(MOST_ON_SCREEN + 1);
     for (name, path) in folders {
         if !query.can_match(&name) {
             continue;
         }
-        let Some(matched) = query.matches(&Text::folded_with(&name, &mut fold_once), || shown_parent(path, home))
-        else {
+        let above = || goes_to(path).map_or_else(|| Text::new(""), |path| shown_parent(&path, home));
+        let Some(matched) = query.matches(&Text::folded_with(&name, &mut fold_once), above) else {
             continue;
         };
-        let place = (matched.quality, name, path);
-        let better = |kept: &(Quality, Cow<'a, str>, &AppPath)| (kept.0, &kept.1) <= (place.0, &place.1);
-        let at = best.partition_point(better);
-        if at < MOST_ON_SCREEN && leads_there(path) {
-            best.insert(at, place);
+        let at = best.partition_point(|kept| (kept.0, &kept.1) <= (matched.quality, &name));
+        if at < MOST_ON_SCREEN
+            && let Some(goes_to) = goes_to(path)
+        {
+            best.insert(at, (matched.quality, name, goes_to));
             best.truncate(MOST_ON_SCREEN);
         }
     }
-    best.into_iter().map(|(_, _, path)| path.to_owned()).collect()
+    best.into_iter().map(|(_, _, path)| path).collect()
 }
 
 /// How much a folder's visits count for now.

@@ -243,6 +243,13 @@ fn looking_for_gone_folders_stops_when_its_time_is_up() {
     assert!(!while_time_lasts(Duration::ZERO, |_| panic!("looked"))(&path));
 }
 
+fn boot() -> Drive {
+    Drive {
+        id: VolumeId::from_wire(DEFAULT_VOLUME_ID),
+        ..drive("root", BOOT_ROOT, true)
+    }
+}
+
 /// A pane on `folder` with these rows, `/` after a folder's name.
 fn pane_on(folder: &str, rows: &[&str]) -> cmdr_listing::testing::TestListingGuard {
     let entries = rows.iter().map(|row| {
@@ -255,30 +262,18 @@ fn pane_on(folder: &str, rows: &[&str]) -> cmdr_listing::testing::TestListingGua
         .insert(listings(), "go-to-name")
 }
 
-async fn found_on_screen(
-    folder: &str,
-    rows: &[&str],
-    text: &str,
-    include_hidden: bool,
-    drives: &[Drive],
-) -> Vec<String> {
+async fn found_on_screen(folder: &str, rows: &[&str], text: &str, include_hidden: bool, on: Drive) -> Vec<String> {
     let listing = pane_on(folder, rows);
     let asked = Asked {
         base_dir: folder.into(),
         pane: Some(PaneRows {
             listing_id: listing.id().to_string(),
+            volume_id: on.id.to_string(),
             include_hidden,
         }),
         ..asked(text)
     };
-    let found = find_over(
-        None,
-        drives.to_vec(),
-        listings().clone(),
-        Duration::from_secs(30),
-        asked,
-    )
-    .await;
+    let found = find_over(None, vec![on], listings().clone(), Duration::from_secs(30), asked).await;
     paths(&found).into_iter().map(str::to_owned).collect()
 }
 
@@ -286,7 +281,7 @@ async fn found_on_screen(
 async fn folders_on_screen_are_offered_and_files_are_not_and_hidden_ones_follow_the_pane() {
     let folder = under(BOOT_ROOT, "nowhere");
     let rows = ["Documents/", "document.txt", ".docu/", "Music/"];
-    let find = async |include_hidden| found_on_screen(&folder, &rows, "docu", include_hidden, &[]).await;
+    let find = async |include_hidden| found_on_screen(&folder, &rows, "docu", include_hidden, boot()).await;
     assert_eq!(find(false).await, [under(&folder, "Documents")]);
     assert_eq!(find(true).await, [under(&folder, "Documents"), under(&folder, ".docu")]);
 }
@@ -296,15 +291,22 @@ async fn folders_on_screen_are_offered_and_files_are_not_and_hidden_ones_follow_
 #[tokio::test]
 async fn folders_on_screen_are_offered_on_a_phone_and_shares_are_not() {
     let phone = "mtp://testphone/65537";
-    let folder = under(phone, "DCIM");
-    let found = found_on_screen(&folder, &["Burst/"], "burst", false, &[drive("phone", phone, true)]).await;
-    assert_eq!(found, [under(&folder, "Burst")]);
+    let burst = under(phone, "DCIM/Burst");
+    // A phone's pane names its folders from the storage once someone went into one with Enter.
+    for folder in [under(phone, "DCIM"), "/DCIM".to_owned()] {
+        let on = drive("phone", phone, true);
+        assert_eq!(
+            found_on_screen(&folder, &["Burst/"], "burst", false, on).await,
+            [burst.as_str()],
+            "{folder}"
+        );
+    }
 
     let shares = Drive {
         lists_shares: true,
         ..drive("network", "smb://testnas/", true)
     };
-    let found = found_on_screen("smb://testnas/", &["photos/"], "photos", false, &[shares]).await;
+    let found = found_on_screen("smb://testnas/", &["photos/"], "photos", false, shares).await;
     assert_eq!(found, [""; 0]);
 }
 
@@ -313,11 +315,11 @@ async fn folders_on_screen_are_offered_on_a_phone_and_shares_are_not() {
 async fn folders_that_no_path_leads_to_are_not_offered() {
     let git = under(BOOT_ROOT, "repo/.git");
     assert_eq!(
-        found_on_screen(&git, &["branches/", "brand-hooks/"], "bran", false, &[]).await,
+        found_on_screen(&git, &["branches/", "brand-hooks/"], "bran", false, boot()).await,
         [under(&git, "brand-hooks")]
     );
     let zip = under(BOOT_ROOT, "trips.zip");
-    assert_eq!(found_on_screen(&zip, &["lake/"], "lake", false, &[]).await, [""; 0]);
+    assert_eq!(found_on_screen(&zip, &["lake/"], "lake", false, boot()).await, [""; 0]);
 }
 
 #[tokio::test]
@@ -325,6 +327,7 @@ async fn a_pane_whose_rows_are_gone_offers_none() {
     let asked = Asked {
         pane: Some(PaneRows {
             listing_id: "long-gone".into(),
+            volume_id: "root".into(),
             include_hidden: true,
         }),
         ..asked("x")

@@ -18,7 +18,7 @@ import {
   navigateToFileInPane,
   resolveLocationOrToast,
 } from '#lib/file-explorer/navigation/navigate-and-select.js'
-import { getFocusedPanePath } from '#lib/file-explorer/pane/focused-pane-reads.js'
+import { getFocusedPaneAddress } from '#lib/file-explorer/pane/focused-pane-reads.js'
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
 
 import GoToPathAncestorToastContent from './GoToPathAncestorToastContent.svelte'
@@ -101,7 +101,7 @@ async function jump(explorer: ExplorerAPI, input: string, readAs: GoToText): Pro
     return goToSchemeInput(explorer, exact)
   }
 
-  const baseDir = getFocusedPanePath()
+  const baseDir = getFocusedPaneAddress()
   const result = await resolveGoToPath(input, baseDir, readAs)
   if (result.status === 'error') {
     // The backend's refusal is typed, so the log names the REASON; there is no

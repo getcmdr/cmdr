@@ -51,7 +51,7 @@
     import { cancelUnopenableArchivePrompt } from '#lib/file-operations/unopenable-archive.svelte.js'
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import {
-        getFocusedPanePath,
+        getFocusedPaneAddress,
         getFocusedPaneSearchScope,
         getFocusedPaneSearchTargetVolume,
     } from '#lib/file-explorer/pane/focused-pane-reads.js'
@@ -554,7 +554,7 @@
     /** What the focused pane shows, for the Go-to-path dialog to match a name against. */
     function getFocusedPaneRows(): PaneRows | null {
         const listingId = explorerRef?.getPaneListingId(explorerRef.getFocusedPane())
-        return listingId ? { listingId, includeHidden: getShowHiddenFiles() } : null
+        return listingId ? { listingId, volumeId: getFocusedPaneVolumeId(), includeHidden: getShowHiddenFiles() } : null
     }
 
     /**
@@ -892,7 +892,7 @@
         <DialogBoundary name="goToPath" onClose={handleGoToPathDialogClose}>
             {#if showGoToPathDialog}
                 <GoToPathDialog
-                    baseDir={getFocusedPanePath()}
+                    baseDir={getFocusedPaneAddress()}
                     getPaneRows={getFocusedPaneRows}
                     onGo={handleGoToPath}
                     onCancel={handleGoToPathDialogClose}

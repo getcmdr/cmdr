@@ -414,7 +414,7 @@ fn on_screen(text: &str, names: &[&str]) -> Vec<String> {
     let rows = folders
         .iter()
         .map(|folder| (folder.shown_name().expect("a name"), &**folder));
-    matching_on_screen(text, rows, None, |_| true)
+    matching_on_screen(text, rows, None, |folder| Some(folder.to_owned()))
         .iter()
         .map(|folder| folder.shown_name().expect("a name").into_owned())
         .collect()
@@ -456,7 +456,7 @@ fn a_full_folder_keeps_only_as_many_as_can_show_and_asks_only_about_those() {
     let asked = std::cell::Cell::new(0);
     let kept = matching_on_screen("x", rows, None, |folder| {
         asked.set(asked.get() + 1);
-        folder.wire() != "/a/x0000"
+        (folder.wire() != "/a/x0000").then(|| folder.to_owned())
     });
     assert_eq!(kept.len(), MOST_ON_SCREEN);
     assert_eq!(kept[0].wire(), "/a/x0001");
@@ -546,7 +546,7 @@ fn time_a_letter_over_a_full_folder() {
                 .zip(&folders)
                 .map(|(name, folder)| (name.as_str().into(), &**folder));
             let started = std::time::Instant::now();
-            let kept = matching_on_screen(text, rows, None, |_| true);
+            let kept = matching_on_screen(text, rows, None, |folder| Some(folder.to_owned()));
             println!("{what}, {text:?}: {} kept in {:?}", kept.len(), started.elapsed());
         }
     }
