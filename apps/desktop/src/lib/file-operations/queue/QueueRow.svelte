@@ -232,10 +232,12 @@
      *  journaled as a move and undoing a copy as a delete, so the plain action
      *  word would tell a person their undo is deleting things. */
     const archivePhase = $derived(archivePhaseLabel(progress?.phase ?? null, progress?.step))
+    /** "Copied 696 of 700 files", once it's over with files left behind. */
+    const countTitle = $derived(reversalVariant === null && archivePhase === null ? settledTitle(snapshot) : null)
     const label = $derived(
         reversalVariant === null
             ? archivePhase === null
-                ? (settledTitle(snapshot) ?? operationVerb(snapshot))
+                ? (countTitle ?? operationVerb(snapshot))
                 : tString(archivePhase.key, archivePhase.params)
             : tString(reversalLabelKey(reversalVariant, progress?.phase ?? null)),
     )
@@ -542,7 +544,7 @@
         <Icon name={typeIcon} size={16} />
     </span>
 
-    <QueueRowSummary id="{domId}-summary" {label} {snapshot} {reversalVariant} />
+    <QueueRowSummary id="{domId}-summary" {label} labelCounts={countTitle !== null} {snapshot} {reversalVariant} />
 
     <span
         id="{domId}-status"
@@ -981,9 +983,9 @@
     /* Under the cursor's tint the muted tones read at full contrast, as in
        `ColumnList` (secondary and tertiary drop below AA on the lighter accent
        tints). The status colors that carry meaning keep theirs. The summary's
-       paths and arrow live in `QueueRowSummary`, hence the `:global`. */
+       paths, arrow, and dot live in `QueueRowSummary`, hence the `:global`. */
     .queue-row.is-under-cursor :is(.type-cell, .reason-message, .reason-suggestion),
-    .queue-row.is-under-cursor :global(:is(.queue-summary .path, .queue-summary .arrow)),
+    .queue-row.is-under-cursor :global(:is(.queue-summary .path, .queue-summary .arrow, .queue-summary .separator)),
     .queue-row.is-under-cursor .status-cell:not(.running, .failed, .partly-done, .awaiting-answer) {
         color: var(--color-text-primary);
     }

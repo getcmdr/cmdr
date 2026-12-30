@@ -366,6 +366,8 @@ The summary (`QueueRowSummary.svelte`, wording in `row-items.ts`) says what the 
   waiting copies both reading "1 file" left nobody able to tell which one "Start now" starts. More read "2 folders and 1
   file" when the starter said which is which, "3 items" when it didn't (MCP, compress). Its tooltip lists the first 20
   names, then "… and 1,980 more": the names are known at registration, so it costs nothing.
+- **A title that counts ("Copied 13 of 15 files") stands apart from the item after it** (`labelCounts`): a dot on
+  screen, a comma for a screen reader. An action and its item are one phrase ("Copying src") and take neither.
 - **The action and its items are one `.lead` box**: `flex-shrink: 0`, so the paths give way first, but
   `max-width: 100%`, so once they're gone it ends in "…" inside the cell. The cell itself clips (`overflow: hidden`).
   Why: with two non-shrinking spans and no clip, "Copying 1 folder" at the window's default width ran under the status

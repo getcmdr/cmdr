@@ -18,12 +18,14 @@
         id: string
         /** The action word ("Copying"), already picked by the row. */
         label: string
+        /** `label` is a whole title ("Copied 13 of 15 files"), so what it acted on stands apart from it. */
+        labelCounts?: boolean
         snapshot: OperationSnapshot
         /** Set when this operation IS a reversal, which words its lone folder. */
         reversalVariant: RollbackConfirmVariant | null
     }
 
-    const { id, label, snapshot, reversalVariant }: Props = $props()
+    const { id, label, labelCounts = false, snapshot, reversalVariant }: Props = $props()
 
     const items = $derived(snapshot.items)
     const itemsText = $derived(items === null ? '' : itemsPhrase(items))
@@ -56,7 +58,11 @@
     <!-- What it acts on is always on display, so two copies to different places can
          be told apart at a glance. The names behind the count are on hover. -->
     <span class="lead"
-        ><span class="op-label">{label}</span>
+        ><span class="op-label">{label}</span
+        >{#if labelCounts && (items !== null || snapshot.source)}<!-- A dot on screen, a comma for a screen
+             reader: "Copied 13 of 15 files src" reads as one name. --><span class="separator" aria-hidden="true"
+                >{' ·'}</span
+            ><span class="sr-only">{tString('askCmdr.tool.outcomeSeparator')}</span>{/if}
         {#if items}<span use:tooltip={itemsHover}>{itemsText}</span>{/if}</span
     >
     {#if items}
@@ -138,6 +144,10 @@
     .path.dest {
         flex: 1 1 0;
         color: var(--color-accent-text);
+    }
+
+    .separator {
+        color: var(--color-text-tertiary);
     }
 
     .arrow {

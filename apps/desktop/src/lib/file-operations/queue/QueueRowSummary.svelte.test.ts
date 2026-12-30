@@ -44,12 +44,15 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountSummary(snap: OperationSnapshot): Promise<HTMLElement> {
+async function mountSummary(
+  snap: OperationSnapshot,
+  over: { label?: string; labelCounts?: boolean } = {},
+): Promise<HTMLElement> {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mount(QueueRowSummary, {
     target,
-    props: { id: 'summary-1', label: 'Copying', snapshot: snap, reversalVariant: null },
+    props: { id: 'summary-1', label: 'Copying', snapshot: snap, reversalVariant: null, ...over },
   })
   await tick()
   return target
@@ -62,6 +65,28 @@ function rule(selector: string): string {
   if (!match) throw new Error(`no rule for ${selector}`)
   return match[1]
 }
+
+describe('a title that counts files', () => {
+  const read = (target: HTMLElement, hidden: '.sr-only' | '[aria-hidden]') => {
+    for (const el of target.querySelectorAll(hidden)) el.remove()
+    return target.querySelector('.summary-row')?.textContent.replace(/\s+/g, ' ').trim()
+  }
+  const counted = { label: 'Copied 13 of 15 files', labelCounts: true }
+
+  it('stands apart from the name after it, on screen and for a screen reader', async () => {
+    const one = snapshot({ items: { ...items, to: null, from: null, names: ['src'] } })
+    expect(read(await mountSummary(one, counted), '.sr-only')).toBe('Copied 13 of 15 files · src')
+    expect(read(await mountSummary(one, counted), '[aria-hidden]')).toBe('Copied 13 of 15 files, src')
+    const bare = snapshot({ source: '/a/src', destination: null })
+    expect(read(await mountSummary(bare, counted), '.sr-only')).toBe('Copied 13 of 15 files · src')
+  })
+
+  it('leaves an action and its item as one phrase', async () => {
+    expect(read(await mountSummary(snapshot({ items: { ...items, to: null, from: null } })), '.sr-only')).toBe(
+      'Copying Photos',
+    )
+  })
+})
 
 describe('QueueRowSummary without items', () => {
   it('names a synchronize run by its whole folders, which often share a last name', async () => {

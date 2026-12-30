@@ -602,6 +602,7 @@ describe('QueueRow', () => {
       expect(status?.classList.contains('partly-done')).toBe(true)
       expect(status?.classList.contains('failed')).toBe(false)
       expect(target.textContent).toContain('Copied 696 of 700 files')
+      expect(target.querySelector('.queue-summary .separator')).not.toBeNull()
       expect(target.querySelector('.reason-cell')?.textContent).toContain('4 files couldn’t be copied.')
       expect(target.querySelector('.reason-cell')?.textContent).toContain('No permission.')
       expect(target.querySelector('[role="checkbox"], input')).toBeNull()
