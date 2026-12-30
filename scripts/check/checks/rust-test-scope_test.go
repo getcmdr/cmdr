@@ -194,6 +194,16 @@ func TestRustTestScopeOnTheRealWorkspace(t *testing.T) {
 		t.Errorf("a cmdr-webdav change must not test cmdr-index, got %v", scope.Packages)
 	}
 
+	const list, app = "scripts/check/checks/file-length-allowlist.json", "apps/desktop/src-tauri/src/lib.rs"
+	scope, _ = affectedRustScope(graph, rustTestScopeRules, []string{list, app})
+	if !scope.Narrowed || !scope.includes("cmdr") || scope.includes("cmdr-operations") {
+		t.Errorf("an app edit beside a tightened list must test the app without cmdr-operations, got %q", scope)
+	}
+	scope, _ = affectedRustScope(graph, rustTestScopeRules, []string{"scripts/check/checks/rust-test-scope.go", app})
+	if scope.Narrowed {
+		t.Errorf("an edit to the scope logic must test everything, got %q", scope)
+	}
+
 	members, err := WorkspaceMembers(root)
 	if err != nil {
 		t.Fatalf("WorkspaceMembers: %v", err)
@@ -274,6 +284,101 @@ func TestEveryWorkspaceMemberIsOwned(t *testing.T) {
 		d := classifyRustScopePath(graph, rustTestScopeRules, probe)
 		if d.All || !slices.Contains(d.Seeds, m.Name) {
 			t.Errorf("an edit to %s doesn't seed %s (got all=%v seeds=%v): give its tree a scopeOwner rule", probe, m.Name, d.All, d.Seeds)
+		}
+	}
+}
+
+// TestRustScopeOfTheNamedLists pins the narrow answers beside a valve, and what stays "all" around
+// them: a list, tree, or file nobody named, and every runner source but the one named data file.
+func TestRustScopeOfTheNamedLists(t *testing.T) {
+	graph, _ := realGraphDirsOnly(t, repoRootForTest(t))
+	affectNothing := []string{
+		"AGENTS.md",
+		"apps/desktop/coverage-allowlist.json",
+		"apps/desktop/scripts/i18n-check.ts",
+		"apps/desktop/scripts/convert-clip-model/reference-vectors.json",
+		"apps/desktop/test/fixtures/dialog-throw-fixture.svelte",
+		"apps/desktop/test/fixtures/i18n-pseudolocale/en/fixture.json",
+		"scripts/check-a11y-contrast/main.go",
+		"scripts/check-a11y-contrast/go.mod",
+		"scripts/check/checks/file-length-allowlist.json",
+		"scripts/check/checks/desktop-bundle-size-baseline.json",
+		"scripts/check/checks/index-crate-isolation-ceilings.go",
+	}
+	for _, path := range affectNothing {
+		if d := classifyRustScopePath(graph, rustTestScopeRules, path); d.All || len(d.Seeds) > 0 {
+			t.Errorf("%s must affect no Rust test, got all=%v seeds=%v (%s)", path, d.All, d.Seeds, d.Reason)
+		}
+	}
+	runEverything := []string{
+		"scripts/check/checks/brand-new-allowlist.json",
+		"scripts/check/checks/brand-new-baseline.json",
+		"scripts/check/checks/macos-framework-versions.json",
+		"scripts/check/checks/index-crate-isolation.go",
+		"scripts/check/checks/allowlist.go",
+		"scripts/check/checks/rust-test-scope.go",
+		"scripts/check/main.go",
+		"scripts/check-a11y-contrast/testdata/theme-layer/theme.css",
+		"scripts/brand-new-tool/main.go",
+		"apps/desktop/package.json",
+		"apps/desktop/src-tauri/Cargo.toml",
+		"Cargo.lock",
+		".config/nextest.toml",
+	}
+	for _, path := range runEverything {
+		if d := classifyRustScopePath(graph, rustTestScopeRules, path); !d.All {
+			t.Errorf("%s must run everything, got seeds=%v (%s)", path, d.Seeds, d.Reason)
+		}
+	}
+	readers := map[string]string{
+		"apps/desktop/scripts/download-llama-server.go":                     "cmdr",
+		"apps/desktop/test/fixtures/encodings/utf8.txt":                     "cmdr-tools",
+		"scripts/check-a11y-contrast/testdata/house-snapshot.golden.json":   "cmdr-theme",
+		"scripts/check-a11y-contrast/testdata/builtin-themes.resolved.json": "cmdr-theme",
+	}
+	for path, reader := range readers {
+		if d := classifyRustScopePath(graph, rustTestScopeRules, path); !slices.Contains(d.Seeds, reader) {
+			t.Errorf("%s must still test %s, got all=%v seeds=%v", path, reader, d.All, d.Seeds)
+		}
+	}
+}
+
+// TestNoRustTestLaneReadsAListTheScopeIgnores checks the claim behind the rules inside the runner's
+// own tree against what each lane reaches: a lane that starts reading such a file needs its rule gone.
+func TestNoRustTestLaneReadsAListTheScopeIgnores(t *testing.T) {
+	_, idx := runnerSourcesForTest(t)
+	var ignored []string
+	for _, rule := range rustTestScopeRules {
+		if rule.Effect == scopeNothing && strings.HasPrefix(rule.Glob, "scripts/check/") {
+			ignored = append(ignored, rule.Glob)
+		}
+	}
+	if len(ignored) == 0 {
+		t.Fatal("found no rule inside scripts/check/; the filter is broken, not the table")
+	}
+	for _, def := range AllChecks {
+		if !def.TakesRustTestScope {
+			continue
+		}
+		patterns := slices.Concat(def.Inputs, GlobalInputs, idx.For(def.ID))
+		for _, path := range ignored {
+			if matchesAny(path, patterns) {
+				t.Errorf("%s reads %s, yet a change to it selects no Rust test: drop its `rustTestScopeRules` entry", def.ID, path)
+			}
+		}
+	}
+}
+
+// TestIgnoredRunnerFilesExist fails on a rule for a file of the runner that's gone, so one that comes
+// back later under the same name gets judged afresh.
+func TestIgnoredRunnerFilesExist(t *testing.T) {
+	root := repoRootForTest(t)
+	for _, rule := range rustTestScopeRules {
+		if rule.Effect != scopeNothing || !strings.HasPrefix(rule.Glob, "scripts/check/") {
+			continue
+		}
+		if !isFile(filepath.Join(root, filepath.FromSlash(rule.Glob))) {
+			t.Errorf("`rustTestScopeRules` names %s, which doesn't exist; drop the rule", rule.Glob)
 		}
 	}
 }

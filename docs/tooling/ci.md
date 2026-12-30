@@ -119,9 +119,10 @@ On a pull request, `desktop-rust`, `desktop-rust-fixtures`, `desktop-rust-macos`
 (the checkout fetches two commits) and exports `CMDR_RUST_TEST_SCOPE`, so the suite runs only the crates the change can
 affect plus their dependents (a `cmdr-update-trust` edit ran 5,918 of 13,932 tests, the Linux test step 259 s → 127 s;
 the fixtures lane barely moved, since `cmdr` is in nearly every scope and its build dominates; PR #969, 2026-11-05). A
-push, a dispatch, and `run_all` never set it and test everything. Every uncertainty widens to `all`. How the scope is
-computed and why it's safe: `scripts/check/checks/DETAILS.md` § "The Rust test scope". Its tests keep the Rust lane
-filters and the scope's rule table in step (every path the scope says a test reads starts a Rust lane).
+push, a dispatch, and `run_all` never set it and test everything. Every uncertainty widens to `all`, and so do a
+manifest, `Cargo.lock`, `.config/nextest.toml`, and the runner's own Go files; a tightened allowlist of a check doesn't.
+How the scope is computed and why it's safe: `scripts/check/checks/DETAILS.md` § "The Rust test scope". Its tests keep
+the Rust lane filters and the scope's rule table in step (every path the scope says a test reads starts a Rust lane).
 
 ### The app's second copy
 

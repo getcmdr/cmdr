@@ -390,8 +390,8 @@ mod tests {
                 }
             }
         }
-        // The app's source tree, the corpus the 20% bar was set on.
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/src-tauri/src");
+        // This crate's own sources: compressible text, like the corpus the 20% bar was set on.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         // Fail closed: the 20% bar was set on a realistic mix of thousands of
         // files, so a missing or tiny corpus must fail, never measure nothing.
         assert!(root.is_dir(), "the corpus root {} must exist", root.display());

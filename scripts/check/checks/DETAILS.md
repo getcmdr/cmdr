@@ -1836,15 +1836,24 @@ them, transitively. A `cmdr-webdav` change then runs `cmdr-webdav`, the app, and
 - **Rustdoc takes it too, but only locally**: § "Rustdoc in a branch-scoped run".
 - **Its trust gaps, and the backstop**: the scope assumes the base tree's untouched crates pass, but a landed GitHub
   merge makes a `main` tree no run tested, and the out-of-crate scan below can miss a read (a raw string, a literal with
-  `{}` or a space, a `.join("a").join("b")` chain; both tree-walk reader rules exist because a read slipped past it).
+  `{}` or a space, a `.join("a").join("b")` chain; the tree-walk reader rules exist because a read slipped past it).
   Either way a scoped PR run can stay green while the full suite would fail. The nightly full run (`ci.yml`'s schedule,
   unscoped) catches both within a day (`docs/tooling/ci.md` § Nightly full run).
 
 The safety valves (`scopeAll`): the workspace and member manifests (features unify across the whole workspace build, so
 one crate's feature edit can change another's behavior), `Cargo.lock`, `rust-toolchain.toml`, `.mise.toml`,
 `.config/nextest.toml`, `vendor/**`, the five fixture-server dirs, `ci.yml`, the three Rust lane files, the composite
-actions they use, and the runner itself (`scripts/check/**`, `scripts/check.sh`). Any unknown path is a valve by
-default, and so is any error computing the scope.
+actions they use, and the runner itself (`scripts/check/**`, `scripts/check.sh`), minus the data files below. Any
+unknown path is a valve by default, and so is any error computing the scope.
+
+Decision: the runner's `*-allowlist.json` and `*-baseline.json` files and `index-crate-isolation-ceilings.go` affect no
+Rust test, each through a rule of its own. Why: only a check reads them, and local runs tighten them by themselves, so
+they ride along in many branches, which then ran everything. ❌ No glob for them: a new list has to answer `all` until
+somebody checked who reads it. The other JSON there (`macos-framework-versions.json`, say) stays under the valve.
+
+Decision: no test may read the app's sources from another crate for a corpus or a sample. Why: `compress_estimate.rs`'s
+opt-in accuracy test did, and that one `#[ignore]`d test made every app edit run the ~5,800 tests of `cmdr-operations`.
+It measures its own crate's sources instead.
 
 Decision: an out-of-crate input is a `scopeReaders` rule naming its reader, not a valve. Why: the frontend's message
 catalogs, `CHANGELOG.md`, and the shared case tables change in most feature PRs, and only `cmdr` (or `cmdr-demo`) reads
@@ -1855,9 +1864,8 @@ What keeps the rule table honest (`rust-test-scope_test.go`):
 
 - `TestEveryOutOfCrateReadIsClassified` scans every member's `.rs` files for string literals that name a real path
   outside that member (a `..` segment resolved against the source's dir and the member's dir, or a repo-root-relative
-  file) and fails unless the path classifies to a rule that seeds THAT member, or to a valve. It's what found
-  `cmdr-operations` measuring the app's source tree and the app's IPC test reading `bindings.ts`. Mutation-tested
-  2026-11-05: dropping or misnaming any reader rule fails it.
+  file) and fails unless the path classifies to a rule that seeds THAT member, or to a valve. It's what found the app's
+  IPC test reading `bindings.ts`. Mutation-tested 2026-11-05: dropping or misnaming any reader rule fails it.
 - `TestNoUnseenManifestDirHops` covers the scan's blind spot, a path climbed to with `.parent()` / `.ancestors()` /
   `.pop();` from `CARGO_MANIFEST_DIR`: each such file is listed in `rustScopeHopFiles` with why its read needs no rule.
 - `TestEveryRustFilterPathIsClassified`: every include path of ci.yml's Rust lane filters (`rust`, `rust-fixtures`,
@@ -1865,6 +1873,9 @@ What keeps the rule table honest (`rust-test-scope_test.go`):
 - `TestRustScopeInputsAreInTheRustFilter`: the reverse. Every rule that tests something is in one of those filters, or a
   change to it alone runs no Rust lane. A known gap would sit in `rustFilterGaps` (empty: every gap the scope found is
   closed), and the test fails when one closes, so the entry goes.
+- `TestNoRustTestLaneReadsAListTheScopeIgnores`: no lane that takes the scope reaches a runner file whose rule says "no
+  Rust test", by its `Inputs` and the runner sources its `Run` reaches. `TestIgnoredRunnerFilesExist` fails on such a
+  rule whose file is gone, and `TestRustScopeOfTheNamedLists` pins which paths near them still answer `all`.
 - `TestEveryRustScopeRuleIsReachable` (no rule shadowed by an earlier one), `TestEveryWorkspaceMemberIsOwned` (every
   member's tree has an owner rule), and `TestRustScopeReadersAreWorkspaceMembers`.
 
