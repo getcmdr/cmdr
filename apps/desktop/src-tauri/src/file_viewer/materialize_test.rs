@@ -354,6 +354,8 @@ struct SlowPhone {
     inner: crate::file_system::volume::InMemoryVolume,
     chunks_served: Arc<AtomicUsize>,
     stream_dropped: Arc<AtomicBool>,
+    /// Set for one that checks before it reads.
+    check_may_end: Option<Arc<AtomicBool>>,
 }
 
 /// 64 KiB, `InMemoryVolume`'s chunk size.
@@ -442,6 +444,25 @@ impl crate::file_system::volume::Volume for SlowPhone {
         false
     }
 
+    fn check_before_copying_out<'a>(
+        &'a self,
+        on_progress: &'a (dyn Fn(cmdr_fs::volume::SourceCheckProgress) + Sync),
+    ) -> cmdr_fs::volume::Answering<'a, Result<(), VolumeError>> {
+        Box::pin(async move {
+            let Some(may_end) = &self.check_may_end else {
+                return Ok(());
+            };
+            on_progress(cmdr_fs::volume::SourceCheckProgress {
+                done_bytes: 30,
+                total_bytes: 100,
+            });
+            while !may_end.load(Ordering::SeqCst) {
+                tokio::task::yield_now().await;
+            }
+            Ok(())
+        })
+    }
+
     fn open_read_stream<'a>(
         &'a self,
         path: &'a AppPath,
@@ -464,6 +485,15 @@ impl crate::file_system::volume::Volume for SlowPhone {
 /// Registers a [`SlowPhone`] under `id` holding one `PHONE_FILE_LEN`-byte `big.log`,
 /// and returns that file's path with the phone's two counters.
 fn a_slow_phone(id: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
+    a_slow_phone_that_checks(id, None)
+}
+
+/// [`a_slow_phone`] with a check before its first read, as a disk image has, which goes on until
+/// `check_may_end` flips.
+fn a_slow_phone_that_checks(
+    id: &str,
+    check_may_end: Option<Arc<AtomicBool>>,
+) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
     use crate::volume_registry::get_volume_manager;
 
@@ -485,6 +515,7 @@ fn a_slow_phone(id: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
             inner,
             chunks_served: Arc::clone(&chunks_served),
             stream_dropped: Arc::clone(&stream_dropped),
+            check_may_end,
         }),
     );
     (path, chunks_served, stream_dropped)
@@ -704,8 +735,52 @@ fn a_pull_reports_its_progress_against_the_declared_size() {
         Some(super::PullProgress {
             bytes_done: PHONE_FILE_LEN as u64,
             bytes_total: Some(PHONE_FILE_LEN as u64),
+            is_check: false,
         })
     );
+}
+
+/// A small file in a big disk image waits until the whole image is checked. The window hears
+/// how far that is, or it would say nothing for a minute and then that the file stopped arriving.
+#[test]
+fn a_pull_reports_the_check_that_comes_before_it() {
+    let extract = crate::test_support::TestDir::new("viewer_pull_check");
+    let check_may_end = Arc::new(AtomicBool::new(false));
+    let path = a_slow_phone_that_checks("viewer-pull-check-cell", Some(Arc::clone(&check_may_end))).0;
+    let open = Arc::new(super::PendingOpen::new());
+
+    let puller = {
+        let open = Arc::clone(&open);
+        let dir = extract.to_path_buf();
+        std::thread::spawn(move || {
+            materialize_for_viewer_with(
+                &app_path_of_wire(&path),
+                &test_volume_id("viewer-pull-check-cell"),
+                &dir,
+                EXTRACT_CAP_FOR_TESTS,
+                &open,
+            )
+        })
+    };
+    crate::test_support::wait_until(std::time::Duration::from_secs(5), "the check to report", || {
+        open.pull_progress().is_some()
+    });
+    assert_eq!(
+        open.pull_progress(),
+        Some(super::PullProgress {
+            bytes_done: 30,
+            bytes_total: Some(100),
+            is_check: true,
+        })
+    );
+    check_may_end.store(true, Ordering::SeqCst);
+
+    puller
+        .join()
+        .expect("the puller thread")
+        .expect("the pull finishes")
+        .expect("a temp");
+    assert!(open.pull_progress().is_some_and(|progress| !progress.is_check));
 }
 
 const EXTRACT_CAP_FOR_TESTS: u64 = PREVIEW_CAP_BYTES;

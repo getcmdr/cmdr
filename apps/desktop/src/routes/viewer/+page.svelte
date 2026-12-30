@@ -1365,6 +1365,7 @@
             fraction={pull.fraction}
             stalled={pull.stalled}
             cloud={pull.cloud}
+            checking={pull.checking}
             onCancel={closeWindow}
         />
     {:else if loading}

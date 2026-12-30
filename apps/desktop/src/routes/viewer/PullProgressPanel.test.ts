@@ -13,12 +13,21 @@ import { formatByteSize } from '#lib/units/index.js'
 
 const mounted: { component: ReturnType<typeof mount>; target: HTMLElement }[] = []
 
-function render(cloud: CloudDownload | null, onCancel = vi.fn()) {
+function render(cloud: CloudDownload | null, { checking = false, onCancel = vi.fn() } = {}) {
   const target = document.createElement('div')
   document.body.appendChild(target)
   const component = mount(PullProgressPanel, {
     target,
-    props: { fileName: 'big.log', bytesDone: 0, bytesTotal: null, fraction: null, stalled: false, cloud, onCancel },
+    props: {
+      fileName: 'big.log',
+      bytesDone: 0,
+      bytesTotal: null,
+      fraction: null,
+      stalled: false,
+      cloud,
+      checking,
+      onCancel,
+    },
   })
   mounted.push({ component, target })
   return { target, onCancel }
@@ -63,6 +72,14 @@ describe('PullProgressPanel', () => {
 
     expect(target.querySelector('.pull-cloud-detail')?.textContent).toBe(
       tString('viewer.pull.cloudDetail', { size: formatByteSize(400_000_000) }),
+    )
+  })
+
+  it('says that the disk image around the file is being checked', () => {
+    const { target } = render(null, { checking: true })
+
+    expect(target.querySelector('.pull-title')?.textContent).toBe(
+      tString('fileOperations.transferProgress.stageCheckingDiskImage'),
     )
   })
 

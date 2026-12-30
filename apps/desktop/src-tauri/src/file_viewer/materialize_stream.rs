@@ -40,6 +40,15 @@ pub(super) async fn stream_to_file(
     open: &PendingOpen,
     cancel: Option<&AtomicBool>,
 ) -> Result<(), ViewerError> {
+    // Out of a disk image nothing comes before the whole image was checked, which for a big one
+    // takes longer than a pull may stay quiet. Everything else answers at once.
+    let on_check = |check: cmdr_fs::volume::SourceCheckProgress| open.record_check(check.done_bytes, check.total_bytes);
+    unless_stopped(volume.check_before_copying_out(&on_check), || {
+        stopped_error(open, cancel).is_some()
+    })
+    .await
+    .ok_or_else(|| stopped_error(open, cancel).unwrap_or(ViewerError::Cancelled))?
+    .map_err(|e| map_volume_error(e, routed, entry_path))?;
     open.record_pull(0, declared_size);
     let stream = volume
         .open_read_stream(entry_path)

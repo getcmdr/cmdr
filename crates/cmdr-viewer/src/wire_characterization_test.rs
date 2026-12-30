@@ -414,13 +414,15 @@ fn saves_and_progress_facts_cross_in_these_shapes() {
             PullProgress {
                 bytes_done: 1,
                 bytes_total: Some(2),
+                is_check: true,
             },
             PullProgress {
                 bytes_done: 3,
                 bytes_total: None,
+                is_check: false,
             },
         ],
-        r##"[{"bytesDone":1,"bytesTotal":2},{"bytesDone":3,"bytesTotal":null}]"##,
+        r##"[{"bytesDone":1,"bytesTotal":2,"isCheck":true},{"bytesDone":3,"bytesTotal":null,"isCheck":false}]"##,
     );
 }
 

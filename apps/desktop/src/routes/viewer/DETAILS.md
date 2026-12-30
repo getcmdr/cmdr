@@ -993,6 +993,8 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   draws a `ProgressBar` named by the title plus "x of y"; an unknown size draws a decorative `Spinner` plus "x so far".
   Three seconds without new bytes sets `stalled`, which stops the bar's shimmer; giving up is the backend's call
   (`stoppedResponding`, after 45 s), and it lands as a retryable error.
+- A file in a disk image waits until the whole image is checked. The panel then says so and counts the image's bytes
+  (`pull.checking`, from the report's `isCheck`), and starts over for the file.
 - Cancel and Escape call `closeWindow()`, which works mid-pull because `canClose` flips right after mount. The window's
   destruction abandons the backend's pending open, which stops the pull and removes its temp.
 - A cloud-only file's open, or an entry's inside a cloud-only archive, waits for its provider instead (backend:

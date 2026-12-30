@@ -46,6 +46,9 @@ pub struct ViewerPullProgress {
     pub bytes_done: u64,
     /// `None` when the source didn't say how big the file is.
     pub bytes_total: Option<u64>,
+    /// Not the file yet: how much of the disk image it's in was compared with the image's
+    /// checksums, which comes before any file out of it.
+    pub is_check: bool,
 }
 
 /// `viewer-cloud-download`: the file a viewer opens is only in the cloud (a File Provider
@@ -66,6 +69,7 @@ impl From<PullProgress> for ViewerPullProgress {
         Self {
             bytes_done: progress.bytes_done,
             bytes_total: progress.bytes_total,
+            is_check: progress.is_check,
         }
     }
 }

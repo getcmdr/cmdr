@@ -34618,6 +34618,11 @@ export type ViewerPullProgress = {
   bytesDone: number
   // `None` when the source didn't say how big the file is.
   bytesTotal: number | null
+  /**
+   *  Not the file yet: how much of the disk image it's in was compared with the image's
+   *  checksums, which comes before any file out of it.
+   */
+  isCheck: boolean
 }
 
 // One row, as a backend serves it.

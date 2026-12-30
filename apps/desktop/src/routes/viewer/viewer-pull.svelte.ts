@@ -15,6 +15,8 @@
  *   archive) shows too, with no bytes: its provider downloads it and reports nothing Cmdr
  *   can count, so the panel names the file, the provider, and the size over a spinner
  *   instead of a bar (getcmdr/cmdr#1934).
+ * - A file in a disk image waits until the whole image is checked, which the bar shows first
+ *   (`checking`), counting the image's bytes.
  */
 
 import type { CloudDownload, ViewerMediaLoad } from '#lib/ipc/bindings.js'
@@ -31,6 +33,8 @@ export interface PullReport {
   bytesDone: number
   /** `null` when the source didn't say how big the file is. */
   bytesTotal: number | null
+  /** Counts the disk image around the file, which is checked before anything comes out of it. */
+  isCheck?: boolean
 }
 
 export function createViewerPull() {
@@ -72,7 +76,7 @@ export function createViewerPull() {
     /** The backend reported progress. Ignored between opens. */
     report(next: PullReport): void {
       if (!active) return
-      if (progress?.bytesDone !== next.bytesDone) {
+      if (progress?.bytesDone !== next.bytesDone || progress.isCheck !== next.isCheck) {
         lastNewsAt = Date.now()
         clock = lastNewsAt
       }
@@ -110,6 +114,11 @@ export function createViewerPull() {
     /** What downloads while the open waits on a cloud provider, else `null`. */
     get cloud(): CloudDownload | null {
       return cloud
+    },
+
+    /** The bytes are those of the disk image around the file, while it's being checked. */
+    get checking(): boolean {
+      return progress?.isCheck ?? false
     },
 
     get bytesDone(): number {

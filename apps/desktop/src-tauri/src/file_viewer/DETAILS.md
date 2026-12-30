@@ -289,6 +289,10 @@ pull can report progress to that window and stop when it closes. `pending_open.r
   Both live in `pull_watch.rs`, shared with Quick Look's copy-out, which emits nothing.
   Giving up detaches the task like the deadline helpers do, and the pull still reaches its chunk boundary and cleanup.
   `idle_for` counts from the open's start, so a stat that hangs trips it too. Every other open keeps the strict 2 s.
+- **A disk image's check comes first, and counts as life.** Nothing comes out of a local image before all of it was
+  compared (`crates/cmdr-archive/src/read/DETAILS.md` § "Disk images"), which for a big one takes longer than the 45 s.
+  So `stream_to_file` asks for the check itself (`Volume::check_before_copying_out`) and records how far it is
+  (`PendingOpen::record_check`). ❌ Not by opening the stream alone: it waits for the same check without a word.
 - **Why 45 s.** Above each backend's own read timeout, so a backend that notices a dead connection answers first with
   its own error: MTP gives one USB transfer 30 s, WebDAV allows 10 s between body chunks. ADB's sync stream and SFTP's
   read window carry no read timeout (verified in code, 2026-09-10), so for them this rule is the only guard.

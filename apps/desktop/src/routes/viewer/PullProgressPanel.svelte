@@ -25,12 +25,15 @@
          * no bytes, so a spinner, what downloads from whom, and its size.
          */
         cloud?: CloudDownload | null
+        /** The bytes are those of the disk image around the file, while it's being checked. */
+        checking?: boolean
         onCancel: () => void
     }
 
-    const { fileName, bytesDone, bytesTotal, fraction, stalled, cloud = null, onCancel }: Props = $props()
+    const { fileName, bytesDone, bytesTotal, fraction, stalled, cloud = null, checking = false, onCancel }: Props = $props()
 
     const title = $derived.by(() => {
+        if (checking) return tString('fileOperations.transferProgress.stageCheckingDiskImage')
         if (cloud === null) return tString('viewer.pull.title', { fileName })
         return cloud.provider === null
             ? tString('viewer.pull.cloudTitleUnknownProvider', { fileName: cloud.fileName })

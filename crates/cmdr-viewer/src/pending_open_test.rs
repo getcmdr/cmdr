@@ -32,9 +32,27 @@ fn an_open_is_idle_until_its_pull_records_bytes() {
         open.pull_progress(),
         Some(PullProgress {
             bytes_done: 3,
-            bytes_total: Some(10)
+            bytes_total: Some(10),
+            is_check: false,
         })
     );
+}
+
+/// A big image takes longer to check than a pull may stay quiet.
+#[test]
+fn checking_the_image_around_a_file_counts_as_progress_of_its_own_kind() {
+    let open = PendingOpen::new();
+    let before = rt::now();
+    open.record_check(30, 100);
+    assert!(open.idle_for() <= rt::since(before));
+    let check = PullProgress {
+        bytes_done: 30,
+        bytes_total: Some(100),
+        is_check: true,
+    };
+    assert_eq!(open.pull_progress(), Some(check));
+    open.record_pull(0, Some(10));
+    assert!(open.pull_progress().is_some_and(|progress| !progress.is_check));
 }
 
 /// A compare pulls two files in one open: the second reports from zero.

@@ -34,6 +34,9 @@ pub struct PullProgress {
     pub bytes_done: u64,
     /// `None` when the source didn't say how big the file is.
     pub bytes_total: Option<u64>,
+    /// Not the file yet: how much of the disk image it's in was compared with the image's
+    /// checksums, which comes before any file out of it.
+    pub is_check: bool,
 }
 
 /// Why an open was abandoned, which decides what its pull answers.
@@ -91,6 +94,19 @@ impl PendingOpen {
         *self.progress.lock_ignore_poison() = Some(PullProgress {
             bytes_done,
             bytes_total,
+            is_check: false,
+        });
+        *self.last_activity.lock_ignore_poison() = rt::now();
+    }
+
+    /// Records how far the check of the disk image around the file is, and that it's alive.
+    /// Native only: a browser opens no disk image.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn record_check(&self, bytes_done: u64, bytes_total: u64) {
+        *self.progress.lock_ignore_poison() = Some(PullProgress {
+            bytes_done,
+            bytes_total: Some(bytes_total),
+            is_check: true,
         });
         *self.last_activity.lock_ignore_poison() = rt::now();
     }

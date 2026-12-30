@@ -50,10 +50,12 @@ fn pull_progress_events_cross_as_their_facts_do() {
         PullProgress {
             bytes_done: 1,
             bytes_total: Some(2),
+            is_check: true,
         },
         PullProgress {
             bytes_done: 3,
             bytes_total: None,
+            is_check: false,
         },
     ] {
         assert_eq!(
@@ -65,9 +67,10 @@ fn pull_progress_events_cross_as_their_facts_do() {
         serde_json::to_string(&ViewerPullProgress::from(PullProgress {
             bytes_done: 3,
             bytes_total: None,
+            is_check: false,
         }))
         .expect("serializes"),
-        r#"{"bytesDone":3,"bytesTotal":null}"#
+        r#"{"bytesDone":3,"bytesTotal":null,"isCheck":false}"#
     );
 }
 

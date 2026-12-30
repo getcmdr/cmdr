@@ -103,6 +103,21 @@ describe('createViewerPull', () => {
   })
 })
 
+describe('the check of a disk image', () => {
+  it('counts apart from the file that comes after it', () => {
+    const pull = createViewerPull()
+    pull.start()
+    pull.report({ bytesDone: 30, bytesTotal: 100, isCheck: true })
+    expect(pull.checking).toBe(true)
+    expect(pull.fraction).toBe(0.3)
+    pull.report({ bytesDone: 0, bytesTotal: 5, isCheck: false })
+    expect(pull.checking).toBe(false)
+    pull.finish()
+    expect(pull.checking).toBe(false)
+    pull.destroy()
+  })
+})
+
 describe('followMediaLoad', () => {
   const load = (stage: 'reading' | 'done' | 'failed', token = 'current') => ({
     token,
