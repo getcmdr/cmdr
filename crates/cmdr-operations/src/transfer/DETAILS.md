@@ -36,10 +36,11 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   holds the `rename(2)` engine, `cross_fs.rs` the five-phase staging engine, `cross_fs_folders.rs` the history rows of
   the folders it made, `cross_fs_stop.rs` how it ends when it stops before Phase 4 (what never arrived leaves the
   history and its count, and a cancel is a `write-cancelled`), and `source_sweep.rs` its Phase 4 (the ledger-driven
-  source delete). Both engine tests all attach to `mod.rs`, so each can reach both engines: `move_op/move_op_tests.rs`
-  (engine behavior), `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove), `move_op/safety_matrix_tests.rs`
-  (one data-safety invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the
-  journal + reversal full loop), over the rig in `move_op/test_support.rs`.
+  source delete), which `both_places.rs` compares what a stopped move left in both places for (`../../DETAILS.md` §
+  "Files in both places"). Both engine tests all attach to `mod.rs`, so each can reach both engines:
+  `move_op/move_op_tests.rs` (engine behavior), `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove),
+  `move_op/safety_matrix_tests.rs` (one data-safety invariant swept over both engines × every resolution), and
+  `move_op/move_journal_tests.rs` (the journal + reversal full loop), over the rig in `move_op/test_support.rs`.
 - **`volume/` holds the whole cross-volume engine and is a facade** (`volume/mod.rs`): the copy's managed start
   (`copy_start.rs`), its phases (`copy.rs` + the two drivers, serial in `copy_serial.rs` and concurrent across
   `copy_concurrent{,_context,_source,_task,_settle}.rs`), move (`move.rs`, declared `mod r#move;` because `move` is a

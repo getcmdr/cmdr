@@ -3,7 +3,7 @@
 //! Its start is the whole job again, so it meets every file that landed. Nobody expects the rest to ask
 //! about those or to copy them twice, so one that still looks the same on both sides stays as it is,
 //! whatever the policy. One that changed on either side is a clash like any other. ❗ It only ever leaves
-//! both files alone, ❌ it never settles that one may go.
+//! both files alone, ❌ it never settles that one may go: a move compares the two for that (`both_places.rs`).
 //!
 //! `DETAILS.md` § "The rest of a stopped job".
 

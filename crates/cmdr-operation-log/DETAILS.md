@@ -1441,8 +1441,8 @@ place.
   folder on another drive, `~/Library/CloudStorage`, or a server's `current` is how plenty of files are reached, and
   their copies still go.
 - **On the original's side, any other older link takes proof** that the two ends are two files
-  (`RollbackRunner::one_file`, run by `crates/cmdr-operations/src/rollback/one_file.rs`): two node ids, on this
-  computer's own disks or within one connection to a server. One file is `OriginalGone`.
+  (`RollbackRunner::one_file`, run by `crates/cmdr-operations/src/one_file.rs`): two node ids, on this computer's own
+  disks or within one connection to a server. One file is `OriginalGone`.
 - **What `one_file` can't tell keeps the copy** (`UnverifiablePrecondition`): a mounted share or a FUSE drive can show
   one file under two ids, two connections can lead to one server, and a server can share this very computer's disk. ❌
   Nor do two real places on a server tell: a NAS shows one folder as `/home` and as `/homes/<name>`, with no link.

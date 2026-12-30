@@ -271,36 +271,38 @@ The full top-level inventory is here:
   `conflict.rs` (policy), `conflict_preflight.rs` (the transfer dialog's BEFORE-the-write check, § "The pre-flight
   conflict check") with `conflict_checks.rs` (its cancel registry), `unique_name.rs` (the ` (N)` namer),
   `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
-  "An item the batch itself placed"), `brought_before.rs` (what the stopped job this one repeats had brought over, §
-  "The rest of a stopped job"), `picked_items.rs` (what the person picked for the run, which no other item of it
-  replaces: same section), `same_places.rs` (which folders a move runs between turned out to be one:
-  `src/transfer/volume/DETAILS.md`), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
-  `conflict_compare.rs` (comparing a clash's two files while its question is up, § "Comparing a clash's files"),
-  `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
-  reports"), `overwrite.rs` (tests in `overwrite_tests.rs`; when one rename replaces a file, `overwrite_one_step.rs`),
-  `unanswered_rename.rs` (a local rename whose answer never came: `src/transfer/DETAILS.md`), `look_alike.rs` (a name a
-  byte-exact volume holds in another Unicode spelling, and where a new folder, file, or rename target goes; §
-  "Look-alike names"). An agent's write (§ "An agent's write: answers at start"): `src/types/start_answers.rs`
-  (`StartAnswers` and the skip list's types), `src/state/answers.rs`, `skip_list.rs` (the per-operation collector),
-  `protected_check.rs` (judging one entry, and a check nobody could make), and `reversibility.rs`
-  (`plan_reversibility`). `removal.rs` (questions asked right before a person's own entry goes; `removal/replace.rs`:
-  whether an Overwrite would destroy what the incoming link leads to; rule in `src/transfer/DETAILS.md` § "A link never
-  replaces what it leads to"; `removal/placeholder.rs`: whether the file holding a name for "Keep both" is still Cmdr's
-  own empty one, and clearing it; same doc, "One rule clears a held name"; `removal/stamp.rs`: whether a file is still
-  the one somebody looked at before, § "One answer to 'is this still the same file?'"; `removal/same_connection.rs`:
-  whether the numbers a phone gave its files still count, same section; `removal/side_by_side.rs`: how many files go
-  together on a server, and what their turns add up to, `src/delete/DETAILS.md` § "Originals a compress packed").
-  `mounted_dates.rs`: has a mounted share show a file's real date before either look (same section). `endings.rs`
-  records how each item ended (§ "One ending per item"; the event's types are in `src/types/skipped.rs`). Cancellation
-  and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's
-  reversal, and the executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an
-  attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+ `put_back_waits.rs`) tries again when something
-  holds an original this operation set aside (`src/transfer/DETAILS.md` § "Putting an original back that something
-  holds"). `trash_landing.rs` says where a trashed item is, as far as the OS told (`src/delete/DETAILS.md`).
-  `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the whole operation, which MCP and
-  undo always pass) and hands it to the log's gate and its executor, which normalize it and only drop rows from the
-  stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection"). `save_back.rs` saves a file edited in the person's
-  own app back to its server, and `src/rollback/edited_file.rs` undoes that (§ "Saving an edited file back").
+  "An item the batch itself placed"), `both_places.rs` (which of those files a move finishes; how the comparison reports
+  itself: `comparing_progress.rs`, § "Files in both places"), `one_file.rs` (whether two paths lead to one file, for an
+  undo and for that), `brought_before.rs` (what the stopped job this one repeats had brought over, § "The rest of a
+  stopped job"), `picked_items.rs` (what the person picked for the run, which no other item of it replaces: same
+  section), `same_places.rs` (which folders a move runs between turned out to be one: `src/transfer/volume/DETAILS.md`),
+  `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`), `conflict_compare.rs` (comparing a
+  clash's two files while its question is up, § "Comparing a clash's files"), `conflict_policy_cell.rs` (the policy a
+  running copy or move reports, § "The live policy and the start time a row reports"), `overwrite.rs` (tests in
+  `overwrite_tests.rs`; when one rename replaces a file, `overwrite_one_step.rs`), `unanswered_rename.rs` (a local
+  rename whose answer never came: `src/transfer/DETAILS.md`), `look_alike.rs` (a name a byte-exact volume holds in
+  another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
+  (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
+  `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), `protected_check.rs` (judging one entry, and a
+  check nobody could make), and `reversibility.rs` (`plan_reversibility`). `removal.rs` (questions asked right before a
+  person's own entry goes; `removal/replace.rs`: whether an Overwrite would destroy what the incoming link leads to;
+  rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to"; `removal/placeholder.rs`: whether the
+  file holding a name for "Keep both" is still Cmdr's own empty one, and clearing it; same doc, "One rule clears a held
+  name"; `removal/stamp.rs`: whether a file is still the one somebody looked at before, § "One answer to 'is this still
+  the same file?'"; `removal/same_connection.rs`: whether the numbers a phone gave its files still count, same section;
+  `removal/side_by_side.rs`: how many files go together on a server, and what their turns add up to,
+  `src/delete/DETAILS.md` § "Originals a compress packed"). `mounted_dates.rs`: has a mounted share show a file's real
+  date before either look (same section). `endings.rs` records how each item ended (§ "One ending per item"; the event's
+  types are in `src/types/skipped.rs`). Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`.
+  `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log engine injects (its
+  two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`). `put_back.rs` (+
+  `put_back_waits.rs`) tries again when something holds an original this operation set aside (`src/transfer/DETAILS.md`
+  § "Putting an original back that something holds"). `trash_landing.rs` says where a trashed item is, as far as the OS
+  told (`src/delete/DETAILS.md`). `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
+  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
+  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection"). `save_back.rs` saves a
+  file edited in the person's own app back to its server, and `src/rollback/edited_file.rs` undoes that (§ "Saving an
+  edited file back").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
   its `KeptAsideReason`, `src/types/activity.rs`, what a running transfer waits on, `src/types/questions.rs`, what a
@@ -2825,15 +2827,50 @@ is a file the first run never landed.
 - **What's known**: which file landed where, by source AND place (`types/landed_before.rs::Brought`, noted by
   `PlacedEntries::note_from` / `note_app_from`), through a Retry of a Retry too. By place alone, a second picked item of
   the same name, size, and date would read as the one that landed. A landing route that notes only the place, like an
-  extract's or a folder's, leaves its files to the policy.
+  extract's, leaves its files to the policy. A staged local move notes each file of a folder once Phase 3 is over
+  (`cross_fs.rs`, `note_landings`), at its end place, also when that phase stops halfway.
 - **"Unchanged"**: both are files of one size, and the landed one has the original's date as near as its disk keeps it.
   Links on the local disk compare where they lead. Without a size or a date nobody can tell, so the policy decides.
 - **❗ Not after a drive was pulled out or didn't confirm a write** (`landed_whole`): the name, the size, and the date
   can be there with the bytes lost, so the policy decides there too.
-- **❗ It only ever leaves both files alone.** For a move, a file still in both places stays in both: a size and a date
-  are no proof that its original may go.
+- **❗ It only ever leaves both files alone**: a size and a date are no proof that an original may go. A move goes on to
+  compare the two (next section).
 - It's asked in the two clash resolvers, right before the policy (`conflict.rs::decide_conflict`,
-  `src/transfer/volume/conflict.rs::decide_volume_conflict`). Pinned by `brought_before_tests.rs`.
+  `src/transfer/volume/conflict.rs::decide_volume_conflict`), and by a staged local move before it stages a file, so
+  none is copied twice. Pinned by `brought_before_tests.rs`.
+
+### Files in both places
+
+A stopped move can leave a file at both ends: it copied it, and stopped before the original went. "Move the rest" (or a
+Retry of it) finishes those: it compares the two and removes the original when they're the same. "Copy the rest"
+compares nothing.
+
+- **What has to hold** is the list on top of `both_places.rs`. Any doubt keeps both, and the file stays "already there":
+  other bytes, a side that can't be read, a file whose bytes a cloud provider would have to download, other tags or
+  attributes on this computer's disks, a drive that won't sync the copy, or a delete the volume refuses.
+- **Each is a small move of its own whose copy was there already.** ❗ No delete of its own: the volume engine hands the
+  look taken before the comparison to `sweep_carried_source`, and the local one asks what its sweep asks before every
+  original (the destination's drive, streams, Locked, `remove_landed_file`). It gets its own `rollback_unit` row, so an
+  undo brings it back, and `Endings::finished_from_both_places` turns its ending from "already there" into moved.
+- **One file or two** is asked three ways, since a wrong yes deletes the only copy: one node at both paths (a hard link
+  too, which is no second copy), `one_file.rs` with links followed, and, where that can't tell, a scratch file put
+  beside the copy that must not show in the original's folder. It's asked after the bytes were read, so a folder that
+  turned into a link meanwhile counts.
+- **When**: at the end, after the barrier. In a folder, what this move copied goes first, then the pairs, then the
+  emptied folders, so a Cancel during a long comparison finds the rest moved. A folder the move left out keeps its
+  pairs.
+- **Its stage** is `WriteOperationPhase::ComparingBoth`, in bytes of one side, since the two are read together. A file
+  counts whole once it's dealt with, however early the two differed.
+- **A Cancel deletes nothing.** On the volume engine a Pause lets go of both files and starts that pair again on Resume,
+  since what it had read may be hours old by then; the local one waits in place, and its last look covers the pause.
+- **What it costs**: one full read of both files. It's as slow as the slower side, about 200 seconds for 10 GB from a
+  server at 50 MB/s.
+- **Known limits**: the scratch file proves two places only where the source's folder shows it at once
+  (`src/transfer/volume/DETAILS.md`, "One folder behind TWO volumes"). A copy on a server is as durable as that server
+  says, since no sync reaches further. On a mounted share that stops answering, a local read can't be cut short, as in
+  every local copy.
+- Pinned by `both_places_tests.rs` (both engines), `src/transfer/move_op/move_both_places_tests.rs` (folders, and
+  undoing both moves), and `src/transfer/volume/both_places_tests.rs` (one file by two routes).
 
 **Decision: retention lives in the manager, not the frontend. Why.** The failure has to reach two separate webviews, and
 it can land while either is closed. A store in the queue window misses it outright (that window is closed in the exact

@@ -116,6 +116,7 @@ mod carry_on_unsure_tests;
 #[cfg(test)]
 mod carry_on_volume_tests;
 mod check_ended;
+mod comparing_progress;
 mod compress_estimate;
 mod conflict;
 mod conflict_checks;

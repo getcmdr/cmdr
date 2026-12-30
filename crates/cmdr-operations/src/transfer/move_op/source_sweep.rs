@@ -37,7 +37,8 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::both_places::{ComparingProgress, Finished, InBoth};
+use crate::both_places::{Finished, InBoth};
+use crate::comparing_progress::ComparingProgress;
 use crate::endings::NotLanded;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;

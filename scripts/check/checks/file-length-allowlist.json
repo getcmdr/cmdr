@@ -170,8 +170,12 @@
       "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) and an agent's start answers (#1993) tipped it past 800. Bumped 2026-12-24 for the hidden-links answer (#2298), with what batches 6 to 9 added, and 2026-12-28 for a started-by and a landing-on field each (#116, #881). Its behavior already lives in `state/` children (`activity.rs`, `answers.rs`); what's left is the field list and its initializer, which read worse split."
     },
     "crates/cmdr-operations/src/transfer/move_op/cross_fs.rs": {
-      "lines": 878,
-      "reason": "`move_with_staging` is one function of about 780 lines, and its five phases (scan, stage, rename into place, delete the originals, retire the staging folder) belong in one place: their order IS the data-safety guarantee, and about 20 locals (the landed ledger, the skipped sources, the landings, the deferred metadata) run from the staging loop to the sweep. What can stand alone already does: the sweep in `source_sweep.rs`, a stop in `cross_fs_stop.rs`, the endings in `cross_fs_endings.rs`, and the folders' history rows in `cross_fs_folders.rs`. A cut between phases would pass those locals through a struct as wide as the function and hide the order."
+      "lines": 1003,
+      "reason": "`move_with_staging` is one function of about 780 lines, and its five phases (scan, stage, rename into place, delete the originals, retire the staging folder) belong in one place: their order IS the data-safety guarantee, and about 20 locals (the landed ledger, the skipped sources, the landings, the deferred metadata) run from the staging loop to the sweep. Two of them are what a stopped move left in both places (#261), which the staging loop leaves out and the sweep finishes, and where each file landed, for the run that takes the rest. What can stand alone already does: the sweep in `source_sweep.rs`, comparing two files in `both_places.rs`, a stop in `cross_fs_stop.rs`, the endings in `cross_fs_endings.rs`, and the folders' history rows in `cross_fs_folders.rs`. A cut between phases would pass those locals through a struct as wide as the function and hide the order."
+    },
+    "crates/cmdr-operations/src/transfer/move_op/source_sweep.rs": {
+      "lines": 937,
+      "reason": "Everything that deletes an original in a staged local move, so that each question asked before a delete (still the file that was copied, its streams, its lock, its drive) is read beside the delete it guards. Finishing the files in both places (#261) goes through the same questions; the comparison itself is in `both_places.rs`. About a third is doc comments on those rules."
     },
     "crates/cmdr-operations/src/transfer/volume/copy.rs": {
       "lines": 1082,

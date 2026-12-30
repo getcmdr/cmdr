@@ -17,8 +17,9 @@ use cmdr_fs::volume::{EntryKind, Volume};
 
 use super::listed_name::label_of;
 use super::same_place::is_one_place_right_now;
-use crate::both_places::{ComparingProgress, InBoth, sync_copy};
+use crate::both_places::{InBoth, sync_copy};
 use crate::brought_before::looks_like_its_copy;
+use crate::comparing_progress::ComparingProgress;
 use crate::mounted_dates::Settled;
 use crate::one_file::{one_file, wear_other_metadata};
 use crate::removal::{Stamp, StillThe};
@@ -82,7 +83,6 @@ async fn compare_once(
     let keep = |why: &str| {
         log::info!(
             target: "move",
-            // allowed-log-private: `why` is one of the fixed texts below
             "in both places: {} stays, {why}",
             LogPrivate::path(original.1)
         );
@@ -226,3 +226,7 @@ async fn are_two_files(state: &Arc<WriteOperationState>, original: Place<'_>, co
         Sameness::Unknown => is_one_place_right_now(state, original, copy).await == Some(false),
     }
 }
+
+#[cfg(test)]
+#[path = "both_places_tests.rs"]
+mod tests;

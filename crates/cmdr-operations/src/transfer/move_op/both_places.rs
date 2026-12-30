@@ -19,8 +19,9 @@ use cmdr_fs::staging::StagingTemp;
 use cmdr_fs::volume::NodeIdentity;
 use cmdr_operation_log::types::{EntryType, ItemOutcome};
 
-use crate::both_places::{ComparingProgress, InBoth, sync_copy};
+use crate::both_places::{InBoth, sync_copy};
 use crate::brought_before::is_there_already;
+use crate::comparing_progress::ComparingProgress;
 use crate::endings::NotLanded;
 use crate::in_flight_temps::{self, ItemKind};
 use crate::mounted_dates::Settled;
@@ -119,7 +120,6 @@ pub(super) fn compare(
         Err(why) => {
             log::info!(
                 target: "move",
-                // allowed-log-private: `why` is one of `check`'s fixed texts
                 "in both places: {} stays, {why}",
                 LogPrivate::file_path(&pair.original)
             );
@@ -239,7 +239,7 @@ fn are_two_files(state: &Arc<WriteOperationState>, original: &Path, copy: &Path)
 fn shows_a_scratch_file(state: &Arc<WriteOperationState>, original: &Path, copy: &Path) -> Option<bool> {
     let scratch = StagingTemp::mint(copy, state.liveness_token());
     let record = in_flight_temps::track(state, ItemKind::Temp, scratch.path());
-    let made = fs::File::create_new(scratch.path());
+    let made = fs::create_new(scratch.path());
     let answer = made.is_ok().then(|| {
         // allowed-std-join: the local move's native paths
         let there = original.parent()?.join(scratch.path().file_name()?);
@@ -272,4 +272,31 @@ pub(super) fn journal_finished(state: &WriteOperationState, pair: &InBoth<PathBu
         ItemOutcome::Done,
         crate::journal_landed::landed_node(state.scope(), &pair.copy, metadata.as_ref()),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cmdr_fs::testing::TestDir;
+
+    /// What tells two routes to one folder apart where file ids can't (a share mounted twice).
+    #[test]
+    fn a_scratch_file_shows_in_its_own_folder_alone() {
+        let engine = crate::testing::TestOperations::new();
+        let state = engine.new_state();
+        let dir = TestDir::new("both-places-scratch");
+        for folder in ["one", "two"] {
+            fs::create_dir(dir.join(folder)).expect("mkdir");
+        }
+        let (one, two) = (dir.join("one/a.txt"), dir.join("two/a.txt"));
+
+        assert_eq!(shows_a_scratch_file(&state, &one, &one), Some(true), "❗ one folder");
+        assert_eq!(shows_a_scratch_file(&state, &one, &two), Some(false));
+        assert_eq!(shows_a_scratch_file(&state, &one, &dir.join("gone/a.txt")), None);
+
+        for folder in ["one", "two"] {
+            let left = cmdr_fs::dir_read::read_dir(dir.join(folder)).expect("lists").count();
+            assert_eq!(left, 0, "no scratch file stays");
+        }
+    }
 }

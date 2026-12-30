@@ -17,7 +17,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::super::super::both_places::{ComparingProgress, Finished, InBoth};
+use super::super::super::both_places::{Finished, InBoth};
+use super::super::super::comparing_progress::ComparingProgress;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal::{self, TransferRoots};
 use super::super::super::ledger::WrittenFile;

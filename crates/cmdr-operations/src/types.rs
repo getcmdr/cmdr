@@ -233,12 +233,9 @@ pub enum WriteOperationPhase {
     /// Uploading a completed archive to a remote destination. These bytes are
     /// compressed output bytes, not the source bytes reported by `Compressing`.
     Transferring,
-    /// Closing and publishing a fully uploaded remote archive.
-    /// Both progress totals are zero because no measurable denominator remains.
+    /// Closing and publishing a fully uploaded remote archive. Both totals are zero: nothing measurable remains.
     FinishingTransfer,
-    /// "Move the rest" comparing the files that a stopped move left in both places, right before the
-    /// originals of the identical ones go. `bytes_done` / `bytes_total` count the bytes compared of
-    /// them, `files_done` / `files_total` the files.
+    /// Comparing the files a stopped move left in both places (`both_places.rs`), in bytes.
     ComparingBoth,
     /// Deleting files (for delete, and cleanup phase of cross-filesystem move)
     Deleting,
