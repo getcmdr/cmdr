@@ -12,6 +12,7 @@
 
 use cmdr_fs::volume::{VolumeId, root_volume_id_ref};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use cmdr_operation_log::types::OperationId;
@@ -36,6 +37,8 @@ pub(crate) struct OpScope {
     /// What the operation's queue row says, noted in its journal as that opens: set once, when it
     /// joins the queue. Unset for one the queue never lists.
     job: OnceLock<JobNote>,
+    /// The log has it as waiting, until it opens its journal or leaves the queue.
+    noted_waiting: AtomicBool,
     /// Whether this operation's rows record which node each item landed as,
     /// decided once from the destination's filesystem
     /// ([`Self::records_landed_nodes`]).
@@ -75,6 +78,7 @@ impl OpScope {
             operation_log,
             journal: OnceLock::new(),
             job: OnceLock::new(),
+            noted_waiting: AtomicBool::new(false),
             landed_nodes: OnceLock::new(),
             local_sides: OnceLock::new(),
             #[cfg(test)]
@@ -107,6 +111,27 @@ impl OpScope {
     /// Hear what the operation's queue row says, before its journal opens. A second call keeps the first.
     pub(super) fn note_job(&self, job: JobNote) {
         let _ = self.job.set(job);
+    }
+
+    /// The operation waits, for its turn or for its scan: it has no row in the log yet, so what a crash
+    /// would keep from ever starting is noted beside them (`interrupted_jobs.rs`). A log that's off notes
+    /// nothing.
+    pub(super) fn note_waiting(&self) {
+        if self.operation_log.would_journal()
+            && let (Some(job), Some(writer)) = (self.job.get(), self.operation_log.writer())
+        {
+            self.noted_waiting.store(true, Ordering::SeqCst);
+            writer.note_job(&job.run, job.clone());
+        }
+    }
+
+    /// The operation left the queue. One that began has a row, whose note ended the waiting.
+    pub(super) fn left_the_queue(&self) {
+        if self.noted_waiting.swap(false, Ordering::SeqCst)
+            && let Some(job) = self.job.get()
+        {
+            self.note_stopped(&job.run);
+        }
     }
 
     /// Somebody stopped `operation_id`, or quit over it: a crash before it wound down is no news to
@@ -155,6 +180,7 @@ impl OpScope {
             && let Some(writer) = self.operation_log.writer()
         {
             writer.note_job(&op_id, job.clone());
+            self.noted_waiting.store(false, Ordering::SeqCst);
         }
     }
 

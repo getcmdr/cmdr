@@ -4,6 +4,8 @@
 //! by age would never prune it (no `ended_at`), its tree would never backfill, and it
 //! would sit at the `not_rollbackable` it opened with.
 
+use std::collections::HashSet;
+
 use rusqlite::Connection;
 
 use crate::store::job_notes::{self, JobNote, Noted, ops_left_running};
@@ -14,11 +16,12 @@ use crate::store::{
 use crate::types::{NotRollbackableReason, OpKind, OperationId, RollbackState};
 use crate::writer::OperationLogWriter;
 
-/// An operation the last run never ended, and this open did.
+/// An operation the last run never ended, and this open did; or a job it never began.
 #[derive(Debug, Clone)]
 pub struct InterruptedOperation {
-    /// Its row as the crash left it.
-    pub operation: OperationRow,
+    /// Its row as the crash left it. `None` for a job that still waited in the queue, which always has
+    /// its [`Self::job`].
+    pub operation: Option<OperationRow>,
     /// The kind of the operation it was undoing, for a rollback.
     pub reverses: Option<OpKind>,
     /// What it was doing, or for a rollback what the operation it was undoing had done. `None` for one
@@ -34,7 +37,7 @@ pub struct InterruptedOperation {
 /// (which reads an interrupted inverse's rows) and before the journal is reachable, so
 /// no operation this launch journals can be mistaken for a stale one.
 ///
-/// Answers the ones it ended that nobody had stopped. ❗ Only what it ended: one the database refused
+/// Answers the ones it ended that nobody had stopped, then the jobs that still waited, in their order. ❗ Only what it ended: one the database refused
 /// to end is found again at the next open, and would be told twice.
 pub(crate) fn end_interrupted_on_open(writer: &OperationLogWriter) -> Vec<InterruptedOperation> {
     let conn = match open_read_connection(writer.db_path()) {
@@ -51,6 +54,11 @@ pub(crate) fn end_interrupted_on_open(writer: &OperationLogWriter) -> Vec<Interr
             return Vec::new();
         }
     };
+    let waiting = job_notes::waiting(&conn).unwrap_or_else(|e| {
+        log::warn!(target: "operation_log", "interrupted ops: reading what still waited failed: {e}");
+        Vec::new()
+    });
+    let began: HashSet<String> = stale.iter().map(|op| op.op_id.clone()).collect();
     let mut cut_off = Vec::new();
     for op in stale {
         let op_id = op.operation_id();
@@ -68,17 +76,38 @@ pub(crate) fn end_interrupted_on_open(writer: &OperationLogWriter) -> Vec<Interr
         match writer.end_interrupted(&op_id, eligibility) {
             Ok(true) => {
                 log::info!(target: "operation_log", "interrupted ops: {} ended ⇒ {eligibility:?}", op.op_id);
-                cut_off.extend(unless_stopped(&conn, op));
+                let waited = waiting.iter().find(|job| job.run.as_str() == op.op_id);
+                cut_off.extend(unless_stopped(&conn, op, waited));
             }
             Ok(false) => {}
             Err(e) => log::warn!(target: "operation_log", "interrupted ops: ending {} failed: {e}", op.op_id),
         }
     }
+    if !waiting.is_empty() {
+        match writer.forget_waiting() {
+            Ok(()) => cut_off.extend(
+                waiting
+                    .into_iter()
+                    .filter(|job| !began.contains(job.run.as_str()))
+                    .map(|job| InterruptedOperation {
+                        operation: None,
+                        reverses: None,
+                        job: Some(job),
+                    }),
+            ),
+            Err(e) => log::warn!(target: "operation_log", "interrupted ops: forgetting what waited failed: {e}"),
+        }
+    }
     cut_off
 }
 
-/// `operation` with what it was doing, or `None` when somebody had stopped it.
-fn unless_stopped(conn: &Connection, operation: OperationRow) -> Option<InterruptedOperation> {
+/// `operation` with what it was doing, or `None` when somebody had stopped it. `waited`: its note from
+/// the queue, for a crash between its row and the note on it.
+fn unless_stopped(
+    conn: &Connection,
+    operation: OperationRow,
+    waited: Option<&JobNote>,
+) -> Option<InterruptedOperation> {
     let read_note = |op_id: &OperationId| {
         job_notes::read(conn, op_id).unwrap_or_else(|e| {
             log::warn!(target: "operation_log", "interrupted ops: reading what {op_id} was doing failed: {e}");
@@ -100,10 +129,10 @@ fn unless_stopped(conn: &Connection, operation: OperationRow) -> Option<Interrup
             run: operation.operation_id(),
             ..job
         }),
-        None => noted.job,
+        None => noted.job.or_else(|| waited.cloned()),
     };
     Some(InterruptedOperation {
-        operation,
+        operation: Some(operation),
         reverses,
         job,
     })

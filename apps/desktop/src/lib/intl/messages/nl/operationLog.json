@@ -672,6 +672,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Niet begonnen: {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "Cmdr is gesloten voordat dit kon beginnen: {job}. Er is niets veranderd. Start het opnieuw als je het nog nodig hebt.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (nog niet begonnen)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Geen ervan had al iets veranderd. Start opnieuw wat je nog nodig hebt.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Sluit",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

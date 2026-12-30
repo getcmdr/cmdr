@@ -11,7 +11,7 @@ vi.mock('#lib/operation-log/operation-log-trigger.svelte.js', () => ({ openOpera
 import InterruptedJobsToastContent from './InterruptedJobsToastContent.svelte'
 
 const summary = { source: 'Photos', destination: 'Backup', items: null }
-const copy: InterruptedJob = { operationType: 'copy', reverses: null, extracts: false, summary }
+const copy: InterruptedJob = { operationType: 'copy', started: true, reverses: null, extracts: false, summary }
 const cases: Record<string, InterruptedJob[]> = {
   'one job': [copy],
   'several jobs': [copy, copy, copy, copy, copy],

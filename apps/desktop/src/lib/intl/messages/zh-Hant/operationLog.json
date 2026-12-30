@@ -667,6 +667,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "尚未開始：{action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "Cmdr 還沒來得及開始這項操作就關閉了：{job}。什麼都沒有改變。如果還需要，請重新開始。",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job}（還沒開始）",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "這些操作都還沒有改變任何內容。如果還需要，請重新開始。",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "關閉",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

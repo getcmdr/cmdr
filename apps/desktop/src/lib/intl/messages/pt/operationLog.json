@@ -670,6 +670,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Não iniciado: {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "O Cmdr fechou antes de poder começar isto: {job}. Nada mudou. Se você ainda precisar, inicie de novo.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (ainda não tinha começado)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Nenhuma delas tinha mudado nada ainda. Inicie de novo as que você ainda precisar.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Dispensar",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

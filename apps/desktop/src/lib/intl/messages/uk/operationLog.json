@@ -668,6 +668,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Не почалося: {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "Cmdr закрився, не встигнувши це почати: {job}. Нічого не змінилося. Якщо це ще потрібно, запустіть ще раз.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (ще не почалося)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Жодна з них ще нічого не змінила. Запустіть ще раз ті, що вам потрібні.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Закрити",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

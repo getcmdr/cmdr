@@ -17981,6 +17981,8 @@ export type Installer =
 // One job a crash or a force quit cut off, by what its queue row said.
 export type InterruptedJob = {
   operationType: WriteOperationType
+  // Whether it had begun. One that hadn't still waited in the queue, and changed nothing.
+  started: boolean
   // The kind of the operation it was undoing, for a rollback.
   reverses: OpKind | null
   // It was taking files out of the archive `summary` names, one by one.

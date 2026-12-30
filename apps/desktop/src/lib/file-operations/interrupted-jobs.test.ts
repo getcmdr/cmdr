@@ -26,7 +26,13 @@ vi.mock('./InterruptedJobsToastContent.svelte', () => ({ default: 'content' }))
 import { startInterruptedJobsNotice } from './interrupted-jobs'
 
 const jobs: InterruptedJob[] = [
-  { operationType: 'copy', reverses: null, extracts: false, summary: { source: 'a', destination: 'b', items: null } },
+  {
+    operationType: 'copy',
+    started: true,
+    reverses: null,
+    extracts: false,
+    summary: { source: 'a', destination: 'b', items: null },
+  },
 ]
 
 beforeEach(() => {

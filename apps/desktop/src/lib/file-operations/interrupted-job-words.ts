@@ -84,12 +84,34 @@ export function jobLine(job: InterruptedJob): string {
     : tString('operationLog.interrupted.jobTo', { action, what, place })
 }
 
+/** {@link jobLine} for the list of several, which says of one that still waited in the queue that it never began. */
+export function listedJob(job: InterruptedJob): string {
+  const line = jobLine(job)
+  return job.started ? line : tString('operationLog.interrupted.lineNotStarted', { job: line })
+}
+
 export function cutOffTitle(job: InterruptedJob): string {
-  return tString('operationLog.interrupted.titleOne', { action: actionOf(job) })
+  const key = job.started ? 'operationLog.interrupted.titleOne' : 'operationLog.interrupted.titleNotStarted'
+  return tString(key, { action: actionOf(job) })
+}
+
+/** What a lone job's message says under its title. */
+export function loneJobLines(job: InterruptedJob): string[] {
+  // It changed nothing, so there's nothing to say of the files.
+  if (!job.started) return [tString('operationLog.interrupted.notStarted', { job: jobLine(job) })]
+  return [whatHappened(job), whatNow(job)]
+}
+
+/** How the files of several are now, and what to do. */
+export function severalNow(jobs: InterruptedJob[]): string {
+  if (!jobs.some((job) => job.started)) return tString('operationLog.interrupted.noneStarted')
+  return tString('operationLog.interrupted.severalNext', {
+    skipAll: tString('fileOperations.transferProgress.conflictSkipAll'),
+  })
 }
 
 /** What happened, as a whole sentence. */
-export function whatHappened(job: InterruptedJob): string {
+function whatHappened(job: InterruptedJob): string {
   const [what, place] = [whatOf(job), placeOf(job)]
   const kind = kindOf(job)
   // One from before the log noted what a job does has no place to name.
@@ -103,7 +125,7 @@ export function whatHappened(job: InterruptedJob): string {
 }
 
 /** How the files are now, and what to do. */
-export function whatNow(job: InterruptedJob): string {
+function whatNow(job: InterruptedJob): string {
   const kind = kindOf(job)
   const isLone = isLoneFile(job.summary.items)
   return tString('operationLog.interrupted.next', {
@@ -112,7 +134,12 @@ export function whatNow(job: InterruptedJob): string {
   })
 }
 
-/** Whether the operation log is the next step. Elsewhere the message says it all. */
-export function logHelpsMost(jobs: InterruptedJob[]): boolean {
-  return jobs.length > 1 || jobs.some((job) => job.reverses !== null)
+/**
+ * What the operation log is to the person: the next step, a look at more, or nothing, since a job that
+ * never began isn't in it.
+ */
+export function logOffer(jobs: InterruptedJob[]): 'first' | 'quiet' | 'none' {
+  const started = jobs.filter((job) => job.started)
+  if (started.length === 0) return 'none'
+  return jobs.length > 1 || started.some((job) => job.reverses !== null) ? 'first' : 'quiet'
 }

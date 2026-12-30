@@ -671,6 +671,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Startade inte: {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "Cmdr stängdes innan det här kunde börja: {job}. Inget har ändrats. Starta det igen om du fortfarande behöver det.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (hade inte börjat än)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Ingen av dem hade ändrat något än. Starta om de som du fortfarande behöver.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Avfärda",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

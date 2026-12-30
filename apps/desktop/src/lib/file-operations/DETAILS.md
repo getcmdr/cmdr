@@ -821,5 +821,8 @@ three by name, and what to do. Each claim rests on what the engine leaves, so a 
 - **An undo** goes on from the operation log, the one place that can finish it. That's when the log is the primary
   button, as for several jobs; else the message says it all, and Dismiss is.
 
+One that still waited in the queue counts too, and says that it hadn't started (`InterruptedJob.started`). Nothing
+changed, and the log knows nothing of it, so a message about such jobs alone offers no log.
+
 "Closed" is true for a crash, a force quit, and a power cut. ❌ Never that a half copy is gone: its drive may not be
 back yet.

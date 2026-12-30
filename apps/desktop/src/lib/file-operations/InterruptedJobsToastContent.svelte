@@ -11,7 +11,7 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { openOperationLog } from '#lib/operation-log/operation-log-trigger.svelte.js'
-    import { JOBS_NAMED, cutOffTitle, jobLine, logHelpsMost, whatHappened, whatNow } from './interrupted-job-words'
+    import { JOBS_NAMED, cutOffTitle, listedJob, logOffer, loneJobLines, severalNow } from './interrupted-job-words'
 
     interface Props {
         /** Dedup id of this toast; lets the actions get out of their own way. */
@@ -23,8 +23,9 @@
     const { toastId, jobs }: Props = $props()
 
     const lone = $derived(jobs.length === 1 ? jobs[0] : null)
+    const loneLines = $derived(lone ? loneJobLines(lone) : [])
     const more = $derived(jobs.length - JOBS_NAMED)
-    const logFirst = $derived(logHelpsMost(jobs))
+    const log = $derived(logOffer(jobs))
 
     function dismiss(): void {
         dismissToast(toastId)
@@ -39,8 +40,10 @@
 <div>
     {#if lone}
         <span class="type-small-heading">{cutOffTitle(lone)}</span>
-        <span class="line">{whatHappened(lone)}</span>
-        <span class="line">{whatNow(lone)}</span>
+        <span class="line">{loneLines[0]}</span>
+        {#if loneLines[1]}
+            <span class="line">{loneLines[1]}</span>
+        {/if}
     {:else}
         <span class="type-small-heading"
             >{tString('operationLog.interrupted.title', {
@@ -51,27 +54,26 @@
         <span class="line">{tString('operationLog.interrupted.severalHappened')}</span>
         <ul>
             {#each jobs.slice(0, JOBS_NAMED) as job, index (index)}
-                <li>{jobLine(job)}</li>
+                <li>{listedJob(job)}</li>
             {/each}
             {#if more > 0}
                 <li>{tString('operationLog.interrupted.more', { count: more, countText: formatInteger(more) })}</li>
             {/if}
         </ul>
-        <span class="line"
-            >{tString('operationLog.interrupted.severalNext', {
-                skipAll: tString('fileOperations.transferProgress.conflictSkipAll'),
-            })}</span
-        >
+        <span class="line">{severalNow(jobs)}</span>
     {/if}
     <ToastActions>
-        {#if logFirst}
+        {#if log === 'first'}
             <Button variant="secondary" size="mini" onclick={dismiss}
                 >{tString('operationLog.interrupted.dismiss')}</Button
             >
             <Button variant="primary" size="mini" onclick={openLog}>{tString('operationLog.interrupted.open')}</Button>
         {:else}
-            <Button variant="secondary" size="mini" onclick={openLog}>{tString('operationLog.interrupted.open')}</Button
-            >
+            {#if log === 'quiet'}
+                <Button variant="secondary" size="mini" onclick={openLog}
+                    >{tString('operationLog.interrupted.open')}</Button
+                >
+            {/if}
             <Button variant="primary" size="mini" onclick={dismiss}>{tString('operationLog.interrupted.dismiss')}</Button
             >
         {/if}

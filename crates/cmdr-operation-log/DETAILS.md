@@ -2133,6 +2133,11 @@ gate and the executor, `cmdr-operations`'
   (`OperationLogWriter::note_quit`, every one under way), and such an operation isn't handed out. A quit can end the
   process before a stuck operation wound down, and its row then looks like a crash's. On the row, ❌ not one flag for
   the log: a flag left behind would silence a later crash.
+- **`waiting_jobs`** holds the jobs with no row yet, by id: `note_job` for an id without a row puts it there, the note
+  on a row takes it out, and so does everything that marks a job as stopped. The open hands them out after what it
+  ended, with no `operation`, and forgets them first: one the database can't forget is told at the next open. A table of
+  its own outside the ladder, ❌ not a `queued` row in `operations`: the history lists rows, and one that never began
+  did nothing.
 - `note_stopped` never waits, since a person's click stands behind it. `note_quit` waits for its caller's limit.
 
 Pinned by `src/interrupted/tests.rs` (§ "What the person is told").

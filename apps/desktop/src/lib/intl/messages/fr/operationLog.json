@@ -669,6 +669,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Pas commencé : {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "Cmdr s’est fermé avant de pouvoir commencer ceci : {job}. Rien n’a changé. Si vous en avez encore besoin, relancez l’opération.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (pas encore commencé)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Aucune n’avait encore rien changé. Relancez celles dont vous avez encore besoin.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Ignorer",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

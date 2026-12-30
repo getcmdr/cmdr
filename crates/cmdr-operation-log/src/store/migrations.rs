@@ -159,6 +159,7 @@ pub(crate) fn migrate_to_current(conn: &Connection) -> Result<(), OperationLogSt
         add_beside_the_ladder(conn, name, kind)?;
     }
     conn.execute_batch(super::not_transferred::TABLE)?;
+    conn.execute_batch(super::job_notes::WAITING)?;
     Ok(())
 }
 

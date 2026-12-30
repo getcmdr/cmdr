@@ -669,6 +669,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Chưa bắt đầu: {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "Cmdr đã đóng trước khi kịp bắt đầu việc này: {job}. Chưa có gì thay đổi. Nếu bạn vẫn cần, hãy bắt đầu lại.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (chưa bắt đầu)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Chưa thao tác nào thay đổi gì. Hãy bắt đầu lại những thao tác bạn vẫn cần.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Bỏ qua",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

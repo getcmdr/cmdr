@@ -14,7 +14,7 @@ use cmdr_operation_log::writer::OpenOperation;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::state::WriteOperationState;
-use crate::testing::{TestOperationLog, TestOperations, app_path_of, copy_between_volumes};
+use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_path_of, copy_between_volumes};
 use crate::types::VolumeCopyConfig;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -52,6 +52,7 @@ fn said(run: &str, operation_type: WriteOperationType, names: [&str; 2]) -> JobN
             operation_type,
             summary,
             extracts: false,
+            reverses: None,
         })
         .expect("serializes"),
     }
@@ -120,6 +121,88 @@ async fn a_copy_cut_off_in_its_only_file_is_named_once_whoever_started_it() {
         let (_log, after_that) = next_start(&next_log);
         assert!(after_that.take_interrupted_jobs().is_empty(), "a second crash");
     }
+}
+
+/// A second copy waits behind one that never gets its first byte, and a third is taken out of the queue.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_still_in_the_queue_is_told_as_one_that_never_started() {
+    let log = TestOperationLog::opened("interrupted-jobs-queue");
+    let engine = TestOperations::journaling_into(&log);
+    let left = InMemoryVolume::new("Left").with_read_chunk_delay(Duration::from_secs(3_600));
+    let files = ["/one.mov", "/two.mov", "/three.mov"].map(app_path_buf);
+    for file in &files {
+        left.create_file(file, b"bytes").await.expect("a file");
+    }
+    let left: Arc<dyn Volume> = Arc::new(left);
+    let right: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Right").with_space_info(10_000_000, 9_000_000));
+    engine.volumes().register(&test_volume_id("left"), Arc::clone(&left));
+    engine.volumes().register(&test_volume_id("right"), Arc::clone(&right));
+    let mut ids = Vec::new();
+    for file in files {
+        let started = copy_between_volumes(
+            &engine,
+            Arc::new(CollectorEventSink::new()),
+            test_volume_id("left"),
+            Arc::clone(&left),
+            vec![file],
+            test_volume_id("right"),
+            Arc::clone(&right),
+            app_path_of(Path::new("/")),
+            VolumeCopyConfig::default(),
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("a start");
+        ids.push(OperationId::from_wire(started.operation_id));
+    }
+    engine.cancel_operation(&ids[2]);
+    wait_until_async(WAIT, "the first copy to note what it does", || {
+        let conn = open_read_connection(log.db()).expect("a connection");
+        conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM operations WHERE job IS NOT NULL)",
+            [],
+            |row| row.get::<_, bool>(0),
+        )
+        .expect("read")
+    })
+    .await;
+    log.writer().flush_blocking().expect("flush");
+
+    let jobs = next_start(&log).1.take_interrupted_jobs();
+    let said: Vec<_> = jobs
+        .iter()
+        .map(|job| {
+            (
+                job.started,
+                job.summary.items.as_ref().expect("items").names[0].as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(said, [(true, "one.mov"), (false, "two.mov")]);
+}
+
+/// The rollback's own note says what it was undoing, since it has no row to say it.
+#[test]
+fn a_rollback_that_still_waited_is_told_as_one() {
+    let log = TestOperationLog::opened("interrupted-jobs-waiting-undo");
+    let run = OperationId::from_wire("undo");
+    let mut said: JobSaid =
+        serde_json::from_str(&said("undo", WriteOperationType::Move, ["Movies", "Backup"]).text).expect("a note");
+    said.reverses = Some(OpKind::Move);
+    let text = serde_json::to_string(&said).expect("serializes");
+    log.writer().note_job(&run.clone(), JobNote { run, text });
+    log.writer().flush_blocking().expect("flush");
+
+    let jobs = next_start(&log).1.take_interrupted_jobs();
+    assert_eq!(
+        (jobs.len(), jobs[0].started, jobs[0].reverses),
+        (1, false, Some(OpKind::Move))
+    );
+    assert_eq!(
+        type_and_names(&jobs[0]),
+        (WriteOperationType::Move, Some("Movies"), None)
+    );
 }
 
 #[test]

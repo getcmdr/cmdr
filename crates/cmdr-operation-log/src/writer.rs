@@ -45,8 +45,7 @@ use std::thread;
 
 use rusqlite::Connection;
 
-use super::store::job_notes::JobNote;
-use super::store::{CameHome, Way, came_home};
+use super::store::{CameHome, Way, came_home, job_notes::JobNote};
 use super::store::{OperationLogStoreError, build_tree_item_indexes, open_write_connection};
 use super::tree::status::BackfillRegistry;
 use super::tree::summary::{RowFacts, TreeDirRow};
@@ -249,8 +248,8 @@ enum WriteMessage {
     NoteOriginalHeldBy(OriginalHeldBy),
     RecordWays(OperationId, Vec<Way>),
     NoteJob(OperationId, JobNote),
-    /// Marks the operations of one job as stopped on purpose, or with `None` every one under way.
     NoteStopped(Option<OperationId>),
+    ForgetWaiting(mpsc::Sender<Result<(), OperationLogStoreError>>),
     FinalizeOperation {
         finalize: Box<FinalizeOperation>,
         reply: mpsc::Sender<FinalizeOutcome>,
@@ -576,6 +575,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
         WriteMessage::RecordWays(op_id, noted) => ways::apply(conn, &op_id, &noted),
         WriteMessage::NoteJob(op_id, job) => job_notes::apply_job(conn, &op_id, &job),
         WriteMessage::NoteStopped(run) => job_notes::apply_stopped(conn, run.as_ref()),
+        WriteMessage::ForgetWaiting(reply) => job_notes::apply_forget_waiting(conn, &reply),
         WriteMessage::FinalizeOperation { finalize, reply } => {
             settle_again(conn, refused);
             let outcome = apply_finalize(conn, &finalize).unwrap_or_else(|e| {

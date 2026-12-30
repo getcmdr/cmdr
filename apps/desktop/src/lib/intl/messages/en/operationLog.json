@@ -1120,6 +1120,31 @@
       "skipAll": "the label of the \"Skip all\" button in the question Cmdr asks when a file is already there, already translated"
     }
   },
+  "operationLog.interrupted.titleNotStarted": "{action} didn’t start",
+  "@operationLog.interrupted.titleNotStarted": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Its headline when one job was still waiting in the queue, like \"Copying didn’t start\". Calm. If your language can’t build a sentence on {action}, put it after a colon. No full stop.",
+    "placeholders": {
+      "action": "what the job was doing, already translated, like \"Copying\", \"Moving to trash\", or \"Putting files back\""
+    }
+  },
+  "operationLog.interrupted.notStarted": "Cmdr closed before it could start this: {job}. Nothing has changed. If you still need it, start it again.",
+  "@operationLog.interrupted.notStarted": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. What it says under operationLog.interrupted.titleNotStarted: what happened, that the files are as they were, and what to do. \"Closed\" has to be true after a crash, a force quit, and a power cut.",
+    "placeholders": {
+      "job": "the job in a few words, already translated, like \"Copying: trip.mov, to Backup/Movies\""
+    }
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (hadn’t started yet)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. A line in the list of several jobs, for one that was still waiting in the queue.",
+    "placeholders": {
+      "job": "the job in a few words, already translated, like \"Copying: trip.mov, to Backup/Movies\""
+    }
+  },
+  "operationLog.interrupted.noneStarted": "None of them had changed anything yet. Start again the ones you still need.",
+  "@operationLog.interrupted.noneStarted": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Shown under the list of several jobs when all of them were still waiting in the queue, in place of operationLog.interrupted.severalNext."
+  },
   "operationLog.interrupted.dismiss": "Dismiss",
   "@operationLog.interrupted.dismiss": {
     "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Button that closes the notice, which never comes back for these operations. VERB, short control label."

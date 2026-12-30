@@ -352,6 +352,14 @@ impl OperationManager {
         if self.lifecycle_status(&operation_id) == Some(LifecycleStatus::Queued) {
             state.note_waited_in_queue();
         }
+        // One whose scan still runs has a row no sooner than one in the queue.
+        if in_scan_wait || state.waited_in_queue() {
+            state.scope().note_waiting();
+            // Another operation's end can have let it through meanwhile, to its own end even.
+            if self.lifecycle_status(&operation_id).is_none() {
+                state.scope().left_the_queue();
+            }
+        }
         self.emit_changed();
 
         // AFTER `emit_changed`, on purpose: the frontend store drops progress
@@ -482,6 +490,9 @@ impl OperationManager {
             if let Some(preview_id) = claimed_preview {
                 self.previews.abandon_claim(&preview_id);
             }
+            if let Some(state) = self.registry.get(operation_id) {
+                state.scope().left_the_queue();
+            }
             self.registry.forget(operation_id);
             self.status.unregister(operation_id);
             self.departures.notify_waiters();
@@ -541,7 +552,10 @@ impl OperationManager {
                 self.previews.abandon_claim(&preview_id);
             }
             // A queued op never reserved lanes nor registered busy status, so
-            // only its registry entry needs clearing.
+            // only its registry entry and its note in the log need clearing.
+            if let Some(state) = self.registry.get(operation_id) {
+                state.scope().left_the_queue();
+            }
             self.registry.forget(operation_id);
             self.departures.notify_waiters();
             log::info!(target: "op_manager", "cancel queued op={operation_id}");

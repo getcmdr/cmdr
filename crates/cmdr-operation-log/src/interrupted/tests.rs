@@ -439,7 +439,9 @@ fn noted(run: &str, text: &str) -> JobNote {
 
 fn told(log: &OperationLog) -> Vec<(String, Option<JobNote>)> {
     let cut_off = log.take_interrupted().into_iter();
-    let mut told: Vec<_> = cut_off.map(|op| (op.operation.op_id, op.job)).collect();
+    let mut told: Vec<_> = cut_off
+        .map(|op| (op.operation.map_or("waited".into(), |row| row.op_id), op.job))
+        .collect();
     told.sort_by(|a, b| a.0.cmp(&b.0));
     told
 }
@@ -536,4 +538,53 @@ fn one_that_could_not_be_ended_is_not_handed_out_yet() {
     let next = OperationLog::detached();
     next.open(&path, &|_| None).expect("open");
     assert_eq!(told(&next), [("copy".to_string(), None)]);
+}
+
+/// A job in the queue has no row yet, and the person thinks that it's on its way all the same.
+#[test]
+fn what_still_waited_is_handed_out_once_after_what_had_begun() {
+    let crashed = Crashed::new();
+    for run in ["second", "third", "begins", "dropped"] {
+        crashed.writer.note_job(&test_op_id(run), noted(run, run));
+    }
+    // One gets its turn, and one is taken out of the queue.
+    crashed.left("begins", OpKind::Copy, ExecutionStatus::Running, None, false);
+    crashed
+        .writer
+        .note_job(&test_op_id("begins"), noted("begins", "begins"));
+    crashed.writer.note_stopped(&test_op_id("dropped"));
+
+    let (log, path, _dir) = crashed.relaunch();
+    let cut_off = log.take_interrupted();
+    let said: Vec<_> = cut_off
+        .iter()
+        .map(|op| (op.operation.is_some(), op.job.as_ref().expect("a note").text.as_str()))
+        .collect();
+    assert_eq!(said, [(true, "begins"), (false, "second"), (false, "third")]);
+
+    log.writer().expect("published").shutdown();
+    let next = OperationLog::detached();
+    next.open(&path, &|_| None).expect("open");
+    assert_eq!(told(&next), []);
+}
+
+/// The crash came between a job's row and the note on it: one job, with the words it had in the queue.
+#[test]
+fn a_job_cut_off_right_as_it_began_is_told_once() {
+    let crashed = Crashed::new();
+    crashed
+        .writer
+        .note_job(&test_op_id("copy"), noted("copy", "a.txt to /dst"));
+    crashed.left("copy", OpKind::Copy, ExecutionStatus::Running, None, false);
+    let (log, _path, _dir) = crashed.relaunch();
+    assert_eq!(told(&log), [("copy".to_string(), Some(noted("copy", "a.txt to /dst")))]);
+}
+
+#[test]
+fn a_quit_over_waiting_jobs_says_nothing() {
+    let crashed = Crashed::new();
+    crashed.writer.note_job(&test_op_id("copy"), noted("copy", "a.txt"));
+    crashed.writer.note_quit(std::time::Duration::from_secs(5));
+    let (log, _path, _dir) = crashed.relaunch();
+    assert_eq!(told(&log), []);
 }

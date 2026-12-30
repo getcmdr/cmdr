@@ -24,6 +24,7 @@ const threeItems: OperationItems = { ...oneFile, count: 3, kinds: null, names: [
 function job(over: Partial<InterruptedJob> = {}, items: OperationItems | null = oneFile): InterruptedJob {
   return {
     operationType: 'copy',
+    started: true,
     reverses: null,
     extracts: false,
     summary: { source: 'trip.mov', destination: 'Movies', items },
@@ -148,6 +149,26 @@ describe('InterruptedJobsToastContent', () => {
     expect(said).toContain('and 2 more')
     expect(said).toContain('start each one again')
     expect(toastSpeech(await show(job(), job(), job()))).not.toContain('more')
+  })
+
+  it('counts the ones that still waited, and says of each that it hadn’t started', async () => {
+    const waiting = job({ started: false })
+    const said = toastSpeech(await show(job(), waiting))
+    expect(said).toContain('2 jobs didn’t finish')
+    expect(said).toContain('Copying: trip.mov, to testnas/Movies (hadn’t started yet)')
+    expect(said).toContain('What was done stays done')
+    const none = await show(waiting, waiting)
+    expect(toastSpeech(none)).toContain('None of them had changed anything yet.')
+    expect(toastSpeech(none)).not.toContain('operation log')
+  })
+
+  it('says of a lone one that never started that nothing changed, with no log to open', async () => {
+    const target = await show(job({ started: false }))
+    expect(toastSpeech(target)).toBe(
+      'Copying didn’t start Cmdr closed before it could start this: Copying: trip.mov, to testnas/Movies. ' +
+        'Nothing has changed. If you still need it, start it again.',
+    )
+    expect(buttons(target).map((button) => button.textContent.trim())).toEqual(['Dismiss'])
   })
 
   it('makes the log the first choice only where it helps next', async () => {

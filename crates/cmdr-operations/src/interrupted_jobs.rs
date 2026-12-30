@@ -6,8 +6,9 @@
 //! its open had to end (`crates/cmdr-operation-log/src/interrupted.rs`), ❌ nothing here looks for
 //! traces on a disk.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
+use cmdr_operation_log::store::OperationRow;
 use cmdr_operation_log::types::{ArchiveSubkind, OpKind, OperationId};
 use cmdr_operation_log::{InterruptedOperation, JobNote};
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,8 @@ use super::types::WriteOperationType;
 )]
 pub struct InterruptedJob {
     pub operation_type: WriteOperationType,
+    /// Whether it had begun. One that hadn't still waited in the queue, and changed nothing.
+    pub started: bool,
     /// The kind of the operation it was undoing, for a rollback.
     pub reverses: Option<OpKind>,
     /// It was taking files out of the archive `summary` names, one by one.
@@ -43,6 +46,9 @@ struct JobSaid {
     /// A copy that's an extract: its one source reads as a file, and lands file by file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     extracts: bool,
+    /// For a rollback. Read for one that never began: its row says it otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reverses: Option<OpKind>,
 }
 
 /// What `descriptor`'s operation notes in its journal.
@@ -68,6 +74,7 @@ fn note(descriptor: &OperationDescriptor, extracts: bool) -> JobNote {
         operation_type: descriptor.operation_type,
         summary,
         extracts,
+        reverses: descriptor.reverses,
     };
     JobNote {
         run: descriptor.operation_id.clone(),
@@ -76,7 +83,8 @@ fn note(descriptor: &OperationDescriptor, extracts: bool) -> JobNote {
 }
 
 impl super::Operations {
-    /// What the last run never finished, newest first, for one message. A synchronize run is one job,
+    /// What the last run never finished, for one message: what had begun, newest first, then what still
+    /// waited in the queue, in its order. A synchronize run is one job,
     /// however many operations it logged. Empty when it finished everything, or what it didn't was
     /// stopped by somebody. Once: a second call answers nothing, and so does every later run.
     pub fn take_interrupted_jobs(&self) -> Vec<InterruptedJob> {
@@ -85,30 +93,62 @@ impl super::Operations {
 }
 
 fn jobs_of(operations: Vec<InterruptedOperation>) -> Vec<InterruptedJob> {
+    let (began, waited): (Vec<_>, Vec<_>) = operations.into_iter().partition(|op| op.operation.is_some());
     // Per job, its newest operation.
     let mut jobs: BTreeMap<OperationId, InterruptedOperation> = BTreeMap::new();
-    let age = |op: &InterruptedOperation| (op.operation.started_at, op.operation.op_id.clone());
-    for op in operations {
-        let run = match &op.job {
-            Some(job) => job.run.clone(),
-            None => OperationId::from_wire(op.operation.op_id.as_str()),
+    let age = |op: &InterruptedOperation| op.operation.as_ref().map(|row| (row.started_at, row.op_id.clone()));
+    for op in began {
+        let run = match (&op.job, &op.operation) {
+            (Some(job), _) => job.run.clone(),
+            (None, Some(row)) => OperationId::from_wire(row.op_id.as_str()),
+            (None, None) => continue,
         };
         if jobs.get(&run).is_none_or(|known| age(known) < age(&op)) {
             jobs.insert(run, op);
         }
     }
+    let known: HashSet<OperationId> = jobs.keys().cloned().collect();
     let mut jobs: Vec<_> = jobs.into_values().collect();
     jobs.sort_by_key(|op| std::cmp::Reverse(age(op)));
-    jobs.into_iter().map(job_of).collect()
+    // A run whose first part had begun may still be noted as waiting.
+    let waited = waited
+        .into_iter()
+        .filter(|op| op.job.as_ref().is_some_and(|job| !known.contains(&job.run)));
+    jobs.into_iter().chain(waited).filter_map(job_of).collect()
 }
 
-fn job_of(op: InterruptedOperation) -> InterruptedJob {
-    let row = &op.operation;
+/// `None` for one with neither a row nor a note that reads: nobody could say what it was.
+fn job_of(op: InterruptedOperation) -> Option<InterruptedJob> {
+    let started = op.operation.is_some();
     let JobSaid {
         operation_type,
         mut summary,
         extracts,
-    } = op.job.as_ref().and_then(read_note).unwrap_or_else(|| JobSaid {
+        reverses,
+    } = op
+        .job
+        .as_ref()
+        .and_then(read_note)
+        .or_else(|| op.operation.as_ref().map(said_by_row))?;
+    let reverses = if started { op.reverses } else { reverses };
+    if reverses.is_some() {
+        summary.destination = None;
+        if let Some(items) = &mut summary.items {
+            items.to = None;
+        }
+    }
+    Some(InterruptedJob {
+        operation_type,
+        started,
+        reverses,
+        extracts,
+        summary,
+    })
+}
+
+/// What a row says of a job with no note.
+fn said_by_row(row: &OperationRow) -> JobSaid {
+    JobSaid {
         operation_type: type_of(row.kind, row.archive_subkind),
         summary: OperationSummaryText {
             items: Some(OperationItems {
@@ -122,18 +162,7 @@ fn job_of(op: InterruptedOperation) -> InterruptedJob {
             ..OperationSummaryText::default()
         },
         extracts: false,
-    });
-    if op.reverses.is_some() {
-        summary.destination = None;
-        if let Some(items) = &mut summary.items {
-            items.to = None;
-        }
-    }
-    InterruptedJob {
-        operation_type,
-        reverses: op.reverses,
-        extracts,
-        summary,
+        reverses: None,
     }
 }
 

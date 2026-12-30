@@ -669,6 +669,22 @@
   "@operationLog.interrupted.severalNext": {
     "sourceHash": "3a64357"
   },
+  "operationLog.interrupted.titleNotStarted": "Nem indult el: {action}",
+  "@operationLog.interrupted.titleNotStarted": {
+    "sourceHash": "b841aa0"
+  },
+  "operationLog.interrupted.notStarted": "A Cmdr bezárult, mielőtt ez elindulhatott volna: {job}. Semmi sem változott. Ha még szükséged van rá, indítsd el újra.",
+  "@operationLog.interrupted.notStarted": {
+    "sourceHash": "83429cf"
+  },
+  "operationLog.interrupted.lineNotStarted": "{job} (még nem indult el)",
+  "@operationLog.interrupted.lineNotStarted": {
+    "sourceHash": "4075889"
+  },
+  "operationLog.interrupted.noneStarted": "Még egyik sem változtatott semmit. Indítsd el újra, amelyikre még szükséged van.",
+  "@operationLog.interrupted.noneStarted": {
+    "sourceHash": "6bb2982"
+  },
   "operationLog.interrupted.dismiss": "Elvetés",
   "@operationLog.interrupted.dismiss": {
     "sourceHash": "48845bf"

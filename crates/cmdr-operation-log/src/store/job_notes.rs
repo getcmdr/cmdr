@@ -43,6 +43,32 @@ pub(crate) fn ops_left_running(conn: &Connection) -> Result<Vec<OperationRow>, O
     Ok(out)
 }
 
+/// The jobs that wait in the queue, by their id: they have no row in `operations` yet. Made at open where
+/// it's missing, outside the ladder, since no earlier version has to know it.
+pub(super) const WAITING: &str = "CREATE TABLE IF NOT EXISTS waiting_jobs (
+    run  TEXT PRIMARY KEY,
+    text TEXT NOT NULL
+);";
+
+/// What was still waiting, in the order it joined the queue.
+pub(crate) fn waiting(conn: &Connection) -> Result<Vec<JobNote>, OperationLogStoreError> {
+    let mut stmt = conn.prepare_cached("SELECT run, text FROM waiting_jobs ORDER BY rowid")?;
+    let jobs = stmt.query_map([], |row| {
+        Ok(JobNote {
+            run: OperationId::from_wire(row.get::<_, String>(0)?),
+            text: row.get(1)?,
+        })
+    })?;
+    Ok(jobs.collect::<Result<_, _>>()?)
+}
+
+/// `run` waits no more, or none does.
+pub(crate) fn stop_waiting(conn: &Connection, run: Option<&OperationId>) -> Result<(), OperationLogStoreError> {
+    conn.prepare_cached("DELETE FROM waiting_jobs WHERE ?1 IS NULL OR run = ?1")?
+        .execute(rusqlite::params![run])?;
+    Ok(())
+}
+
 /// What `op_id` has on record. Nothing for an operation from before these were kept.
 pub(crate) fn read(conn: &Connection, op_id: &OperationId) -> Result<Noted, OperationLogStoreError> {
     let noted = conn
@@ -62,17 +88,26 @@ pub(crate) fn read(conn: &Connection, op_id: &OperationId) -> Result<Noted, Oper
     Ok(noted.unwrap_or_default())
 }
 
+/// Notes `job` on `op_id`'s row, and that it waits no more; without a row it waits.
 pub(crate) fn write(conn: &Connection, op_id: &OperationId, job: &JobNote) -> Result<(), OperationLogStoreError> {
-    conn.execute(
+    let has_row = conn.execute(
         "UPDATE operations SET job_run = ?2, job = ?3 WHERE op_id = ?1",
         rusqlite::params![op_id, job.run, job.text],
+    )? > 0;
+    if has_row {
+        return stop_waiting(conn, Some(&job.run));
+    }
+    conn.execute(
+        "INSERT OR REPLACE INTO waiting_jobs (run, text) VALUES (?1, ?2)",
+        rusqlite::params![job.run, job.text],
     )?;
     Ok(())
 }
 
 /// Marks what is still under way as stopped on purpose: all of `run`'s operations, or every one.
-/// One that ended already keeps its ending and gets no mark.
+/// One that ended already keeps its ending and gets no mark, and one that waited is forgotten.
 pub(crate) fn mark_stopped(conn: &Connection, run: Option<&OperationId>) -> Result<(), OperationLogStoreError> {
+    stop_waiting(conn, run)?;
     conn.execute(
         "UPDATE operations SET stopped_on_purpose = 1
          WHERE execution_status IN (?1, ?2) AND (?3 IS NULL OR op_id = ?3 OR job_run = ?3)",

@@ -5342,7 +5342,12 @@ crash cut off"), ❌ never from this sweep's records: a leftover names no operat
 - **A synchronize run is one job**: its parts' scopes (`OpScope::sibling`) carry the run's note, and
   `take_interrupted_jobs` answers one job per run.
 - **Stopped on purpose says nothing**: `cancel_write_operation` and the quit's `cancel_all` mark the job by id.
-- **A job that never left the queue isn't told**: it has no row, and it changed nothing.
+- **A job that never began is told too** (`InterruptedJob.started`), after the ones that had: it changed nothing, but
+  the person thinks it's on its way. It has no row, so one that waits, for its turn or for its scan, is noted beside
+  them as it joins the queue (`OpScope::note_waiting`), one small write that nobody waits for. Its row takes the note
+  over, and leaving the queue without one forgets it (`OpScope::left_the_queue`). ❗ `spawn_managed` looks again after
+  noting: another operation's end can have let this one through to its own end meanwhile, and a note nobody forgets
+  would be told at the next start.
 - **It never waits for the sweep, and the message says nothing of half copies**: the sweep may still be running, or hold
   its records for a drive that isn't there.
 
