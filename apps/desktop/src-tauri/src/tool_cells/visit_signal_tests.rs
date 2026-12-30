@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// The app's, the assistant's, and the tools' own code that names the stored visit signal, with why no agent, log, or report gets it
 /// from there. A new file here is a new way out to think through, ❌ never a line to add in passing.
-const READS_THE_VISIT_SIGNAL: [(&str, &str); 8] = [
+const READS_THE_VISIT_SIGNAL: [(&str, &str); 9] = [
     (
         "about/index.rs",
         "the card's Importance row, for the person and the card's own AI take, whose consent line names it, \
@@ -14,6 +14,10 @@ const READS_THE_VISIT_SIGNAL: [(&str, &str); 8] = [
         "app_lifecycle.rs",
         "has the last visits saved before the app quits, and reads none",
     ),
+    (
+        "commands/go_to_path.rs",
+        "hands the store to `go_to_path/by_name.rs`, for two commands only the app's own window calls",
+    ),
     ("commands/importance.rs", "records a visit and reads none"),
     (
         "drive_indexing.rs",
@@ -21,8 +25,7 @@ const READS_THE_VISIT_SIGNAL: [(&str, &str); 8] = [
     ),
     (
         "go_to_path/by_name.rs",
-        "\"Go to folder\", for the person at the keyboard: rows in their order, never a count or a time, \
-         and only a command the app's own window calls",
+        "\"Go to folder\", for the person at the keyboard: rows in their order, never a count or a time",
     ),
     (
         "host_wiring/visits.rs",

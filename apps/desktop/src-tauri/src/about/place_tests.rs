@@ -198,3 +198,37 @@ fn a_data_volume_mount_covers_its_short_spelling() {
     assert!(!mounts.is_local_disk(Path::new("/System/Volumes/Data/home/jane")));
     assert!(!Mounts::from_rows(Vec::new()).is_local_disk(Path::new("/Users")));
 }
+
+/// Gone only where a local disk says so. A share's missing folder isn't asked about at all.
+#[test]
+fn only_a_local_disk_says_that_something_is_gone() {
+    let world = World::new();
+    std::fs::create_dir_all(world.root.join("folder/kept")).expect("folders");
+    let to_share = world.link("to-share", &world.share);
+    let near = world.link("near", "folder");
+    let looped = world.link("loop", "loop");
+    let gone = |path: PathBuf| is_gone_from(&path, &world.mounts, &world);
+
+    assert!(!gone(world.root.join("folder/kept")));
+    assert!(gone(world.root.join("folder/gone")));
+    assert!(gone(world.root.join("gone/deeper")));
+    assert!(!gone(near.join("kept")));
+    assert!(gone(near.join("gone")));
+    assert!(!gone(looped), "a loop proves nothing");
+
+    assert!(!gone(world.share.join("gone")));
+    assert!(!gone(to_share.join("gone")));
+    let touched = world.touched.borrow();
+    assert!(
+        !touched.iter().any(|path| path.starts_with(&world.share)),
+        "{touched:?}"
+    );
+}
+
+/// The real table: the boot disk is near, and nothing mounted elsewhere is.
+#[test]
+fn the_boot_disks_own_table_calls_only_it_local() {
+    let mounts = Mounts::of_the_boot_disk().expect("a mount table");
+    let near: Vec<_> = mounts.0.iter().filter(|(_, local)| *local).collect();
+    assert!(near.iter().all(|(point, _)| point == Path::new("/")), "{near:?}");
+}

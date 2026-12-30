@@ -29,6 +29,18 @@ impl Mounts {
         crate::volumes::mount_rows().map(Self::from_rows)
     }
 
+    /// The OS's mount table with the boot disk alone near: every other mount, a USB disk
+    /// included, counts as one a walk may not enter. For a question asked while someone types,
+    /// which mustn't spin a drive up. `None` when the table couldn't be read.
+    pub(crate) fn of_the_boot_disk() -> Option<Self> {
+        let root = crate::app_text::native_plain(&cmdr_fs::mount_layout::boot_volume_root())?;
+        let mut mounts = Self::of_the_os()?;
+        for (point, local) in &mut mounts.0 {
+            *local = *local && *point == root;
+        }
+        Some(mounts)
+    }
+
     /// The table from `(mount point, source, fs type)` rows.
     ///
     /// On macOS the data volume's mounts are listed under `/System/Volumes/Data`,
@@ -248,6 +260,17 @@ pub(crate) fn reaches_off_the_disk(path: &Path, mounts: &Mounts, fs: &dyn LocalF
         walk(path, TheItem::Followed, mounts, fs).end,
         End::OffTheDisk | End::Unproven
     )
+}
+
+/// Whether nothing is at `path` any more, as far as `mounts`' local disks can say: a path that
+/// leads off them, through a link or not, is ❌ never called gone. Blocking.
+pub(crate) fn is_gone(path: &str, mounts: &Mounts) -> bool {
+    crate::app_text::native_plain(path).is_some_and(|native| is_gone_from(&native, mounts, &Os))
+}
+
+/// [`is_gone`] over a given filesystem.
+pub(crate) fn is_gone_from(path: &Path, mounts: &Mounts, fs: &dyn LocalFs) -> bool {
+    walk(path, TheItem::Followed, mounts, fs).end == End::Gone
 }
 
 /// `path` with every link on a local disk followed, the item's own included, for the

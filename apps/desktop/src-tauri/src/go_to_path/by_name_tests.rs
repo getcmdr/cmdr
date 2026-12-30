@@ -2,6 +2,7 @@
 //! boot disk alone. The order is `cmdr_fs::go_to_name`'s own table.
 
 use std::fs;
+use std::path::Path;
 
 use cmdr_fs::testing::test_volume_id;
 
@@ -171,71 +172,34 @@ fn forgetting_a_row_forgets_it_on_every_drive_that_holds_it() {
     assert_eq!(left, ["/other", "/trips"], "the share's own folder stays");
 }
 
-fn boot_disk(elsewhere: &[&Path]) -> BootDisk {
-    BootDisk {
-        elsewhere: Some(elsewhere.iter().map(|path| path.to_path_buf()).collect()),
-    }
-}
-
-#[test]
-fn a_folder_missing_from_the_boot_disk_is_lost() {
-    let dir = TestDir::new("go-to-name-lost");
-    fs::create_dir_all(dir.join("here/deep")).expect("folders");
-    fs::write(dir.join("file"), "x").expect("file");
-    let disk = boot_disk(&[]);
-    let lost = |rest: &str| disk.has_lost(&native_app_path(dir.join(rest)));
-
-    assert!(!lost("here/deep"));
-    assert!(lost("gone"));
-    assert!(lost("gone/deeper"));
-    assert!(lost("file"), "a file took its place");
-}
-
-/// It would answer "gone" if it were looked at.
-#[test]
-fn another_disk_is_never_looked_at() {
-    let dir = TestDir::new("go-to-name-elsewhere");
-    let mounted = dir.join("mounted");
-    fs::create_dir_all(&mounted).expect("folder");
-    let gone_there = native_app_path(mounted.join("gone"));
-    assert!(boot_disk(&[]).has_lost(&gone_there), "the look itself works");
-    assert!(!boot_disk(&[&mounted]).has_lost(&gone_there));
-    assert!(
-        !BootDisk { elsewhere: None }.has_lost(&gone_there),
-        "no mount table, no look"
+/// A folder that's gone leaves the list only where the boot disk can tell: another drive's
+/// isn't looked for, though the same look would find it missing.
+#[tokio::test]
+async fn a_folder_missing_from_the_boot_disk_is_left_out_and_another_drives_is_not() {
+    let scratch = TestDir::on_system_drive("go-to-name");
+    fs::create_dir_all(scratch.join("lantern-kept")).expect("folder");
+    let root = native_app_path(&scratch).wire().into_owned();
+    let as_stored = |name: &str| to_store_path(&under(&root, name), BOOT_ROOT).expect("on the boot disk");
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = store_with(
+        dir.path(),
+        &[
+            ("root", &as_stored("lantern-kept"), 1),
+            ("root", &as_stored("lantern-gone"), 9),
+            ("cloud", "/lantern-gone", 5),
+        ],
     );
-}
+    let boot = Drive {
+        id: VolumeId::from_wire(DEFAULT_VOLUME_ID),
+        ..drive("root", BOOT_ROOT, true)
+    };
+    let cloud_root = under(&root, "cloud");
+    let drives = vec![boot, drive("cloud", &cloud_root, true)];
 
-/// A link is followed on this disk, and never onto another one.
-#[cfg(unix)]
-#[test]
-fn a_link_is_followed_only_while_it_stays_on_the_boot_disk() {
-    use std::os::unix::fs::symlink;
-    let dir = TestDir::new("go-to-name-links");
-    let real = fs::canonicalize(dir.join(".")).expect("real path");
-    let mounted = real.join("mounted");
-    fs::create_dir_all(real.join("folder/kept")).expect("folders");
-    fs::create_dir_all(&mounted).expect("folder");
-    symlink(&mounted, real.join("to-mounted")).expect("link");
-    symlink("folder", real.join("near")).expect("link");
-    symlink("../near", real.join("folder/up")).expect("link");
-    symlink("loop", real.join("loop")).expect("link");
-    let disk = boot_disk(&[&mounted]);
-    let lost = |rest: &str| disk.has_lost(&native_app_path(real.join(rest)));
+    let found = find_over(Some(store), drives, Duration::from_secs(30), asked("lantern")).await;
 
-    assert!(!lost("to-mounted"));
-    assert!(!lost("to-mounted/gone"), "the other disk isn't asked");
-    assert!(!lost("near/kept"));
-    assert!(lost("near/gone"));
-    assert!(!lost("folder/up/kept"), "through two links");
-    assert!(lost("folder/up/gone"));
-    assert!(!lost("loop"), "a loop is nothing to know");
-}
-
-/// The real mount table: the boot disk's own root doesn't count as another disk.
-#[test]
-fn the_boot_disk_itself_is_looked_at() {
-    let dir = TestDir::on_system_drive("go-to-name-boot");
-    let drives = [drive("root", BOOT_ROOT, true)];
-    assert!(BootDisk::of(&drives).has_lost(&native_app_path(dir.join("gone"))));
+    assert_eq!(
+        paths(&found),
+        [under(&cloud_root, "lantern-gone"), under(&root, "lantern-kept")]
+    );
 }

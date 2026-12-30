@@ -2,26 +2,26 @@
 //! row's × does. The order itself is decided there.
 //!
 //! ❗ **A keystroke must never wake a drive.** Whether a visited folder is still there is looked
-//! up on the boot disk alone ([`BootDisk`]); on any other drive or share it stays in the list,
+//! up on the boot disk alone (`about::place`'s walk); on any other drive or share it stays in the list,
 //! and going there says what's true.
 //!
 //! ❗ **Nor may it wait for one.** Reading the visits gets [`VISITS_BUDGET`]; past that the
 //! answer comes without them and says so, and the dialog asks again with `wait`.
 
-use std::path::{Component, Path, PathBuf};
+use std::cell::LazyCell;
 use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_agent_tools::place::{from_store_path, to_store_path};
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathKind};
+use cmdr_fs::app_path::{AppPathBuf, PathKind};
 use cmdr_fs::deadline::timeout_detached_typed;
 use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Visited, rank};
-use cmdr_fs::name_fold::{Folding, strip_folded};
-use cmdr_fs::volume::{DEFAULT_VOLUME_ID, VolumeId};
+use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeId};
 use cmdr_visits::{VisitStore, VisitStoreError};
 use serde::Serialize;
 
 use super::GoToPathResolution;
+use crate::about::place::{Mounts, is_gone};
 
 /// How long the first answer waits for the visits: they're a few small files on the boot disk,
 /// so this only runs out while a save holds a busy disk, or older visits still move over.
@@ -51,10 +51,12 @@ struct Drive {
     connected: bool,
 }
 
-/// Every registered drive that isn't a view into another one, from memory: no syscall, no dial.
-fn drives() -> Vec<Drive> {
-    crate::volume_registry::get_volume_manager()
-        .list_volumes_with_handles()
+/// The registry's rows, as [`find`] and [`forget_visits`] take them.
+type Volumes = Vec<(VolumeId, Arc<dyn Volume>)>;
+
+/// Every drive of `volumes` that isn't a view into another one, from memory: no syscall, no dial.
+fn drives(volumes: Volumes) -> Vec<Drive> {
+    volumes
         .into_iter()
         .filter(|(_, volume)| !volume.routes_over_a_parent())
         .map(|(id, volume)| Drive {
@@ -77,10 +79,11 @@ pub struct Asked {
     pub recents: Vec<String>,
 }
 
-/// What `asked` offers. `wait` asks for the visits however long they take.
-pub async fn find(asked: Asked, wait: bool) -> FoundPlaces {
+/// What `asked` offers, over the app's visit store and its registered `volumes`. `wait` asks
+/// for the visits however long they take.
+pub async fn find(store: Option<Arc<VisitStore>>, volumes: Volumes, asked: Asked, wait: bool) -> FoundPlaces {
     let budget = if wait { PATIENT_VISITS_BUDGET } else { VISITS_BUDGET };
-    find_over(crate::visits_host::visits().cloned(), drives(), budget, asked).await
+    find_over(store, drives(volumes), budget, asked).await
 }
 
 async fn find_over(
@@ -123,7 +126,6 @@ fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
     // One that's no app path ends the list: skipping it would shift every number after it.
     let recents: Vec<AppPathBuf> = asked.recents.iter().map_while(|path| parse(path)).collect();
     let named_here = asked.named_here.and_then(as_named_here);
-    let mut boot_disk = None;
     let known = Known {
         here: here.as_deref(),
         home: home.as_deref(),
@@ -132,20 +134,22 @@ fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
         visited,
         now_secs: now_secs(),
     };
+    // Read once, and only when a visited folder matches.
+    let boot_disk = LazyCell::new(Mounts::of_the_boot_disk);
     rank(&asked.input, &known, |path| {
-        boot_disk.get_or_insert_with(|| BootDisk::of(drives)).has_lost(path)
+        let elsewhere = drives
+            .iter()
+            .any(|drive| drive.id.as_str() != DEFAULT_VOLUME_ID && path.is_on_volume(&drive.root));
+        !elsewhere && boot_disk.as_ref().is_some_and(|mounts| is_gone(&path.wire(), mounts))
     })
 }
 
-/// Forgets every visit to the folder at the app path `path`, on each registered drive that
-/// holds it: a cloud drive's folder can have been visited as the boot disk's too. Blocking.
+/// Forgets every visit to the folder at the app path `path`, on each of `volumes` that holds it:
+/// a cloud drive's folder can have been visited as the boot disk's too. Blocking.
 ///
 /// ❗ Only for the person's own click on a row's ×.
-pub fn forget_visits(path: &str) -> Result<(), VisitStoreError> {
-    match crate::visits_host::visits() {
-        Some(store) => forget_visits_in(store, &drives(), path),
-        None => Ok(()),
-    }
+pub fn forget_visits(store: &VisitStore, volumes: Volumes, path: &str) -> Result<(), VisitStoreError> {
+    forget_visits_in(store, &drives(volumes), path)
 }
 
 fn forget_visits_in(store: &VisitStore, drives: &[Drive], path: &str) -> Result<(), VisitStoreError> {
@@ -188,114 +192,6 @@ fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
-}
-
-/// The one disk a keystroke may look at, and where on it other disks start.
-struct BootDisk {
-    /// Every other registered drive's root and every mount point, or `None` when the mount
-    /// table can't be read, and nothing is looked at.
-    elsewhere: Option<Vec<PathBuf>>,
-}
-
-impl BootDisk {
-    fn of(drives: &[Drive]) -> Self {
-        let boot = AppPathBuf::from_wire(&cmdr_fs::mount_layout::boot_volume_root())
-            .ok()
-            .and_then(|root| root.to_native_plain().ok());
-        let others = drives.iter().filter(|drive| drive.id.as_str() != DEFAULT_VOLUME_ID);
-        let elsewhere = cmdr_local::mounts::list().map(|mounts| {
-            mounts
-                .into_iter()
-                .chain(others.filter_map(|drive| drive.root.to_native_plain().ok()))
-                .filter(|root| Some(root) != boot.as_ref())
-                .collect()
-        });
-        Self { elsewhere }
-    }
-
-    /// Whether `path` was on this disk and isn't there any more. `false` for anything it would
-    /// take another disk to answer.
-    ///
-    /// Asked name by name from the root, without the OS following a link: one look at the whole
-    /// path would follow a link in the middle of it, onto a share. A link is read, and its
-    /// target asked about only when that's on this disk too.
-    fn has_lost(&self, path: &AppPath) -> bool {
-        let Ok(mut native) = path.to_native_plain() else {
-            return false;
-        };
-        for _ in 0..=MAX_LINKS {
-            if !self.holds(&native) {
-                return false;
-            }
-            match look(&native) {
-                Look::Lost => return true,
-                Look::ThereOrUnknown => return false,
-                Look::LeadsTo(target) => native = target,
-            }
-        }
-        false
-    }
-
-    fn holds(&self, path: &Path) -> bool {
-        self.elsewhere.as_ref().is_some_and(|elsewhere| {
-            !elsewhere
-                .iter()
-                .any(|root| strip_folded(path, root, Folding::Folded).is_some())
-        })
-    }
-}
-
-/// How many links on the way to a folder are read before giving up on it, as the OS does.
-const MAX_LINKS: usize = 32;
-
-/// What one walk down a path found.
-enum Look {
-    Lost,
-    ThereOrUnknown,
-    /// A link on the way: where the path leads, not looked at.
-    LeadsTo(PathBuf),
-}
-
-fn look(path: &Path) -> Look {
-    let from_the_root: Vec<&Path> = path.ancestors().collect();
-    for step in from_the_root.into_iter().rev() {
-        match std::fs::symlink_metadata(step) {
-            Ok(found) if found.is_symlink() => {
-                return match std::fs::read_link(step) {
-                    Ok(target) => through_link(step, &target, path).map_or(Look::ThereOrUnknown, Look::LeadsTo),
-                    Err(_) => Look::ThereOrUnknown,
-                };
-            }
-            Ok(found) if found.is_dir() => {}
-            Ok(_) => return Look::Lost,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Look::Lost,
-            Err(_) => return Look::ThereOrUnknown,
-        }
-    }
-    Look::ThereOrUnknown
-}
-
-/// `path` with its leading `link` replaced by where that leads. `None` for a target with a `..`
-/// after a name: only the disk knows what that means.
-fn through_link(link: &Path, target: &Path, path: &Path) -> Option<PathBuf> {
-    let mut led = link.parent()?.to_path_buf();
-    let mut named = false;
-    for part in target.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir if named => return None,
-            Component::ParentDir => {
-                led.pop();
-            }
-            // An absolute target's root replaces everything before it.
-            part => {
-                named = matches!(part, Component::Normal(_));
-                led.push(part);
-            }
-        }
-    }
-    led.extend(path.strip_prefix(link).ok()?.components());
-    Some(led)
 }
 
 #[cfg(test)]

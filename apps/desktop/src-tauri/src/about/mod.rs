@@ -17,7 +17,7 @@ mod jobs;
 mod lookup;
 mod model;
 mod owner;
-mod place;
+pub(crate) mod place;
 mod platform;
 mod pool;
 mod probe;

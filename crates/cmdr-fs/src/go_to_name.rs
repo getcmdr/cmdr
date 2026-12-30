@@ -71,6 +71,7 @@ pub struct NamedHere {
 }
 
 /// Everything a ranking reads besides the text.
+// DEFAULT-OK: nothing known yet, so nothing is offered; no field claims a fact about a disk.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Known<'a> {
     /// The focused pane's folder, `None` when the pane shows no real one.
@@ -128,6 +129,7 @@ pub struct FoundPlace {
 }
 
 /// The answer to one typed name.
+// DEFAULT-OK: no rows, which is the answer to an empty text.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ranked {
     /// Best first, at most [`MAX_ROWS`].
@@ -310,6 +312,7 @@ fn recent_by_digit<'a>(text: &str, recents: &'a [AppPathBuf]) -> Option<(u8, &'a
 }
 
 /// How well a name matches: a tiebreak between folders visited alike.
+// DEFAULT-OK: `None` says the text didn't match, which is what an unmatched row is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 enum Quality {
     /// The whole name.
@@ -330,6 +333,7 @@ enum Quality {
 }
 
 /// Where the typed text matched, as character positions.
+// DEFAULT-OK: no match, no positions.
 #[derive(Debug, Default)]
 struct Matched {
     quality: Quality,

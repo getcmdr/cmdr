@@ -8,6 +8,7 @@
 use crate::go_to_path::by_name::{self, Asked, FoundPlaces};
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
 use crate::go_to_path::{self, GoToPathResolution};
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::deadline::DeadlineError;
 
 /// Resolves a typed input against the focused pane's `base_dir`. Serves the
@@ -41,7 +42,8 @@ pub async fn find_folders_by_name(
         named_here,
         recents,
     };
-    by_name::find(asked, wait).await
+    let volumes = get_volume_manager().list_volumes_with_handles();
+    by_name::find(crate::visits_host::visits().cloned(), volumes, asked, wait).await
 }
 
 /// Forgets how often the person opened the folder at `path`: a visited row's ×, and nothing an
@@ -49,7 +51,11 @@ pub async fn find_folders_by_name(
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_folder_visits(path: String) -> bool {
-    match tauri::async_runtime::spawn_blocking(move || by_name::forget_visits(&path)).await {
+    let Some(visits) = crate::visits_host::visits() else {
+        return false;
+    };
+    let volumes = get_volume_manager().list_volumes_with_handles();
+    match tauri::async_runtime::spawn_blocking(move || by_name::forget_visits(visits, volumes, &path)).await {
         Ok(Ok(())) => true,
         Ok(Err(e)) => {
             log::warn!(target: "visits", "a folder's visits weren't forgotten: {e}");

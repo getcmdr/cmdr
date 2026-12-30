@@ -2,7 +2,7 @@
 
 Backend for the "Go to folder" dialog (⌘G): the user types a path and jumps to it in the focused pane. Owns all path
 reasoning plus the recent-paths store; the IPC layer (`commands/go_to_path.rs`) is a thin pass-through. Also the app's
-ONE typed-path resolver, `AppHost::resolve_typed`, for every text a person or an agent types.
+ONE typed-path resolver, `AppHost::resolve_typed`.
 
 ## Module map
 
@@ -12,6 +12,8 @@ ONE typed-path resolver, `AppHost::resolve_typed`, for every text a person or an
   `commands/wire_path.rs`), and `resolve(input, base_dir) -> GoToPathResolution`. The rules are `cmdr_fs::typed_path` (`~`, the pane's
   folder, each `..`) and `cmdr_fs::go_to_path` (classify), shared with the browser demo
   (`crates/cmdr-demo/src/go_to.rs`). Cells: `tests.rs`, `wire_shape_tests.rs` (the symlink pins).
+- **`by_name.rs`**: what a typed folder NAME offers: gathers recents, visits, and the current folder for
+  `cmdr_fs::go_to_name`, which owns the order (`FADES`, `Tier`), and forgets a folder's visits.
 - **`long_names.rs`**: a typed path's Windows 8.3 short names spelled long (#1337), inside the resolve's deadline.
   `enters_archive` splits the APP path (`ArchiveConfirmer::confirm_on_disk`): the `std::path` form splits at `/` only, so a
   Windows native path never entered a zip.
@@ -38,6 +40,9 @@ Decision rationale and v1 limitations: `DETAILS.md`.
   root is `OffRoot`; a person's clamps.
 - **Time out through `AppHost::within` (`cmdr_fs::deadline`), ❌ never a bare `tokio::time::timeout`**: it detaches,
   so an MTP stat isn't dropped mid-transaction. The frontend's `withTimeout` is the second layer.
+- ❗ **A keystroke never touches another drive.** Only `about::place`'s walk, over a mount table where the boot disk
+  alone is near, says that a visited folder is gone. ❌ Never `exists()` / `metadata`: they follow a link onto a share.
+- **Reading visits is bounded** (`VISITS_BUDGET`): late ones come back as `visitsPending`, ❌ never as "no match".
 - **Recents keys on the resolved target, not the raw input.** Entry `{ id, timestamp, path }` where `path` is the dir,
   file path, or nearest ancestor we actually jumped to; the dedupe key IS that string, so a re-jump moves the row to the
   top. Cap is the const `MAX_RECENTS = 10` (not a setting), passed per call: the dialog shows up to 10 via digit keys
