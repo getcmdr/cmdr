@@ -23,6 +23,10 @@
   "@operationLog.dialog.noItems": {
     "sourceHash": "c7d7bfb"
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr is gesloten voordat er een onderdeel als gedaan was vastgelegd.",
+  "@operationLog.dialog.noItemsCutOff": {
+    "sourceHash": "53c1892"
+  },
   "operationLog.dialog.loadMore": "Laad nog 50",
   "@operationLog.dialog.loadMore": {
     "sourceHash": "baef697"

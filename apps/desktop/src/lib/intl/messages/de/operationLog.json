@@ -23,6 +23,10 @@
   "@operationLog.dialog.noItems": {
     "sourceHash": "c7d7bfb"
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr wurde geschlossen, bevor ein Objekt als erledigt aufgezeichnet war.",
+  "@operationLog.dialog.noItemsCutOff": {
+    "sourceHash": "53c1892"
+  },
   "operationLog.dialog.loadMore": "50 weitere laden",
   "@operationLog.dialog.loadMore": {
     "sourceHash": "baef697"

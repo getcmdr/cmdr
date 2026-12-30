@@ -23,6 +23,10 @@
   "@operationLog.dialog.noItems": {
     "sourceHash": "c7d7bfb"
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr 在記錄下任何已完成的項目之前就關閉了。",
+  "@operationLog.dialog.noItemsCutOff": {
+    "sourceHash": "53c1892"
+  },
   "operationLog.dialog.loadMore": "再載入 50 項",
   "@operationLog.dialog.loadMore": {
     "sourceHash": "baef697"

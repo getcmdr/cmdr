@@ -13,8 +13,71 @@ pub struct JobNote {
     /// The job it belongs to: a synchronize run journals several operations, and a person started one
     /// job. The operation's own id everywhere else.
     pub run: OperationId,
-    /// The write engine's own text. The log never reads it.
+    /// The write engine's own text (`JobSaid` in `crates/cmdr-operations/src/interrupted_jobs.rs`). The log
+    /// reads from it what it lists of a job a crash cut off ([`CutOffJob`]), and nothing else.
     pub text: String,
+}
+
+/// What a job that a crash cut off was doing, for the history: its rows may name nothing.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CutOffJob {
+    /// The operation was a part of a synchronize run, whose two folders `name` and `to` are.
+    pub in_sync: bool,
+    /// The lone item it worked on. `None` for several.
+    pub name: Option<String>,
+    /// How many items the person had picked, where the job counts them.
+    pub items: Option<u32>,
+    /// Where it was going, as a person reads it (`~/Movies`, `Backup/Movies`).
+    pub to: Option<String>,
+}
+
+/// The part of the engine's text that [`CutOffJob`] is made of.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Said {
+    operation_type: String,
+    summary: SaidSummary,
+}
+
+#[derive(serde::Deserialize)]
+struct SaidSummary {
+    source: Option<String>,
+    destination: Option<String>,
+    items: Option<SaidItems>,
+}
+
+#[derive(serde::Deserialize)]
+struct SaidItems {
+    count: u32,
+    names: Vec<String>,
+    to: Option<String>,
+}
+
+/// What `op_id` was doing when a crash cut it off. `None` where no note says it, or none that reads.
+pub(super) fn cut_off(conn: &Connection, op_id: &OperationId) -> Result<Option<CutOffJob>, OperationLogStoreError> {
+    let said = read(conn, op_id)?
+        .job
+        .and_then(|job| serde_json::from_str::<Said>(&job.text).ok());
+    Ok(said.map(
+        |Said {
+             operation_type,
+             summary,
+         }| match summary.items {
+            Some(items) => CutOffJob {
+                in_sync: false,
+                name: items.names.into_iter().next().filter(|_| items.count == 1),
+                items: Some(items.count),
+                to: items.to,
+            },
+            None => CutOffJob {
+                in_sync: operation_type == "sync",
+                name: summary.source,
+                items: None,
+                to: summary.destination,
+            },
+        },
+    ))
 }
 
 /// What is on record of one operation's job.

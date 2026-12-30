@@ -35,6 +35,10 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr closed before any item was on record as done.",
+  "@operationLog.dialog.noItemsCutOff": {
+    "description": "Shown in place of operationLog.dialog.noItems for an operation that a crash, a force quit, or a power cut cut off before the log had recorded any of its files. The header above it names what the operation was doing, like \"Copying: trip.mov, to Backup/Movies\". \"On record\" is meant exactly: something may have been done that the log didn’t get to write down. Avoid the words \"error\" and \"failed\". A full sentence."
+  },
   "operationLog.dialog.loadMore": "Load 50 more",
   "@operationLog.dialog.loadMore": {
     "description": "Button that loads the next 50 operations into the Operation log dialog.",

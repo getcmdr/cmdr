@@ -14,6 +14,7 @@
     import type { OperationRow } from '#lib/tauri-commands/index.js'
     import {
         coverageNotice,
+        cutOffLine,
         executionStatusLabel,
         initiatorLabel,
         operationSummary,
@@ -52,6 +53,8 @@
         const key = rowStandingNotice(op)
         return key === null ? null : tString(key)
     })
+    /** What a crash cut off, in place of the count, which then has a line of its own. */
+    const cutOff = $derived(cutOffLine(op))
     /** What the journal may be missing of this operation (a crash cut it off), beside the notice. */
     const coverage = $derived(coverageNotice(op.searchCoverageReason))
 </script>
@@ -59,7 +62,7 @@
 <section class="detail" aria-labelledby="op-head-{op.opId}">
     <header class="detail-head">
         <div class="head-line">
-            <h3 class="op-title type-title" id="op-head-{op.opId}">{operationSummary(op)}</h3>
+            <h3 class="op-title type-title" id="op-head-{op.opId}">{cutOff ?? operationSummary(op)}</h3>
             <span class="op-meta type-caption">
                 <span>{initiatorLabel(op.initiator)}</span>
                 <span aria-hidden="true">·</span>
@@ -72,6 +75,7 @@
                 >
             </span>
         </div>
+        {#if cutOff !== null}<p class="op-count type-caption">{operationSummary(op)}</p>{/if}
         {#if route !== null}<p class="op-route type-caption">{route}</p>{/if}
         {#if refusal !== null}
             <p class="op-refusal type-caption" role="status">{tString(refusal)}</p>
@@ -86,6 +90,7 @@
         {source}
         kind={op.kind}
         mayBeDeletedForGood={op.notRollbackableReason === 'mayBeDeletedForGood'}
+        wasCutOff={op.searchCoverageReason === 'interrupted'}
         onLeave={onLeaveTree} />
 </section>
 
@@ -155,6 +160,7 @@
         background: var(--color-bg-tertiary);
     }
 
+    .op-count,
     .op-route,
     .op-coverage,
     .op-reason,

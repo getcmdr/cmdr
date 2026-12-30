@@ -23,6 +23,10 @@
   "@operationLog.dialog.noItems": {
     "sourceHash": "c7d7bfb"
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr đã đóng trước khi ghi lại được mục nào là đã xong.",
+  "@operationLog.dialog.noItemsCutOff": {
+    "sourceHash": "53c1892"
+  },
   "operationLog.dialog.loadMore": "Tải thêm 50",
   "@operationLog.dialog.loadMore": {
     "sourceHash": "baef697"

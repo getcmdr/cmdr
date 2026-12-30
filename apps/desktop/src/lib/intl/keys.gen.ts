@@ -5233,6 +5233,7 @@ export type MessageKey =
   | 'operationLog.dialog.loadMore'
   | 'operationLog.dialog.loading'
   | 'operationLog.dialog.noItems'
+  | 'operationLog.dialog.noItemsCutOff'
   | 'operationLog.dialog.operations'
   | 'operationLog.dialog.recordingOff'
   | 'operationLog.dialog.rollBack'

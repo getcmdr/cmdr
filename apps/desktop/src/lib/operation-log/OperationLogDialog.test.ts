@@ -72,6 +72,7 @@ function opRow(overrides: Partial<OperationRow>): OperationRow {
     archiveSubkind: null,
     editedFile: null,
     editedIn: null,
+    cutOff: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollbackable',
@@ -271,6 +272,26 @@ describe('the detail header', () => {
       }),
     ])
     expect(target.querySelector('.op-coverage')?.textContent).toContain('may not have recorded everything')
+  })
+
+  it('names what a crash cut off, in the list and in its details, with its count beside it', async () => {
+    const cutOff = { inSync: false, name: 'trip.mov', items: 1, to: 'Backup/Movies' }
+    const target = await mountWithTree([
+      opRow({ opId: 'op-cut', executionStatus: 'failed', itemCount: 2, itemsDone: 1, cutOff }),
+    ])
+    const line = 'Copying: trip.mov, to Backup/Movies'
+    expect(target.querySelector('.op-summary')?.textContent).toBe(line)
+    expect(target.querySelector('.op-title')?.textContent).toBe(line)
+    expect(target.querySelector('.op-count')?.textContent).toBe('Copied 1 item, then stopped (2 planned)')
+  })
+
+  it('says why one that a crash cut off has no items', async () => {
+    ipc.getOperationLogTree.mockResolvedValue(folderCopy({ totalRows: 0, rows: [] }))
+    setEntries([opRow({ opId: 'op-cut', searchCoverageReason: 'interrupted' })])
+    const target = await mountDialog()
+    await vi.waitFor(() => {
+      expect(target.querySelector('.tree-blank')?.textContent).toContain('before any item was on record as done')
+    })
   })
 
   it('tells the person why an operation can’t be rolled back', async () => {

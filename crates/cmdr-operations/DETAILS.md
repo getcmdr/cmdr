@@ -2687,7 +2687,8 @@ inside the cache lock would close a cycle through data-safety code.
 `OperationSummaryText::items` (an `OperationItems`, riding to `OperationSnapshot::items`) is what lets the queue row say
 "Copying 2 folders and 1 file Dropbox → cmdr-s3-test/target/folder": the top-level `count`, its split into files and
 folders (`kinds`), the first 20 names for the row's tooltip, and the `from` / `to` folders as location text. Built once
-at registration by `summary.rs` (`path_summary` for local ops, `volume_items_at` for volume ones), with no I/O.
+at registration by `summary.rs` (`path_summary` for local ops, `transfer_summary` for a local transfer between two
+drives, `volume_items_at` for volume ones), with no I/O.
 
 - **Location text**: a path on the Mac's own disk with the home folder as `~`; a path on any other volume as
   `<volume name>/<path inside it>`, stripped of the volume's `root()` by whole names (`location_on`). It's app text, the
@@ -5337,6 +5338,8 @@ crash cut off"), ❌ never from this sweep's records: a leftover names no operat
 - **What it's named by**: the manager notes the queue row's `OperationSummaryText` on the operation's `OpScope` as it
   registers, and `OpScope::open_journal` writes it beside the row. ❗ Its JSON is durable (`JobSaid`); one that doesn't
   read, or was never noted, falls back to the row's kind and item count.
+- **The operation log's history lists such a job by the same note** (`OperationRow::cut_off`), so a renamed field here
+  breaks that too.
 - **An extract notes that it is one** (`note_of_extract`, from `copy_start.rs`): its row says "copy" and one file, yet
   its files land one by one, which the message has to know.
 - **A synchronize run is one job**: its parts' scopes (`OpScope::sibling`) carry the run's note, and

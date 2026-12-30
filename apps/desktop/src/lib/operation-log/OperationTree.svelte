@@ -39,11 +39,13 @@
         kind: OpKind
         /** Windows may have deleted some of a trash's items for good, so those rows say so. */
         mayBeDeletedForGood?: boolean
+        /** A crash cut the operation off, which is why it may have no items. */
+        wasCutOff?: boolean
         /** ← on a top-level row: focus goes back to the operation list. */
         onLeave?: () => void
     }
 
-    const { source, kind, mayBeDeletedForGood = false, onLeave }: Props = $props()
+    const { source, kind, mayBeDeletedForGood = false, wasCutOff = false, onLeave }: Props = $props()
 
     const uid = $props.id()
     let list: ColumnListApi | undefined = $state()
@@ -296,6 +298,8 @@
                 <!-- Decorative: the line beside it says what's happening. -->
                 <Spinner size="md" />
                 <p role="status">{tString(treeBlankNotice(blank))}</p>
+            {:else if blank.kind === 'empty' && wasCutOff}
+                <p role="status">{tString('operationLog.dialog.noItemsCutOff')}</p>
             {:else if blank.kind === 'loading'}
                 <!-- A quick load shows nothing at all; a slow one earns a spinner. -->
                 {#if source.slow}<Spinner size="md" label={tString(treeBlankNotice(blank))} />{/if}

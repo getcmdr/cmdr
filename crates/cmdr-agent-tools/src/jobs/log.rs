@@ -238,7 +238,8 @@ pub(crate) struct ListedOperation {
 impl ListedOperation {
     /// The row, its numbers spoken, and what it worked on: `from` and `to` are the first item's
     /// folders, `names` the first items in that folder, and `newNames` what they became when that
-    /// isn't the same. An operation that journaled no items has none of the four.
+    /// isn't the same. An operation that journaled no items has none of the four, but for one a crash cut off,
+    /// whose lone item is in `names`.
     fn as_the_tool_says_it(&self) -> Value {
         let mut value = operation_as_a_tool_says_it(&self.row);
         let Some(fields) = value.as_object_mut() else {
@@ -251,6 +252,11 @@ impl ListedOperation {
         }
         say("bytesTotalHuman", format_size(self.row.bytes_total).into());
         let Some((from, _)) = self.first_items.first().and_then(|item| split(&item.source_path)) else {
+            // One a crash cut off in its first item recorded none, but the journal knows what it was on.
+            let cut_off = self.row.cut_off.as_ref().filter(|job| !job.in_sync);
+            if let Some(name) = cut_off.and_then(|job| job.name.as_deref()) {
+                say("names", vec![shown_text(name)].into());
+            }
             return value;
         };
         say("from", shown_text(from).into());
@@ -464,6 +470,7 @@ fn operation_as_a_tool_says_it(row: &OperationRow) -> Value {
     let mut value = wire(row);
     // For a person's list: a tool has every name in `names` or the items. ❗ First, while they're the last fields.
     if let Some(fields) = value.as_object_mut() {
+        fields.remove("cutOff");
         fields.remove("editedIn");
         fields.remove("editedFile");
     }

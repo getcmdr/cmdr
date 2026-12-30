@@ -340,6 +340,11 @@ same reversal the confirmation names, so the checkboxes read as "these go" or "t
 `partiallyRolledBack` (counted from the tree when it can be). The action bar's button points its `aria-describedby` at
 the detail's heading and, when there is one, that line.
 
+**One a crash cut off goes by what it was doing** (`cutOffLine` over `OperationRow.cutOff`): "Copying: trip.mov, to
+Backup/Movies" in the list and as the detail's title, in the words of the message after the crash, since its rows may
+name nothing. The count moves to a line under the title (`.op-count`), and an empty tree says that Cmdr closed before
+any item was on record as done.
+
 **An interrupted operation says so too** (`coverageNotice`, exhaustive over `SearchCoverageReason`): one a crash cut off
 ends at the next launch with `top_level_only(interrupted)` coverage, so the detail adds that Cmdr may not have recorded
 everything and a rollback reaches only what it did. The other coverage reasons are name-search gaps a rollback doesn't

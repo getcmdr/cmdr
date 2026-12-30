@@ -76,6 +76,7 @@ function row(opId: string, over: Partial<OperationRow> = {}): OperationRow {
     archiveSubkind: null,
     editedFile: null,
     editedIn: null,
+    cutOff: null,
     initiator: 'user',
     executionStatus: 'done',
     rollbackState: 'rollbackable',

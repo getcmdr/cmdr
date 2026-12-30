@@ -23,6 +23,10 @@
   "@operationLog.dialog.noItems": {
     "sourceHash": "c7d7bfb"
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr s’est fermé avant d’avoir enregistré le moindre élément comme terminé.",
+  "@operationLog.dialog.noItemsCutOff": {
+    "sourceHash": "53c1892"
+  },
   "operationLog.dialog.loadMore": "Charger 50 de plus",
   "@operationLog.dialog.loadMore": {
     "sourceHash": "baef697"

@@ -23,6 +23,10 @@
   "@operationLog.dialog.noItems": {
     "sourceHash": "c7d7bfb"
   },
+  "operationLog.dialog.noItemsCutOff": "Cmdr 在记录下任何已完成的项目之前就关闭了。",
+  "@operationLog.dialog.noItemsCutOff": {
+    "sourceHash": "53c1892"
+  },
   "operationLog.dialog.loadMore": "再加载 50 条",
   "@operationLog.dialog.loadMore": {
     "sourceHash": "baef697"

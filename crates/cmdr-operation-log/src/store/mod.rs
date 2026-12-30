@@ -178,6 +178,9 @@ pub struct OperationRow {
     pub edited_file: Option<String>,
     /// The folder [`Self::edited_file`] is in, which tells two files with one name apart.
     pub edited_in: Option<String>,
+    /// What it was doing, for one a crash cut off: its rows may name nothing. `None` for an undo, whose
+    /// original says it. Resolved like [`Self::inverse_op_id`].
+    pub cut_off: Option<job_notes::CutOffJob>,
 }
 
 /// An op id binds as the text its column holds: the store's one way out of the type (a
@@ -384,6 +387,7 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
         nothing_rolled_back: false,
         edited_file: None,
         edited_in: None,
+        cut_off: None,
         source_volume_id: row.get::<_, Option<String>>(8)?.map(filed_source_drive),
         dest_volume_id: row.get::<_, Option<String>>(9)?.map(VolumeId::from_wire),
         started_at: row.get(10)?,
@@ -401,9 +405,10 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
 }
 
 /// Fill [`OperationRow::inverse_op_id`], [`OperationRow::nothing_rolled_back`],
-/// [`OperationRow::edited_file`] with [`OperationRow::edited_in`], and [`OperationRow::agent`] on rows that have already been mapped.
+/// [`OperationRow::edited_file`] with [`OperationRow::edited_in`], [`OperationRow::cut_off`], and
+/// [`OperationRow::agent`] on rows that have already been mapped.
 ///
-/// **Call this from every reader that hands an `OperationRow` out.** The four are the
+/// **Call this from every reader that hands an `OperationRow` out.** These are the
 /// only fields the mapper can't populate (they need the connection, and the
 /// query it belongs to is still draining the one statement cache at that point),
 /// so leaving it out would read as "nothing reverses this".
@@ -428,6 +433,9 @@ pub(super) fn fill_beside_the_row(conn: &Connection, rows: &mut [OperationRow]) 
             && !brought_back::anything(conn, &row.operation_id())?;
         if row.kind == OpKind::Edit {
             (row.edited_file, row.edited_in) = edited_file::of(conn, &row.operation_id())?.unzip();
+        }
+        if row.search_coverage_reason == Some(SearchCoverageReason::Interrupted) && row.rolls_back_op_id.is_none() {
+            row.cut_off = job_notes::cut_off(conn, &row.operation_id())?;
         }
     }
     agents::fill(conn, rows);

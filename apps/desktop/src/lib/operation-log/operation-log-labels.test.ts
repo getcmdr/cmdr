@@ -31,6 +31,7 @@ import {
   selectedCountText,
   partiallyRolledBackSummary,
   coverageNotice,
+  cutOffLine,
 } from './operation-log-labels'
 
 /** A finished operation that did everything it planned. */
@@ -52,6 +53,23 @@ const notable = (rollbackState: RollbackState, notRollbackableReason: NotRollbac
   ...standing(rollbackState),
   notRollbackableReason,
   kind,
+})
+
+describe('cutOffLine', () => {
+  const copy = { kind: 'copy', archiveSubkind: null } as const
+  const cutOff = { inSync: false, name: null, items: 3, to: null }
+
+  it('words what a crash cut off as the message after it does', () => {
+    expect(cutOffLine({ ...copy, cutOff })).toBe('Copying: 3 items')
+    expect(cutOffLine({ kind: 'archiveEdit', archiveSubkind: 'compress', cutOff })).toBe('Compressing: 3 items')
+    const sides = { inSync: true, name: '~/Photos', items: null, to: 'Backup/Photos' }
+    expect(cutOffLine({ ...copy, cutOff: sides })).toBe('Synchronizing: ~/Photos, to Backup/Photos')
+  })
+
+  it('leaves every other operation to its count', () => {
+    expect(cutOffLine({ ...copy, cutOff: null })).toBeNull()
+    expect(cutOffLine({ ...copy, cutOff: { ...cutOff, items: null } })).toBeNull()
+  })
 })
 
 describe('operationSummary', () => {

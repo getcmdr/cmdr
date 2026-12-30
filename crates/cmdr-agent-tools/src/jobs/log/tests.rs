@@ -153,6 +153,7 @@ fn logged_row() -> OperationRow {
         nothing_rolled_back: false,
         edited_file: None,
         edited_in: None,
+        cut_off: None,
         source_volume_id: None,
         dest_volume_id: None,
         started_at: 0,
@@ -323,6 +324,54 @@ async fn a_listed_operations_times_are_spoken_from_unix_seconds() {
     .as_the_tool_says_it();
     assert_eq!(spoken["startedAtHuman"], "2026-06-20 14:03");
     assert_eq!(spoken["endedAtHuman"], "2026-06-20 14:05");
+}
+
+/// A crash in the middle of one big file left no item, and "names" stayed away with it (#2670).
+#[tokio::test]
+async fn a_listed_operation_a_crash_cut_off_names_what_it_was_on() {
+    // The host is what makes the type: nothing outside the log builds one.
+    let log = cmdr_operation_log::OperationLog::detached();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = cmdr_operation_log::store::operation_log_db_path(dir.path());
+    log.open(&path, &|_| None).expect("open");
+    let writer = log.writer().expect("a writer");
+    let id = OperationId::from_wire("op-1");
+    let _journal = log.journal_open(cmdr_operation_log::writer::OpenOperation {
+        op_id: id.clone(),
+        kind: OpKind::Copy,
+        archive_subkind: None,
+        initiator: Initiator::User,
+        source_volume_id: None,
+        dest_volume_id: None,
+        item_count: 1,
+        started_at: 1,
+        rolls_back_op_id: None,
+        execution_status: ExecutionStatus::Running,
+    });
+    let text = r#"{"operationType":"copy","summary":{"source":null,"destination":null,"items":{"count":1,"names":["trip.mov"],"to":"Backup"}}}"#;
+    writer.note_job(
+        &id,
+        cmdr_operation_log::JobNote {
+            run: id.clone(),
+            text: text.to_string(),
+        },
+    );
+    writer.flush_blocking().expect("flush");
+    writer.shutdown();
+    let next = cmdr_operation_log::OperationLog::detached();
+    next.open(&path, &|_| None).expect("the next start");
+    let conn = cmdr_operation_log::store::open_read_connection(&path).expect("a connection");
+    let row = cmdr_operation_log::store::read_operation(&conn, &id)
+        .expect("read")
+        .expect("its row");
+    let spoken = ListedOperation {
+        row,
+        first_items: Vec::new(),
+        days: host_without_engine().days_arc(),
+    }
+    .as_the_tool_says_it();
+    assert_eq!(spoken["names"], serde_json::json!(["trip.mov"]));
+    assert!(spoken.get("cutOff").is_none(), "no new field: {spoken}");
 }
 
 /// What an operation worked on is the first thing a model asks its history for.

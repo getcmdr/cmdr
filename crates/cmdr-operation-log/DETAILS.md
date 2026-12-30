@@ -2127,8 +2127,11 @@ gate and the executor, `cmdr-operations`'
   crash with the message still up, or before the window came, finds nothing. The price: a crash before the window asked
   loses the message; the log still says "Didn't finish".
 - **`operations.job`** is the engine's own text of what the operation does, noted right after the row opens
-  (`src/store/job_notes.rs`): a crash inside one big file leaves no item row to name it by. The log never reads the
-  text. `job_run` is the id of the job a person started, which a synchronize run's operations share.
+  (`src/store/job_notes.rs`): a crash inside one big file leaves no item row to name it by. The log reads from it only
+  what it lists of such an operation (`OperationRow::cut_off`, `CutOffJob`): its lone item or its count, and where it
+  went. `the_history_names_what_was_cut_off_by_the_engines_note` (`cmdr-operations`) holds the two spellings together.
+  An agent's `operations_list` says the lone item in `names`, a field it already has. `job_run` is the id of the job a
+  person started, which a synchronize run's operations share.
 - **`operations.stopped_on_purpose`** is set by a Cancel (`note_stopped`, by job) and by the exit
   (`OperationLogWriter::note_quit`, every one under way), and such an operation isn't handed out. A quit can end the
   process before a stuck operation wound down, and its row then looks like a crash's. On the row, ❌ not one flag for

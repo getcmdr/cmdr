@@ -21,7 +21,7 @@
     import { formatDateTime } from '#lib/settings/reactive-settings.svelte.js'
     import type { ExecutionStatus } from '#lib/ipc/bindings.js'
     import type { OperationRow } from '#lib/tauri-commands/index.js'
-    import { executionStatusLabel, initiatorLabel, operationSummary, rollbackStateLabel } from './operation-log-labels'
+    import { cutOffLine, executionStatusLabel, initiatorLabel, operationSummary, rollbackStateLabel } from './operation-log-labels'
 
     interface Props {
         entries: OperationRow[]
@@ -82,7 +82,7 @@
     {@const glyph = statusGlyph(row.executionStatus)}
     <span class="op-item" data-op-id={row.opId}>
         <span class="op-head">
-            <span class="op-summary type-small-heading">{operationSummary(row)}</span>
+            <span class="op-summary type-small-heading">{cutOffLine(row) ?? operationSummary(row)}</span>
             {#if row.editedIn !== null}
                 {@const place = displayPath(row.editedIn)}
                 <!-- Where the edited file is, so three "Edited note.txt" tell themselves apart. Elided in the

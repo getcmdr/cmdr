@@ -22,10 +22,13 @@ import type {
   SearchCoverageReason,
   SelectionRefusal,
   TreeTally,
+  WriteOperationType,
 } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
+import { shortName } from '#lib/file-operations/transfer/short-item-name.js'
+import { operationVerb, shownLocation } from '#lib/file-operations/queue/row-items.js'
 import { rollbackConfirmVariant } from '#lib/file-operations/reversal-wording.js'
 
 const SUMMARY_KEYS: Record<Exclude<OpKind, 'archiveEdit'>, MessageKey> = {
@@ -112,6 +115,43 @@ export function operationSummary(op: SummaryFacts): string {
     case 'failed':
       return endedEarlySummary(op, counted)
   }
+}
+
+/** An operation's kind as the queue's row words it. */
+const VERB_TYPES: Record<Exclude<OpKind, 'archiveEdit'>, WriteOperationType> = {
+  copy: 'copy',
+  move: 'move',
+  delete: 'delete',
+  trash: 'trash',
+  rename: 'rename',
+  createFolder: 'create_folder',
+  createFile: 'create_file',
+  tag: 'tag',
+  attributes: 'attributes',
+  edit: 'edit',
+}
+
+/**
+ * What an operation that a crash cut off was doing, in the words of the message after the crash:
+ * "Copying: trip.mov, to Backup/Movies". Its rows may name nothing, and its count says little on its
+ * own. `null` for every other operation, and for one from before the log kept it.
+ * ❗ Holds a file's name: ❌ never a log line.
+ */
+export function cutOffLine(op: Pick<OperationRow, 'kind' | 'archiveSubkind' | 'cutOff'>): string | null {
+  const { cutOff } = op
+  if (cutOff === null) return null
+  const own =
+    op.kind !== 'archiveEdit' ? VERB_TYPES[op.kind] : op.archiveSubkind === 'compress' ? 'compress' : 'archive_edit'
+  const action = operationVerb({ operationType: cutOff.inSync ? 'sync' : own, items: null })
+  let what = ''
+  if (cutOff.name !== null) what = cutOff.inSync ? shownLocation(cutOff.name) : shortName(cutOff.name)
+  else if (cutOff.items !== null) {
+    what = tString('queue.row.itemCount', { count: cutOff.items, countText: formatInteger(cutOff.items) })
+  }
+  if (what === '') return null
+  return cutOff.to === null
+    ? tString('operationLog.interrupted.job', { action, what })
+    : tString('operationLog.interrupted.jobTo', { action, what, place: shownLocation(cutOff.to) })
 }
 
 function endedEarlySummary(op: SummaryFacts, counted: (count: number) => string): string {

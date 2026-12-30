@@ -182,6 +182,67 @@ async fn a_copy_still_in_the_queue_is_told_as_one_that_never_started() {
     assert_eq!(said, [(true, "one.mov"), (false, "two.mov")]);
 }
 
+/// The history names a job that never got to its first item by the note it wrote, which the log reads on
+/// its own: this holds the two spellings together.
+#[test]
+fn the_history_names_what_was_cut_off_by_the_engines_note() {
+    let log = TestOperationLog::opened("interrupted-jobs-history");
+    let items = |count: u32, names: &[&str]| OperationSummaryText {
+        items: Some(OperationItems {
+            count,
+            kinds: None,
+            names: names.iter().map(|name| (*name).to_string()).collect(),
+            from: None,
+            to: Some("Backup/Movies".to_string()),
+            zip_edit: None,
+        }),
+        ..OperationSummaryText::default()
+    };
+    let sides = OperationSummaryText {
+        source: Some("~/Photos".to_string()),
+        destination: Some("Backup/Photos".to_string()),
+        items: None,
+    };
+    for (op_id, operation_type, summary) in [
+        ("lone", WriteOperationType::Copy, items(1, &["trip.mov"])),
+        ("several", WriteOperationType::Copy, items(3, &[])),
+        ("part", WriteOperationType::Sync, sides),
+    ] {
+        let run = OperationId::from_wire(op_id);
+        log.writer()
+            .open_operation(row(op_id, OpKind::Copy, 1, None))
+            .expect("open");
+        let text = serde_json::to_string(&JobSaid {
+            operation_type,
+            summary,
+            extracts: false,
+            reverses: None,
+        })
+        .expect("serializes");
+        log.writer().note_job(&run.clone(), JobNote { run, text });
+    }
+    log.writer().flush_blocking().expect("flush");
+    let conn = open_read_connection(log.db()).expect("a connection");
+    let read = |conn: &_, op_id: &str| {
+        cmdr_operation_log::store::read_operation(conn, &OperationId::from_wire(op_id))
+            .expect("read")
+            .expect("its row")
+            .cut_off
+    };
+    assert_eq!(read(&conn, "lone"), None, "it still runs");
+
+    let (next, _engine) = next_start(&log);
+    let conn = open_read_connection(next.db()).expect("a connection");
+    let said = |op_id| {
+        let job = read(&conn, op_id).expect("its job");
+        (job.in_sync, job.name, job.items, job.to)
+    };
+    let text = |text: &str| Some(text.to_string());
+    assert_eq!(said("lone"), (false, text("trip.mov"), Some(1), text("Backup/Movies")));
+    assert_eq!(said("several"), (false, None, Some(3), text("Backup/Movies")));
+    assert_eq!(said("part"), (true, text("~/Photos"), None, text("Backup/Photos")));
+}
+
 /// The rollback's own note says what it was undoing, since it has no row to say it.
 #[test]
 fn a_rollback_that_still_waited_is_told_as_one() {

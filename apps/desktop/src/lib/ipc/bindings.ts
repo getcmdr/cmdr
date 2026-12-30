@@ -14129,6 +14129,18 @@ export type CustomHeadersStatus = {
   fingerprint: string
 }
 
+// What a job that a crash cut off was doing, for the history: its rows may name nothing.
+export type CutOffJob = {
+  // The operation was a part of a synchronize run, whose two folders `name` and `to` are.
+  inSync: boolean
+  // The lone item it worked on. `None` for several.
+  name: string | null
+  // How many items the person had picked, where the job counts them.
+  items: number | null
+  // Where it was going, as a person reads it (`~/Movies`, `Backup/Movies`).
+  to: string | null
+}
+
 /**
  *  `cut-rest-left`: a paste of cut files moved some of them and stopped, and the clipboard holds the others
  *  now, still cut. Sent once they're there, so after the move's own ending, and never when the clipboard
@@ -23175,6 +23187,11 @@ export type OperationRow = {
   editedFile: string | null
   // The folder [`Self::edited_file`] is in, which tells two files with one name apart.
   editedIn: string | null
+  /**
+   *  What it was doing, for one a crash cut off: its rows may name nothing. `None` for an undo, whose
+   *  original says it. Resolved like [`Self::inverse_op_id`].
+   */
+  cutOff: CutOffJob | null
 }
 
 /**
