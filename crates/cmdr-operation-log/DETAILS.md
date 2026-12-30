@@ -2093,9 +2093,13 @@ op ended):
   simply aren't reversed.
 - One that would end `rollbackable` with no row awaiting an undo ends `journal_incomplete`. ❌ Not `nothing_to_undo`:
   the rows the crash lost may have been of items that did land.
-- A tag or attributes edit gets its `items_done` from its rows, since one row is one item there: the history said
-  "Changed the tags on 0 items" about an edit that had changed thousands. An item in doubt isn't counted. Any other kind
-  keeps 0, and so does an undo: `store/brought_back.rs` reads an interrupted one's as "never written".
+- **`items_done` is what its rows say it surely did** (`writer/op_state.rs::items_surely_done`), in the units its
+  finalize would have counted, and `item_count` is never below it: the history said "Copied 0 items" above a list with
+  the file it had copied. A transfer's count comes off the tree summary's volume roots, a handful of rows, ❌ never a
+  count over its items: this runs on the app's way up. A tag or attributes edit counts its rows, without one in doubt.
+  An archive edit keeps 0 (its archive changes whole or not at all), and so does an undo: `store/brought_back.rs` reads
+  an interrupted one's as "never written". What an undo of it takes back comes from the rows, ❌ never from this number
+  (`undoing_a_cut_off_copy_does_the_same_whatever_its_header_counts`).
 - An interrupted INVERSE ends the same way but keeps its stored state: it's never rolled back, and its original's state
   is the reconcile's call.
 - Search coverage becomes `top_level_only(interrupted)`: rows the op never got to write are missing, and a coverage note

@@ -196,6 +196,56 @@ fn a_metadata_edit_a_crash_cut_off_counts_the_items_it_surely_changed() {
     assert_eq!(read(&path, "undo").items_done, 0);
 }
 
+/// The history said "Copied 0 items" above a list with the file it had copied (#2670). A folder the copy
+/// made is no item of its own, as in a finished copy's count, and one that failed isn't done.
+#[test]
+fn one_a_crash_cut_off_counts_the_items_its_rows_have() {
+    let crashed = Crashed::new();
+    let named = |name: &str| JournalItem {
+        source_name: name.to_string(),
+        dest_name: Some(name.to_string()),
+        ..row(false)
+    };
+    let made_folder = JournalItem {
+        entry_type: EntryType::Dir,
+        source_dir: "/dst".to_string(),
+        ..named("made")
+    };
+    let failed = JournalItem {
+        outcome: ItemOutcome::Failed,
+        ..named("failed.txt")
+    };
+    for (op_id, kind, undo_of) in [
+        ("copy", OpKind::Copy, None),
+        ("move", OpKind::Move, None),
+        ("trash", OpKind::Trash, None),
+        ("delete", OpKind::Delete, None),
+        ("compress", OpKind::ArchiveEdit, None),
+        ("undo", OpKind::Copy, Some("copy")),
+    ] {
+        crashed.left(op_id, kind, ExecutionStatus::Running, undo_of, false);
+        let mut more = vec![named("b.txt")];
+        if matches!(kind, OpKind::Copy | OpKind::Move) {
+            more.extend([made_folder.clone(), failed.clone()]);
+        }
+        crashed
+            .writer
+            .record_items(&OperationId::from_wire(op_id), more)
+            .expect("record");
+    }
+
+    let (_log, path, _dir) = crashed.relaunch();
+
+    for op_id in ["copy", "move", "trash", "delete"] {
+        let op = read(&path, op_id);
+        // Each opened with one picked item, a folder say, so the plan is never below what's done.
+        assert_eq!((op.items_done, op.item_count), (2, 2), "{op_id}");
+    }
+    for op_id in ["compress", "undo"] {
+        assert_eq!(read(&path, op_id).items_done, 0, "{op_id}");
+    }
+}
+
 /// The history words an archive edit by its subkind, so a compress the crash cut off
 /// must still read as one (#2263).
 #[test]

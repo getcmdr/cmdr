@@ -622,6 +622,57 @@ async fn retention_cannot_prune_a_rollbacks_source_mid_stream() {
 
 // ── An operation a crash interrupted ─────────────────────────────────────────
 
+/// The count is what a person reads (#2670). Undo goes by the rows, so its result and its report are
+/// the same whatever the header says.
+#[tokio::test]
+async fn undoing_a_cut_off_copy_does_the_same_whatever_its_header_counts() {
+    let mut reports = Vec::new();
+    // What the log counted before it read the rows, what it counts now, and a number that's off.
+    for count in [Some(0), None, Some(1)] {
+        let rig = Rig::new();
+        let dst = Arc::new(InMemoryVolume::new("Dst"));
+        put(&dst, "/one.txt", b"1").await;
+        put(&dst, "/two.txt", b"changed since").await;
+        put(&dst, "/three.txt", b"333").await;
+        rig.register("src", Arc::new(InMemoryVolume::new("Src")));
+        rig.register("dst", Arc::clone(&dst));
+        rig.seed_interrupted(
+            "op",
+            OpKind::Copy,
+            "src",
+            Some("dst"),
+            vec![
+                file_unit(0, "src", "/one.txt", "dst", "/one.txt", 1),
+                file_unit(1, "src", "/two.txt", "dst", "/two.txt", 2),
+                file_unit(2, "src", "/three.txt", "dst", "/three.txt", 3),
+            ],
+        );
+        rig.put_originals("op").await;
+        let rig = rig.relaunched();
+        match count {
+            None => assert_eq!(rig.read_op("op").items_done, 3),
+            Some(count) => {
+                let conn = cmdr_fs::sqlite_util::open(rig.writer.db_path()).expect("a second connection");
+                conn.execute("UPDATE operations SET items_done = ?1 WHERE op_id = 'op'", [count])
+                    .expect("another count");
+            }
+        }
+
+        let plan = rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| Ok(()))
+            .expect("the gate admits it");
+        let report = rig.rollback_as("op", plan.inverse_op_id.as_str()).await;
+
+        let mut left = Vec::new();
+        for path in ["/one.txt", "/two.txt", "/three.txt"] {
+            left.push(exists(&dst, path).await);
+        }
+        assert_eq!(left, [false, true, false], "{count:?}");
+        reports.push(format!("{report:?} {:?}", rig.read_op("op").rollback_state));
+    }
+    assert_eq!(reports[0], reports[1]);
+    assert_eq!(reports[0], reports[2]);
+}
+
 /// A copy the app crashed out of ends `failed` at the next launch, rollbackable since
 /// nothing it journaled overwrote anything, and its rollback takes exactly the files it
 /// recorded, through the gate like any other.

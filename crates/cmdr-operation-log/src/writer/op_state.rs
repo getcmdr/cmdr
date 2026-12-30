@@ -5,6 +5,7 @@ use rusqlite::Connection;
 
 use super::{FinalizeOperation, FinalizeOutcome, OpenOperation};
 use crate::store::{OperationLogStoreError, items_awaiting_reversal, not_transferred, stamp_holds_a_partly_done};
+use crate::tree::summary::read_op_tree_context;
 use crate::types::{
     ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole, SearchCoverage,
     SearchCoverageReason, TreeSummaryState,
@@ -144,9 +145,8 @@ pub(super) fn apply_claim_rollback(
 
 /// End an interrupted op in one statement: `failed`, `ended_at = started_at`, search
 /// coverage `top_level_only(interrupted)` (rows it never wrote are missing), and the
-/// rollback state `eligibility` names (`None` keeps what it stored). A tag or attributes edit
-/// also gets its `items_done` from its rows, one per item it surely changed; an undo's count is
-/// left alone (`store/brought_back.rs` reads it). Only while it's still `queued` or `running`, so
+/// rollback state `eligibility` names (`None` keeps what it stored). `items_done` is what its rows
+/// say it surely did ([`items_surely_done`]). Only while it's still `queued` or `running`, so
 /// a finalize that landed first wins. Answers whether this ended it.
 pub(super) fn apply_end_interrupted(
     conn: &Connection,
@@ -154,6 +154,7 @@ pub(super) fn apply_end_interrupted(
     eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
 ) -> Result<bool, OperationLogStoreError> {
     let (state, reason) = eligibility.unzip();
+    let done = items_surely_done(conn, op_id)?;
     let ended = conn.execute(
         "UPDATE operations SET
             execution_status = ?2,
@@ -162,11 +163,9 @@ pub(super) fn apply_end_interrupted(
             not_rollbackable_reason = CASE WHEN ?3 IS NULL THEN not_rollbackable_reason ELSE ?4 END,
             search_coverage = ?7,
             search_coverage_reason = ?8,
-            items_done = CASE
-                WHEN kind IN (?9, ?10) AND rolls_back_op_id IS NULL THEN
-                    (SELECT COUNT(*) FROM operation_items
-                     WHERE op_id = ?1 AND row_role = ?11 AND outcome = ?12)
-                ELSE items_done END
+            items_done = COALESCE(?9, items_done),
+            -- What it opened with counts a folder as one, and its files are what's done.
+            item_count = MAX(item_count, COALESCE(?9, 0))
          WHERE op_id = ?1 AND execution_status IN (?5, ?6)",
         rusqlite::params![
             op_id,
@@ -177,11 +176,51 @@ pub(super) fn apply_end_interrupted(
             ExecutionStatus::Running.as_token(),
             SearchCoverage::TopLevelOnly.as_token(),
             SearchCoverageReason::Interrupted.as_token(),
-            OpKind::Tag.as_token(),
-            OpKind::Attributes.as_token(),
-            RowRole::RollbackUnit.as_token(),
-            ItemOutcome::Done.as_token(),
+            done,
         ],
     )?;
     Ok(ended == 1)
+}
+
+/// How many items an operation that never finished surely did, in the units its finalize would have
+/// counted, or `None` where the rows can't say: an undo (`store/brought_back.rs` reads its count as
+/// "never written"), an archive edit (its archive changes whole or not at all), an edited file, and
+/// one whose tree summary isn't built.
+///
+/// ❗ This runs on the app's way up, so a transfer's count comes off the summary's volume roots, a
+/// handful of rows however many items it did: ❌ never a count over the items of a copy.
+fn items_surely_done(conn: &Connection, op_id: &OperationId) -> Result<Option<i64>, OperationLogStoreError> {
+    let Some(op) = read_op_tree_context(conn, op_id)? else {
+        return Ok(None);
+    };
+    let is_undo: bool = conn.query_row(
+        "SELECT rolls_back_op_id IS NOT NULL FROM operations WHERE op_id = ?1",
+        rusqlite::params![op_id],
+        |row| row.get(0),
+    )?;
+    if is_undo {
+        return Ok(None);
+    }
+    let roots = match op.kind {
+        // One in doubt (`pending`) isn't counted.
+        OpKind::Tag | OpKind::Attributes => {
+            let done = conn.query_row(
+                "SELECT COUNT(*) FROM operation_items WHERE op_id = ?1 AND row_role = ?2 AND outcome = ?3",
+                rusqlite::params![op_id, RowRole::RollbackUnit.as_token(), ItemOutcome::Done.as_token()],
+                |row| row.get(0),
+            )?;
+            return Ok(Some(done));
+        }
+        OpKind::ArchiveEdit | OpKind::Edit => return Ok(None),
+        _ if !op.built => return Ok(None),
+        // No undo takes a delete's rows back, so they're no units: its files, then.
+        OpKind::Delete => "files",
+        // The folders a transfer made around its files aren't among these, as in its own count.
+        OpKind::Copy | OpKind::Move | OpKind::Trash | OpKind::Rename | OpKind::CreateFolder | OpKind::CreateFile => {
+            "units_selectable"
+        }
+    };
+    let sql =
+        format!("SELECT COALESCE(SUM({roots}), 0) FROM operation_tree_dirs WHERE op_id = ?1 AND parent_dir_id IS NULL");
+    Ok(Some(conn.query_row(&sql, rusqlite::params![op_id], |row| row.get(0))?))
 }
