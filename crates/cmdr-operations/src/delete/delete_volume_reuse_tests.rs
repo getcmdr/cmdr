@@ -16,7 +16,7 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::super::event_sinks::CollectorEventSink;
@@ -38,7 +38,7 @@ use cmdr_listing::testing::{TestListing, TestListingGuard};
 /// pin both oracle-hit and oracle-miss behaviours.
 struct CountingVolume {
     inner: InMemoryVolume,
-    watched: AtomicBool,
+    watched: bool,
     list_dir_calls: AtomicUsize,
     type_probe_calls: AtomicUsize,
     delete_calls: AtomicUsize,
@@ -48,7 +48,7 @@ impl CountingVolume {
     fn new(name: &str, watched: bool) -> Self {
         Self {
             inner: InMemoryVolume::new(name),
-            watched: AtomicBool::new(watched),
+            watched,
             list_dir_calls: AtomicUsize::new(0),
             type_probe_calls: AtomicUsize::new(0),
             delete_calls: AtomicUsize::new(0),
@@ -65,11 +65,6 @@ impl CountingVolume {
 
     fn delete_count(&self) -> usize {
         self.delete_calls.load(Ordering::Relaxed)
-    }
-
-    #[allow(dead_code, reason = "Kept for future tests that flip the watcher mid-scan.")]
-    fn set_watched(&self, v: bool) {
-        self.watched.store(v, Ordering::Relaxed);
     }
 }
 
@@ -131,7 +126,7 @@ impl Volume for CountingVolume {
     }
 
     fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
-        if self.watched.load(Ordering::Relaxed) {
+        if self.watched {
             WatchCoverage::EveryWriter
         } else {
             WatchCoverage::None
