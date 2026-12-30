@@ -39,7 +39,7 @@
         loadRecentPaths,
         removeRecentPath as removeRecentPathFromState,
     } from './recent-paths-state.svelte'
-    import { pathParam, tString } from '#lib/intl/messages.svelte.js'
+    import { tString } from '#lib/intl/messages.svelte.js'
 
     interface Props {
         /** The focused pane's current path; relative input resolves against it. */
@@ -249,10 +249,10 @@
      * where a `..` past a link really leads (the box's text alone would say otherwise). */
     function hintFor(resolution: GoToPathResolution | null): typeof hint {
         if (resolution?.kind === 'nearestAncestor') {
-            return { text: tString('goToPath.dialog.ancestorHint', { dir: pathParam(resolution.ancestorDir) }), tone: 'warning' }
+            return { text: tString('goToPath.dialog.ancestorHint', { dir: shownWithTilde(resolution.ancestorDir, home) }), tone: 'warning' }
         }
         if ((resolution?.kind === 'directory' || resolution?.kind === 'file') && resolution.crossedLink) {
-            return { text: tString('goToPath.dialog.throughLinkHint', { dir: pathParam(resolution.path) }), tone: 'info' }
+            return { text: tString('goToPath.dialog.throughLinkHint', { dir: shownWithTilde(resolution.path, home) }), tone: 'info' }
         }
         return null
     }

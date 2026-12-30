@@ -619,6 +619,17 @@ describe('GoToPathDialog', () => {
     await waitForPreview(() => {
       expect(target.querySelector('#go-to-path-hint')?.classList.contains('warning')).toBe(true)
     })
+
+    // The home folder reads as `~`, as in the box and the row.
+    resolveGoToPathMock.mockResolvedValue({
+      status: 'ok',
+      data: { kind: 'nearestAncestor', requested: '~/x/missing', ancestorDir: '/Users/test_user_1/x' },
+    })
+    input.value = '~/x/missing'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await waitForPreview(() => {
+      expect(target.querySelector('#go-to-path-hint')?.textContent).toContain('The closest place to go is ~/x.')
+    })
     cleanup()
   })
 
