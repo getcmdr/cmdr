@@ -1,5 +1,6 @@
-//! The one mapping from the reading core's [`ArchiveError`] onto [`VolumeError`].
+//! The one mapping from the reading core's [`ArchiveError`] onto [`VolumeError`], and of a parse that panicked.
 
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::{LockedContainer, VolumeError};
 
 use crate::ArchiveError;
@@ -69,5 +70,30 @@ pub(super) fn to_volume_error(err: ArchiveError) -> VolumeError {
         // The rejection family — "this backend can't serve this archive":
         // not-a-zip, or an unsupported codec. Both collapse to `NotSupported`.
         ArchiveError::NotAnArchive | ArchiveError::Unsupported(_) => VolumeError::NotSupported,
+    }
+}
+
+/// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the
+/// host's, never an ambient one), mapping a `JoinError` — a PANIC inside the
+/// closure — to a typed [`VolumeError`] instead of `expect`-aborting the whole
+/// process.
+///
+/// This DELIBERATELY differs from the repo's usual expect-on-join idiom
+/// (`spawn_blocking(...).await.expect("…the task is uncancelable")`): every path
+/// here parses UNTRUSTED bytes, and a malformed archive can panic deep in the
+/// zip decoder. That must surface as a handled error on the one path being read,
+/// never take the app down. The closure is uncancelable, so the only `JoinError`
+/// is a panic.
+pub(super) async fn parse_blocking<T, F>(runtime: &Runtime, closure: F) -> Result<T, VolumeError>
+where
+    F: FnOnce() -> Result<T, VolumeError> + Send + 'static,
+    T: Send + 'static,
+{
+    match runtime.spawn_blocking(closure).await {
+        Ok(result) => result,
+        Err(join_err) => Err(VolumeError::IoError {
+            message: join_err.to_string().into(),
+            raw_os_error: None,
+        }),
     }
 }

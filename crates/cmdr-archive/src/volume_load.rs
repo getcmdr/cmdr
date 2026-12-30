@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use super::errors::parse_blocking;
 use super::local_copy::OnProgress;
 use super::read_progress::{MeteredSource, ReadMeter, reporting};
 use super::remote_source::{SourceLease, VolumeByteSource};
@@ -16,7 +17,6 @@ use super::streams::LocalArchiveFile;
 use super::wanted_source::Waiting;
 use super::{ArchiveVolume, to_volume_error};
 use crate::{ArchiveByteSource, ArchiveError, ArchiveIndex, DEFAULT_TAIL_CACHE_LEN, TailCachedSource};
-use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::VolumeError;
 
 impl ArchiveVolume {
@@ -348,30 +348,5 @@ pub(super) fn shifted_by(offset: Option<u64>, source: Arc<dyn ArchiveByteSource>
     match offset {
         Some(offset) => Arc::new(crate::sfx::OffsetSource::new(source, offset)),
         None => source,
-    }
-}
-
-/// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the
-/// host's, never an ambient one), mapping a `JoinError` — a PANIC inside the
-/// closure — to a typed [`VolumeError`] instead of `expect`-aborting the whole
-/// process.
-///
-/// This DELIBERATELY differs from the repo's usual expect-on-join idiom
-/// (`spawn_blocking(...).await.expect("…the task is uncancelable")`): every path
-/// here parses UNTRUSTED bytes, and a malformed archive can panic deep in the
-/// zip decoder. That must surface as a handled error on the one path being read,
-/// never take the app down. The closure is uncancelable, so the only `JoinError`
-/// is a panic.
-pub(super) async fn parse_blocking<T, F>(runtime: &Runtime, closure: F) -> Result<T, VolumeError>
-where
-    F: FnOnce() -> Result<T, VolumeError> + Send + 'static,
-    T: Send + 'static,
-{
-    match runtime.spawn_blocking(closure).await {
-        Ok(result) => result,
-        Err(join_err) => Err(VolumeError::IoError {
-            message: join_err.to_string().into(),
-            raw_os_error: None,
-        }),
     }
 }

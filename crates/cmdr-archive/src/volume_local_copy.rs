@@ -27,7 +27,7 @@ use cmdr_fs::volume::host::scratch::{ScratchDir, ScratchRefusal};
 use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
 
 use super::ArchiveVolume;
-use super::load::parse_blocking;
+use super::errors::parse_blocking;
 use super::paths::root_row_text;
 use super::read_progress::REPORT_EVERY;
 
