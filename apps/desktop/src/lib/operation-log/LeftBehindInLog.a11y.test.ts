@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import type { ExecutionStatus } from '#lib/ipc/bindings.js'
+import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import LeftBehindInLog from './LeftBehindInLog.svelte'
 
 const detail = vi.hoisted(() => vi.fn<(id: string) => Promise<unknown>>())
@@ -40,6 +41,8 @@ it('lists what a partly done copy left behind, by reason, without a Retry', asyn
   expect(target.textContent).toContain('1 file stayed where it was:')
   expect(target.querySelector('[role="tree"]')?.textContent).toContain('In use by another app')
   expect(target.querySelector('button')).toBeNull()
+  vi.useRealTimers()
+  await expectNoA11yViolations(target)
 })
 
 it('shows nothing when nothing stayed, and doesn’t ask about other kinds', async () => {

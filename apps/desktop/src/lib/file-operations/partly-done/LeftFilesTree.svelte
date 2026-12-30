@@ -208,6 +208,8 @@
 
     .left-files:focus .is-under-cursor {
         background: var(--color-cursor-active);
+        /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a theme's cursor text, unset in the house look (`src/app-file-list.css`) */
+        color: var(--color-cursor-fg, var(--color-text-primary));
     }
 
     .chevron,
@@ -252,10 +254,16 @@
         color: var(--color-text-primary);
     }
 
+    .left-files:focus .is-under-cursor :is(.chevron, .kind-icon, .count) {
+        /* stylelint-disable-next-line declaration-property-value-disallowed-list -- as above */
+        color: var(--color-cursor-fg, var(--color-text-primary));
+    }
+
     .hint {
         margin: 0;
         padding-block-end: var(--spacing-xs);
-        padding-inline: calc(12px + 2 * var(--spacing-xs)) var(--spacing-sm);
+        padding-inline: 0 var(--spacing-sm);
+        margin-inline-start: calc(12px + 2 * var(--spacing-xs));
         color: var(--color-text-secondary);
     }
 </style>
