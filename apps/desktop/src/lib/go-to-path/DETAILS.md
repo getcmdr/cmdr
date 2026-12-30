@@ -73,6 +73,7 @@ ranked rows (`findFoldersByName`), which takes the first answer along.
   blink per keystroke). Arrow presses are kept for the answer, and Enter waits `ENTER_LIMIT_MS` at most.
 - **One look into the current folder at a time**, the newest text next: each look at a hung drive parks a backend thread
   for the resolver's 2 s.
+- **A late clipboard prefill** leaves the box alone once somebody typed or picked a recent: Enter belongs to that row.
 - **After a ×** the text is asked again instead of taking the row out: the folder can stay for another reason.
 
 ## Pure helpers (unit-tested)

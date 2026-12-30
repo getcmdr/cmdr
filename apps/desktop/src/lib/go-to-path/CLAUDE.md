@@ -20,7 +20,10 @@ custom shortcuts key on it.
 - ❗ **Enter opens the highlighted row, always.** So nothing is highlighted while the rows belong to older text, a later
   answer only appends, and an early Enter waits (`ENTER_LIMIT_MS`). ❌ Never re-sort rows on screen, nor offer the file
   search as the highlight while more may come. The order is `cmdr_fs::go_to_name`'s, ❌ never a sort here.
-- ❗ **"No match" says only what was looked at.** ❌ Never "no such folder": most drives and folders weren't asked.
+- ❗ **"No match" speaks of the list alone.** ❌ Never "no such folder", nor "none you opened": visits aren't counted on
+  servers and phones, and most drives weren't asked.
+- **A row goes by its exact path** (`listed`), the box by its text (`path`). A path's row belongs to the text AND the
+  pane's folder: either changing takes the highlight until it's read again.
 - **The current folder is looked into once at a time** (`lookHere`): a hung drive holds each look for 2 s.
 - **A new list gets new row ids**, or a screen reader stays silent. The × sits beside the listbox, since an option can't
   hold a button.

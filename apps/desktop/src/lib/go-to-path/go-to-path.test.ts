@@ -198,7 +198,7 @@ describe('goToPath handler', () => {
   it('resolves against the focused pane path', async () => {
     okResolve({ kind: 'directory', path: '/tmp', crossedLink: false })
     await goToPath(makeExplorerStub(), '/tmp')
-    expect(resolveGoToPathMock).toHaveBeenCalledWith('/tmp', '/home/me')
+    expect(resolveGoToPathMock).toHaveBeenCalledWith('/tmp', '/home/me', 'path')
   })
 
   it('directory → resolves the dir volume + navigateToDirInPane + records the dir', async () => {

@@ -9,7 +9,7 @@
  * target into recents, never the raw typed input.
  */
 
-import type { GoToPathResolution, RecentPathEntry } from '#lib/ipc/bindings.js'
+import type { GoToPathResolution, GoToText, RecentPathEntry } from '#lib/ipc/bindings.js'
 import { resolveGoToPath, trackEvent } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -33,7 +33,8 @@ export { GO_TO_PATH_ANCESTOR_TOAST_ID }
 const log = getAppLogger('go-to-path')
 
 /**
- * Resolve `input` against the focused pane and jump there.
+ * Resolve `input` against the focused pane and jump there. `readAs`: text somebody typed or pasted
+ * (`path`), or the exact app path of a row in the dialog's list (`listed`).
  *
  * Contract (per `kind`):
  * - `directory` → navigate the focused pane into the dir.
@@ -53,12 +54,16 @@ const log = getAppLogger('go-to-path')
  * Returns the resolution so callers (the dialog) can react (close on success,
  * stay open on `invalid`).
  */
-export async function goToPath(explorer: ExplorerAPI | undefined, input: string): Promise<GoToPathOutcome | undefined> {
+export async function goToPath(
+  explorer: ExplorerAPI | undefined,
+  input: string,
+  readAs: GoToText = 'path',
+): Promise<GoToPathOutcome | undefined> {
   if (!explorer) {
     log.debug('goToPath: no explorer; skipping (HMR or pre-mount)')
     return undefined
   }
-  const { outcome, result } = await jump(explorer, input)
+  const { outcome, result } = await jump(explorer, input, readAs)
   // Once per jump, from its single exit: the dialog's only route to a navigation.
   void trackEvent('go_to_folder_used', { outcome: result })
   return outcome
@@ -85,15 +90,19 @@ interface Jumped {
   result: GoToFolderResult
 }
 
-async function jump(explorer: ExplorerAPI, input: string): Promise<Jumped> {
+async function jump(explorer: ExplorerAPI, input: string, readAs: GoToText): Promise<Jumped> {
   // ❗ Before the local resolver, always. A `sftp://` or `smb://` input joins onto
   // the pane's directory there and answers `invalid`; here it navigates to the
   // saved place, or opens the sheet on the address.
   const intent = await readSchemeInput(input)
-  if (intent) return goToSchemeInput(explorer, intent)
+  if (intent) {
+    // A row's place keeps the space its name may end in, which reading typed text drops.
+    const exact = intent.kind === 'place' && readAs === 'listed' ? { ...intent, path: input } : intent
+    return goToSchemeInput(explorer, exact)
+  }
 
   const baseDir = getFocusedPanePath()
-  const result = await resolveGoToPath(input, baseDir)
+  const result = await resolveGoToPath(input, baseDir, readAs)
   if (result.status === 'error') {
     // The backend's refusal is typed, so the log names the REASON; there is no
     // sentence here for a copy edit to change under it.

@@ -1,6 +1,6 @@
 # Go to path (backend)
 
-Backend for the "Go to folder" dialog (⌘G): the user types a path and jumps to it in the focused pane. Owns all path
+Backend for the "Go to folder" dialog (⌘G). Owns all path
 reasoning plus the recent-paths store; the IPC layer (`commands/go_to_path.rs`) is a thin pass-through. Also the app's
 ONE typed-path resolver, `AppHost::resolve_typed`.
 
@@ -40,9 +40,11 @@ Decision rationale and v1 limitations: `DETAILS.md`.
   root is `OffRoot`; a person's clamps.
 - **Time out through `AppHost::within` (`cmdr_fs::deadline`), ❌ never a bare `tokio::time::timeout`**: it detaches,
   so an MTP stat isn't dropped mid-transaction. The frontend's `withTimeout` is the second layer.
-- ❗ **A keystroke never touches another drive.** Only `about::place`'s walk, over a mount table where the boot disk
-  alone is near, says that a visited folder is gone. ❌ Never `exists()` / `metadata`: they follow a link onto a share.
-- **Reading visits is bounded** (`VISITS_BUDGET`): late ones come back as `visitsPending`, ❌ never as "no match".
+- ❗ **A typed NAME never touches another drive.** `about::place`'s walk, the boot disk alone near and cloud downloads
+  off, comes first (`is_gone`, `name_leads`). ❌ Never `exists()` / `metadata`: they follow a link onto a share.
+- **Visits and gone folders are bounded** (`VISITS_BUDGET`, `GONE_BUDGET`): late visits are `visitsPending`, ❌ never
+  "no match".
+- **A listed row is `GoToText::Listed`**: exactly that path, trailing space kept.
 - **Recents keys on the resolved target, not the raw input.** Entry `{ id, timestamp, path }` where `path` is the dir,
   file path, or nearest ancestor we actually jumped to; the dedupe key IS that string, so a re-jump moves the row to the
   top. Cap is the const `MAX_RECENTS = 10` (not a setting), passed per call: the dialog shows up to 10 via digit keys

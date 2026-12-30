@@ -7,20 +7,24 @@
 
 use crate::go_to_path::by_name::{self, Asked, FoundPlaces};
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
-use crate::go_to_path::{self, GoToPathResolution};
+use crate::go_to_path::{self, GoToPathResolution, GoToText};
 use crate::volume_registry::get_volume_manager;
 use cmdr_fs::deadline::DeadlineError;
 
-/// Resolves a typed input against the focused pane's `base_dir`. Serves the
-/// live as-you-type warning, the actual jump, and the clipboard-prefill check.
+/// Resolves the dialog's `input` against the focused pane's `base_dir`, read as `read_as` says.
+/// Serves the live as-you-type answers, the actual jump, and the clipboard-prefill check.
 ///
 /// `go_to_path::resolve` always answers inside its deadline (an unreachable path or a
 /// volume that didn't answer is a `GoToPathResolution` variant, not an error), so this
 /// never reports `DeadlineError` today; the type stays for the wire.
 #[tauri::command]
 #[specta::specta]
-pub async fn resolve_go_to_path(input: String, base_dir: String) -> Result<GoToPathResolution, DeadlineError> {
-    Ok(go_to_path::resolve(&input, &base_dir).await)
+pub async fn resolve_go_to_path(
+    input: String,
+    base_dir: String,
+    read_as: GoToText,
+) -> Result<GoToPathResolution, DeadlineError> {
+    Ok(go_to_path::resolve(&input, &base_dir, read_as).await)
 }
 
 /// The places a typed folder NAME offers, best first: the recent with that number, what the

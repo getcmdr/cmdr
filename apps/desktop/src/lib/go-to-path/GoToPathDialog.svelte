@@ -10,7 +10,7 @@
      *
      * The list keeps its height, so the dialog never jumps while someone types.
      */
-    import { onMount, onDestroy, tick } from 'svelte'
+    import { onMount, onDestroy, tick, untrack } from 'svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import TextInput from '#lib/ui/TextInput.svelte'
     import Button from '#lib/ui/Button.svelte'
@@ -28,7 +28,7 @@
         readClipboardText,
         resolveGoToPath,
     } from '#lib/tauri-commands/index.js'
-    import type { GoToPathResolution, PlaceKind, TextPart } from '#lib/ipc/bindings.js'
+    import type { GoToPathResolution, GoToText, PlaceKind, TextPart } from '#lib/ipc/bindings.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { shouldPrefillClipboard } from './go-to-path'
     import { createFolderLookup, SEARCH_ROW, type Pick } from './folder-lookup.svelte'
@@ -44,8 +44,11 @@
     interface Props {
         /** The focused pane's current path; relative input resolves against it. */
         baseDir: string
-        /** Jump handler. Closes the dialog on a successful (non-invalid) jump. */
-        onGo: (input: string) => Promise<GoToPathOutcome | undefined>
+        /**
+         * Jump handler. Closes the dialog on a successful (non-invalid) jump. `readAs`: the box's own
+         * text (`path`), or a row's exact place (`listed`).
+         */
+        onGo: (input: string, readAs: GoToText) => Promise<GoToPathOutcome | undefined>
         onCancel: () => void
         /** "Search files for…": the host closes this dialog and opens the file search on `text`. */
         onSearchFiles: (text: string) => void
@@ -78,14 +81,14 @@
      * really leads). Painting those yellow tells a person the good outcome is a problem.
      */
     let hint = $state<{ text: string; tone: 'warning' | 'info' } | null>(null)
-    /** Where the typed path leads, and for which text. */
-    let pathTarget = $state.raw<{ path: string; kind: PlaceKind; text: string } | null>(null)
+    /** Where the typed path leads, and for which text, read from which folder. */
+    let pathTarget = $state.raw<{ path: string; kind: PlaceKind; text: string; base: string } | null>(null)
     let isGoing = $state(false)
     let pickedRecent = $state<number | null>(null)
 
     const lookup = createFolderLookup({
         resolve: async (text) => {
-            const resolution = await resolveOrNull(text)
+            const resolution = await resolveOrNull(text, 'name')
             const leadsPastLink =
                 (resolution?.kind === 'directory' || resolution?.kind === 'file') && resolution.crossedLink
             if (leadsPastLink && text === inputValue.trim()) hint = hintFor(resolution)
@@ -131,12 +134,12 @@
                     label: tString('goToPath.dialog.removeFromList'),
                     run: () => removeRecentPathFromState(recent.id),
                 },
-                go: () => void goTo(recent.path),
+                go: () => void goTo(recent.path, 'listed'),
             }))
         }
         if (mode === 'path') {
             if (!pathTarget) return []
-            const { path, kind } = pathTarget
+            const { path, kind, text } = pathTarget
             const { name, parent } = nameAndParent(path, home)
             return [
                 {
@@ -149,7 +152,7 @@
                     visited: false,
                     here: path === (baseDir === '~' ? home : baseDir),
                     remove: null,
-                    go: () => void goTo(typed),
+                    go: () => void goTo(text, 'path'),
                 },
             ]
         }
@@ -166,13 +169,15 @@
                 place.visited && lookup.selection === index
                     ? { label: tString('goToPath.dialog.forgetVisits'), run: () => forgetFolderVisits(place.path) }
                     : null,
-            go: () => void goTo(place.path),
+            go: () => void goTo(place.path, 'listed'),
         }))
     })
 
-    /** Whether the rows on screen still belong to older text. */
+    /** Whether the rows on screen still belong to older text, or a path's to the folder the pane has left. */
     const stale = $derived(
-        mode === 'name' ? lookup.phase === 'asking' : mode === 'path' && pathTarget !== null && pathTarget.text !== typed,
+        mode === 'name'
+            ? lookup.phase === 'asking'
+            : mode === 'path' && pathTarget !== null && (pathTarget.text !== typed || pathTarget.base !== baseDir),
     )
     const selected = $derived.by((): number | typeof SEARCH_ROW | null => {
         if (mode === 'recents') return pickedRecent
@@ -215,22 +220,23 @@
             return
         }
 
-        const resolution = await withTimeout(resolveOrNull(text), RESOLVE_TIMEOUT_MS, null)
-        // A later keystroke may have changed the box while we awaited; only
-        // apply if the value we resolved is still current.
-        if (value !== inputValue) return
-        pathTarget = targetOf(resolution, text)
+        const base = baseDir
+        const resolution = await withTimeout(resolveOrNull(text, 'path'), RESOLVE_TIMEOUT_MS, null)
+        // A later keystroke may have changed the box while we awaited, or the pane moved
+        // on; only apply if what we resolved is still current.
+        if (value !== inputValue || base !== baseDir) return
+        pathTarget = targetOf(resolution, text, base)
         hint = hintFor(resolution)
     }
 
-    function targetOf(resolution: GoToPathResolution | null, text: string): typeof pathTarget {
+    function targetOf(resolution: GoToPathResolution | null, text: string, base: string): typeof pathTarget {
         switch (resolution?.kind) {
             case 'directory':
-                return { path: resolution.path, kind: 'folder', text }
+                return { path: resolution.path, kind: 'folder', text, base }
             case 'file':
-                return { path: resolution.path, kind: 'file', text }
+                return { path: resolution.path, kind: 'file', text, base }
             case 'nearestAncestor':
-                return { path: resolution.ancestorDir, kind: 'folder', text }
+                return { path: resolution.ancestorDir, kind: 'folder', text, base }
             default:
                 return null
         }
@@ -248,20 +254,28 @@
         return null
     }
 
-    /** Reads the live box value. A function so the TS literal-narrowing across
-     * `await` boundaries doesn't flatten the post-await re-checks to constants. */
-    function boxIsEmpty(): boolean {
-        return inputValue === ''
+    /** Whether nobody has typed or picked a recent yet. A function so the TS literal-narrowing
+     * across `await` boundaries doesn't flatten the post-await re-checks to constants. */
+    function isUntouched(): boolean {
+        return inputValue === '' && pickedRecent === null && !isGoing
     }
 
-    async function resolveOrNull(input: string): Promise<GoToPathResolution | null> {
-        const result = await resolveGoToPath(input, baseDir)
+    async function resolveOrNull(input: string, readAs: GoToText): Promise<GoToPathResolution | null> {
+        const result = await resolveGoToPath(input, baseDir, readAs)
         return result.status === 'ok' ? result.data : null
     }
 
     const debouncedPreview = createDebounce(() => {
         void previewPath(inputValue)
     }, RESOLVE_DEBOUNCE_MS)
+
+    // A pane that navigates while a path is in the box: `./src` may lead elsewhere now.
+    $effect(() => {
+        const folder = baseDir
+        untrack(() => {
+            if (mode === 'path' && pathTarget?.base !== folder) debouncedPreview.call()
+        })
+    })
 
     /** The box says something new. */
     function handleInput(): void {
@@ -281,11 +295,11 @@
     }
 
     /** Goes where `input` says. `invalid` keeps the dialog open (the user should fix their input). */
-    async function goTo(input: string): Promise<void> {
+    async function goTo(input: string, readAs: GoToText): Promise<void> {
         if (!input || isGoing) return
         isGoing = true
         try {
-            const outcome = await onGo(input)
+            const outcome = await onGo(input, readAs)
             // ❗ A hand-off's sheet opens only AFTER the close, or it sits under this
             // dialog (`GoToPathOutcome`).
             if (outcome && outcome.kind !== 'invalid') {
@@ -299,14 +313,14 @@
 
     function openPick(pick: Pick): void {
         if (pick.kind === 'search') onSearchFiles(pick.text)
-        else void goTo(pick.place.path)
+        else void goTo(pick.place.path, 'listed')
     }
 
     /** Enter, and the "Go" button. */
     function confirmGo(): void {
         if (isGoing) return
         if (mode === 'name') lookup.enter()
-        else if (mode === 'path') void goTo(typed)
+        else if (mode === 'path') void goTo(typed, 'path')
         else if (pickedRecent !== null) rows[pickedRecent]?.go()
     }
 
@@ -414,21 +428,19 @@
 
         try {
             const clip = (await readClipboardText())?.trim() ?? ''
-            // Only prefill if the box is still empty (the user may have typed
-            // already, here or after the resolve await) and the clipboard
-            // resolves to something on disk. `boxIsEmpty()` reads the live
-            // value each time so the post-await re-check is honoured (a literal
-            // `inputValue === ''` would be narrowed to "always true" by TS).
-            if (clip && boxIsEmpty()) {
+            // Only prefill while the dialog is untouched (the user may have typed or
+            // picked a recent already, here or after the resolve await: Enter
+            // belongs to that) and the clipboard resolves to something on disk.
+            if (clip && isUntouched()) {
                 // A copied server address is exactly what someone opened this
                 // box to paste, so it prefills without asking the local resolver
                 // (which would call it unresolvable).
                 if (await readSchemeInput(clip)) {
-                    if (boxIsEmpty()) await prefill(clip)
+                    if (isUntouched()) await prefill(clip)
                     return
                 }
-                const resolution = await resolveOrNull(clip)
-                if (resolution && shouldPrefillClipboard(resolution) && boxIsEmpty()) await prefill(clip)
+                const resolution = await resolveOrNull(clip, 'path')
+                if (resolution && shouldPrefillClipboard(resolution) && isUntouched()) await prefill(clip)
             }
         } catch (error) {
             log.debug('Clipboard prefill skipped: {error}', { error })

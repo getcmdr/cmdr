@@ -229,6 +229,57 @@ fn only_a_local_disk_says_that_something_is_gone() {
 #[test]
 fn the_boot_disks_own_table_calls_only_it_local() {
     let mounts = Mounts::of_the_boot_disk().expect("a mount table");
-    let near: Vec<_> = mounts.0.iter().filter(|(_, local)| *local).collect();
-    assert!(near.iter().all(|(point, _)| point == Path::new("/")), "{near:?}");
+    let near: Vec<_> = mounts
+        .0
+        .iter()
+        .filter(|mount| mount.local)
+        .map(|mount| &mount.folded)
+        .collect();
+    assert!(near.iter().all(|point| *point == Path::new("/")), "{near:?}");
+}
+
+/// APFS opens `/Volumes/NASPI` as `/Volumes/naspi`, so a look at either spelling asks the share.
+#[test]
+#[cfg(target_os = "macos")]
+fn a_mount_point_in_another_case_is_still_off_the_disk() {
+    let world = World::new();
+    let shouted = world.root.join("SHARE/gone");
+    assert!(!is_gone_from(&shouted, &world.mounts, &world));
+    assert!(world.reaches(&shouted));
+    let touched = world.touched.borrow();
+    assert!(!touched.iter().any(|path| path.ends_with("SHARE")), "{touched:?}");
+}
+
+/// A name typed over a folder on the boot disk is looked up there and no further: a link to a
+/// share is offered unasked, and what's behind it isn't looked for.
+#[test]
+fn a_typed_name_never_reaches_into_a_share() {
+    let world = World::new();
+    std::fs::create_dir_all(world.root.join("folder/kept")).expect("folders");
+    world.link("to-share", &world.share);
+    world.link("loop", "loop");
+    let leads = |base: &Path, name: &str| name_leads_from(base, name, &world.mounts, &world);
+
+    for near in [
+        "folder",
+        "folder/kept",
+        "folder/gone",
+        "gone/deeper",
+        "folder/../folder",
+    ] {
+        assert_eq!(leads(&world.root, near), NameLeads::Near, "{near}");
+    }
+    assert_eq!(leads(&world.root, "to-share"), NameLeads::Away);
+    assert_eq!(leads(&world.root, "share"), NameLeads::Away, "its mount point");
+    for past in ["to-share/report.pdf", "to-share/../folder", "share/report.pdf", "loop"] {
+        assert_eq!(leads(&world.root, past), NameLeads::PastTheEdge, "{past}");
+    }
+    assert!(!world.touched_the_share());
+
+    assert_eq!(
+        leads(&world.share, "report.pdf"),
+        NameLeads::Near,
+        "a pane on the share is there already"
+    );
+    assert!(!world.touched_the_share());
 }

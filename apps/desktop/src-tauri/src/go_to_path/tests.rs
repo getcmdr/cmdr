@@ -283,3 +283,41 @@ async fn a_pane_on_the_tilde_is_a_pane_on_the_home_folder() {
         folder(home.wire().into_owned())
     );
 }
+
+/// A row of the list is that folder and no other: a name may end in a space, which typed text
+/// loses.
+#[tokio::test]
+#[cfg(unix)]
+async fn a_listed_folder_keeps_the_space_at_its_end() {
+    let dir = AppTestDir::new("listed-space");
+    fs::create_dir_all(dir.native().join("trips")).expect("folder");
+    fs::create_dir_all(dir.native().join("trips ")).expect("folder");
+    let listed = app(&dir, "trips ");
+    assert_eq!(resolve_listed(&listed, &disk()).await, folder(listed));
+}
+
+/// Letters typed over a folder on the boot disk find what's in it, and a link that leads off the
+/// disk is a row without a look at what's behind it.
+#[tokio::test]
+#[cfg(unix)]
+async fn a_typed_name_offers_a_link_off_the_disk_unasked() {
+    let dir = AppTestDir::new("typed-name");
+    let root = fs::canonicalize(dir.native()).expect("canonical");
+    fs::create_dir_all(root.join("near")).expect("folder");
+    fs::create_dir_all(root.join("share/inside")).expect("folder");
+    std::os::unix::fs::symlink(root.join("share"), root.join("nas")).expect("link");
+    let share = root.join("share").to_string_lossy().into_owned();
+    let mounts = move || {
+        Some(Mounts::from_rows(vec![
+            ("/".into(), "/dev/sda1".into(), "ext4".into()),
+            (share, "testnas:/photos".into(), "nfs".into()),
+        ]))
+    };
+    let base = root.to_string_lossy().into_owned();
+    let name = async |name: &str| resolve_name(name, &base, &disk(), mounts.clone()).await;
+
+    assert_eq!(name(" near ").await, folder(format!("{base}/near")));
+    assert_eq!(name("nas").await, folder(format!("{base}/nas")));
+    assert!(matches!(name("nas/inside").await, GoToPathResolution::Invalid { .. }));
+    assert!(matches!(name("nope").await, GoToPathResolution::NearestAncestor { .. }));
+}

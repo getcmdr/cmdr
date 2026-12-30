@@ -6613,15 +6613,15 @@ export const commands = {
   applyRecentSearchesMaxCount: (maxCount: number) =>
     typedError<null, string>(__TAURI_INVOKE('apply_recent_searches_max_count', { maxCount })),
   /**
-   *  Resolves a typed input against the focused pane's `base_dir`. Serves the
-   *  live as-you-type warning, the actual jump, and the clipboard-prefill check.
+   *  Resolves the dialog's `input` against the focused pane's `base_dir`, read as `read_as` says.
+   *  Serves the live as-you-type answers, the actual jump, and the clipboard-prefill check.
    *
    *  `go_to_path::resolve` always answers inside its deadline (an unreachable path or a
    *  volume that didn't answer is a `GoToPathResolution` variant, not an error), so this
    *  never reports `DeadlineError` today; the type stays for the wire.
    */
-  resolveGoToPath: (input: string, baseDir: string) =>
-    typedError<GoToPathResolution, DeadlineError>(__TAURI_INVOKE('resolve_go_to_path', { input, baseDir })),
+  resolveGoToPath: (input: string, baseDir: string, readAs: GoToText) =>
+    typedError<GoToPathResolution, DeadlineError>(__TAURI_INVOKE('resolve_go_to_path', { input, baseDir, readAs })),
   /**
    *  The places a typed folder NAME offers, best first: the recent with that number, what the
    *  text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
@@ -16863,6 +16863,18 @@ export type GoToPathResolution =
       // Why, for the log only.
       reason: string
     }
+
+// What the dialog's text is, which decides how it's read.
+export type GoToText =
+  // A typed or pasted path, read as a person means it.
+  | 'path'
+  /**
+   *  Part of a folder's name, asked about with every letter. ❗ Looking it up wakes no drive
+   *  but the one the pane is on.
+   */
+  | 'name'
+  // The app path of a row in the list: exactly that place, a space at its end included.
+  | 'listed'
 
 // What the guards found: the plan runs only with no refusals.
 export type GuardOutcome = {

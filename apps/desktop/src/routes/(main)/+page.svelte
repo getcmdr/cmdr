@@ -14,6 +14,7 @@
     import AboutWindow from '#lib/licensing/AboutWindow.svelte'
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import CommandPalette from '#lib/command-palette/CommandPalette.svelte'
+    import type { GoToText } from '#lib/ipc/bindings.js'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
     import { applySearchPrefill, clearSearchState, resetSearchAfterCrash } from '#lib/search/search-state.svelte.js'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
@@ -546,8 +547,8 @@
     }
 
     /** Resolve + jump for the Go-to-path dialog, in the focused pane. */
-    function handleGoToPath(input: string) {
-        return goToPath(explorerRef, input)
+    function handleGoToPath(input: string, readAs: GoToText) {
+        return goToPath(explorerRef, input, readAs)
     }
 
     /**

@@ -20,8 +20,30 @@ use std::path::{Component, Path, PathBuf};
 /// one path (`MAXSYMLINKS`).
 const MAX_LINKS: usize = 32;
 
-/// The mount table, each mount point with whether it's a local disk.
-pub(crate) struct Mounts(Vec<(PathBuf, bool)>);
+/// The mount table.
+pub(crate) struct Mounts(Vec<Mount>);
+
+struct Mount {
+    /// Where it's mounted, folded as the local disk compares names: `/Volumes/NASPI` opens
+    /// `/Volumes/naspi`, so a look at either spelling asks the share.
+    folded: PathBuf,
+    local: bool,
+}
+
+impl Mount {
+    fn at(point: &str, local: bool) -> Self {
+        Self {
+            folded: folded(Path::new(point)),
+            local,
+        }
+    }
+}
+
+/// `path` as the local disk compares it. Text that isn't Unicode folds lossily, which can only
+/// make a walk stop early.
+fn folded(path: &Path) -> PathBuf {
+    PathBuf::from(cmdr_fs::name_fold::normalize_for_comparison(&path.to_string_lossy()))
+}
 
 impl Mounts {
     /// The OS's mount table, or `None` when it couldn't be read.
@@ -35,8 +57,9 @@ impl Mounts {
     pub(crate) fn of_the_boot_disk() -> Option<Self> {
         let root = crate::app_text::native_plain(&cmdr_fs::mount_layout::boot_volume_root())?;
         let mut mounts = Self::of_the_os()?;
-        for (point, local) in &mut mounts.0 {
-            *local = *local && *point == root;
+        let root = folded(&root);
+        for mount in &mut mounts.0 {
+            mount.local = mount.local && mount.folded == root;
         }
         Some(mounts)
     }
@@ -54,9 +77,9 @@ impl Mounts {
                 .strip_prefix("/System/Volumes/Data")
                 .filter(|rest| rest.starts_with('/'))
             {
-                mounts.push((PathBuf::from(short), local));
+                mounts.push(Mount::at(short, local));
             }
-            mounts.push((PathBuf::from(point), local));
+            mounts.push(Mount::at(&point, local));
         }
         Self(mounts)
     }
@@ -64,11 +87,18 @@ impl Mounts {
     /// Whether `path` sits on a local disk, by the longest mount point its text
     /// starts with. A path no mount covers isn't one.
     fn is_local_disk(&self, path: &Path) -> bool {
+        let path = folded(path);
         self.0
             .iter()
-            .filter(|(point, _)| path.starts_with(point))
-            .max_by_key(|(point, _)| point.as_os_str().len())
-            .is_some_and(|(_, local)| *local)
+            .filter(|mount| path.starts_with(&mount.folded))
+            .max_by_key(|mount| mount.folded.as_os_str().len())
+            .is_some_and(|mount| mount.local)
+    }
+
+    /// Whether something is mounted at `path` itself.
+    fn is_mount_point(&self, path: &Path) -> bool {
+        let path = folded(path);
+        self.0.iter().any(|mount| mount.folded == path)
     }
 }
 
@@ -263,14 +293,62 @@ pub(crate) fn reaches_off_the_disk(path: &Path, mounts: &Mounts, fs: &dyn LocalF
 }
 
 /// Whether nothing is at `path` any more, as far as `mounts`' local disks can say: a path that
-/// leads off them, through a link or not, is ❌ never called gone. Blocking.
+/// leads off them, through a link or not, is ❌ never called gone. Nor is one in a cloud folder
+/// that isn't on this device yet: looking into it would make its provider fetch it. Blocking.
 pub(crate) fn is_gone(path: &str, mounts: &Mounts) -> bool {
-    crate::app_text::native_plain(path).is_some_and(|native| is_gone_from(&native, mounts, &Os))
+    crate::app_text::native_plain(path).is_some_and(|native| {
+        cmdr_fs::cloud_files::without_downloads(|| is_gone_from(&native, mounts, &Os)).unwrap_or(false)
+    })
 }
 
 /// [`is_gone`] over a given filesystem.
 pub(crate) fn is_gone_from(path: &Path, mounts: &Mounts, fs: &dyn LocalFs) -> bool {
     walk(path, TheItem::Followed, mounts, fs).end == End::Gone
+}
+
+/// What a name typed over a folder leads to, before anything asks what's there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NameLeads {
+    /// Nowhere the folder itself isn't: it can be asked about.
+    Near,
+    /// Something is there, and it leads off the boot disk: a link, or a mounted drive's own
+    /// folder. ❌ Asking about it any further would wake what it leads to.
+    Away,
+    /// Past the edge of the boot disk, or into a cloud folder that isn't on this device: nobody
+    /// can say what's there without waking something.
+    PastTheEdge,
+}
+
+/// Where `name`, typed over the folder at the app path `base`, leads as far as `mounts`' local
+/// disks can say. A folder that's off them itself, or on a server or a phone, is `Near`: the
+/// person is there already. Blocking.
+pub(crate) fn name_leads(base: &str, name: &str, mounts: &Mounts) -> NameLeads {
+    let Some(base) = crate::app_text::native_plain(base) else {
+        return NameLeads::Near;
+    };
+    cmdr_fs::cloud_files::without_downloads(|| name_leads_from(&base, name, mounts, &Os))
+        .unwrap_or(NameLeads::PastTheEdge)
+}
+
+/// [`name_leads`] over a given filesystem.
+pub(crate) fn name_leads_from(base: &Path, name: &str, mounts: &Mounts, fs: &dyn LocalFs) -> NameLeads {
+    if walk(base, TheItem::Followed, mounts, fs).end == End::OffTheDisk {
+        return NameLeads::Near;
+    }
+    let path = base.join(name);
+    match walk(&path, TheItem::Followed, mounts, fs).end {
+        End::LocalDisk | End::Gone => NameLeads::Near,
+        End::Unproven => NameLeads::PastTheEdge,
+        End::OffTheDisk => {
+            let itself = walk(&path, TheItem::AsItself, mounts, fs);
+            // The walk through it has seen the link, so it's there.
+            if itself.end == End::LocalDisk || mounts.is_mount_point(&itself.path) {
+                NameLeads::Away
+            } else {
+                NameLeads::PastTheEdge
+            }
+        }
+    }
 }
 
 /// `path` with every link on a local disk followed, the item's own included, for the

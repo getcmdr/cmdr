@@ -468,7 +468,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   history (`get_recent_selections`, `add_recent_selection`, `remove_recent_selection`, `clear_recent_selections`,
   `apply_recent_selections_max_count`). The request's words never reach the log, only its length
   (`selection_request_for_log`): the file log is always debug, and an error report carries it.
-- **`go_to_path.rs`**: the "Go to path" quick-nav surface: `resolve_go_to_path(input, base_dir)` plus recent-paths
+- **`go_to_path.rs`**: the "Go to path" quick-nav surface: `resolve_go_to_path(input, base_dir, read_as)` plus recent-paths
   history (`get_recent_paths`, `add_recent_path`, `remove_recent_path`, `clear_recent_paths`).
 - **`sync.rs`**: Synchronize folders (⌘S), pass-throughs over `crate::sync::app::app_sync()` and the presets file:
   `sync_open` (answers the session id at once; the walk runs on), `sync_wait_ready`, `sync_cancel`, `sync_close`, the

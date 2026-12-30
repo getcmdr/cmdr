@@ -19,10 +19,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathKind};
-use cmdr_fs::typed_path::TypedBy;
+use cmdr_fs::typed_path::{TypedBy, TypedPath};
 use cmdr_fs::typed_path_host::{AppHost, RESOLVE_DEADLINE};
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
 
+use crate::about::place::{Mounts, NameLeads, name_leads};
 use crate::volume_registry::get_volume_manager;
 
 /// The contract the dialog branches on, shared with the browser demo's engine:
@@ -62,8 +63,76 @@ fn registry_volume_for(path: &AppPath) -> Option<Arc<dyn Volume>> {
 /// Resolves the dialog's `input` against `base_dir` (the focused pane's path, as the
 /// frontend holds it) into a [`GoToPathResolution`]. A pane path that's no app path
 /// reads a relative input as nothing to go to.
-pub async fn resolve(input: &str, base_dir: &str) -> GoToPathResolution {
-    resolve_over(input, base_dir, &registry()).await
+pub async fn resolve(input: &str, base_dir: &str, read_as: GoToText) -> GoToPathResolution {
+    let host = registry();
+    match read_as {
+        GoToText::Path => resolve_over(input, base_dir, &host).await,
+        GoToText::Name => resolve_name(input, base_dir, &host, Mounts::of_the_boot_disk).await,
+        GoToText::Listed => resolve_listed(input, &host).await,
+    }
+}
+
+/// What the dialog's text is, which decides how it's read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum GoToText {
+    /// A typed or pasted path, read as a person means it.
+    Path,
+    /// Part of a folder's name, asked about with every letter. ❗ Looking it up wakes no drive
+    /// but the one the pane is on.
+    Name,
+    /// The app path of a row in the list: exactly that place, a space at its end included.
+    Listed,
+}
+
+/// [`resolve_over`] for a name still being typed: what a link or a mount point leads to stays
+/// unasked, so it's offered as a folder, and going there finds out.
+async fn resolve_name(
+    input: &str,
+    base_dir: &str,
+    host: &AppHost,
+    boot_disk: impl FnOnce() -> Option<Mounts> + Send + 'static,
+) -> GoToPathResolution {
+    let base = pane_folder(base_dir);
+    let name = input.trim();
+    let asked = (base.as_ref().map(|base| base.wire().into_owned()), name.to_owned());
+    let look = host.within(async move {
+        let look = tokio::task::spawn_blocking(move || match asked {
+            (Some(base), name) => boot_disk().map(|mounts| name_leads(&base, &name, &mounts)),
+            (None, _) => Some(NameLeads::Near),
+        });
+        Ok(look.await.ok().flatten().unwrap_or(NameLeads::PastTheEdge))
+    });
+    match look.await {
+        Ok(NameLeads::Near) => resolve_over(input, base_dir, host).await,
+        Ok(NameLeads::Away) => match host.resolve_typed(name, base.as_deref(), TypedBy::Person).await {
+            Ok(TypedPath { path, crossed_link }) => GoToPathResolution::Directory {
+                path: path.wire().into_owned(),
+                crossed_link,
+            },
+            Err(why) => GoToPathResolution::Invalid {
+                reason: why.to_string(),
+            },
+        },
+        Ok(NameLeads::PastTheEdge) | Err(_) => GoToPathResolution::Invalid {
+            reason: "it leads past what can be asked about while someone types".into(),
+        },
+    }
+}
+
+async fn resolve_listed(path: &str, host: &AppHost) -> GoToPathResolution {
+    match AppPathBuf::from_wire(path) {
+        Ok(path) => {
+            let listed = TypedPath {
+                path,
+                crossed_link: false,
+            };
+            cmdr_fs::go_to_path::answer(Ok(listed), host).await
+        }
+        Err(why) => GoToPathResolution::Invalid {
+            reason: format!("not an app path: {why:?}"),
+        },
+    }
 }
 
 /// The folder a pane's path names, `None` when it's no app path. A pane on its first start

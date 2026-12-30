@@ -71,20 +71,28 @@ A text that's no path (`isPathText`, the frontend's) is a folder's name, and `by
 included, and its table test is where a change of the numbers shows:
 
 1. The recent whose number was typed.
-2. What the text names in the current folder: `resolve`'s answer, passed in by the dialog, which has asked anyway.
+2. What the text names in the current folder: `resolve`'s answer (as `GoToText::Name`), passed in by the dialog.
 3. Visited folders that match from a word's start, by count times how recent (`FADES`).
 4. Visited folders that match only mid-word.
 5. The folder the person is in, tagged.
 
 - **Known, and kept for David's week of trying it**: one visit in the last hour beats eight from over a week ago.
 - **Visits only count on drives Cmdr scores** (`commands/importance.rs`), so a folder on a server or a phone is only in
-  the recents. The dialog's "No folder Cmdr remembers matches" speaks of that memory, never of what exists.
+  the recents. So the dialog's no-match text speaks of what its list knows, never of what Cmdr remembers or what exists.
 - **Connected drives only.** A registered drive whose session dropped is left out, asked in memory.
 - **A folder that's gone** is left out where the boot disk can tell: `about::place`'s walk (name by name from the root,
   each placed in the mount table before it's looked at, links read where they live), over a table where only the boot
   disk counts as near (`Mounts::of_the_boot_disk`), so a sleeping USB disk isn't spun up either. A path under another
-  registered drive's root isn't asked about at all. Everywhere else the row stays, and going there lands on the nearest
+  registered drive's root isn't asked about at all. The walk runs with cloud downloads off, so a folder whose cloud
+  parent isn't on this device counts as unknown. Mount points compare folded: APFS opens `/Volumes/NASPI` as
+  `/Volumes/naspi`. All looks of one answer share `GONE_BUDGET`. Everywhere else the row stays, and going there lands on the nearest
   folder that exists, with the toast.
+- **A name that leads off the boot disk** (`nas`, a link to a share, or a mount point in `/Volumes`) is offered as a
+  folder without a look behind it, and Enter finds out what it is. `nas/photos` is past the edge, so it's no row: only
+  a path says that. A pane already on another drive, a server, or a phone is asked as usual, since the person is there.
+- **Speed**: ranking 50,000 visits takes about 20 ms, or 65 ms for two words, on top of 25 ms to read them (verified on
+  an M-series Mac, a release build of `rank` and `VisitStore::visits`, 2026-12-30). Folding is what costs, so `is_same`
+  and `Text::new` skip it for plain ASCII, and a parent's text is made only for words the name lacks.
 - **Typed in another case**, a visited folder shows its own spelling. An unvisited one in the current folder shows the
   text as typed, as a typed path always did.
 - **A pane on `~`** (its first start) is a pane on the home folder, for names and relative paths alike (`pane_folder`).

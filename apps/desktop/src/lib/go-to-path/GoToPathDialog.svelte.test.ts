@@ -54,10 +54,10 @@ vi.mock('./recent-paths-state.svelte', () => ({
 }))
 
 import GoToPathDialog from './GoToPathDialog.svelte'
-import type { FoundPlace, GoToPathResolution } from '#lib/ipc/bindings.js'
+import type { FoundPlace, GoToPathResolution, GoToText } from '#lib/ipc/bindings.js'
 
 type DialogProps = ComponentProps<typeof GoToPathDialog>
-type GoFn = (input: string) => Promise<GoToPathResolution | undefined>
+type GoFn = (input: string, readAs: GoToText) => Promise<GoToPathResolution | undefined>
 
 /** Drain the microtask + Svelte tick queue enough for the onMount async chain. */
 async function flush(times = 8): Promise<void> {
@@ -180,7 +180,7 @@ describe('GoToPathDialog', () => {
     row.click()
     await tick()
     await tick()
-    expect(onGo).toHaveBeenCalledWith('/recent/one')
+    expect(onGo).toHaveBeenCalledWith('/recent/one', 'listed')
     expect(onCancel).toHaveBeenCalled()
     cleanup()
   })
@@ -213,7 +213,7 @@ describe('GoToPathDialog', () => {
     press(input, 'ArrowUp')
     press(input, 'Enter')
     await flush()
-    expect(onGo).toHaveBeenCalledExactlyOnceWith('/Users/test_user_1/second')
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('/Users/test_user_1/second', 'listed')
     cleanup()
   })
 
@@ -233,7 +233,7 @@ describe('GoToPathDialog', () => {
     expect(shown(target)[0]).toBe('>1 first /r')
     press(input, 'Enter')
     await flush()
-    expect(onGo).toHaveBeenCalledExactlyOnceWith('/r/first')
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('/r/first', 'listed')
     cleanup()
   })
 
@@ -287,9 +287,7 @@ describe('GoToPathDialog', () => {
       const { target, onSearchFiles, onGo, cleanup } = setup()
       const input = type(target, 'xylophone')
       await flush()
-      expect(target.querySelector('.empty')?.textContent).toBe(
-        'None of the folders this list knows match “xylophone”.',
-      )
+      expect(target.querySelector('.empty')?.textContent).toBe('None of the folders this list knows match “xylophone”.')
       press(input, 'Enter')
       expect(onSearchFiles).toHaveBeenCalledExactlyOnceWith('xylophone')
       expect(onGo).not.toHaveBeenCalled()
@@ -401,7 +399,7 @@ describe('GoToPathDialog', () => {
     expect(shown(target)).toEqual(['Documents ~'])
     press(input, 'Enter')
     await flush()
-    expect(onGo).toHaveBeenCalledExactlyOnceWith('~/Documents/x')
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('~/Documents/x', 'path')
     cleanup()
   })
 
@@ -463,7 +461,7 @@ describe('GoToPathDialog', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await tick()
     await tick()
-    expect(onGo).toHaveBeenCalledWith('/typed')
+    expect(onGo).toHaveBeenCalledWith('/typed', 'path')
     expect(onCancel).toHaveBeenCalled()
     cleanup()
   })
@@ -626,5 +624,74 @@ describe('GoToPathDialog', () => {
     const input = target.querySelector('input') as HTMLInputElement
     expect(input.value).toBe('')
     cleanup()
+  })
+
+  /** ↓ then Enter is quick, and the clipboard's path can take 2 s to check on a slow drive. */
+  it('a clipboard path that comes late leaves a picked recent alone', async () => {
+    getRecentPathsListMock.mockReturnValue([{ id: 'a', path: '/first', timestamp: 1 }])
+    readClipboardTextMock.mockResolvedValue('/Users/test_user_1/Documents')
+    let checked!: (answer: unknown) => void
+    resolveGoToPathMock.mockReturnValue(new Promise((done) => (checked = done)))
+    const onGo = goMock({ kind: 'directory', path: '/first', crossedLink: false })
+    const { target, cleanup } = setup({ onGo })
+    await flush()
+    const input = target.querySelector('input') as HTMLInputElement
+    press(input, 'ArrowDown')
+    checked({ status: 'ok', data: { kind: 'directory', path: '/Users/test_user_1/Documents', crossedLink: false } })
+    await flush()
+    expect(input.value).toBe('')
+    expect(shown(target)).toEqual(['>1 /first'])
+    press(input, 'Enter')
+    await flush()
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('/first', 'listed')
+    cleanup()
+  })
+
+  it('a click on a row that is still for older text goes where the row says', async () => {
+    resolveGoToPathMock.mockResolvedValue({
+      status: 'ok',
+      data: { kind: 'directory', path: '/a/older', crossedLink: false },
+    })
+    const { target, onGo, cleanup } = setup()
+    await flush()
+    type(target, '/a/older')
+    await waitForPreview(() => {
+      expect(shown(target)).toEqual(['>older /a'])
+    })
+    type(target, '/a/newer')
+    await tick()
+    target.querySelector<HTMLElement>('[role="option"]')?.click()
+    await flush()
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('/a/older', 'path')
+    cleanup()
+  })
+
+  /** `./src` means another folder once the pane has moved on, and Enter goes by the text. */
+  it('a pane that navigates meanwhile takes the highlight off a path until it is read again', async () => {
+    const lands = (path: string) =>
+      resolveGoToPathMock.mockResolvedValue({ status: 'ok', data: { kind: 'directory', path, crossedLink: false } })
+    const props = $state<DialogProps>({
+      baseDir: '/one',
+      onGo: goMock({ kind: 'invalid', reason: '' }),
+      onCancel: vi.fn(),
+      onSearchFiles: vi.fn(),
+    })
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(GoToPathDialog, { target, props })
+    await flush()
+    lands('/one/src')
+    type(target, './src')
+    await waitForPreview(() => {
+      expect(shown(target)).toEqual(['>src /one'])
+    })
+    lands('/two/src')
+    props.baseDir = '/two'
+    await tick()
+    expect(shown(target)).toEqual(['src /one'])
+    await waitForPreview(() => {
+      expect(shown(target)).toEqual(['>src /two'])
+    })
+    target.remove()
   })
 })
