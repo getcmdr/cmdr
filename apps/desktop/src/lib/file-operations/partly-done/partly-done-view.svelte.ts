@@ -32,13 +32,15 @@ export function createPartlyDoneView(inputs: PartlyDoneViewInputs) {
     operationType: inputs.operationType,
     onStarted: (operationId) => {
       const { source, destination } = inputs.paths()
+      // An extract's Retry is a copy of the entries that stayed, and both say "copy".
+      const operationType = inputs.operationType()
       const retryOf = wholeJob()
-      // ❗ Close first: Show refuses while a dialog is up.
+      // ❗ Close first: Show refuses while a dialog is up. And read every input before it: they're the
+      // dialog's props, which are gone the moment it closes.
       inputs.close()
       showStartedRetry({
         operationId,
-        // An extract's Retry is a copy of the entries that stayed, and both say "copy".
-        operationType: inputs.operationType(),
+        operationType,
         sourcePath: source,
         destinationPath: destination,
         reverses: null,

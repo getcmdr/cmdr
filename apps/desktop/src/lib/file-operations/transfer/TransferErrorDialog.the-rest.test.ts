@@ -33,7 +33,10 @@ const full: WriteOperationError = {
   path: '/disk/backup',
   volumeName: 'Backup',
 } as WriteOperationError
-const onClose = vi.fn()
+let closed = false
+const onClose = vi.fn(() => {
+  closed = true
+})
 const onRetry = vi.fn()
 let mounted: ReturnType<typeof mount> | null = null
 let target: HTMLElement
@@ -48,7 +51,11 @@ async function render(
   mounted = mount(TransferErrorDialog, {
     target,
     props: {
-      operationType,
+      // The app's parent drops the dialog's props the moment it closes, so a read after that throws.
+      get operationType() {
+        if (closed) throw new TypeError('read a prop of a closed dialog')
+        return operationType
+      },
       error,
       progressAtStop: {
         filesDone: 0,
@@ -92,6 +99,7 @@ beforeEach(() => {
   hooks.show.mockClear()
   hooks.rows = [{ snapshot: keptRow({ status: 'failed' }), progress: null }]
   onClose.mockClear()
+  closed = false
   onRetry.mockClear()
 })
 
@@ -127,11 +135,12 @@ describe('a copy that had to stop', () => {
       const event = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true })
       target.querySelector('.modal-overlay')?.dispatchEvent(event)
     }
-    press('Enter', 'Enter')
-    expect(onClose).toHaveBeenCalledTimes(1)
-    expect(hooks.retry).not.toHaveBeenCalled()
+    hooks.retry.mockImplementation(() => new Promise(() => {}))
     press('r', 'KeyR')
     expect(hooks.retry).toHaveBeenCalledWith('op-1')
+    press('Enter', 'Enter')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(hooks.retry).toHaveBeenCalledTimes(1)
   })
 
   it('shows the files behind a number when asked', async () => {

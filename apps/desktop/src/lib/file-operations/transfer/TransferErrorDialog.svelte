@@ -86,9 +86,11 @@
         operationType: () => operationType,
         onStarted: (operationId) => {
             const { sourcePath = null, destinationPath = null } = stopped ?? {}
-            // ❗ Close first: Show refuses while a dialog is up.
+            const type = operationType
+            // ❗ Close first: Show refuses while a dialog is up. And read every prop before it: they're gone
+            // the moment the dialog closes.
             onClose()
-            showStartedRetry({ operationId, operationType, sourcePath, destinationPath, reverses: null, zipEdit: null })
+            showStartedRetry({ operationId, operationType: type, sourcePath, destinationPath, reverses: null, zipEdit: null })
         },
     })
     /** "Copy the rest" covers the files it never got to, which "Retry" wouldn't suggest. Not where the

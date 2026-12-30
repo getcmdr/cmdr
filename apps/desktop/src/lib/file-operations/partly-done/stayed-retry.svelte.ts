@@ -34,6 +34,8 @@ export function createStayedRetry(inputs: StayedRetryInputs) {
   async function press(): Promise<void> {
     const operationId = inputs.operationId()
     if (starting || operationId === null) return
+    // Read now: the caller's view, and its props, can be gone by the time the start answers.
+    const operationType = inputs.operationType()
     starting = true
     refusal = null
     try {
@@ -46,7 +48,7 @@ export function createStayedRetry(inputs: StayedRetryInputs) {
       refusal = tString('fileOperations.partlyDone.nothingToRetry')
     } catch (error) {
       log.warn('Retrying what op={operationId} left behind was refused: {error}', { operationId, error })
-      refusal = getUserFriendlyMessage(error as WriteOperationError, inputs.operationType(), null).title
+      refusal = getUserFriendlyMessage(error as WriteOperationError, operationType, null).title
     }
     starting = false
   }

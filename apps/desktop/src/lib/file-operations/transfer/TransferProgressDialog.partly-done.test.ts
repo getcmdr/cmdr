@@ -146,14 +146,26 @@ async function showSummary(
   event = completed(),
   { retryOf = null, kept = null }: { retryOf?: RetryOf | null; kept?: KeptEnding | null } = {},
 ) {
-  const calls = { onComplete: vi.fn(), onDoneClosed: vi.fn(), onError: vi.fn(), onCancelled: vi.fn() }
+  let closed = false
+  const calls = {
+    onComplete: vi.fn(),
+    onDoneClosed: vi.fn(() => {
+      closed = true
+    }),
+    onError: vi.fn(),
+    onCancelled: vi.fn(),
+  }
   const target = document.createElement('div')
   document.body.appendChild(target)
   const adopts = retryOf !== null || kept !== null
   const component = mount(TransferProgressDialog, {
     target,
     props: {
-      operationType: 'copy',
+      // The app's parent drops the dialog's props the moment it closes, so a read after that throws.
+      get operationType(): 'copy' {
+        if (closed) throw new TypeError('read a prop of a closed dialog')
+        return 'copy'
+      },
       sourcePaths: ['/card/photos'],
       sourceFolderPath: '/card/photos',
       destinationPath: '/disk/backup',
