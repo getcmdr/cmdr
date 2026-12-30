@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_staged_local};
 
-use super::super::error_classification::classify_refused_write;
+use super::super::error_classification::{classify_refused_write, classify_unopened_source};
 use super::super::overwrite::Staged;
 use super::super::types::WriteOperationError;
 
@@ -81,10 +81,8 @@ pub(crate) fn chunked_copy_with_metadata(
         LogPrivate::file_path(dest)
     );
 
-    let read_error = |e: std::io::Error, what: &str| WriteOperationError::ReadError {
-        path: crate::wire_paths::engine_text(source),
-        message: format!("Failed to {what}: {e}").into(),
-    };
+    let read_error =
+        |e: std::io::Error, what: &str| classify_unopened_source(&e, crate::wire_paths::engine_text(source), what);
     let mut src_file = cmdr_fs::disk::open(source).map_err(|e| read_error(e, "open source file"))?;
     // One `fstat` answers the size, the dates, the mode, and the flags.
     let src_meta = src_file.metadata().map_err(|e| read_error(e, "read source metadata"))?;

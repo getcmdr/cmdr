@@ -89,13 +89,43 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
 }
 
 /// A write the destination refused, by a copy that moves the bytes itself and so knows which
-/// side said no. A full drive says so; `doing` words the rest ("write to destination").
+/// side said no. What the answer names keeps its type, as in the native calls' table
+/// ([`classify_copy_io_error`]): no room, no rights, a name it can't hold, read-only. `doing` words
+/// the rest ("write to destination").
 pub(crate) fn classify_refused_write(e: &std::io::Error, path: String, doing: &str) -> WriteOperationError {
-    if let Some(OsErrorClass::NoSpace | OsErrorClass::QuotaExceeded) = OsErrorClass::of_io_at(e, &path) {
-        return WriteOperationError::DestinationFull { path };
+    let named = matches!(
+        OsErrorClass::of_io_at(e, &path),
+        Some(
+            OsErrorClass::NoSpace
+                | OsErrorClass::QuotaExceeded
+                | OsErrorClass::ReadOnlyFilesystem
+                | OsErrorClass::NameTooLong
+        )
+    );
+    if named || e.kind() == std::io::ErrorKind::PermissionDenied {
+        return classify_io_error(e, path);
     }
     let message = format!("Failed to {doing}: {e}").into();
     WriteOperationError::WriteError { path, message }
+}
+
+/// A source such a copy couldn't open. ❗ One without read rights, or gone, is that one item's own, and an
+/// operation that carries on past those (`carry_on.rs`) can tell only by the type.
+pub(crate) fn classify_unopened_source(e: &std::io::Error, path: String, doing: &str) -> WriteOperationError {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => WriteOperationError::SourceNotFound { path },
+        std::io::ErrorKind::PermissionDenied => WriteOperationError::permission_denied(
+            path,
+            e.to_string(),
+            e.raw_os_error(),
+            None,
+            Some(PermissionSide::Source),
+        ),
+        _ => {
+            let message = format!("Failed to {doing}: {e}").into();
+            WriteOperationError::ReadError { path, message }
+        }
+    }
 }
 
 /// Classifies a refusal to create the symlink at `link`.
@@ -398,6 +428,11 @@ mod tests {
                 "errno {errno}: got {err:?}"
             );
         }
+        let err = refused(libc::EACCES);
+        assert!(
+            matches!(&err, WriteOperationError::PermissionDenied { .. }),
+            "got {err:?}"
+        );
         let err = refused(libc::EIO);
         assert!(matches!(&err, WriteOperationError::WriteError { .. }), "got {err:?}");
     }

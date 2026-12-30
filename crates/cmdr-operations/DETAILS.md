@@ -4187,6 +4187,10 @@ decision; `src/state/carrying_on.rs` asks it, adding what only the whole state k
   - An archive on this computer's disk has it for an entry it can read apart from the others (a zip), and looks at the
     archive's own file, since its listing answers from memory. One read as a single stream stops. A move that renames
     reads no file, so it never meets one.
+- **Cmdr's own copy loop types what each side refused** (`transfer/chunked_copy.rs`, every copy to another drive or a
+  mounted share): `error_classification.rs::classify_unopened_source` and `classify_refused_write`. ❌ Never a bare
+  `ReadError` / `WriteError` for an answer that names its reason: those two mean "unsure" here, so one unreadable file
+  stopped a copy to a USB stick while the same copy within one disk went on.
 - **What else stops**, whatever the error: a cancel; an original that was to be replaced and isn't there; a failure
   inside a folder that took a file's place (`note_replaced`: only a stop gives the person their file back); and a
   landing that left something at the destination that only a stopped operation's message names.

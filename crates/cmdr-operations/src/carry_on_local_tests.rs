@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{NotTransferredReason, OperationId};
 
 use crate::event_sinks::CollectorEventSink;
 use crate::host::{OperationEventSink, OwnWrites};
@@ -442,5 +442,41 @@ async fn a_source_folder_that_left_stops_the_operation() {
         assert!(rig.journaled.events.complete.lock_ignore_poison().is_empty());
         assert_eq!(rig.journaled.events.errors.lock_ignore_poison().len(), 1);
         assert!(rig.at_source("zeta/last.txt"), "the other one is as it was");
+    }
+}
+
+/// Between two disks the bytes go through Cmdr's own loop, which opens the source itself: a file it has no
+/// rights to read is one item of the list there too, and the rest arrives.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_file_without_read_rights_stays_and_the_rest_goes_to_another_disk() {
+    use std::os::unix::fs::PermissionsExt;
+
+    for is_move in [false, true] {
+        let rig = Rig::new(true, "no such file", BAD);
+        let bad = rig.dir.join("from").join(BAD);
+        let rights = |mode| std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(mode)).expect("chmod");
+        rights(0o000);
+        // Root reads it all the same, as the Linux container does.
+        if std::fs::read(&bad).is_ok() {
+            return;
+        }
+        rig.run(is_move, ConflictResolution::Stop).await;
+        rights(0o644);
+
+        let left = rig.finished();
+        assert_eq!(left.files, 1, "move: {is_move}");
+        assert_eq!(left.items[0].path, app_path_of(&bad), "move: {is_move}");
+        assert_eq!(
+            left.items[0].kind,
+            NotTransferredReason::PermissionDenied,
+            "move: {is_move}"
+        );
+        assert!(rig.at_source(BAD) && !rig.at_dest(BAD), "move: {is_move}");
+        for path in FILES.iter().filter(|path| **path != BAD) {
+            assert!(rig.at_dest(path), "move: {is_move}, {path}");
+            assert_eq!(rig.at_source(path), !is_move, "move: {is_move}, {path}");
+        }
+        assert_eq!(rig.scratch_left(), Vec::<PathBuf>::new(), "move: {is_move}");
     }
 }
