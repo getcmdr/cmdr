@@ -19,10 +19,16 @@
     import { bindOperationSession } from '#lib/file-operations/operation-session/bind-operation-session.svelte.js'
     import { rollbackConfirmVariant, reversalLabelKey } from '#lib/file-operations/reversal-wording.js'
     import { CHIP_SETTLE_MS, destinationName, pickChipState } from './operation-chip'
+    import { getOlderFailures } from './older-failures.svelte'
     import { archivePhaseLabel } from '#lib/file-operations/progress-readout.js'
 
     const chipState = $derived(
-        pickChipState(getMainWindowOperationRows(), getForegroundOperationId(), getForegroundFailureId()),
+        pickChipState(
+            getMainWindowOperationRows(),
+            getForegroundOperationId(),
+            getForegroundFailureId(),
+            getOlderFailures(),
+        ),
     )
     /** The operation being previewed, or null in the failure state. */
     const candidate = $derived(chipState?.kind === 'progress' ? chipState.operation : null)
