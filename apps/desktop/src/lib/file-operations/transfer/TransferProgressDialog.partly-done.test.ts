@@ -143,6 +143,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const threeQuarters: WriteProgressEvent = {
+  operationId: 'op-1',
+  operationType: 'copy',
+  phase: 'copying',
+  currentFile: 'a.txt',
+  filesDone: 525,
+  filesTotal: 700,
+  bytesDone: 750,
+  bytesTotal: 1_000,
+}
+
 /** The dialog on a copy that just ended with files left behind, or opened on one the queue kept. */
 async function showSummary(
   event = completed(),
@@ -151,11 +162,14 @@ async function showSummary(
     kept = null,
     destinationPath = '/disk/backup',
     names,
+    progressFirst = false,
   }: {
     retryOf?: RetryOf | null
     kept?: KeptEnding | null
     destinationPath?: string
     names?: FolderNames
+    /** Three quarters are done, and said, before it ends. */
+    progressFirst?: boolean
   } = {},
 ) {
   let closed = false
@@ -189,6 +203,12 @@ async function showSummary(
     },
   })
   await flushPromises()
+  if (progressFirst) {
+    hooks.progress?.(threeQuarters)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(target.textContent).toContain('75% done')
+  }
   if (kept === null) hooks.complete?.(event)
   await flushPromises()
   const dialog = target.querySelector<HTMLElement>('[role="dialog"]')
@@ -358,6 +378,13 @@ describe('a Retry into the top folder of a server or phone', () => {
     expect(takeStartedRetry('op-2')).toMatchObject({ destinationPath: '/', names: named })
     await close()
   })
+})
+
+it('leaves no “75% done” behind for a screen reader once it’s over', async () => {
+  const { dialog, close } = await showSummary(completed(), { progressFirst: true })
+  expect(title(dialog)).toBe('Copied 696 of 700 files')
+  expect(dialog.textContent).not.toContain('% done')
+  await close()
 })
 
 it('opens on a job the queue kept, and closes only when asked', async () => {

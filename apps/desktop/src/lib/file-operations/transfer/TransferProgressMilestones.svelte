@@ -2,8 +2,9 @@
     /**
      * Says each quarter of the work once, politely (`../progress-milestones.ts`), while the
      * bars are moving forward. A new phase (a move's removal of the originals) starts its
-     * own count; a pause, a cancel, a reversal, a clash, or the done state says nothing
-     * here, since the title already says each of those (`announceTitleChanges`).
+     * own count; a pause, a cancel, a reversal, or a clash says nothing
+     * here, since the title already says each of those (`announceTitleChanges`). The dialog drops
+     * it once the operation is over.
      */
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import { getNumberFormatter } from '#lib/intl/number-format.js'

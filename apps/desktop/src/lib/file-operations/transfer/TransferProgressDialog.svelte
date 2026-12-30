@@ -646,12 +646,15 @@
         {dialogTitle}
     {/snippet}
 
-    <!-- Inside the dialog: `aria-modal` hides everything outside it from a screen reader. -->
-    <TransferProgressMilestones
-        {phase}
-        fraction={progressFraction({ bytesDone, bytesTotal, filesDone, filesTotal })}
-        quiet={isScanning || isPaused || isCancelling || isRollingBack || conflictEvent !== null || done !== null}
-    />
+    <!-- Inside the dialog: `aria-modal` hides everything outside it from a screen reader. Gone once it's
+         over, or a reader going through the finished dialog comes across a "75% done". -->
+    {#if done === null}
+        <TransferProgressMilestones
+            {phase}
+            fraction={progressFraction({ bytesDone, bytesTotal, filesDone, filesTotal })}
+            quiet={isScanning || isPaused || isCancelling || isRollingBack || conflictEvent !== null}
+        />
+    {/if}
 
     {#if !isDeleteOrTrash && conflictEvent}
         <TransferConflictDialog
