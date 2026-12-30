@@ -31,7 +31,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     CopyFileExW, LPPROGRESS_ROUTINE_CALLBACK_REASON, PROGRESS_CANCEL, PROGRESS_CONTINUE,
 };
 
-use super::super::error_classification::classify_copy_io_error;
+use super::super::error_classification::{classify_copy_io_error, classify_refused_write};
 use super::super::overwrite::Staged;
 use super::super::state::WriteOperationState;
 use super::super::types::WriteOperationError;
@@ -168,10 +168,7 @@ pub(super) fn copy_single_file_windows(
     state
         .barriers
         .note_written(&dst_file, temp)
-        .map_err(|e| WriteOperationError::WriteError {
-            path: crate::wire_paths::engine_text(temp),
-            message: format!("Couldn't flush destination to disk: {e}").into(),
-        })?;
+        .map_err(|e| classify_refused_write(&e, crate::wire_paths::engine_text(temp), "flush destination to disk"))?;
     // `CopyFileExW` keeps the mtime but stamps a new creation date; the source's
     // birth, mtime, and atime go on in one call, best effort.
     let report = apply_staged(StagedItem::File(&dst_file), &carried, times);

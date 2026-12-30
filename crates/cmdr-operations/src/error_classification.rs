@@ -88,6 +88,16 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
     }
 }
 
+/// A write the destination refused, by a copy that moves the bytes itself and so knows which
+/// side said no. A full drive says so; `doing` words the rest ("write to destination").
+pub(crate) fn classify_refused_write(e: &std::io::Error, path: String, doing: &str) -> WriteOperationError {
+    if let Some(OsErrorClass::NoSpace | OsErrorClass::QuotaExceeded) = OsErrorClass::of_io_at(e, &path) {
+        return WriteOperationError::DestinationFull { path };
+    }
+    let message = format!("Failed to {doing}: {e}").into();
+    WriteOperationError::WriteError { path, message }
+}
+
 /// Classifies a refusal to create the symlink at `link`.
 ///
 /// Only an answer that can mean nothing else is
@@ -370,6 +380,26 @@ mod tests {
                 "errno {errno}: got {err:?}"
             );
         }
+    }
+
+    /// The copy that moves the bytes itself (to another drive, or a share) says so too, and
+    /// any other refusal of it stays the plain one.
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_write_names_a_full_destination() {
+        let refused = |errno| {
+            let e = std::io::Error::from_raw_os_error(errno);
+            classify_refused_write(&e, "/Volumes/Stick/a".to_string(), "write to destination")
+        };
+        for errno in [libc::ENOSPC, libc::EDQUOT] {
+            let err = refused(errno);
+            assert!(
+                matches!(&err, WriteOperationError::DestinationFull { path } if path == "/Volumes/Stick/a"),
+                "errno {errno}: got {err:?}"
+            );
+        }
+        let err = refused(libc::EIO);
+        assert!(matches!(&err, WriteOperationError::WriteError { .. }), "got {err:?}");
     }
 
     /// Every errno the transfer engine waits out as a dropped link reads as one

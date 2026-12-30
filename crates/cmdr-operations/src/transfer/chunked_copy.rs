@@ -14,6 +14,7 @@ use std::sync::atomic::Ordering;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, LocalCarried, StagedItem, StagedTimes, apply_staged_local};
 
+use super::super::error_classification::classify_refused_write;
 use super::super::overwrite::Staged;
 use super::super::types::WriteOperationError;
 
@@ -95,10 +96,7 @@ pub(crate) fn chunked_copy_with_metadata(
         ),
         dest,
     )
-    .map_err(|e| WriteOperationError::WriteError {
-        path: crate::wire_paths::engine_text(dest),
-        message: format!("Failed to create destination file: {}", e).into(),
-    })?;
+    .map_err(|e| classify_refused_write(&e, crate::wire_paths::engine_text(dest), "create destination file"))?;
 
     let bytes = copy_data_chunked(
         &mut src_file,
@@ -126,10 +124,7 @@ pub(crate) fn chunked_copy_with_metadata(
     state
         .barriers
         .note_written(&dst_file, dest)
-        .map_err(|e| WriteOperationError::WriteError {
-            path: crate::wire_paths::engine_text(dest),
-            message: format!("Couldn't flush destination to disk: {}", e).into(),
-        })?;
+        .map_err(|e| classify_refused_write(&e, crate::wire_paths::engine_text(dest), "flush destination to disk"))?;
 
     // Best effort: a refused class is logged and the copy stands (invariant 1).
     // A resource fork too large to hold streams from fd to fd (#410).
@@ -325,10 +320,7 @@ fn copy_data_chunked(
 
         dst_file
             .write_all(&buffer[..bytes_read])
-            .map_err(|e| WriteOperationError::WriteError {
-                path: dest.display().to_string(),
-                message: format!("Failed to write to destination: {}", e).into(),
-            })?;
+            .map_err(|e| classify_refused_write(&e, dest.display().to_string(), "write to destination"))?;
 
         total_bytes += bytes_read as u64;
 
