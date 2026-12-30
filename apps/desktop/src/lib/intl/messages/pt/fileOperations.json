@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "O Cmdr foi reiniciado depois que estes arquivos entraram na área de transferência, então outros arquivos podem ter estes nomes agora. Confira-os primeiro.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Outro app pode ter alterado a área de transferência nesse meio-tempo, então estes podem não ser os últimos arquivos que você recortou ou copiou. Confira-os primeiro.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Os arquivos que você recortou já não estão aqui, então outros arquivos podem ter estes nomes agora. Confira-os primeiro.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "A última movimentação pode já ter levado alguns destes arquivos, então outros podem ter estes nomes agora. Confira-os primeiro.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "De",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "A Cmdr újraindult, mióta ezek a vágólapra kerültek, így lehet, hogy most már más fájloknak van ilyen nevük. Előbb nézd át őket.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Lehet, hogy egy másik app azóta módosította a vágólapot, így nem biztos, hogy ezeket a fájlokat vágtad ki vagy másoltad utoljára. Előbb nézd át őket.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "A kivágott fájlok már nincsenek itt, így lehet, hogy most már más fájloknak van ilyen nevük. Előbb nézd át őket.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Lehet, hogy a legutóbbi áthelyezés már elvitt ezek közül néhányat, és most már más fájloknak van ilyen nevük. Előbb nézd át őket.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Forrás",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

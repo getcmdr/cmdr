@@ -1,4 +1,4 @@
-import { getSelectionEntries, getSelectionSnapshot, type Initiator } from '#lib/tauri-commands/index.js'
+import { getSelectionEntries, getSelectionSnapshot, type Initiator, type MoveDoubt } from '#lib/tauri-commands/index.js'
 import { readPressedRows, type PressedPane } from '../listing/pressed-rows'
 import type { VolumeInfo } from '../../types'
 import type { DuplicateFollowUp } from './duplicate-rename'
@@ -51,9 +51,9 @@ export interface TransferDialogPropsData {
    *  the backend records provenance, and only `user` may skip the confirmation.
    *  Required, like `duplicateFollowUp`: each trigger states it. */
   initiator: Initiator
-  /** It shows even with confirmations skipped, and names the items: a move of files the person may not have picked
-   *  (a cut from outside this run, `clipboard-operations.ts`). */
-  alwaysAsk?: boolean
+  /** Why a pasted move of files the person may not have picked asks first (`clipboard-operations.ts`). The dialog
+   *  then shows even with confirmations skipped, says why, and names the items. */
+  doubt?: MoveDoubt
   /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
   guard?: boolean
   /**
@@ -100,7 +100,7 @@ export interface TransferDialogPropsData {
  */
 export type TransferDialogPropsDraft = Omit<
   TransferDialogPropsData,
-  'duplicateFollowUp' | 'initiator' | 'alwaysAsk' | 'guard' | 'queuedKey' | 'queuedOperations'
+  'duplicateFollowUp' | 'initiator' | 'doubt' | 'guard' | 'queuedKey' | 'queuedOperations'
 >
 
 /**

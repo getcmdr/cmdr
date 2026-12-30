@@ -43,7 +43,7 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
   `remote.rs`; the frontend refuses archives and other routed panes.
 - ❗ **An entry of `remote.rs` is outside input**, seal or no seal: any app can put an old one back. ❌ Never let it
   spell a volume or root, ❌ never put more in it than the pane shows. A move of any but this process's last asks first
-  (`written_by_this_run`). `DETAILS.md` § "Files on a server or a phone".
+  (`MoveDoubt`). `DETAILS.md` § "Files on a server or a phone".
 - **Paste-content-as-file has its OWN static** (`ClipboardData`), or it would clobber a file copy.
 - **Runtime `CMDR_CLIPBOARD_BACKEND=mock`** lives in `pasteboard.rs` (macOS): `docs/tooling/instance-isolation.md`.
 

@@ -280,6 +280,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr đã khởi động lại kể từ khi các tệp này vào bảng nhớ tạm, nên giờ những tên này có thể thuộc về tệp khác. Hãy kiểm tra trước.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Có thể một ứng dụng khác đã thay đổi bảng nhớ tạm từ lúc đó, nên đây có thể không phải là những tệp bạn cắt hoặc sao chép gần nhất. Hãy kiểm tra trước.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Những tệp bạn đã cắt không còn ở đây nữa, nên giờ những tên này có thể thuộc về tệp khác. Hãy kiểm tra trước.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Lần di chuyển trước có thể đã lấy đi một số tệp trong số này, nên giờ những tên này có thể thuộc về tệp khác. Hãy kiểm tra trước.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Từ",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

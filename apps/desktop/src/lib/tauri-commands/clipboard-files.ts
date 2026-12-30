@@ -3,7 +3,7 @@ import { TypedFailure } from '#lib/ipc/typed-failure.js'
 import { unwrapIpc } from './ipc-types'
 import { awaitClipboardPaste, type MutationWaitOptions } from './mutation-reply'
 
-export type { ClipboardFilesError, ClipboardReadResult, PastedClipboardFile } from '#lib/ipc/bindings.js'
+export type { ClipboardFilesError, ClipboardReadResult, MoveDoubt, PastedClipboardFile } from '#lib/ipc/bindings.js'
 
 /** Files that couldn't go on, or come off, the clipboard, still carrying the backend's typed reason. */
 export class ClipboardFilesFailure extends TypedFailure<ClipboardFilesError> {

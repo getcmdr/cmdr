@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use super::clipboard_rest;
 use crate::clipboard::cut_paste::{CutEnd, Owed};
 use crate::clipboard::remote::{self, CarriedFiles, EntryKey, EntryMark};
-use crate::clipboard::{self, ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, HeldEntry, WriteCount};
+use crate::clipboard::{
+    self, ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, HeldEntry, MoveDoubt, WriteCount,
+};
 use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_fs::app_path::NativeRefusal;
 use cmdr_fs::deadline::SESSION_IO_TIMEOUT;
@@ -35,10 +37,9 @@ pub struct ClipboardReadResult {
 pub struct RemoteClipboardSource {
     /// Their volume, by the id it has now.
     volume_id: VolumeId,
-    /// Whether the clipboard still holds what this running Cmdr put there last. ❗ `false` for an
-    /// earlier run's and for an old one another app put back, which look alike: a move of those
-    /// starts only once the person has seen what goes where.
-    written_by_this_run: bool,
+    /// Why a move of them starts only once the person has seen what goes where, or `None` when it needs
+    /// no question: the clipboard still holds what this running Cmdr put there last.
+    move_doubt: Option<MoveDoubt>,
 }
 
 /// The rows as the clipboard names them, each crossed at the edge to its PLAIN native path (no
@@ -258,7 +259,7 @@ pub async fn read_clipboard_files(app: tauri::AppHandle) -> Result<ClipboardRead
     let reader = app.clone();
     let entry = off_runtime(move || clipboard::platform::read_remote_entry(reader)).await?;
     let Some(held) = entry else {
-        clipboard::still_holds_entry(None);
+        clipboard::doubt_about_entry(None);
         let ender = app.clone();
         return read_for_paste(
             move || clipboard::platform::read_file_urls(app),
@@ -293,15 +294,17 @@ async fn read_remote_for_paste(
     })
     .await?;
     // ❗ Before a refusal returns: an entry nobody can paste ends the last one written too.
-    let written_by_this_run = clipboard::still_holds_entry(Some((&mark, write_count)));
+    let mut move_doubt = clipboard::doubt_about_entry(Some((&mark, write_count)));
     let (intent, mut placed) = read?;
     let is_cut = intent == ClipboardIntent::Cut;
-    let mut nothing_left = false;
     if is_cut {
         // ❗ The clipboard can still name what a move already took: its end asks the source first.
         let still_cut = clipboard::cut_paste::still_on(&mark, placed.paths.clone());
-        nothing_left = still_cut.is_empty();
-        if !nothing_left {
+        let nothing_left = still_cut.is_empty();
+        if nothing_left {
+            // A used-up cut on its way off the clipboard, or put back by another app.
+            move_doubt = Some(MoveDoubt::AlreadyMoved);
+        } else {
             placed.paths = still_cut;
         }
         let volume_id = placed.volume_id.clone();
@@ -368,8 +371,7 @@ async fn read_remote_for_paste(
         is_directory: vec![None; placed.paths.len()],
         remote_source: Some(RemoteClipboardSource {
             volume_id: placed.volume_id,
-            // A used-up cut on its way off the clipboard, or put back by another app: ask.
-            written_by_this_run: written_by_this_run && !nothing_left,
+            move_doubt,
         }),
         paths: placed.paths,
     })

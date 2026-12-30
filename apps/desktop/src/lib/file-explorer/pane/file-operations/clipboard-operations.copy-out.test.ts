@@ -1,5 +1,6 @@
 /** Files on a server or a phone: ⌘C and ⌘X there, and ⌘V of them anywhere in Cmdr. */
 
+import type { MoveDoubt } from '#lib/tauri-commands/index.js'
 import { describe, it, expect, beforeEach } from 'vitest'
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import type { ClipboardFilesError } from '#lib/ipc/bindings.js'
@@ -61,12 +62,12 @@ describe.each(REMOTE_PANES)('a $kind pane', ({ kind, id, root, category }) => {
     ])
   })
 
-  function onClipboard({ isCut, writtenByThisRun = true }: { isCut: boolean; writtenByThisRun?: boolean }) {
+  function onClipboard({ isCut, moveDoubt = null }: { isCut: boolean; moveDoubt?: MoveDoubt | null }) {
     readClipboardFilesSpy.mockResolvedValue({
       paths,
       isCut,
       isDirectory: [null, null],
-      remoteSource: { volumeId: id, writtenByThisRun },
+      remoteSource: { volumeId: id, moveDoubt },
     })
   }
 
@@ -76,18 +77,18 @@ describe.each(REMOTE_PANES)('a $kind pane', ({ kind, id, root, category }) => {
   }
 
   it.each([
-    { what: 'a copy', isCut: false, forceMove: false, writtenByThisRun: true, operationType: 'copy' },
+    { what: 'a copy', isCut: false, forceMove: false, moveDoubt: null, operationType: 'copy' },
     {
       what: 'a copy of an earlier run',
       isCut: false,
       forceMove: false,
-      writtenByThisRun: false,
+      moveDoubt: 'earlierRun' as const,
       operationType: 'copy',
     },
-    { what: 'a cut', isCut: true, forceMove: false, writtenByThisRun: true, operationType: 'move' },
-    { what: 'a copy with "move here"', isCut: false, forceMove: true, writtenByThisRun: true, operationType: 'move' },
-  ])('pastes $what as F5 and F6 transfer it', async ({ isCut, forceMove, writtenByThisRun, operationType }) => {
-    onClipboard({ isCut, writtenByThisRun })
+    { what: 'a cut', isCut: true, forceMove: false, moveDoubt: null, operationType: 'move' },
+    { what: 'a copy with "move here"', isCut: false, forceMove: true, moveDoubt: null, operationType: 'move' },
+  ])('pastes $what as F5 and F6 transfer it', async ({ isCut, forceMove, moveDoubt, operationType }) => {
+    onClipboard({ isCut, moveDoubt })
 
     await pasteLocally(forceMove)
 
@@ -110,10 +111,11 @@ describe.each(REMOTE_PANES)('a $kind pane', ({ kind, id, root, category }) => {
   })
 
   it.each([
-    { what: 'a cut', isCut: true, forceMove: false },
-    { what: 'a copy with "move here"', isCut: false, forceMove: true },
-  ])('asks before moving $what this run did not write', async ({ isCut, forceMove }) => {
-    onClipboard({ isCut, writtenByThisRun: false })
+    { what: 'a cut', isCut: true, forceMove: false, moveDoubt: 'earlierRun' as const },
+    { what: 'a cut a move stopped halfway', isCut: true, forceMove: false, moveDoubt: 'lastMoveUnclear' as const },
+    { what: 'a copy with "move here"', isCut: false, forceMove: true, moveDoubt: 'notLatest' as const },
+  ])('asks before moving $what, and says why', async ({ isCut, forceMove, moveDoubt }) => {
+    onClipboard({ isCut, moveDoubt })
 
     await pasteLocally(forceMove)
 
@@ -129,7 +131,7 @@ describe.each(REMOTE_PANES)('a $kind pane', ({ kind, id, root, category }) => {
       destVolumeId: 'root',
       currentVolumeId: 'root',
       direction: 'left',
-      alwaysAsk: true,
+      doubt: moveDoubt,
       // Nobody asked the server which of them are folders, so nothing counts them as files.
       fileCount: 0,
       folderCount: 0,
@@ -143,7 +145,7 @@ describe('a move this run did not write', () => {
   const cut = {
     paths: ['sftp://test_user_1@testnas.local:22/a.jpg'],
     isCut: true,
-    remoteSource: { volumeId: 'sftp-nas-22-test_user_1', writtenByThisRun: false },
+    remoteSource: { volumeId: 'sftp-nas-22-test_user_1', moveDoubt: 'earlierRun' as const },
   }
 
   it('is not confirmed by an Enter pressed before its dialog was there', async () => {
@@ -208,7 +210,7 @@ describe('a phone over MTP, whose rows read like local paths', () => {
     readClipboardFilesSpy.mockResolvedValue({
       paths: [`${phone.root}${file}`],
       isCut: true,
-      remoteSource: { volumeId: phone.id, writtenByThisRun: true },
+      remoteSource: { volumeId: phone.id, moveDoubt: null },
     })
 
     await createClipboardOperations(paneAt(path), buildDialogs()).pasteFromClipboard(false)
@@ -220,7 +222,7 @@ describe('a phone over MTP, whose rows read like local paths', () => {
     readClipboardFilesSpy.mockResolvedValue({
       paths: [`${phone.root}/Documents/a.txt`],
       isCut: true,
-      remoteSource: { volumeId: phone.id, writtenByThisRun: true },
+      remoteSource: { volumeId: phone.id, moveDoubt: null },
     })
 
     await createClipboardOperations(buildAccess({ path: '/Documents' }), buildDialogs()).pasteFromClipboard(false)

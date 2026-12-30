@@ -280,6 +280,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "С тех пор как эти файлы попали в буфер обмена, Cmdr перезапускался, поэтому такие имена теперь могут быть у других файлов. Сначала проверьте их.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Возможно, с тех пор другое приложение изменило буфер обмена, и это не те файлы, которые вы вырезали или скопировали последними. Сначала проверьте их.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Файлов, которые вы вырезали, здесь уже нет, поэтому такие имена теперь могут быть у других файлов. Сначала проверьте их.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Возможно, часть этих файлов уже забрало последнее перемещение, поэтому такие имена теперь могут быть у других файлов. Сначала проверьте их.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Откуда",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

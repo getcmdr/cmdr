@@ -1078,7 +1078,7 @@
   },
   "cut": {
     "chosen": "Kivágás",
-    "accept": ["kivág"],
+    "accept": ["kivág", "vágtad ki"],
     "confidence": "high",
     "sources": "macOS AppKit MenuCommands (Kivágás)"
   },

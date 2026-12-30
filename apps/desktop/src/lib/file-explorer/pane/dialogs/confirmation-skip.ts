@@ -35,7 +35,7 @@
  * - A change to a signed app or code package (`.jar`, `.apk`, …): a copy or
  *   move into one, or a move out of one. The dialog says it leaves the package
  *   unsigned.
- * - A move of files this run didn't put on the clipboard itself (`alwaysAsk`): nothing vouches for
+ * - A move of files this run didn't put on the clipboard itself (`doubt`): nothing vouches for
  *   what the clipboard names.
  * - A drop into a folder nobody can vouch for (`confirmDestination`). One that's gone, or that
  *   couldn't be checked: the transfer would create it, which only the dialog says, and a tab nobody
@@ -82,7 +82,7 @@ function changesSignedPackage(props: TransferDialogPropsData): boolean {
 
 /** Whether what it carries, or who started it, calls for the dialog wherever the files go. */
 function asksWhateverTheSetting(props: TransferDialogPropsData): boolean {
-  return props.newName !== undefined || props.alwaysAsk === true || isFromAgent(props)
+  return props.newName !== undefined || props.doubt !== undefined || isFromAgent(props)
 }
 
 /** Whether the dialog would say something nobody hears otherwise: a folder to look at, a signature it breaks. */

@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Od chvíle, kdy se tyto soubory dostaly do schránky, se Cmdr znovu spustil, takže tyto názvy teď můžou mít jiné soubory. Nejdřív je zkontrolujte.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Schránku mezitím mohla změnit jiná aplikace, takže to nemusí být soubory, které jste vyjmuli nebo zkopírovali naposledy. Nejdřív je zkontrolujte.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Soubory, které jste vyjmuli, už tady nejsou, takže tyto názvy teď můžou mít jiné soubory. Nejdřív je zkontrolujte.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Některé z těchto souborů už mohl odnést poslední přesun, takže tyto názvy teď můžou mít jiné soubory. Nejdřív je zkontrolujte.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Odkud",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

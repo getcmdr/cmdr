@@ -452,6 +452,22 @@
     "description": "Label of the segmented-control option that sets the operation to compress (pack the selected files into a new zip). Short control label, sits next to Copy and Move.",
     "screenshot": "transfer-dialog.png"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr restarted after these went on the clipboard, so other files may have these names now. Check them first.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "description": "One line at the top of the Move dialog, right above the “From” folder and the names of the files. Pasting cut files from a phone or server normally starts at once; this dialog opens instead because Cmdr can’t be sure these are the files the person means, and moving the wrong ones would take them away. Says why it asks, then asks the person to look at the names below. “These” are the files and folders listed there. This one: Cmdr was closed and opened again after the person cut or copied them, so it no longer knows what happened to them in between."
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Another app may have changed the clipboard since, so these may not be the files you cut or copied last. Check them first.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "description": "One line at the top of the Move dialog, right above the “From” folder and the names of the files. Pasting cut files from a phone or server normally starts at once; this dialog opens instead because Cmdr can’t be sure these are the files the person means, and moving the wrong ones would take them away. Says why it asks, then asks the person to look at the names below. “These” are the files and folders listed there. This one: something else happened to the clipboard since; it’s usually another app, such as a clipboard manager putting an old entry back, but Cmdr can’t tell, so keep both “may”s."
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "The files you cut are already gone from here, so other files may have these names now. Check them first.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "description": "One line at the top of the Move dialog, right above the “From” folder and the names of the files. Pasting cut files from a phone or server normally starts at once; this dialog opens instead because Cmdr can’t be sure these are the files the person means, and moving the wrong ones would take them away. Says why it asks, then asks the person to look at the names below. “These” are the files and folders listed there. This one: the cut files were moved (or are gone) already, and the clipboard still lists them. “Here” is the folder named right below, after “From”."
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "The last move may have taken some of these, so other files may have these names now. Check them first.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "description": "One line at the top of the Move dialog, right above the “From” folder and the names of the files. Pasting cut files from a phone or server normally starts at once; this dialog opens instead because Cmdr can’t be sure these are the files the person means, and moving the wrong ones would take them away. Says why it asks, then asks the person to look at the names below. “These” are the files and folders listed there. This one: an earlier paste of the same files stopped partway (canceled, or the phone was unplugged), and Cmdr couldn’t find out which ones it had moved."
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "From",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "description": "Label in front of the full path of the folder the items come from, on one line. Pairs with fileOperations.transferDialog.targetGroupTitle (\"To\").",

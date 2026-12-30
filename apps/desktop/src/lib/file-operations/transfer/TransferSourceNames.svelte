@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * The items a transfer takes, by name: for one nobody picked in a pane just now (`alwaysAsk`),
+     * The items a transfer takes, by name: for one nobody picked in a pane just now (`doubt`),
      * so the person sees WHAT goes, not only how many. The first few, then how many more.
      */
     import { tooltip } from '#lib/tooltip/tooltip.js'

@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr har startat om sedan de här filerna hamnade i urklipp, så andra filer kan ha de här namnen nu. Kontrollera dem först.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "En annan app kan ha ändrat urklipp sedan dess, så det här är kanske inte filerna du klippte ut eller kopierade senast. Kontrollera dem först.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Filerna du klippte ut finns inte kvar här, så andra filer kan ha de här namnen nu. Kontrollera dem först.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Den senaste flytten kan redan ha tagit några av de här, så andra filer kan ha de här namnen nu. Kontrollera dem först.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Från",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

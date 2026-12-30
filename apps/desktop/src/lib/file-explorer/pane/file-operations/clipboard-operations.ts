@@ -18,7 +18,7 @@ import { getMtpDisplayPath } from '#lib/mtp/mtp-path-utils.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
-import type { ClipboardReadResult } from '#lib/tauri-commands/index.js'
+import type { ClipboardReadResult, MoveDoubt } from '#lib/tauri-commands/index.js'
 import type { TransferOperationType } from '../../types'
 import { buildTransferPropsFromDroppedPaths, getCommonParentPath } from './transfer-operations'
 import { checkTransferDestinationGuard, checkTransferSourceGuard, sourceVolumeIdOrToast } from './transfer-entry'
@@ -402,14 +402,15 @@ export function createClipboardOperations(
    * Opens the move's confirmation on `paths`, even with confirmations skipped. Answers whether it
    * opened. ❗ An Enter pressed while the clipboard was read is dropped with the rest of what was
    * held: it would confirm a move nobody has seen. One pressed as the dialog comes up is the dialog's
-   * own to drop (`TransferDialog`'s `namesItems`).
+   * own to drop (`TransferDialog`'s `doubt`).
    */
   async function askToMove(
     paths: string[],
-    sourceVolumeId: string,
+    source: { volumeId: string; doubt: MoveDoubt },
     dest: PasteDestination,
     waiting: WaitingPress,
   ): Promise<boolean> {
+    const sourceVolumeId = source.volumeId
     if (pasteWouldMoveNothing('move', sourceVolumeId, paths, dest)) return false
     const request = { sources: paths, volumeId: sourceVolumeId, action: 'move' as const }
     if (!(await passesHomeFolderGuard(dialogs, request))) return false
@@ -422,7 +423,7 @@ export function createClipboardOperations(
       folderCount: 0,
       duplicateFollowUp: 'openRenameEditor',
       initiator: 'user',
-      alwaysAsk: true,
+      doubt: source.doubt,
     })
     return true
   }
@@ -482,11 +483,10 @@ export function createClipboardOperations(
     waiting: WaitingPress,
   ): Promise<boolean> {
     // A server's or a phone's files move unasked only while the clipboard still holds what this
-    // running Cmdr put there last. Any app can put an earlier entry back, and that looks like an
-    // earlier run's, so both go through F6's own dialog.
+    // running Cmdr put there last. Any other move of them goes through F6's own dialog.
     const remoteSource = result.remoteSource
-    if (remoteSource && operationType === 'move' && !remoteSource.writtenByThisRun) {
-      return askToMove(result.paths, remoteSource.volumeId, dest, waiting)
+    if (remoteSource?.moveDoubt && operationType === 'move') {
+      return askToMove(result.paths, { volumeId: remoteSource.volumeId, doubt: remoteSource.moveDoubt }, dest, waiting)
     }
 
     const sources = await pastedSources(result)

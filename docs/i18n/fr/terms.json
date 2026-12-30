@@ -1027,7 +1027,8 @@
   "cut": {
     "chosen": "Couper",
     "confidence": "high",
-    "sources": "macOS (Couper)"
+    "sources": "macOS (Couper)",
+    "accept": ["coupé"]
   },
   "damaged": {
     "avoid": [

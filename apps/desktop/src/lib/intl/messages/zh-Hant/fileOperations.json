@@ -279,6 +279,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "這些檔案放到剪貼板之後，Cmdr 重新啟動過，所以現在叫這些名字的可能是別的檔案。請先看一下。",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "其他 App 可能在那之後更改了剪貼板，所以這些可能不是你最近剪下或複製的檔案。請先看一下。",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "你剪下的檔案已經不在這裡了，所以現在叫這些名字的可能是別的檔案。請先看一下。",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "上次移動可能已經移走了其中一些，所以現在叫這些名字的可能是別的檔案。請先看一下。",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "來源",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

@@ -123,10 +123,12 @@ and auto-queue". Only the layout facts that none of those carry live here:
   `TransferProgressMilestones.svelte` announces each quarter of the work.
 - **The setup dialog's count is `TransferScanTallies.svelte`**, and `TransferScanNotice.svelte` says when it couldn't
   finish.
+- **`TransferSourceSection.svelte` is the setup dialog's "From" part**: the folder's line, and the two pieces below.
 - **`TransferSourceNames.svelte` names the first five items under the source folder**, only for a transfer nobody picked
-  in a pane just now (`alwaysAsk`: a move of a clipboard entry this run didn't write), so the person sees what goes.
-  Such a dialog also takes `ModalDialog`'s `opensOnItsOwn` guard: a paste opens no dialog otherwise, so the key after ⌘V
-  mustn't answer it.
+  in a pane just now (`doubt`: a pasted move Cmdr can't vouch for), so the person sees what goes.
+  `TransferDoubtNote.svelte` says above them why it asks, one sentence per `MoveDoubt`, and describes the dialog to a
+  screen reader. ❗ Each sentence claims only what Rust is sure of (`clipboard/state.rs`). Such a dialog also takes
+  `ModalDialog`'s `opensOnItsOwn` guard: a paste opens no dialog otherwise, so the key after ⌘V mustn't answer it.
 - **`TransferStallNotice.svelte`** is the stalled-transfer card at the foot of the progress dialog (§ "The
   stalled-transfer notice").
 - **`TransferConflictsSection.svelte` is the setup dialog's "files already exist" block** ("couldn't find out", the

@@ -113,11 +113,9 @@ async fn paste_read(facts: VolumeFacts) -> Result<ClipboardReadResult, Clipboard
     read_remote_for_paste(key, facts, held, store::end_remote).await
 }
 
-fn written_by_this_run(read: &ClipboardReadResult) -> bool {
-    read.remote_source
-        .as_ref()
-        .expect("a remote source")
-        .written_by_this_run
+/// Why a move of what was read asks first, if it does.
+fn doubt(read: &ClipboardReadResult) -> Option<MoveDoubt> {
+    read.remote_source.as_ref().expect("a remote source").move_doubt
 }
 
 #[tokio::test]
@@ -142,22 +140,26 @@ async fn a_copy_reads_back_with_its_volume_and_replaces_an_earlier_local_cut() {
         read.remote_source,
         Some(RemoteClipboardSource {
             volume_id: test_volume_id(SFTP_ID),
-            written_by_this_run: true,
+            move_doubt: None,
         })
     );
 }
 
-/// After a restart, Cmdr's own cut reads as an earlier run's.
+/// After a restart, Cmdr's own cut reads as an earlier run's, a cut of local files since or not.
 #[tokio::test]
 async fn a_cut_this_run_did_not_write_says_so() {
     let _turn = TURN.lock().await;
     press(ClipboardIntent::Cut, &["a.jpg"]).await;
-    assert!(written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    assert_eq!(doubt(&paste_read(sftp(true)).await.expect("a read")), None);
 
     // A restart starts with no memory of its last write.
-    clipboard::clear_cut_state();
+    clipboard::forget_as_a_restart_does();
     let read = paste_read(sftp(true)).await.expect("a read");
-    assert!(read.is_cut && !written_by_this_run(&read));
+    assert!(read.is_cut && doubt(&read) == Some(MoveDoubt::EarlierRun));
+
+    clipboard::set_cut_state(vec!["/elsewhere".into()], None);
+    let read = paste_read(sftp(true)).await.expect("a read");
+    assert_eq!(doubt(&read), Some(MoveDoubt::EarlierRun));
 }
 
 /// The same cut's bytes turning up after something else was copied are a replay, and another
@@ -169,12 +171,18 @@ async fn only_the_last_entry_written_counts_as_this_runs() {
     let first = store::read_remote().expect("an entry");
     press(ClipboardIntent::Cut, &["a.jpg"]).await;
     store::write_remote(&first, String::new());
-    assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    assert_eq!(
+        doubt(&paste_read(sftp(true)).await.expect("a read")),
+        Some(MoveDoubt::NotLatest)
+    );
 
     press(ClipboardIntent::Cut, &["a.jpg"]).await;
     // What `read_clipboard_files` does when the clipboard holds no entry.
-    clipboard::still_holds_entry(None);
-    assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    clipboard::doubt_about_entry(None);
+    assert_eq!(
+        doubt(&paste_read(sftp(true)).await.expect("a read")),
+        Some(MoveDoubt::NotLatest)
+    );
 }
 
 /// Another entry on the clipboard at a paste, readable or not, ends this run's: its bytes put back
@@ -192,7 +200,10 @@ async fn another_entry_on_the_clipboard_ends_this_runs() {
         let _ = paste_read(sftp(true)).await;
 
         store::write_remote(&ours, String::new());
-        assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+        assert_eq!(
+            doubt(&paste_read(sftp(true)).await.expect("a read")),
+            Some(MoveDoubt::NotLatest)
+        );
     }
 }
 
@@ -204,7 +215,7 @@ async fn a_cut_another_app_put_back_asks_before_it_moves() {
     // A clipboard manager writes the very same bytes again, whatever was there in between.
     store::write_remote(&ours, String::new());
     let read = paste_read(sftp(true)).await.expect("a read");
-    assert!(read.is_cut && !written_by_this_run(&read));
+    assert!(read.is_cut && doubt(&read) == Some(MoveDoubt::NotLatest));
 }
 
 #[tokio::test]
@@ -218,7 +229,7 @@ async fn a_paste_while_the_server_is_away_is_refused_and_works_once_it_is_back()
         })
     );
     let read = paste_read(sftp(true)).await.expect("a read");
-    assert!(read.is_cut && written_by_this_run(&read), "the cut waited");
+    assert!(read.is_cut && doubt(&read).is_none(), "the cut waited");
 }
 
 /// A cut that couldn't be made leaves none before it armed either, as for local files.
@@ -236,7 +247,10 @@ async fn a_refused_cut_disarms_the_earlier_one() {
     )
     .await;
     assert_eq!(refused, Err(ClipboardFilesError::Busy));
-    assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    assert_eq!(
+        doubt(&paste_read(sftp(true)).await.expect("a read")),
+        Some(MoveDoubt::NotLatest)
+    );
 }
 
 /// A move a paste started, ended but not yet settled on the clipboard.
@@ -354,8 +368,9 @@ async fn a_cut_that_moved_everything_leaves_the_clipboard() {
 
     store::write_remote(&cut, String::new());
     let replay = paste_read(sftp(true)).await.expect("a read");
-    assert!(
-        !written_by_this_run(&replay),
+    assert_eq!(
+        doubt(&replay),
+        Some(MoveDoubt::AlreadyMoved),
         "put back, it asks before it moves whatever has those names now"
     );
 }
@@ -402,7 +417,7 @@ async fn a_move_that_fails_halfway_keeps_the_originals_and_their_cut() {
         }
     }
     assert_eq!(next.paths, stayed, "the next paste takes what stayed");
-    assert!(next.is_cut && written_by_this_run(&next), "as this run's cut");
+    assert!(next.is_cut && doubt(&next).is_none(), "as this run's cut");
 }
 
 /// "Skip" on a clash: the next paste moves the skipped file, wherever it goes then.
@@ -421,7 +436,7 @@ async fn a_skipped_file_stays_cut() {
 
     let next = next_paste_after(&cut).await;
     assert_eq!(next.paths, [row("a.jpg")]);
-    assert!(next.is_cut && written_by_this_run(&next));
+    assert!(next.is_cut && doubt(&next).is_none());
 }
 
 /// Cancel within one server while the last file waits on its clash: the two that moved are off the clipboard, ❗ even
@@ -460,7 +475,7 @@ async fn a_canceled_cut_keeps_what_stayed_and_no_newcomer() {
 
     let next = next_paste_after(&cut).await;
     assert_eq!(next.paths, [row("c.jpg")]);
-    assert!(next.is_cut && written_by_this_run(&next));
+    assert!(next.is_cut && doubt(&next).is_none());
 }
 
 /// An earlier run's cut asked before it moved, and so does its rest: ❌ a stopped move never makes it
@@ -472,17 +487,17 @@ async fn the_rest_of_an_earlier_runs_cut_still_asks() {
     dest.create_file(&at("/a.jpg"), b"theirs").await.expect("a clash");
     press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
     let cut = store::read_remote().expect("the cut");
-    clipboard::clear_cut_state();
+    clipboard::forget_as_a_restart_does();
 
     let read = paste_read(sftp(true)).await.expect("a read");
-    assert!(!written_by_this_run(&read));
+    assert_eq!(doubt(&read), Some(MoveDoubt::EarlierRun));
     let ended = start_move(&read, &dest_id, "/", ConflictResolution::Skip).await;
     ended.wait().await;
     ended.settle();
 
     let next = next_paste_after(&cut).await;
     assert_eq!(next.paths, [row("a.jpg")]);
-    assert!(next.is_cut && !written_by_this_run(&next));
+    assert!(next.is_cut && doubt(&next) == Some(MoveDoubt::EarlierRun));
 }
 
 /// ⌘V in the moment between a move's end and the server's word on what stayed: the clipboard still
@@ -552,7 +567,7 @@ async fn a_remote_file_another_operation_took_is_off_the_cut() {
     took("op-remote-f6", &row("a.jpg"));
     let read = paste_read(sftp(true)).await.expect("a read");
     assert_eq!(read.paths, [row("b.jpg")]);
-    assert!(read.is_cut && written_by_this_run(&read), "the other one still moves");
+    assert!(read.is_cut && doubt(&read).is_none(), "the other one still moves");
 
     took("op-remote-f8", &row("b.jpg"));
     let read = paste_read(sftp(true)).await.expect("a read");
@@ -610,13 +625,13 @@ async fn items_nobody_could_ask_about_stay_and_ask_at_the_next_paste() {
 
         // Still silent: they stay, and the paste asks.
         let silent = paste_read(sftp(true)).await.expect("a read");
-        assert!(silent.is_cut && !written_by_this_run(&silent));
+        assert!(silent.is_cut && doubt(&silent) == Some(MoveDoubt::LastMoveUnclear));
         assert_eq!(silent.paths.len(), if reported { 2 } else { 3 });
 
         // Back again, and it knows: `c.jpg` was never there, so it had moved.
         get_volume_manager().force_register(&test_volume_id(SFTP_ID), Arc::clone(&source) as Arc<dyn Volume>);
         let back = paste_read(sftp(true)).await.expect("a read");
-        assert!(back.is_cut && !written_by_this_run(&back));
+        assert!(back.is_cut && doubt(&back) == Some(MoveDoubt::LastMoveUnclear));
         let expected = if reported {
             vec![row("b.jpg")]
         } else {
@@ -637,7 +652,10 @@ async fn a_paste_asks_while_the_source_hasnt_answered() {
         clipboard::entry_is_asked_about(&mark);
     }
     clipboard::entry_is_known(&mark);
-    assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    assert_eq!(
+        doubt(&paste_read(sftp(true)).await.expect("a read")),
+        Some(MoveDoubt::LastMoveUnclear)
+    );
     clipboard::entry_is_known(&mark);
-    assert!(written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
+    assert_eq!(doubt(&paste_read(sftp(true)).await.expect("a read")), None);
 }

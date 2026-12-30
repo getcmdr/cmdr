@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr wurde neu gestartet, seit diese Dateien in der Zwischenablage sind. Inzwischen können andere Dateien diese Namen haben. Prüfe sie zuerst.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Eine andere App hat inzwischen vielleicht die Zwischenablage geändert, also sind das vielleicht nicht die Dateien, die du zuletzt ausgeschnitten oder kopiert hast. Prüfe sie zuerst.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Die Dateien, die du ausgeschnitten hast, sind schon nicht mehr hier. Inzwischen können andere Dateien diese Namen haben. Prüfe sie zuerst.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Beim letzten Mal wurden einige davon vielleicht schon bewegt. Inzwischen können andere Dateien diese Namen haben. Prüfe sie zuerst.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Von",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

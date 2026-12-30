@@ -61,10 +61,14 @@ an entry ends with Cmdr unless a clipboard manager kept it.
 
 **A cut needs more.** It deletes, and nothing inside an entry can prove it's the latest. `state.rs` keeps the mark (a digest
 of the whole entry, nonce included) of the last thing THIS process wrote and the count of that write, and
-`written_by_this_run` says whether the clipboard still holds it (§ "The newest press wins"). The frontend starts such a move at once, as for local files. Any other move of an entry (an
+`doubt_about_entry` says whether the clipboard still holds it (§ "The newest press wins"). The frontend starts such a move at once, as for local files. Any other move of an entry (an
 earlier run's, or an old one put back), a copy pasted with "move here" included, opens F6's dialog first. The mark goes
 once a paste finds anything else on the clipboard, another entry or another write of the same one included, and once a
 move used the cut up.
+
+**The dialog says why it asks** (`MoveDoubt`). ❗ The person decides by it, so each reason claims only what's sure: a
+process that never wrote an entry knows Cmdr restarted since; after that, an old entry is one another app put back or one
+a refused cut left there, and nothing tells which. So that text says "may".
 
 **On Linux a copy or cut of local files ends an entry** (`platform/linux.rs::write_file_urls`), though the files
 themselves can't go on the clipboard there yet: else the next paste would take the server's files in their place.
@@ -128,7 +132,7 @@ paste takes the rest. Nothing left, and it's empty. The same on every OS for an 
 4. **Every other item is asked for at its source** (`commands/clipboard_rest.rs`), off the terminal event: a stop can land
    between the removal and its report. It stays only if it's there, or if its server or phone
    can't say (unplugged halfway). Those are **unsure**: the next paste asks the source again, for up to 10 s, drops what's
-   gone, and opens F6's dialog for the rest (`written_by_this_run` is `false`), ❌ never moves them unasked. A local file's
+   gone, and opens F6's dialog for the rest (`MoveDoubt::LastMoveUnclear`), ❌ never moves them unasked. A local file's
    missing answer (a pulled stick) counts as gone, except when nothing at all left: a local paste has no way to ask first.
    A local file is "gone" only from a folder that's still there (`moved_away`).
 5. **The clipboard changes only while it still holds that very cut** (`platform::end_cut`, `end_remote_cut`), compared and

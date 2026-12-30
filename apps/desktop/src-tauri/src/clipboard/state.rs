@@ -47,7 +47,30 @@ enum LastWrite {
     Entry(Entry),
 }
 
-static LAST_WRITE: LazyLock<RwLock<Option<LastWrite>>> = LazyLock::new(|| RwLock::new(None));
+#[derive(Default)]
+struct Written {
+    last: Option<LastWrite>,
+    /// Whether this process ever put an entry on the clipboard. If not, one found there is from before a
+    /// restart.
+    wrote_an_entry: bool,
+}
+
+static LAST_WRITE: LazyLock<RwLock<Written>> = LazyLock::new(RwLock::default);
+
+/// Why a paste asks before it moves an entry's files, for the dialog to say. ❗ The person reads it, so
+/// each claims only what's sure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum MoveDoubt {
+    /// The entry was there before Cmdr started.
+    EarlierRun,
+    /// It may not be what was cut or copied last: another app put it back, or a newer cut was refused.
+    NotLatest,
+    /// Every file of the cut already left its place.
+    AlreadyMoved,
+    /// A move of it ended without taking everything, and its source can't say, or hasn't yet, what stayed.
+    LastMoveUnclear,
+}
 
 /// A native path as the places name it.
 fn place_of(path: &Path) -> String {
@@ -83,7 +106,7 @@ impl CutFiles {
 
 /// The write `write_count` just put `paths` on the clipboard as a cut.
 pub fn set_cut_state(paths: Vec<PathBuf>, write_count: WriteCount) {
-    *LAST_WRITE.write_ignore_poison() = Some(LastWrite::CutFiles(CutFiles::new(paths, write_count)));
+    LAST_WRITE.write_ignore_poison().last = Some(LastWrite::CutFiles(CutFiles::new(paths, write_count)));
 }
 
 /// The end of a cut's move just put `rest` back on the clipboard, as a cut. What left its place
@@ -93,7 +116,7 @@ pub fn set_cut_state(paths: Vec<PathBuf>, write_count: WriteCount) {
     reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
-    let mut last = LAST_WRITE.write_ignore_poison();
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
     let places = match last.take() {
         Some(LastWrite::CutFiles(cut)) => {
             let known: HashSet<&PathBuf> = cut.paths.iter().collect();
@@ -119,20 +142,26 @@ pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
     reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn end_handed_over(paths: &[PathBuf]) {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    if matches!(&*last, Some(LastWrite::CutFiles(cut)) if cut.handed_over && same_paths(&cut.paths, paths)) {
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
+    if matches!(last, Some(LastWrite::CutFiles(cut)) if cut.handed_over && same_paths(&cut.paths, paths)) {
         *last = None;
     }
 }
 
 /// Forgets the cut, and an entry with it.
 pub fn clear_cut_state() {
-    *LAST_WRITE.write_ignore_poison() = None;
+    LAST_WRITE.write_ignore_poison().last = None;
+}
+
+/// What a restart leaves: nothing.
+#[cfg(test)]
+pub(crate) fn forget_as_a_restart_does() {
+    *LAST_WRITE.write_ignore_poison() = Written::default();
 }
 
 /// The files of a cut that waits for its paste.
 pub fn get_cut_state() -> Option<Vec<PathBuf>> {
-    match &*LAST_WRITE.read_ignore_poison() {
+    match &LAST_WRITE.read_ignore_poison().last {
         Some(LastWrite::CutFiles(cut)) if !cut.handed_over => Some(cut.paths.clone()),
         _ => None,
     }
@@ -150,8 +179,8 @@ pub(crate) struct HeldCut {
 /// Cmdr's own cut, if that's what the clipboard holds. ❗ If not, the cut is over: another write came
 /// since.
 pub(crate) fn held_cut(held: &ClipboardFiles) -> Option<HeldCut> {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    let Some(LastWrite::CutFiles(cut)) = &*last else {
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
+    let Some(LastWrite::CutFiles(cut)) = last else {
         return None;
     };
     if cut.is_on(held) {
@@ -173,8 +202,8 @@ pub(crate) fn held_cut(held: &ClipboardFiles) -> Option<HeldCut> {
 /// A move of `sources` took over the cut of exactly those files: while it runs, another paste copies
 /// them. A cut of other files stays. In either Unicode form, as `cut_paste.rs` claims it.
 pub(super) fn hand_over_cut_files(sources: &[AppPathBuf]) {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    if let Some(LastWrite::CutFiles(cut)) = &mut *last {
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
+    if let Some(LastWrite::CutFiles(cut)) = last {
         let taken: HashSet<String> = sources.iter().map(|path| composed(&path.wire()).into_owned()).collect();
         let places: HashSet<String> = cut
             .paths
@@ -203,26 +232,26 @@ fn places_of(last: &mut Option<LastWrite>) -> Option<&mut LeftPlaces> {
 /// Cmdr moved or deleted what was at `place`, as its volume spells it. `operation_id` when that
 /// operation runs still, and can put it back. Whether a file of the last write was there.
 pub(super) fn note_left(operation_id: Option<&OperationId>, place: &str) -> bool {
-    places_of(&mut LAST_WRITE.write_ignore_poison()).is_some_and(|places| places.note(place, operation_id))
+    places_of(&mut LAST_WRITE.write_ignore_poison().last).is_some_and(|places| places.note(place, operation_id))
 }
 
 /// The operation ended with everything back in its old place.
 pub(super) fn note_put_back(operation_id: &OperationId) {
-    if let Some(places) = places_of(&mut LAST_WRITE.write_ignore_poison()) {
+    if let Some(places) = places_of(&mut LAST_WRITE.write_ignore_poison().last) {
         places.put_back(operation_id);
     }
 }
 
 /// The operation ended, and what it took stays gone. Whether it took a file of the last write.
 pub(super) fn note_settled(operation_id: &OperationId) -> bool {
-    places_of(&mut LAST_WRITE.write_ignore_poison()).is_some_and(|places| places.settle(operation_id))
+    places_of(&mut LAST_WRITE.write_ignore_poison().last).is_some_and(|places| places.settle(operation_id))
 }
 
 /// The files of the waiting cut of local files, and the ones that are still its own: some left for good.
 /// `None` when all of them are, or nothing waits.
 pub(super) fn shrunk_cut() -> Option<(Vec<PathBuf>, Vec<PathBuf>)> {
-    let last = LAST_WRITE.read_ignore_poison();
-    let Some(LastWrite::CutFiles(cut)) = &*last else {
+    let last = &LAST_WRITE.read_ignore_poison().last;
+    let Some(LastWrite::CutFiles(cut)) = last else {
         return None;
     };
     if cut.handed_over {
@@ -244,8 +273,8 @@ pub(super) fn shrunk_cut() -> Option<(Vec<PathBuf>, Vec<PathBuf>)> {
     reason = "Windows only: elsewhere no other app's cut can be taken for Cmdr's"
 )]
 pub(crate) fn end_shrunk(paths: &[PathBuf]) {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    if matches!(&*last, Some(LastWrite::CutFiles(cut)) if !cut.handed_over
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
+    if matches!(last, Some(LastWrite::CutFiles(cut)) if !cut.handed_over
         && same_paths(&cut.paths, paths)
         && cut.paths.iter().any(|path| cut.places.has_left_for_good(&place_of(path))))
     {
@@ -256,7 +285,9 @@ pub(crate) fn end_shrunk(paths: &[PathBuf]) {
 /// The write `write_count` just put the entry `mark` names on the clipboard. `cut_places`: where its
 /// files are, in every spelling an operation may report them by; none for a copy.
 pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[String]) {
-    *LAST_WRITE.write_ignore_poison() = Some(LastWrite::Entry(Entry {
+    let mut written = LAST_WRITE.write_ignore_poison();
+    written.wrote_an_entry = true;
+    written.last = Some(LastWrite::Entry(Entry {
         mark,
         write_count,
         unsure: false,
@@ -265,28 +296,30 @@ pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[
     }));
 }
 
-/// Whether the clipboard, which holds `held` (`None` for no entry at all), still has the entry this
-/// process wrote last, from that very write, and knows where all its files are. ❗ If it's another
-/// entry or another write, ours is over: the same bytes turning up later are somebody's replay.
-pub(crate) fn still_holds_entry(held: Option<(&EntryMark, WriteCount)>) -> bool {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    match &*last {
+/// Why a move of what the clipboard holds, `held` (`None` for no entry at all), has to ask first. `None`
+/// when it's the entry this process wrote last, from that very write, and it knows where all its files
+/// are. ❗ If it's another entry or another write, ours is over: the same bytes turning up later are
+/// somebody's replay.
+pub(crate) fn doubt_about_entry(held: Option<(&EntryMark, WriteCount)>) -> Option<MoveDoubt> {
+    let written = &mut *LAST_WRITE.write_ignore_poison();
+    match &written.last {
         Some(LastWrite::Entry(ours)) if Some((&ours.mark, ours.write_count)) == held => {
-            !ours.unsure && ours.asking == 0
+            (ours.unsure || ours.asking > 0).then_some(MoveDoubt::LastMoveUnclear)
         }
         Some(LastWrite::Entry(_)) => {
-            *last = None;
-            false
+            written.last = None;
+            Some(MoveDoubt::NotLatest)
         }
-        _ => false,
+        _ if written.wrote_an_entry => Some(MoveDoubt::NotLatest),
+        _ => Some(MoveDoubt::EarlierRun),
     }
 }
 
 /// Of the files of the entry `mark` names, each by its two spellings: whether it left its place since
 /// the cut. All `false` for an entry this process didn't write last.
 pub(crate) fn left_the_entry<'a>(mark: &EntryMark, files: impl Iterator<Item = (&'a String, &'a String)>) -> Vec<bool> {
-    let last = LAST_WRITE.read_ignore_poison();
-    let places = match &*last {
+    let last = &LAST_WRITE.read_ignore_poison().last;
+    let places = match last {
         Some(LastWrite::Entry(ours)) if ours.mark == *mark => Some(&ours.places),
         _ => None,
     };
@@ -297,7 +330,7 @@ pub(crate) fn left_the_entry<'a>(mark: &EntryMark, files: impl Iterator<Item = (
 
 /// Nobody could say whether some of the entry's files moved: the next paste of it asks first.
 pub(crate) fn entry_is_unsure(mark: &EntryMark) {
-    if let Some(LastWrite::Entry(ours)) = &mut *LAST_WRITE.write_ignore_poison()
+    if let Some(LastWrite::Entry(ours)) = &mut LAST_WRITE.write_ignore_poison().last
         && ours.mark == *mark
     {
         ours.unsure = true;
@@ -307,7 +340,7 @@ pub(crate) fn entry_is_unsure(mark: &EntryMark) {
 /// A move of the entry stopped, and its source is asked what stayed. ❗ From the terminal event on: the
 /// answer can take a phone minutes. [`entry_is_known`] follows.
 pub(crate) fn entry_is_asked_about(mark: &EntryMark) {
-    if let Some(LastWrite::Entry(ours)) = &mut *LAST_WRITE.write_ignore_poison()
+    if let Some(LastWrite::Entry(ours)) = &mut LAST_WRITE.write_ignore_poison().last
         && ours.mark == *mark
     {
         ours.asking += 1;
@@ -316,7 +349,7 @@ pub(crate) fn entry_is_asked_about(mark: &EntryMark) {
 
 /// The source answered, or can't ([`entry_is_unsure`] comes first then).
 pub(crate) fn entry_is_known(mark: &EntryMark) {
-    if let Some(LastWrite::Entry(ours)) = &mut *LAST_WRITE.write_ignore_poison()
+    if let Some(LastWrite::Entry(ours)) = &mut LAST_WRITE.write_ignore_poison().last
         && ours.mark == *mark
     {
         ours.asking = ours.asking.saturating_sub(1);
@@ -325,8 +358,8 @@ pub(crate) fn entry_is_known(mark: &EntryMark) {
 
 /// A move took everything the entry `mark` names, so the entry is over. One written since stays.
 pub(crate) fn use_up_entry(mark: &EntryMark) {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    if matches!(&*last, Some(LastWrite::Entry(ours)) if ours.mark == *mark) {
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
+    if matches!(last, Some(LastWrite::Entry(ours)) if ours.mark == *mark) {
         *last = None;
     }
 }
@@ -335,7 +368,7 @@ pub(crate) fn use_up_entry(mark: &EntryMark) {
 /// own last write hands its standing on: the rest of any other cut asks before it moves, as that did.
 /// [`entry_rewritten`] follows once it's there.
 pub(crate) fn hand_entry_on(mark: &EntryMark, rest: EntryMark) {
-    if let Some(LastWrite::Entry(ours)) = &mut *LAST_WRITE.write_ignore_poison()
+    if let Some(LastWrite::Entry(ours)) = &mut LAST_WRITE.write_ignore_poison().last
         && ours.mark == *mark
     {
         ours.mark = rest;
@@ -350,8 +383,8 @@ pub(crate) fn hand_entry_on(mark: &EntryMark, rest: EntryMark) {
     reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn entry_rewritten(rest: &EntryMark, before: WriteCount, now: WriteCount) {
-    let mut last = LAST_WRITE.write_ignore_poison();
-    if let Some(LastWrite::Entry(ours)) = &mut *last
+    let last = &mut LAST_WRITE.write_ignore_poison().last;
+    if let Some(LastWrite::Entry(ours)) = last
         && ours.mark == *rest
     {
         if ours.write_count == before {

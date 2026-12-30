@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr is opnieuw gestart sinds deze bestanden op het klembord staan, dus misschien hebben andere bestanden nu deze namen. Controleer ze eerst.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Misschien heeft een andere app het klembord intussen gewijzigd, dus dit zijn mogelijk niet de bestanden die je het laatst hebt geknipt of gekopieerd. Controleer ze eerst.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "De bestanden die je hebt geknipt, staan hier al niet meer, dus misschien hebben andere bestanden nu deze namen. Controleer ze eerst.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Misschien zijn sommige hiervan de vorige keer al verplaatst, dus andere bestanden kunnen nu deze namen hebben. Controleer ze eerst.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Van",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

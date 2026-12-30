@@ -21153,6 +21153,20 @@ export type MouseNav = {
  */
 export type MouseNavDirection = 'back' | 'forward'
 
+/**
+ *  Why a paste asks before it moves an entry's files, for the dialog to say. ❗ The person reads it, so
+ *  each claims only what's sure.
+ */
+export type MoveDoubt =
+  // The entry was there before Cmdr started.
+  | 'earlierRun'
+  // It may not be what was cut or copied last: another app put it back, or a newer cut was refused.
+  | 'notLatest'
+  // Every file of the cut already left its place.
+  | 'alreadyMoved'
+  // A move of it ended without taking everything, and its source can't say, or hasn't yet, what stayed.
+  | 'lastMoveUnclear'
+
 // One place of a [`ServerPlaceMoved`].
 export type MovedPlace = {
   /**
@@ -25506,11 +25520,10 @@ export type RemoteClipboardSource = {
   // Their volume, by the id it has now.
   volumeId: string
   /**
-   *  Whether the clipboard still holds what this running Cmdr put there last. ❗ `false` for an
-   *  earlier run's and for an old one another app put back, which look alike: a move of those
-   *  starts only once the person has seen what goes where.
+   *  Why a move of them starts only once the person has seen what goes where, or `None` when it needs
+   *  no question: the clipboard still holds what this running Cmdr put there last.
    */
-  writtenByThisRun: boolean
+  moveDoubt: MoveDoubt | null
 }
 
 // One server file being edited in the person's own app.

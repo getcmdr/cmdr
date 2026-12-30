@@ -82,7 +82,9 @@ import TransferProgressMilestones from './TransferProgressMilestones.svelte'
 import TransferRunningActions from './TransferRunningActions.svelte'
 import TransferScanNotice from './TransferScanNotice.svelte'
 import TransferScanTallies from './TransferScanTallies.svelte'
+import TransferDoubtNote from './TransferDoubtNote.svelte'
 import TransferSourceNames from './TransferSourceNames.svelte'
+import TransferSourceSection from './TransferSourceSection.svelte'
 import type { TransferRollback } from './transfer-rollback.svelte'
 
 /** A fresh container, appended to the document and ready to mount into. */
@@ -729,6 +731,24 @@ describe('the names a move takes a11y', () => {
     const sourceFolderPath = 'sftp://test_user_1@testnas.local:22/clip'
     const sourcePaths = Array.from({ length: 7 }, (_, i) => `${sourceFolderPath}/${String(i)}.jpg`)
     mount(TransferSourceNames, { target, props: { sourcePaths, sourceFolderPath } })
+    await tick()
+    await expectNoA11yViolations(target)
+  })
+
+  it('TransferSourceSection has no violations with why it asks', async () => {
+    const target = container()
+    const sourceFolderPath = 'sftp://test_user_1@testnas.local:22/clip'
+    mount(TransferSourceSection, {
+      target,
+      props: { sourcePaths: [`${sourceFolderPath}/a.jpg`], sourceFolderPath, doubt: 'earlierRun' },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
+  })
+
+  it('TransferDoubtNote has no violations', async () => {
+    const target = container()
+    mount(TransferDoubtNote, { target, props: { doubt: 'lastMoveUnclear' } })
     await tick()
     await expectNoA11yViolations(target)
   })

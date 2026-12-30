@@ -280,6 +280,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr se ha reiniciado desde que estos archivos están en el portapapeles, así que ahora otros archivos pueden tener estos nombres. Revísalos primero.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Puede que otra app haya cambiado el portapapeles desde entonces, así que quizá estos no sean los últimos archivos que cortaste o copiaste. Revísalos primero.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Los archivos que cortaste ya no están aquí, así que ahora otros archivos pueden tener estos nombres. Revísalos primero.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Puede que el último movimiento ya se haya llevado algunos de estos, así que ahora otros archivos pueden tener estos nombres. Revísalos primero.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "Desde",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

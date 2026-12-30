@@ -2,41 +2,78 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tick } from 'svelte'
 import { ARM_QUIET_MS } from '#lib/ui/started-elsewhere-guard.js'
+import type { MoveDoubt } from '#lib/tauri-commands/index.js'
 import { flushMicrotasks, mountDialog, scanState, type ConfirmFn } from './test-transfer-dialog-harness'
 
 const SERVER = 'sftp-testnas-local-22-0123456789abcdef'
 const FOLDER = 'sftp://test_user_1@testnas.local:22/clip'
 
-function mountMove(sourcePaths: string[], namesItems?: boolean, onConfirm?: ConfirmFn): HTMLElement {
+function mountMove(sourcePaths: string[], doubt?: MoveDoubt, onConfirm?: ConfirmFn): HTMLElement {
   return mountDialog({
     operationType: 'move',
     sourcePaths,
     sourceFolderPath: FOLDER,
-    namesItems,
+    doubt,
     // As `clipboard-operations.ts` opens it: nobody asked the server which are folders.
-    ...(namesItems ? { fileCount: 0, folderCount: 0 } : {}),
+    ...(doubt ? { fileCount: 0, folderCount: 0 } : {}),
     onConfirm,
   })
 }
 
-async function namesOf(sourcePaths: string[], namesItems?: boolean): Promise<(string | null)[]> {
-  const target = mountMove(sourcePaths, namesItems)
+async function namesOf(sourcePaths: string[], doubt?: MoveDoubt): Promise<(string | null)[]> {
+  const target = mountMove(sourcePaths, doubt)
   await flushMicrotasks()
   return [...target.querySelectorAll('.source-names li')].map((item) => item.textContent)
 }
 
 describe('the names in the transfer dialog', () => {
   it('says each item, and where a deeper one is', async () => {
-    expect(await namesOf([`${FOLDER}/a.jpg`, `${FOLDER}/old/b.jpg`], true)).toEqual(['a.jpg', 'old/b.jpg'])
+    expect(await namesOf([`${FOLDER}/a.jpg`, `${FOLDER}/old/b.jpg`], 'earlierRun')).toEqual(['a.jpg', 'old/b.jpg'])
   })
 
   it('says how many more there are past the first five', async () => {
     const paths = Array.from({ length: 8 }, (_, i) => `${FOLDER}/${String(i)}.jpg`)
-    expect(await namesOf(paths, true)).toEqual(['0.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg', 'and 3 more'])
+    expect(await namesOf(paths, 'earlierRun')).toEqual(['0.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg', 'and 3 more'])
   })
 
   it('stays out of a transfer picked in a pane', async () => {
     expect(await namesOf([`${FOLDER}/a.jpg`])).toEqual([])
+  })
+})
+
+describe('the line that says why it asks', () => {
+  it.each<{ doubt: MoveDoubt; says: string }>([
+    {
+      doubt: 'earlierRun',
+      says: 'Cmdr restarted after these went on the clipboard, so other files may have these names now. Check them first.',
+    },
+    {
+      doubt: 'notLatest',
+      says: 'Another app may have changed the clipboard since, so these may not be the files you cut or copied last. Check them first.',
+    },
+    {
+      doubt: 'alreadyMoved',
+      says: 'The files you cut are already gone from here, so other files may have these names now. Check them first.',
+    },
+    {
+      doubt: 'lastMoveUnclear',
+      says: 'The last move may have taken some of these, so other files may have these names now. Check them first.',
+    },
+  ])('$doubt', async ({ doubt, says }) => {
+    const target = mountMove([`${FOLDER}/a.jpg`], doubt)
+    await flushMicrotasks()
+
+    const line = target.querySelector('#transfer-doubt')
+    expect(line?.textContent.trim()).toBe(says)
+    // A screen reader hears it as the dialog opens.
+    expect(target.querySelector('[role="dialog"]')?.getAttribute('aria-describedby')).toBe('transfer-doubt')
+  })
+
+  it('stays out of a transfer picked in a pane', async () => {
+    const target = mountMove([`${FOLDER}/a.jpg`])
+    await flushMicrotasks()
+    expect(target.querySelector('#transfer-doubt')).toBeNull()
+    expect(target.querySelector('[role="dialog"]')?.hasAttribute('aria-describedby')).toBe(false)
   })
 })
 
@@ -48,7 +85,7 @@ it('counts no items it knows nothing about where a move on one volume counts not
     sourceVolumeId: SERVER,
     currentVolumeId: SERVER,
     destinationPath: 'sftp://test_user_1@testnas.local:22/other',
-    namesItems: true,
+    doubt: 'earlierRun',
     fileCount: 0,
     folderCount: 0,
   })
@@ -85,7 +122,7 @@ describe('an Enter pressed as the dialog comes up', () => {
 
   it('moves nothing until the person had time to read what goes', async () => {
     const onConfirm = vi.fn<ConfirmFn>()
-    const target = mountMove([`${FOLDER}/a.jpg`], true, onConfirm)
+    const target = mountMove([`${FOLDER}/a.jpg`], 'earlierRun', onConfirm)
     await settle()
 
     pressEnter(target)

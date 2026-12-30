@@ -281,6 +281,22 @@
   "@fileOperations.transferDialog.toggleCompress": {
     "sourceHash": "033fc04"
   },
+  "fileOperations.transferDialog.doubt.earlierRun": "Cmdr a redémarré depuis que ces fichiers sont dans le presse-papiers : d’autres fichiers portent peut-être ces noms maintenant. Vérifiez-les d’abord.",
+  "@fileOperations.transferDialog.doubt.earlierRun": {
+    "sourceHash": "c020da1"
+  },
+  "fileOperations.transferDialog.doubt.notLatest": "Une autre app a peut-être modifié le presse-papiers depuis : ce ne sont donc peut-être pas les derniers fichiers que vous avez coupés ou copiés. Vérifiez-les d’abord.",
+  "@fileOperations.transferDialog.doubt.notLatest": {
+    "sourceHash": "f679b35"
+  },
+  "fileOperations.transferDialog.doubt.alreadyMoved": "Les fichiers que vous avez coupés ne sont déjà plus ici : d’autres fichiers portent peut-être ces noms maintenant. Vérifiez-les d’abord.",
+  "@fileOperations.transferDialog.doubt.alreadyMoved": {
+    "sourceHash": "048f5dd"
+  },
+  "fileOperations.transferDialog.doubt.lastMoveUnclear": "Le dernier déplacement a peut-être déjà emporté certains de ces fichiers : d’autres portent peut-être ces noms maintenant. Vérifiez-les d’abord.",
+  "@fileOperations.transferDialog.doubt.lastMoveUnclear": {
+    "sourceHash": "9d8f2e1"
+  },
   "fileOperations.transferDialog.sourceGroupTitle": "De",
   "@fileOperations.transferDialog.sourceGroupTitle": {
     "sourceHash": "2181976"

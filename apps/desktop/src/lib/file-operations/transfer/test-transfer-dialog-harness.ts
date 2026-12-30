@@ -7,7 +7,7 @@ import * as commands from '#lib/tauri-commands/index.js'
 import type { ArchiveExamination } from '#lib/ipc/bindings.js'
 import type { DialogOperation } from '../write-operation-types'
 import type { ExtractableRows } from './extract-types'
-import type { NameFilter, VolumeConflictInfo } from '#lib/tauri-commands/index.js'
+import type { MoveDoubt, NameFilter, VolumeConflictInfo } from '#lib/tauri-commands/index.js'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
 export const startScanPreviewMock = vi.mocked(commands.startScanPreview)
@@ -301,7 +301,7 @@ interface MountOpts {
   /** The destination volume the dialog starts on (= `selectedVolumeId`). */
   currentVolumeId?: string
   sourceFolderPath?: string
-  namesItems?: boolean
+  doubt?: MoveDoubt
   isWholeFolder?: boolean
   destinationPath?: string
   /** Rename mode (F2 on a big S3 folder): one source, renamed in place. */
@@ -336,7 +336,7 @@ export function mountDialog(opts: MountOpts = {}): HTMLDivElement {
       fileCount: opts.fileCount ?? 1,
       folderCount: opts.folderCount ?? 1,
       sourceFolderPath: opts.sourceFolderPath ?? '/Users/test',
-      namesItems: opts.namesItems,
+      doubt: opts.doubt,
       isWholeFolder: opts.isWholeFolder,
       sourceVolumeId: opts.sourceVolumeId ?? 'root',
       destVolumeId: opts.currentVolumeId ?? 'root',

@@ -968,7 +968,8 @@
   "cut": {
     "chosen": "klipp ut",
     "confidence": "high",
-    "sources": "macOS AppKit (Klipp ut)"
+    "sources": "macOS AppKit (Klipp ut)",
+    "accept": ["klippte ut", "klippt ut"]
   },
   "damaged": {
     "accept": ["skadat", "skadade"],

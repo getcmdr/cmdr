@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, onDestroy, tick, untrack } from 'svelte'
     import { slide } from 'svelte/transition'
-    import { getHomeFolder, getVolumeSpace, DEFAULT_VOLUME_ID, type SpaceInfo } from '#lib/tauri-commands/index.js'
+    import { getHomeFolder, getVolumeSpace, DEFAULT_VOLUME_ID, type MoveDoubt, type SpaceInfo } from '#lib/tauri-commands/index.js'
     import type { ConflictResolution } from '#lib/file-explorer/types.js'
     import type { ConfirmOptions, TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { isStillConnecting } from '#lib/adb/device-readiness.js'
@@ -42,7 +42,8 @@
     import { isInsideSignedPackage, pathCrossesArchiveBoundary } from '#lib/file-explorer/pane/volume/archive-paths.js'
     import TransferConflictsSection from './TransferConflictsSection.svelte'
     import TransferScanTallies from './TransferScanTallies.svelte'
-    import TransferSourceNames from './TransferSourceNames.svelte'
+    import TransferSourceSection from './TransferSourceSection.svelte'
+    import { DOUBT_NOTE_ID } from './TransferDoubtNote.svelte'
     import TransferScanNotice from './TransferScanNotice.svelte'
     import S3CostLine from '../S3CostLine.svelte'
     import ScanRateLine from '../ScanRateLine.svelte'
@@ -91,7 +92,6 @@
     import { formatByteSize } from '#lib/units/index.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import Spinner from '#lib/ui/Spinner.svelte'
-    import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import Trans from '#lib/intl/Trans.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { isRenameInPlace, resolveTransferFolder, resolveTransferTarget, spaceFolderOf } from './transfer-target'
@@ -123,11 +123,11 @@
         /** Shown in place of `sourceFolderPath` when that path means nothing to the user (a drop from another app). */
         sourceDisplay?: string
         /**
-         * Nobody picked these items in a pane just now, and the press that led here usually opens no dialog
-         * (`TransferDialogPropsData.alwaysAsk`). So it lists them by name, and arms before a key can confirm
-         * it (`ModalDialog`'s `opensOnItsOwn`).
+         * Why this asks when the press that led here usually opens no dialog: nobody picked these items in a
+         * pane just now (`TransferDialogPropsData.doubt`). So it says why, lists them by name, and arms before
+         * a key can confirm it (`ModalDialog`'s `opensOnItsOwn`).
          */
-        namesItems?: boolean
+        doubt?: MoveDoubt
         /** Source volume ID (like "root", "mtp-336592896:65537") */
         sourceVolumeId: string
         /** Destination volume ID */
@@ -170,7 +170,7 @@
         sourceFolderPath,
         isWholeFolder = false,
         sourceDisplay,
-        namesItems = false,
+        doubt,
         sourceVolumeId,
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Part of Props interface, used by parent
         destVolumeId,
@@ -601,7 +601,7 @@
     // pane's top-level counts); the size cell hides, since nothing measured one.
     const shownFiles = $derived(scanState === 'skipped' ? fileCount : filesFound)
     const shownDirs = $derived(scanState === 'skipped' ? folderCount : dirsFound)
-    /** Nothing counts items nobody told apart (`alwaysAsk`) where the move walks nothing: "0 files" would be untrue. */
+    /** Nothing counts items nobody told apart (`doubt`) where the move walks nothing: "0 files" would be untrue. */
     const hasTallies = $derived(scanState !== 'skipped' || fileCount + folderCount > 0)
 
     /** Settle state of the top-level conflict check, exposed as `data-conflict-state`
@@ -1166,7 +1166,8 @@
     onkeydown={handleKeydown}
     dialogId="transfer-confirmation"
     {startedBy}
-    opensOnItsOwn={namesItems}
+    opensOnItsOwn={doubt !== undefined}
+    ariaDescribedby={doubt ? DOUBT_NOTE_ID : undefined}
     onclose={handleCancel}
     containerStyle="width: 500px"
     growDownward
@@ -1193,20 +1194,7 @@
             />
         {/if}
 
-        <!-- Where the items come from: the full source path, middle-shortened when
-             it's too long for the row (the tail carries the meaning). One line and no card:
-             the clash choices below have to fit in a small window. -->
-        <div class="source-row">
-            <h3 class="source-label type-section-label">{tString('fileOperations.transferDialog.sourceGroupTitle')}</h3>
-            <!-- The action writes the text and carries the full path in its tooltip. -->
-            <div
-                class="source-path"
-                use:useShortenMiddle={{ text: sourceDisplay ?? sourceFolderPath, preferBreakAt: sourceDisplay ? ' ' : '/' }}
-            ></div>
-        </div>
-        {#if namesItems}
-            <TransferSourceNames {sourcePaths} {sourceFolderPath} />
-        {/if}
+        <TransferSourceSection {sourcePaths} {sourceFolderPath} {sourceDisplay} {doubt} />
 
         <!-- Where the items go: volume, then the editable path on that volume. -->
         <SectionCard label={tString('fileOperations.transferDialog.targetGroupTitle')}>
@@ -1488,29 +1476,6 @@
        column's `gap` owns every gap, so the cards drop it and can't double up. */
     .dialog-body > :global(.section-card-wrap) {
         margin-bottom: 0;
-    }
-
-    /* The label lines up with the "To" card's label below it (`SectionCard`). */
-    .source-row {
-        display: flex;
-        align-items: baseline;
-        gap: var(--spacing-sm);
-        margin: 0 var(--spacing-md);
-    }
-
-    .source-label {
-        flex: 0 0 auto;
-        margin: 0;
-    }
-
-    /* A `0` basis: `useShortenMiddle` measures `clientWidth`, so the element has to be sized
-       by the layout rather than by its text. Same `--font-size-md` as the destination path
-       box, so the two paths read as a matched pair. */
-    .source-path {
-        flex: 1 1 0;
-        min-width: 0;
-        overflow: hidden;
-        white-space: nowrap;
     }
 
     .target-card-body {
