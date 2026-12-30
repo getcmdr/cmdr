@@ -352,7 +352,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                         config: &config_for_merge,
                         state: &state,
                         apply_to_all: &merge_apply_to_all,
-                        source_hints: &source_hints,
                         // A DIRECTORY source streams its subtree through the
                         // op-wide window even here, where the driver itself runs
                         // one source at a time. That is the whole point: one

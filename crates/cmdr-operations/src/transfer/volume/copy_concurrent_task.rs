@@ -16,7 +16,6 @@ use super::super::super::endings::NotLanded;
 use crate::rt::Instant;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_operation_log::types::OperationId;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::super::super::conflict::ApplyToAll;
@@ -32,7 +31,7 @@ use super::displaced_destination::DisplacedLedger;
 use super::failed_item::{Ends, Failed};
 use super::link_carry::LinkCarry;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
-use super::preflight::{SourceFileFacts, SourceHint};
+use super::preflight::SourceFileFacts;
 use super::refused_item::{NAME_REFUSED, RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{LandingName, Replaces, copy_single_path, staging_for};
 use super::transfer_error::PathedVolumeError;
@@ -241,16 +240,12 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     // clock is the operation's, shared with every sibling task, so the event
     // rate the user sees is the operation's and not each task's.
     let source_progress = leaf_ledger.for_source(&source_path, Arc::clone(&last_progress));
-    // Deep merge children are never top-level sources, so the resolver never
-    // keys into per-source hints for them — an empty map is correct.
-    let merge_hints: HashMap<AppPathBuf, SourceHint> = HashMap::new();
     let merge_ctx = MergeCtx {
         events: &*events,
         operation_id: &operation_id,
         config: &config,
         state: &state,
         apply_to_all: &apply_to_all,
-        source_hints: &merge_hints,
         window: window.clone(),
         displaced: &displaced,
         probe: merge_probe,

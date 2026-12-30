@@ -11,7 +11,6 @@ use super::super::super::endings::{Endings, ItemEnding, LeftOutCounts, NotLanded
 use super::super::super::scan_source_tracker::shared_reason;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use cmdr_operation_log::types::OperationId;
-use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -30,7 +29,6 @@ use super::displaced_destination::DisplacedLedger;
 use super::folder_metadata::FolderMetadata;
 use super::link_carry::LinkCarry;
 use super::piped_file::PipedFile;
-use super::preflight::SourceHint;
 use super::source_ledger::SourceLedger;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::SkipReason;
@@ -154,11 +152,6 @@ pub(super) struct MergeCtx<'a> {
     /// serialization of the human is the `conflict_dispatch_lock`'s job, not
     /// this cell's.
     pub apply_to_all: &'a Mutex<ApplyToAll>,
-    /// Per-source-path hints from the preflight scan. Deep merge children aren't
-    /// top-level sources, so they never have a hint — the resolver falls back to
-    /// trait calls for them (the size/mtime annotations come from `get_metadata`
-    /// on the Stop path only, bounded by the user's click time).
-    pub source_hints: &'a HashMap<AppPathBuf, SourceHint>,
     /// The operation-wide file-copy window, shared by every walker. See
     /// [`FileWindow`] for why there is exactly one of these per operation.
     pub window: FileWindow,

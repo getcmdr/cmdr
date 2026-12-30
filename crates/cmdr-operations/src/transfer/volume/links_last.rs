@@ -419,14 +419,12 @@ impl LinkPass<'_> {
 
     /// Asks about a name the destination refused, as for a file; any other `error` stands.
     async fn refused(&self, link: &WaitingLink, error: PathedVolumeError) -> Result<Landed, PathedVolumeError> {
-        let no_hints = HashMap::new();
         let ctx = MergeCtx {
             events: self.events,
             operation_id: self.operation_id,
             config: self.config,
             state: self.state,
             apply_to_all: self.apply_to_all,
-            source_hints: &no_hints,
             window: FileWindow::serial(),
             displaced: self.displaced,
             probe: None,

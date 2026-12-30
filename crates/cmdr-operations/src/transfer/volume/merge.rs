@@ -1295,7 +1295,6 @@ async fn resolve_merge_child(
     let source_is_directory_hint = Some(source_is_directory);
     let source_size_hint = if source_is_directory { None } else { entry.size };
     let dest_size_hint = if dest_hit.is_directory { None } else { dest_hit.size };
-    let _ = ctx.source_hints; // hints are keyed by top-level source path; deep children never match
 
     let resolved = resolve_volume_conflict(
         source_volume,

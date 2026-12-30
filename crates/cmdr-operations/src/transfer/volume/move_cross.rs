@@ -568,7 +568,6 @@ pub async fn move_volumes_with_progress(
                         config: &config_for_merge,
                         state: &state,
                         apply_to_all: &merge_apply_to_all,
-                        source_hints: &source_hints,
                         window: file_window,
                         displaced: &displaced,
                         // ❗ Every leaf the window holds opens a row of its OWN
