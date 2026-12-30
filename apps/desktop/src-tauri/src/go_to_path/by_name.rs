@@ -233,7 +233,7 @@ fn folders_on_screen(
         }
         // ❗ A phone's rows over MTP count from its storage: `/DCIM` there is no folder of this computer.
         if drive.root.kind() == PathKind::Scheme && path.kind() != PathKind::Scheme {
-            return drive.root.join_relative(&*path.strip_volume_prefix(path.root())?).ok();
+            return drive.root.join_relative(&path.strip_volume_prefix(path.root())?).ok();
         }
         Some(path.to_owned())
     };
