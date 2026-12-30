@@ -2393,5 +2393,293 @@
   "fileOperations.extract.refusedToast": "{count, plural, one {Nepodařilo se spustit extrahování {countText} archivu:} few {Nepodařilo se spustit extrahování {countText} archivů:} many {Nepodařilo se spustit extrahování {countText} archivu:} other {Nepodařilo se spustit extrahování {countText} archivů:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "1cca233"
+  },
+  "fileOperations.partlyDone.titleCopied": "Zkopírováno {doneText} z {totalText} souborů",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "1551b8c"
+  },
+  "fileOperations.partlyDone.titleMoved": "Přesunuto {doneText} z {totalText} souborů",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Soubor se nepodařilo zkopírovat} few {Žádný z {totalText} souborů se nepodařilo zkopírovat} many {Žádný z {totalText} souborů se nepodařilo zkopírovat} other {Žádný z {totalText} souborů se nepodařilo zkopírovat}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "b26fe90"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {Soubor se nepodařilo přesunout} few {Žádný z {totalText} souborů se nepodařilo přesunout} many {Žádný z {totalText} souborů se nepodařilo přesunout} other {Žádný z {totalText} souborů se nepodařilo přesunout}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "36d0ebe"
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, one {{countText} soubor se pořád nepodařilo zkopírovat} few {{countText} soubory se pořád nepodařilo zkopírovat} many {{countText} souboru se pořád nepodařilo zkopírovat} other {{countText} souborů se pořád nepodařilo zkopírovat}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "sourceHash": "f129b22"
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, one {{countText} soubor se pořád nepodařilo přesunout} few {{countText} soubory se pořád nepodařilo přesunout} many {{countText} souboru se pořád nepodařilo přesunout} other {{countText} souborů se pořád nepodařilo přesunout}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "sourceHash": "683e726"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Poslední soubor je zkopírovaný} few {Poslední {countText} soubory jsou zkopírované} many {Posledních {countText} souboru je zkopírováno} other {Posledních {countText} souborů je zkopírováno}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "7684d07"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Poslední soubor je přesunutý} few {Poslední {countText} soubory jsou přesunuté} many {Posledních {countText} souboru je přesunuto} other {Posledních {countText} souborů je přesunuto}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "55b43b7"
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, one {Nový pokus: {countText} soubor…} few {Nový pokus: {countText} soubory…} many {Nový pokus: {countText} souboru…} other {Nový pokus: {countText} souborů…}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "sourceHash": "8af90f2"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {{countText} soubor se nepodařilo zkopírovat.} few {{countText} soubory se nepodařilo zkopírovat.} many {{countText} souboru se nepodařilo zkopírovat.} other {{countText} souborů se nepodařilo zkopírovat.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "28d058a"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {{countText} soubor se nepodařilo přesunout, takže je pořád v „{folder}“.} few {{countText} soubory se nepodařilo přesunout, takže jsou pořád v „{folder}“.} many {{countText} souboru se nepodařilo přesunout, takže je pořád v „{folder}“.} other {{countText} souborů se nepodařilo přesunout, takže jsou pořád v „{folder}“.}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "d7c34c4"
+  },
+  "fileOperations.partlyDone.restCopied": "Všechno ostatní je v „{folder}“.",
+  "@fileOperations.partlyDone.restCopied": {
+    "sourceHash": "17d453f"
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, one {Ten druhý je teď jen v „{folder}“.} few {Ostatní {countText} jsou teď jen v „{folder}“.} many {Ostatních {countText} je teď jen v „{folder}“.} other {Ostatních {countText} je teď jen v „{folder}“.}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "sourceHash": "d9f8c5a"
+  },
+  "fileOperations.partlyDone.nothingAdded": "Do „{folder}“ nic nepřibylo.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "caea48c"
+  },
+  "fileOperations.partlyDone.retryCopied": "Nový pokus zkopíroval {doneText} z {totalText} souborů.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "d9440d6"
+  },
+  "fileOperations.partlyDone.retryMoved": "Nový pokus přesunul {doneText} z {totalText} souborů.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "dd46f1b"
+  },
+  "fileOperations.partlyDone.wholeSome": "{doneText} z {totalText} souborů je teď v „{folder}“.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "sourceHash": "6b9648e"
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, one {Soubor je teď v „{folder}“.} few {Všechny soubory ({totalText}) jsou teď v „{folder}“.} many {Všechny soubory ({totalText}) jsou teď v „{folder}“.} other {Všechny soubory ({totalText}) jsou teď v „{folder}“.}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "sourceHash": "c9c269e"
+  },
+  "fileOperations.partlyDone.showInLog": "Zobrazit všechny soubory v historii operací",
+  "@fileOperations.partlyDone.showInLog": {
+    "sourceHash": "31d8c32"
+  },
+  "fileOperations.partlyDone.treeLabel": "Soubory, které zůstaly na místě",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "33c9b6d"
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, one {a ještě {countText} soubor} few {a ještě {countText} soubory} many {a ještě {countText} souboru} other {a ještě {countText} souborů}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "sourceHash": "f8f42e3"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {{countText} soubor se nepodařilo zkopírovat. Cmdr pokračuje a na konci ho vypíše.} few {{countText} soubory se nepodařilo zkopírovat. Cmdr pokračuje a na konci je vypíše.} many {{countText} souboru se nepodařilo zkopírovat. Cmdr pokračuje a na konci je vypíše.} other {{countText} souborů se nepodařilo zkopírovat. Cmdr pokračuje a na konci je vypíše.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "ba78734"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {{countText} soubor se nepodařilo přesunout, takže zůstává na místě. Cmdr pokračuje a na konci ho vypíše.} few {{countText} soubory se nepodařilo přesunout, takže zůstávají na místě. Cmdr pokračuje a na konci je vypíše.} many {{countText} souboru se nepodařilo přesunout, takže zůstává na místě. Cmdr pokračuje a na konci je vypíše.} other {{countText} souborů se nepodařilo přesunout, takže zůstávají na místě. Cmdr pokračuje a na konci je vypíše.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "14bdd58"
+  },
+  "fileOperations.partlyDone.nothingToRetry": "Tady už není co zkoušet znovu.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "sourceHash": "59bf821"
+  },
+  "fileOperations.partlyDone.copyRest": "Zkopírovat zbytek",
+  "@fileOperations.partlyDone.copyRest": {
+    "sourceHash": "20ef360"
+  },
+  "fileOperations.partlyDone.moveRest": "Přesunout zbytek",
+  "@fileOperations.partlyDone.moveRest": {
+    "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.showFiles": "Zobrazit soubory",
+  "@fileOperations.partlyDone.showFiles": {
+    "sourceHash": "3568a97"
+  },
+  "fileOperations.partlyDone.hideFiles": "Skrýt soubory",
+  "@fileOperations.partlyDone.hideFiles": {
+    "sourceHash": "ced24ea"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Co se stalo se soubory",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "ffc335f"
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>zkopírováno.</strong> Teď v „{folder}“.",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "sourceHash": "32fc645"
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>přesunuto.</strong> Teď jen v „{folder}“.",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "sourceHash": "230f41f"
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>na obou místech.</strong> Za správné berte originály v „{folder}“.",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>nešlo zkopírovat,</strong> každý z vlastního důvodu.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "12baa3b"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>nešlo přesunout,</strong> každý z vlastního důvodu. Pořád v „{folder}“.",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "70c4d4e"
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>přeskočeno.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "sourceHash": "9c167b5"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>nejisté.</strong> Byly na cestě, když vypadlo spojení, takže zkontrolujte, jestli dorazily.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "cf2d7b7"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>nezkopírováno.</strong> Tak daleko se Cmdr nedostal.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "8fbe073"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>nepřesunuto.</strong> Tak daleko se Cmdr nedostal. Pořád v „{folder}“.",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "e040068"
+  },
+  "fileOperations.partlyDone.reasonsMany": "Různé důvody: {countText}",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "sourceHash": "27fe59e"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} operace nechala soubory na místě} few {{countText} operace nechaly soubory na místě} many {{countText} operace nechalo soubory na místě} other {{countText} operací nechalo soubory na místě}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "c4410b8"
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Už tam není",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "sourceHash": "d4d39d0"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Od spuštění přesunuto, přejmenováno nebo smazáno. Vraťte to zpátky a zkuste to znovu.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "c02e3ff"
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Z disku nejde přečíst",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "sourceHash": "28335e5"
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "Disk tam může být poškozený. Nejdřív zálohujte, co je důležité, a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "sourceHash": "d776583"
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "Chybí oprávnění",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "sourceHash": "201c89b"
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Ověřte, že máte přístup tady i v cíli, a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "sourceHash": "53e5200"
+  },
+  "fileOperations.partlyDone.reason.locked": "Zamčeno",
+  "@fileOperations.partlyDone.reason.locked": {
+    "sourceHash": "a424e33"
+  },
+  "fileOperations.partlyDone.hint.locked": "Odemkněte soubory a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "sourceHash": "5218286"
+  },
+  "fileOperations.partlyDone.reason.inUse": "Používá jiná aplikace",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "sourceHash": "40566ea"
+  },
+  "fileOperations.partlyDone.hint.inUse": "Zavřete tam soubory a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "sourceHash": "44109ff"
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Název je pro cíl příliš dlouhý",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "sourceHash": "3c19ce6"
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Zkraťte názvy a zkopírujte soubory ještě jednou. Zkusit to znovu tady nepomůže: hledaly by se staré názvy.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "sourceHash": "2e29aa3"
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Název není v cíli povolený",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "sourceHash": "df8d74a"
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Přejmenujte soubory a zkopírujte je ještě jednou. Zkusit to znovu tady nepomůže: hledaly by se staré názvy.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "sourceHash": "99f364b"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Existující soubor nešlo nahradit",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "454fc3c"
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "To, co tam už bylo, je netknuté. Ukliďte to z cesty a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "sourceHash": "8af4e12"
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Možná stejný soubor jako v cíli",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "sourceHash": "bae4d67"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr je nedokáže rozlišit, takže nechal oba být. Porovnejte je.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "c2a99f4"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Změna, zatímco Cmdr četl",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "2e6d830"
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Nový pokus vezme soubory tak, jak jsou teď.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "sourceHash": "2d027d3"
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "V archivním úložišti cloudu",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "sourceHash": "5492a08"
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Nejdřív obnovte soubory u svého poskytovatele cloudu a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "sourceHash": "cdf30e4"
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Odkaz není v cíli povolený",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "sourceHash": "ea57fce"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "Systém nedovolil, aby tam Cmdr vytvořil odkaz. Povolte to nebo vyberte jiné místo a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "b1de061"
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Odkaz, který vede v kruhu",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "sourceHash": "8f061cc"
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Opravte nebo smažte odkaz. Zkusit to znovu tady nepomůže.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "sourceHash": "a8765e5"
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Poškozeno v archivu",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "sourceHash": "95c6ffb"
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "Archiv je v tom místě poškozený, takže zkusit to znovu nepomůže. Najděte jinou kopii.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "sourceHash": "812d3df"
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Cílová složka zmizela",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "sourceHash": "84abed9"
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Vraťte složku tam, kde byla, a pak to zkuste znovu.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "sourceHash": "a3d1c46"
+  },
+  "fileOperations.partlyDone.reason.other": "Do cesty přišlo něco jiného",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "b958636"
+  },
+  "fileOperations.partlyDone.hint.other": "Zkusit to znovu může pomoct.",
+  "@fileOperations.partlyDone.hint.other": {
+    "sourceHash": "56f3e71"
   }
 }

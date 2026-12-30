@@ -2400,5 +2400,293 @@
   "fileOperations.extract.refusedToast": "{count, plural, one {Bei {countText} Archiv ließ sich das Entpacken nicht starten:} other {Bei {countText} Archiven ließ sich das Entpacken nicht starten:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "1cca233"
+  },
+  "fileOperations.partlyDone.titleCopied": "{doneText} von {totalText} Dateien kopiert",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "1551b8c"
+  },
+  "fileOperations.partlyDone.titleMoved": "{doneText} von {totalText} Dateien bewegt",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Die Datei konnte nicht kopiert werden} other {Keine der {totalText} Dateien konnte kopiert werden}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "b26fe90"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {Die Datei konnte nicht bewegt werden} other {Keine der {totalText} Dateien konnte bewegt werden}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "36d0ebe"
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, one {{countText} Datei konnte immer noch nicht kopiert werden} other {{countText} Dateien konnten immer noch nicht kopiert werden}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "sourceHash": "f129b22"
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, one {{countText} Datei konnte immer noch nicht bewegt werden} other {{countText} Dateien konnten immer noch nicht bewegt werden}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "sourceHash": "683e726"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Die letzte Datei kopiert} other {Die letzten {countText} Dateien kopiert}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "7684d07"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Die letzte Datei bewegt} other {Die letzten {countText} Dateien bewegt}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "55b43b7"
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, one {Neuer Versuch mit {countText} Datei …} other {Neuer Versuch mit {countText} Dateien …}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "sourceHash": "8af90f2"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {{countText} Datei konnte nicht kopiert werden.} other {{countText} Dateien konnten nicht kopiert werden.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "28d058a"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {{countText} Datei konnte nicht bewegt werden und ist noch in „{folder}“.} other {{countText} Dateien konnten nicht bewegt werden und sind noch in „{folder}“.}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "d7c34c4"
+  },
+  "fileOperations.partlyDone.restCopied": "Alles andere ist in „{folder}“.",
+  "@fileOperations.partlyDone.restCopied": {
+    "sourceHash": "17d453f"
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, one {Die andere ist jetzt nur noch in „{folder}“.} other {Die anderen {countText} sind jetzt nur noch in „{folder}“.}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "sourceHash": "d9f8c5a"
+  },
+  "fileOperations.partlyDone.nothingAdded": "In „{folder}“ ist nichts dazugekommen.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "caea48c"
+  },
+  "fileOperations.partlyDone.retryCopied": "Beim neuen Versuch wurden {doneText} von {totalText} Dateien kopiert.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "d9440d6"
+  },
+  "fileOperations.partlyDone.retryMoved": "Beim neuen Versuch wurden {doneText} von {totalText} Dateien bewegt.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "dd46f1b"
+  },
+  "fileOperations.partlyDone.wholeSome": "{doneText} von {totalText} Dateien sind jetzt in „{folder}“.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "sourceHash": "6b9648e"
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, one {Die Datei ist jetzt in „{folder}“.} other {Alle {totalText} Dateien sind jetzt in „{folder}“.}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "sourceHash": "c9c269e"
+  },
+  "fileOperations.partlyDone.showInLog": "Alle Dateien im Vorgangsprotokoll anzeigen",
+  "@fileOperations.partlyDone.showInLog": {
+    "sourceHash": "31d8c32"
+  },
+  "fileOperations.partlyDone.treeLabel": "Dateien, die zurückgeblieben sind",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "33c9b6d"
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, one {und {countText} weitere Datei} other {und {countText} weitere Dateien}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "sourceHash": "f8f42e3"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {{countText} Datei konnte nicht kopiert werden. Cmdr macht weiter und nennt sie am Ende.} other {{countText} Dateien konnten nicht kopiert werden. Cmdr macht weiter und nennt sie am Ende.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "ba78734"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {{countText} Datei konnte nicht bewegt werden und bleibt, wo sie ist. Cmdr macht weiter und nennt sie am Ende.} other {{countText} Dateien konnten nicht bewegt werden und bleiben, wo sie sind. Cmdr macht weiter und nennt sie am Ende.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "14bdd58"
+  },
+  "fileOperations.partlyDone.nothingToRetry": "Hier gibt es nichts mehr, was du erneut versuchen kannst.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "sourceHash": "59bf821"
+  },
+  "fileOperations.partlyDone.copyRest": "Den Rest kopieren",
+  "@fileOperations.partlyDone.copyRest": {
+    "sourceHash": "20ef360"
+  },
+  "fileOperations.partlyDone.moveRest": "Den Rest bewegen",
+  "@fileOperations.partlyDone.moveRest": {
+    "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.showFiles": "Dateien anzeigen",
+  "@fileOperations.partlyDone.showFiles": {
+    "sourceHash": "3568a97"
+  },
+  "fileOperations.partlyDone.hideFiles": "Dateien ausblenden",
+  "@fileOperations.partlyDone.hideFiles": {
+    "sourceHash": "ced24ea"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Was mit den Dateien passiert ist",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "ffc335f"
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>kopiert.</strong> Jetzt in „{folder}“.",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "sourceHash": "32fc645"
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>bewegt.</strong> Jetzt nur noch in „{folder}“.",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "sourceHash": "230f41f"
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>an beiden Orten.</strong> Verlass dich auf die Originale in „{folder}“.",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>nicht kopierbar,</strong> jeweils aus einem eigenen Grund.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "12baa3b"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>nicht bewegbar,</strong> jeweils aus einem eigenen Grund. Noch in „{folder}“.",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "70c4d4e"
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>übersprungen.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "sourceHash": "9c167b5"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>unklar.</strong> Unterwegs, als die Verbindung abbrach. Sieh nach, ob sie angekommen sind.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "cf2d7b7"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>nicht kopiert.</strong> So weit kam Cmdr nicht.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "8fbe073"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>nicht bewegt.</strong> So weit kam Cmdr nicht. Noch in „{folder}“.",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "e040068"
+  },
+  "fileOperations.partlyDone.reasonsMany": "{countText} verschiedene Gründe",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "sourceHash": "27fe59e"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} Vorgang hat Dateien zurückgelassen} other {{countText} Vorgänge haben Dateien zurückgelassen}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "c4410b8"
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Nicht mehr da",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "sourceHash": "d4d39d0"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Seit dem Start bewegt, umbenannt oder gelöscht. Leg sie zurück und versuch es erneut.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "c02e3ff"
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Vom Laufwerk nicht lesbar",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "sourceHash": "28335e5"
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "Das Laufwerk ist dort vielleicht beschädigt. Sichere zuerst, was wichtig ist, und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "sourceHash": "d776583"
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "Keine Berechtigung",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "sourceHash": "201c89b"
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Prüfe, ob du hier und am Ziel Zugriff hast, und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "sourceHash": "53e5200"
+  },
+  "fileOperations.partlyDone.reason.locked": "Geschützt",
+  "@fileOperations.partlyDone.reason.locked": {
+    "sourceHash": "a424e33"
+  },
+  "fileOperations.partlyDone.hint.locked": "Entsperre die Dateien und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "sourceHash": "5218286"
+  },
+  "fileOperations.partlyDone.reason.inUse": "Von einer anderen App verwendet",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "sourceHash": "40566ea"
+  },
+  "fileOperations.partlyDone.hint.inUse": "Schließ die Dateien dort und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "sourceHash": "44109ff"
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Name für das Ziel zu lang",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "sourceHash": "3c19ce6"
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Kürze die Namen und kopiere die Dateien dann noch einmal. Ein neuer Versuch hilft hier nicht: Er sucht die alten Namen.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "sourceHash": "2e29aa3"
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Name am Ziel nicht erlaubt",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "sourceHash": "df8d74a"
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Benenne die Dateien um und kopiere sie dann noch einmal. Ein neuer Versuch hilft hier nicht: Er sucht die alten Namen.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "sourceHash": "99f364b"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Vorhandene Datei nicht ersetzbar",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "454fc3c"
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "Was schon dort war, ist unverändert. Räum es aus dem Weg und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "sourceHash": "8af4e12"
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Vielleicht dieselbe Datei wie am Ziel",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "sourceHash": "bae4d67"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr kann die beiden nicht unterscheiden und hat beide in Ruhe gelassen. Vergleich sie selbst.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "c2a99f4"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Geändert, während Cmdr las",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "2e6d830"
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Ein neuer Versuch nimmt die Dateien, wie sie jetzt sind.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "sourceHash": "2d027d3"
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "Im Cold Storage der Cloud",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "sourceHash": "5492a08"
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Stell die Dateien zuerst bei deinem Cloud-Anbieter wieder her und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "sourceHash": "cdf30e4"
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Link am Ziel nicht erlaubt",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "sourceHash": "ea57fce"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "Das System hat Cmdr dort keinen Link anlegen lassen. Erlaube es oder wähl einen anderen Ort und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "b1de061"
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Link, der im Kreis führt",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "sourceHash": "8f061cc"
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Reparier oder lösch den Link. Ein neuer Versuch hilft hier nicht.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "sourceHash": "a8765e5"
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Im Archiv beschädigt",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "sourceHash": "95c6ffb"
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "Das Archiv ist dort kaputt, ein neuer Versuch hilft also nicht. Such nach einer anderen Kopie.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "sourceHash": "812d3df"
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Zielordner ist weg",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "sourceHash": "84abed9"
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Leg den Ordner dorthin zurück, wo er war, und versuch es dann erneut.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "sourceHash": "a3d1c46"
+  },
+  "fileOperations.partlyDone.reason.other": "Etwas anderes kam dazwischen",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "b958636"
+  },
+  "fileOperations.partlyDone.hint.other": "Ein neuer Versuch hilft vielleicht.",
+  "@fileOperations.partlyDone.hint.other": {
+    "sourceHash": "56f3e71"
   }
 }

@@ -72,6 +72,8 @@ All under `apps/desktop/src/lib/`.
 - `file-operations/transfer-tree/`: The live file tree of a copy, move, or compress (per-folder and per-file progress),
   in the progress dialog and inline on running queue rows; the backend's model and view command are
   `crates/cmdr-operations/src/transfer_tree/`. See `apps/desktop/src/lib/file-operations/transfer-tree/CLAUDE.md`
+- **Files left behind**: what the app shows when a copy or move goes on past files it can't take, and Retry of those.
+  `apps/desktop/src/lib/file-operations/partly-done/CLAUDE.md`
 - `file-viewer/`: Read-only file viewer (separate window, virtual scrolling)
 - `file-compare/`: Compare by content (⇧F3): picks the two files and opens the compare window, whose route is
   `routes/compare/`; the diff itself is `crates/cmdr-viewer`'s `compare` module. See

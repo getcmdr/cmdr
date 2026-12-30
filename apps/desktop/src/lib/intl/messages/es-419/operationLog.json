@@ -23,6 +23,14 @@
   "@operationLog.summary.archiveEditStopped": {
     "sourceHash": "f24553d"
   },
+  "operationLog.summary.copiedPartly": "Se copiaron {doneText} de {totalText} elementos",
+  "@operationLog.summary.copiedPartly": {
+    "sourceHash": "118533b"
+  },
+  "operationLog.summary.movedPartly": "Se movieron {doneText} de {totalText} elementos",
+  "@operationLog.summary.movedPartly": {
+    "sourceHash": "0899974"
+  },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr revirtió lo que pudo y dejó el resto como estaba. Si reviertes el resto, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "84404d9"
@@ -58,5 +66,9 @@
   "operationLog.rollback.partialHeldBack": "{count, plural, one {Cmdr omitió {countText} elemento del que no estaba seguro.} many {Cmdr omitió {countText} elementos de los que no estaba seguro.} other {Cmdr omitió {countText} elementos de los que no estaba seguro.}}",
   "@operationLog.rollback.partialHeldBack": {
     "sourceHash": "720e23f"
+  },
+  "operationLog.detail.leftBehind": "{count, plural, one {{countText} archivo se quedó donde estaba:} many {{countText} archivos se quedaron donde estaban:} other {{countText} archivos se quedaron donde estaban:}}",
+  "@operationLog.detail.leftBehind": {
+    "sourceHash": "c605cdf"
   }
 }

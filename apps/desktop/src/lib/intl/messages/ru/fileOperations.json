@@ -2391,5 +2391,293 @@
   "fileOperations.extract.refusedToast": "{count, plural, one {Не удалось начать распаковку {countText} архива:} few {Не удалось начать распаковку {countText} архивов:} many {Не удалось начать распаковку {countText} архивов:} other {Не удалось начать распаковку {countText} архива:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "1cca233"
+  },
+  "fileOperations.partlyDone.titleCopied": "Скопировано файлов: {doneText} из {totalText}",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "1551b8c"
+  },
+  "fileOperations.partlyDone.titleMoved": "Перемещено файлов: {doneText} из {totalText}",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Не удалось скопировать файл} few {Не удалось скопировать ни один файл из {totalText}} many {Не удалось скопировать ни один файл из {totalText}} other {Не удалось скопировать ни один файл из {totalText}}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "b26fe90"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {Не удалось переместить файл} few {Не удалось переместить ни один файл из {totalText}} many {Не удалось переместить ни один файл из {totalText}} other {Не удалось переместить ни один файл из {totalText}}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "36d0ebe"
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, one {По-прежнему не удалось скопировать {countText} файл} few {По-прежнему не удалось скопировать {countText} файла} many {По-прежнему не удалось скопировать {countText} файлов} other {По-прежнему не удалось скопировать {countText} файла}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "sourceHash": "f129b22"
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, one {По-прежнему не удалось переместить {countText} файл} few {По-прежнему не удалось переместить {countText} файла} many {По-прежнему не удалось переместить {countText} файлов} other {По-прежнему не удалось переместить {countText} файла}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "sourceHash": "683e726"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Скопирован последний {countText} файл} few {Скопированы последние {countText} файла} many {Скопированы последние {countText} файлов} other {Скопированы последние {countText} файла}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "7684d07"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Перемещен последний {countText} файл} few {Перемещены последние {countText} файла} many {Перемещены последние {countText} файлов} other {Перемещены последние {countText} файла}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "55b43b7"
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, one {Повтор: {countText} файл…} few {Повтор: {countText} файла…} many {Повтор: {countText} файлов…} other {Повтор: {countText} файла…}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "sourceHash": "8af90f2"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {Не удалось скопировать {countText} файл.} few {Не удалось скопировать {countText} файла.} many {Не удалось скопировать {countText} файлов.} other {Не удалось скопировать {countText} файла.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "28d058a"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {Не удалось переместить {countText} файл, он остался в «{folder}».} few {Не удалось переместить {countText} файла, они остались в «{folder}».} many {Не удалось переместить {countText} файлов, они остались в «{folder}».} other {Не удалось переместить {countText} файла, они остались в «{folder}».}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "d7c34c4"
+  },
+  "fileOperations.partlyDone.restCopied": "Все остальное находится в «{folder}».",
+  "@fileOperations.partlyDone.restCopied": {
+    "sourceHash": "17d453f"
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, one {Еще {countText} файл теперь только в «{folder}».} few {Остальные {countText} файла теперь только в «{folder}».} many {Остальные {countText} файлов теперь только в «{folder}».} other {Остальные {countText} файла теперь только в «{folder}».}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "sourceHash": "d9f8c5a"
+  },
+  "fileOperations.partlyDone.nothingAdded": "В «{folder}» ничего не добавлено.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "caea48c"
+  },
+  "fileOperations.partlyDone.retryCopied": "При повторе скопировано файлов: {doneText} из {totalText}.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "d9440d6"
+  },
+  "fileOperations.partlyDone.retryMoved": "При повторе перемещено файлов: {doneText} из {totalText}.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "dd46f1b"
+  },
+  "fileOperations.partlyDone.wholeSome": "Файлов теперь в «{folder}»: {doneText} из {totalText}.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "sourceHash": "6b9648e"
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, one {Файл теперь в «{folder}».} few {Все файлы ({totalText}) теперь в «{folder}».} many {Все файлы ({totalText}) теперь в «{folder}».} other {Все файлы ({totalText}) теперь в «{folder}».}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "sourceHash": "c9c269e"
+  },
+  "fileOperations.partlyDone.showInLog": "Показать все файлы в журнале операций",
+  "@fileOperations.partlyDone.showInLog": {
+    "sourceHash": "31d8c32"
+  },
+  "fileOperations.partlyDone.treeLabel": "Файлы, которые остались на месте",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "33c9b6d"
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, one {и еще {countText} файл} few {и еще {countText} файла} many {и еще {countText} файлов} other {и еще {countText} файла}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "sourceHash": "f8f42e3"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {Не удалось скопировать {countText} файл. Cmdr продолжает и покажет его в конце.} few {Не удалось скопировать {countText} файла. Cmdr продолжает и покажет их в конце.} many {Не удалось скопировать {countText} файлов. Cmdr продолжает и покажет их в конце.} other {Не удалось скопировать {countText} файла. Cmdr продолжает и покажет их в конце.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "ba78734"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {Не удалось переместить {countText} файл, он остается на месте. Cmdr продолжает и покажет его в конце.} few {Не удалось переместить {countText} файла, они остаются на месте. Cmdr продолжает и покажет их в конце.} many {Не удалось переместить {countText} файлов, они остаются на месте. Cmdr продолжает и покажет их в конце.} other {Не удалось переместить {countText} файла, они остаются на месте. Cmdr продолжает и покажет их в конце.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "14bdd58"
+  },
+  "fileOperations.partlyDone.nothingToRetry": "Здесь больше нечего повторять.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "sourceHash": "59bf821"
+  },
+  "fileOperations.partlyDone.copyRest": "Скопировать остальное",
+  "@fileOperations.partlyDone.copyRest": {
+    "sourceHash": "20ef360"
+  },
+  "fileOperations.partlyDone.moveRest": "Переместить остальное",
+  "@fileOperations.partlyDone.moveRest": {
+    "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.showFiles": "Показать файлы",
+  "@fileOperations.partlyDone.showFiles": {
+    "sourceHash": "3568a97"
+  },
+  "fileOperations.partlyDone.hideFiles": "Скрыть файлы",
+  "@fileOperations.partlyDone.hideFiles": {
+    "sourceHash": "ced24ea"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Что стало с файлами",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "ffc335f"
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>скопировано.</strong> Теперь в «{folder}».",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "sourceHash": "32fc645"
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>перемещено.</strong> Теперь только в «{folder}».",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "sourceHash": "230f41f"
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>в обоих местах.</strong> Верными считайте оригиналы в «{folder}».",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>не удалось скопировать,</strong> у каждого своя причина.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "12baa3b"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>не удалось переместить,</strong> у каждого своя причина. Остались в «{folder}».",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "70c4d4e"
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>пропущено.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "sourceHash": "9c167b5"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>неясно.</strong> Были в пути, когда прервалось соединение. Проверьте, дошли ли они.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "cf2d7b7"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>не скопировано.</strong> До них Cmdr не дошел.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "8fbe073"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>не перемещено.</strong> До них Cmdr не дошел. Остались в «{folder}».",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "e040068"
+  },
+  "fileOperations.partlyDone.reasonsMany": "Разных причин: {countText}",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "sourceHash": "27fe59e"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} операция оставила файлы на месте} few {{countText} операции оставили файлы на месте} many {{countText} операций оставили файлы на месте} other {{countText} операции оставили файлы на месте}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "c4410b8"
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Уже нет на месте",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "sourceHash": "d4d39d0"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Перемещено, переименовано или удалено после начала. Верните на место и повторите.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "c02e3ff"
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Не читается с диска",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "sourceHash": "28335e5"
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "Возможно, диск в этом месте поврежден. Сначала сделайте копию важного, затем повторите.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "sourceHash": "d776583"
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "Нет разрешения",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "sourceHash": "201c89b"
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Проверьте, что у вас есть доступ здесь и в месте назначения, затем повторите.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "sourceHash": "53e5200"
+  },
+  "fileOperations.partlyDone.reason.locked": "Защита",
+  "@fileOperations.partlyDone.reason.locked": {
+    "sourceHash": "a424e33"
+  },
+  "fileOperations.partlyDone.hint.locked": "Разблокируйте файлы, затем повторите.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "sourceHash": "5218286"
+  },
+  "fileOperations.partlyDone.reason.inUse": "Используется другим приложением",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "sourceHash": "40566ea"
+  },
+  "fileOperations.partlyDone.hint.inUse": "Закройте там файлы, затем повторите.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "sourceHash": "44109ff"
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Слишком длинное имя для места назначения",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "sourceHash": "3c19ce6"
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Сократите имена и скопируйте файлы еще раз. Повтор здесь не поможет: он ищет старые имена.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "sourceHash": "2e29aa3"
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Имя не разрешено в месте назначения",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "sourceHash": "df8d74a"
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Переименуйте файлы и скопируйте их еще раз. Повтор здесь не поможет: он ищет старые имена.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "sourceHash": "99f364b"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Не удалось заменить существующий файл",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "454fc3c"
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "То, что там уже было, не тронуто. Уберите это с дороги, затем повторите.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "sourceHash": "8af4e12"
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Возможно, тот же файл, что и в месте назначения",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "sourceHash": "bae4d67"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr не может их различить, поэтому не тронул ни один. Сравните их сами.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "c2a99f4"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Изменился, пока Cmdr читал",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "2e6d830"
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Повтор возьмет файлы такими, какие они сейчас.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "sourceHash": "2d027d3"
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "В архивном хранилище облака",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "sourceHash": "5492a08"
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Сначала восстановите файлы у своего облачного поставщика, затем повторите.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "sourceHash": "cdf30e4"
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Ссылка не разрешена в месте назначения",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "sourceHash": "ea57fce"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "Система не дала Cmdr создать там ссылку. Разрешите это или выберите другое место, затем повторите.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "b1de061"
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Ссылка, которая ведет по кругу",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "sourceHash": "8f061cc"
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Исправьте или удалите ссылку. Повтор здесь не поможет.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "sourceHash": "a8765e5"
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Повреждено в архиве",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "sourceHash": "95c6ffb"
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "Архив в этом месте поврежден, поэтому повтор не поможет. Поищите другую копию.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "sourceHash": "812d3df"
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Папка назначения пропала",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "sourceHash": "84abed9"
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Верните папку туда, где она была, затем повторите.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "sourceHash": "a3d1c46"
+  },
+  "fileOperations.partlyDone.reason.other": "Помешало что-то другое",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "b958636"
+  },
+  "fileOperations.partlyDone.hint.other": "Повтор может помочь.",
+  "@fileOperations.partlyDone.hint.other": {
+    "sourceHash": "56f3e71"
   }
 }

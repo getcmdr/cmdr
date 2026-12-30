@@ -119,7 +119,7 @@ export function doneSkippedLines(event: WriteCompleteEvent): string[] {
 function countedSkips(event: WriteCompleteEvent): string | null {
   if (event.filesSkipped <= 0) return null
   // What couldn't be reached was never there already: the warning toast says it (`out-of-reach-toast.ts`).
-  const { filesSkipped } = countsWithinReach(event)
+  const filesSkipped = countsWithinReach(event).filesSkipped - (event.notTransferred?.files ?? 0)
   if (filesSkipped <= 0) return null
   if (event.operationType === 'tag') {
     return tString('fileOperations.transferProgress.tagRenameSkipped', {

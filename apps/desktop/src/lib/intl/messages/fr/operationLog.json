@@ -457,6 +457,18 @@
   "@operationLog.status.failed": {
     "sourceHash": "59ea57b"
   },
+  "operationLog.status.partlyDone": "Partiellement terminé",
+  "@operationLog.status.partlyDone": {
+    "sourceHash": "1afdeec"
+  },
+  "operationLog.summary.copiedPartly": "{doneText} éléments copiés sur {totalText}",
+  "@operationLog.summary.copiedPartly": {
+    "sourceHash": "0330a43"
+  },
+  "operationLog.summary.movedPartly": "{doneText} éléments déplacés sur {totalText}",
+  "@operationLog.summary.movedPartly": {
+    "sourceHash": "f1ab2ca"
+  },
   "operationLog.status.canceled": "Annulé",
   "@operationLog.status.canceled": {
     "sourceHash": "13ca2ee"
@@ -628,5 +640,9 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr n’a pas pu lancer le retour en arrière. Réessayez dans un instant.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.detail.leftBehind": "{count, plural, one {{countText} fichier est resté à sa place :} many {{countText} fichiers sont restés à leur place :} other {{countText} fichiers sont restés à leur place :}}",
+  "@operationLog.detail.leftBehind": {
+    "sourceHash": "e347216"
   }
 }

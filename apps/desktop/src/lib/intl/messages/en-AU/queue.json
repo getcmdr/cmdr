@@ -3,9 +3,9 @@
   "@queue.row.label": {
     "sourceHash": "9ce2800"
   },
-  "queue.row.status": "{status, select, queued {Waiting} running {Running} paused {Paused} done {Done} cancelled {Cancelled} failed {Couldn’t finish} other {Running}}",
+  "queue.row.status": "{status, select, queued {Waiting} running {Running} paused {Paused} done {Done} partly_done {Partly done} cancelled {Cancelled} failed {Couldn’t finish} other {Running}}",
   "@queue.row.status": {
-    "sourceHash": "d7a7517"
+    "sourceHash": "955d371"
   },
   "queue.failureToast.title": "{platform, select, windows {{type, select, copy {Couldn’t finish copying} move {Couldn’t finish moving} delete {Couldn’t finish deleting} trash {Couldn’t finish moving to the Recycle Bin} rename {Couldn’t finish renaming} create_folder {Couldn’t finish creating the folder} create_file {Couldn’t finish creating the file} archive_edit {Couldn’t finish editing the archive} sync {Couldn’t finish synchronising} attributes {Couldn’t finish changing attributes} other {Couldn’t finish}}} other {{type, select, copy {Couldn’t finish copying} move {Couldn’t finish moving} delete {Couldn’t finish deleting} trash {Couldn’t finish moving to the Bin} rename {Couldn’t finish renaming} create_folder {Couldn’t finish creating the folder} create_file {Couldn’t finish creating the file} archive_edit {Couldn’t finish editing the archive} sync {Couldn’t finish synchronising} attributes {Couldn’t finish changing attributes} other {Couldn’t finish}}}}",
   "@queue.failureToast.title": {

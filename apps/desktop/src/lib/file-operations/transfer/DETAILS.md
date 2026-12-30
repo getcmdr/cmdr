@@ -1898,6 +1898,9 @@ exists at the destination: "If a file already exists: Overwrite if older" (#483)
 
 ## The done state
 
+A copy or move that left files behind, and any Retry of one, shows a summary here whatever the setting says:
+`../partly-done/DETAILS.md`.
+
 With "Keep the progress window open when a file operation finishes" on (`fileOperations.keepProgressOpenWhenDone`, off
 by default, #484), a COMPLETED operation keeps its progress dialog up until the person closes it. Errors and cancels
 keep their own flows, and a backgrounded operation has no dialog to keep. It applies to an adopted dialog too.

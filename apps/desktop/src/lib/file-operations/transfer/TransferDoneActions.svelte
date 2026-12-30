@@ -3,6 +3,7 @@
      * A finished operation's buttons: Undo where the journal admits one, and Close, the default
      * button, so Return closes (it also holds focus where Return presses the focused button).
      */
+    import type { Snippet } from 'svelte'
     import Button from '#lib/ui/Button.svelte'
     import { enterPressesFocusedButton } from '#lib/ui/dialog-keys.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -11,9 +12,13 @@
     interface Props {
         doneUndo: Pick<ReturnType<typeof createDoneUndo>, 'state' | 'dispatching' | 'request'>
         onClose: () => void
+        /** Close takes the focus on every desktop, not only where Return presses the focused button. */
+        focusClose?: boolean
+        /** More buttons, between Undo and Close. */
+        children?: Snippet
     }
 
-    const { doneUndo, onClose }: Props = $props()
+    const { doneUndo, onClose, focusClose = false, children }: Props = $props()
 
     const undoState = $derived(doneUndo.state)
     /** Why Undo isn't pressable yet, or at all; nothing while it works. */
@@ -35,6 +40,7 @@
         onclick={doneUndo.request}>{tString('fileOperations.transferProgress.undo')}</Button
     >
 {/if}
-<Button variant="primary" isDefault autoFocus={enterPressesFocusedButton()} onclick={onClose}
+{@render children?.()}
+<Button variant="primary" isDefault autoFocus={focusClose || enterPressesFocusedButton()} onclick={onClose}
     >{tString('fileOperations.transferProgress.close')}</Button
 >

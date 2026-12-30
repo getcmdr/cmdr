@@ -17,6 +17,7 @@ import type {
   TransferErrorPropsData,
   TransferProgressPropsData,
 } from './dialog-props'
+import { stoppedOperation } from '#lib/file-operations/partly-done/stopped-operation.js'
 import { askFinderPropsFrom } from './restart-props'
 
 const log = getAppLogger('fileExplorer')
@@ -47,7 +48,8 @@ export function createTransferErrorDialog(deps: TransferErrorDialogDeps) {
     retry: TransferProgressPropsData | null = null,
   ): void {
     setForegroundFailureId(failedOperationId)
-    transferErrorProps = { operationType, error, progressAtStop, retry }
+    const stopped = stoppedOperation(failedOperationId, retry)
+    transferErrorProps = { operationType, error, progressAtStop, retry, stopped }
     showTransferErrorDialog = true
   }
 

@@ -2391,5 +2391,293 @@
   "fileOperations.extract.refusedToast": "{count, plural, other {Không thể bắt đầu giải nén {countText} tệp nén:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "1cca233"
+  },
+  "fileOperations.partlyDone.titleCopied": "Đã sao chép {doneText} trong số {totalText} tệp",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "1551b8c"
+  },
+  "fileOperations.partlyDone.titleMoved": "Đã di chuyển {doneText} trong số {totalText} tệp",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, other {Không sao chép được tệp nào trong số {totalText} tệp}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "b26fe90"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, other {Không di chuyển được tệp nào trong số {totalText} tệp}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "36d0ebe"
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, other {Vẫn chưa sao chép được {countText} tệp}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "sourceHash": "f129b22"
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, other {Vẫn chưa di chuyển được {countText} tệp}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "sourceHash": "683e726"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, other {Đã sao chép {countText} tệp cuối cùng}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "7684d07"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, other {Đã di chuyển {countText} tệp cuối cùng}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "55b43b7"
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, other {Đang thử lại {countText} tệp…}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "sourceHash": "8af90f2"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, other {Không sao chép được {countText} tệp.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "28d058a"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, other {Không di chuyển được {countText} tệp nên chúng vẫn ở trong “{folder}”.}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "d7c34c4"
+  },
+  "fileOperations.partlyDone.restCopied": "Mọi thứ khác đã ở trong “{folder}”.",
+  "@fileOperations.partlyDone.restCopied": {
+    "sourceHash": "17d453f"
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, other {{countText} tệp còn lại giờ chỉ ở trong “{folder}”.}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "sourceHash": "d9f8c5a"
+  },
+  "fileOperations.partlyDone.nothingAdded": "Không có gì được thêm vào “{folder}”.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "caea48c"
+  },
+  "fileOperations.partlyDone.retryCopied": "Lần thử lại đã sao chép {doneText} trong số {totalText} tệp.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "d9440d6"
+  },
+  "fileOperations.partlyDone.retryMoved": "Lần thử lại đã di chuyển {doneText} trong số {totalText} tệp.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "dd46f1b"
+  },
+  "fileOperations.partlyDone.wholeSome": "{doneText} trong số {totalText} tệp giờ đã ở trong “{folder}”.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "sourceHash": "6b9648e"
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, other {Cả {totalText} tệp giờ đã ở trong “{folder}”.}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "sourceHash": "c9c269e"
+  },
+  "fileOperations.partlyDone.showInLog": "Hiển thị tất cả tệp trong nhật ký thao tác",
+  "@fileOperations.partlyDone.showInLog": {
+    "sourceHash": "31d8c32"
+  },
+  "fileOperations.partlyDone.treeLabel": "Các tệp còn ở lại",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "33c9b6d"
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, other {và {countText} tệp nữa}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "sourceHash": "f8f42e3"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, other {Không sao chép được {countText} tệp. Cmdr vẫn tiếp tục và sẽ liệt kê ở cuối.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "ba78734"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, other {Không di chuyển được {countText} tệp nên chúng ở nguyên chỗ cũ. Cmdr vẫn tiếp tục và sẽ liệt kê ở cuối.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "14bdd58"
+  },
+  "fileOperations.partlyDone.nothingToRetry": "Ở đây không còn gì để thử lại.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "sourceHash": "59bf821"
+  },
+  "fileOperations.partlyDone.copyRest": "Sao chép phần còn lại",
+  "@fileOperations.partlyDone.copyRest": {
+    "sourceHash": "20ef360"
+  },
+  "fileOperations.partlyDone.moveRest": "Di chuyển phần còn lại",
+  "@fileOperations.partlyDone.moveRest": {
+    "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.showFiles": "Hiển thị các tệp",
+  "@fileOperations.partlyDone.showFiles": {
+    "sourceHash": "3568a97"
+  },
+  "fileOperations.partlyDone.hideFiles": "Ẩn các tệp",
+  "@fileOperations.partlyDone.hideFiles": {
+    "sourceHash": "ced24ea"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Chuyện gì đã xảy ra với các tệp",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "ffc335f"
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>đã sao chép.</strong> Giờ ở trong “{folder}”.",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "sourceHash": "32fc645"
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>đã di chuyển.</strong> Giờ chỉ ở trong “{folder}”.",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "sourceHash": "230f41f"
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>ở cả hai nơi.</strong> Hãy coi bản gốc trong “{folder}” là bản đúng.",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>không sao chép được,</strong> mỗi tệp có lý do riêng.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "12baa3b"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>không di chuyển được,</strong> mỗi tệp có lý do riêng. Vẫn ở trong “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "70c4d4e"
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>đã bỏ qua.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "sourceHash": "9c167b5"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>chưa rõ.</strong> Đang trên đường thì mất kết nối, nên hãy kiểm tra xem đã đến nơi chưa.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "cf2d7b7"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>chưa sao chép.</strong> Cmdr chưa đến được chỗ này.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "8fbe073"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>chưa di chuyển.</strong> Cmdr chưa đến được chỗ này. Vẫn ở trong “{folder}”.",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "e040068"
+  },
+  "fileOperations.partlyDone.reasonsMany": "{countText} lý do khác nhau",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "sourceHash": "27fe59e"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, other {{countText} thao tác để lại một số tệp}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "c4410b8"
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Không còn ở đó",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "sourceHash": "d4d39d0"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Đã bị di chuyển, đổi tên hoặc xóa từ lúc bắt đầu. Hãy đặt lại chỗ cũ rồi thử lại.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "c02e3ff"
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Không đọc được từ ổ đĩa",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "sourceHash": "28335e5"
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "Ổ đĩa có thể bị hỏng ở chỗ đó. Hãy sao lưu những gì quan trọng trước rồi thử lại.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "sourceHash": "d776583"
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "Không có quyền",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "sourceHash": "201c89b"
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Hãy kiểm tra quyền truy cập ở đây và ở đích rồi thử lại.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "sourceHash": "53e5200"
+  },
+  "fileOperations.partlyDone.reason.locked": "Đã khóa",
+  "@fileOperations.partlyDone.reason.locked": {
+    "sourceHash": "a424e33"
+  },
+  "fileOperations.partlyDone.hint.locked": "Hãy mở khóa các tệp rồi thử lại.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "sourceHash": "5218286"
+  },
+  "fileOperations.partlyDone.reason.inUse": "Đang được ứng dụng khác sử dụng",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "sourceHash": "40566ea"
+  },
+  "fileOperations.partlyDone.hint.inUse": "Hãy đóng các tệp ở đó rồi thử lại.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "sourceHash": "44109ff"
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Tên quá dài đối với đích",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "sourceHash": "3c19ce6"
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Hãy rút ngắn tên rồi sao chép lại các tệp. Thử lại không giúp được ở đây: nó tìm tên cũ.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "sourceHash": "2e29aa3"
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Tên không được phép tại đích",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "sourceHash": "df8d74a"
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Hãy đổi tên các tệp rồi sao chép lại. Thử lại không giúp được ở đây: nó tìm tên cũ.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "sourceHash": "99f364b"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Không thay thế được tệp đã có",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "454fc3c"
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "Thứ đã có ở đó vẫn nguyên vẹn. Hãy dời nó đi rồi thử lại.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "sourceHash": "8af4e12"
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Có thể là chính tệp ở đích",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "sourceHash": "bae4d67"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr không phân biệt được hai tệp nên không đụng đến tệp nào. Bạn hãy tự so sánh.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "c2a99f4"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Đã thay đổi khi Cmdr đang đọc",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "2e6d830"
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Thử lại sẽ lấy các tệp như hiện tại.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "sourceHash": "2d027d3"
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "Trong kho lưu trữ lạnh của đám mây",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "sourceHash": "5492a08"
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Hãy khôi phục các tệp ở nhà cung cấp đám mây trước rồi thử lại.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "sourceHash": "cdf30e4"
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Liên kết không được phép tại đích",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "sourceHash": "ea57fce"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "Hệ thống không cho Cmdr tạo liên kết ở đó. Hãy cho phép hoặc chọn nơi khác rồi thử lại.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "b1de061"
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Liên kết đi vòng tròn",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "sourceHash": "8f061cc"
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Hãy sửa hoặc xóa liên kết. Thử lại không giúp được ở đây.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "sourceHash": "a8765e5"
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Bị hỏng trong tệp nén",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "sourceHash": "95c6ffb"
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "Tệp nén bị hỏng ở chỗ đó nên thử lại không giúp được. Hãy tìm một bản khác.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "sourceHash": "812d3df"
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Thư mục đích không còn",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "sourceHash": "84abed9"
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Hãy đặt thư mục về chỗ cũ rồi thử lại.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "sourceHash": "a3d1c46"
+  },
+  "fileOperations.partlyDone.reason.other": "Có điều khác cản trở",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "b958636"
+  },
+  "fileOperations.partlyDone.hint.other": "Thử lại có thể giúp được.",
+  "@fileOperations.partlyDone.hint.other": {
+    "sourceHash": "56f3e71"
   }
 }

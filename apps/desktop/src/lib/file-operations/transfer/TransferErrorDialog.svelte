@@ -4,6 +4,11 @@
     import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
     import { getUserFriendlyMessage, getTechnicalDetails } from './transfer-error-messages'
     import { titleForReport } from './report-title'
+    import StoppedTally from '../partly-done/StoppedTally.svelte'
+    import { tallyLines } from '../partly-done/partly-done-wording'
+    import { createStayedRetry } from '../partly-done/stayed-retry.svelte'
+    import { showStartedRetry } from '../partly-done/started-retries'
+    import { keptTally, keptWithoutRetry, type StoppedOperation } from '../partly-done/stopped-operation'
     import { getErrorDisplayMeta, offersRetry } from './transfer-error-display-meta'
     import { connectingMayHelp, isSwitchedOff } from './share-link-error-messages'
     import FallbackErrorContent from './FallbackErrorContent.svelte'
@@ -28,6 +33,9 @@
         progressAtStop?: ProgressAtStop | null
         onClose: () => void
         onRetry?: () => void
+        /** The stopped operation, for its numbers, the files behind them, and "Copy the rest". `null` for
+         *  one that never started. */
+        stopped?: StoppedOperation | null
         /** Starts the same copy again with the free-space check skipped. Offered
          *  only for a copy refused for space, whose figure is an upper bound. */
         onCopyAnyway?: () => void
@@ -42,7 +50,7 @@
         onConnectDirectly?: () => void
     }
 
-    const { operationType, error, progressAtStop = null, onClose, onRetry, onCopyAnyway, onAskFinder, onGoOnAnyway, onConnectDirectly }: Props = $props()
+    const { operationType, error, progressAtStop = null, onClose, onRetry, stopped = null, onCopyAnyway, onAskFinder, onGoOnAnyway, onConnectDirectly }: Props = $props()
 
     /** "Ask Finder to delete": prominent, in the body, under what the OS said (cmdr-reports#164). */
     const showAskFinder = $derived(
@@ -58,8 +66,43 @@
     const displayMeta = $derived(getErrorDisplayMeta(error))
     const category = $derived<FriendlyError['category']>(displayMeta.category)
 
+    /** What became of each file, once the job had got anywhere (`partly-done-wording.ts`). */
+    const tally = $derived(
+        stopped === null
+            ? null
+            : tallyLines(progressAtStop?.tally ?? keptTally(stopped.operationId), operationType === 'move', {
+                  source: stopped.sourceName,
+                  destination: stopped.destinationName,
+              }),
+    )
+    /** The kept row's own Retry: ❗ unlike a start from here, it never replaces what the stopped job moved. */
+    const rest = createStayedRetry({
+        operationId: () => stopped?.operationId ?? null,
+        operationType: () => operationType,
+        onStarted: (operationId) => {
+            const { sourcePath = null, destinationPath = null } = stopped ?? {}
+            // ❗ Close first: Show refuses while a dialog is up.
+            onClose()
+            showStartedRetry({ operationId, operationType, sourcePath, destinationPath, reverses: null, zipEdit: null })
+        },
+    })
+    /** "Copy the rest" covers the files it never got to, which "Retry" wouldn't suggest. Not where the
+     *  queue's row says it can't start again. */
+    const takesTheRest = $derived(tally !== null && !keptWithoutRetry(stopped?.operationId ?? null))
+
     /** Retry button visibility: the rule a failed queue row shares (`offersRetry`). */
-    const showRetry = $derived(onRetry !== undefined && offersRetry(error))
+    const showRetry = $derived((onRetry !== undefined || takesTheRest) && offersRetry(error))
+
+    function retry(): void {
+        if (takesTheRest) void rest.press()
+        else onRetry?.()
+    }
+
+    const retryLabel = $derived.by(() => {
+        if (rest.starting) return tString('fileOperations.transferProgress.titleStarting')
+        if (!takesTheRest) return tString('fileOperations.errorDialog.retry')
+        return tString(operationType === 'move' ? 'fileOperations.partlyDone.moveRest' : 'fileOperations.partlyDone.copyRest')
+    })
 
     /** "Copy anyway": a space shortfall is the person's call (`SpaceShortfall` in the backend). */
     const showCopyAnyway = $derived(
@@ -102,13 +145,16 @@
             : tString('fileOperations.errorDialog.close'),
     )
 
+    /** The numbers' sentences need a bit more room. */
+    const width = $derived(tally === null ? '420px' : '512px')
+
     /** Container styling per category. */
     const containerStyle = $derived(
         category === 'serious'
-            ? 'width: 420px; max-width: 90vw; background: var(--color-error-bg); border-color: var(--color-error-border)'
+            ? `width: ${width}; max-width: 90vw; background: var(--color-error-bg); border-color: var(--color-error-border)`
             : category === 'transient'
-              ? 'width: 420px; max-width: 90vw; background: var(--color-warning-bg-solid); border-color: var(--color-border-strong)'
-              : 'width: 420px; max-width: 90vw; background: var(--color-bg-secondary); border-color: var(--color-border-strong)',
+              ? `width: ${width}; max-width: 90vw; background: var(--color-warning-bg-solid); border-color: var(--color-border-strong)`
+              : `width: ${width}; max-width: 90vw; background: var(--color-bg-secondary); border-color: var(--color-border-strong)`,
     )
 
     const technicalDetails = $derived(getTechnicalDetails(error))
@@ -125,7 +171,7 @@
 
     /** Every choice but Close is offered only with its handler, so `run` never meets a missing one. */
     const keyChoices = $derived<DecisionChoice[]>([
-        { key: ERROR_KEYS.retry, enabled: showRetry, run: () => onRetry?.() },
+        { key: ERROR_KEYS.retry, enabled: showRetry && !rest.starting, run: retry },
         { key: ERROR_KEYS.copyAnyway, enabled: showCopyAnyway, run: () => onCopyAnyway?.() },
         { key: ERROR_KEYS.goOnAnyway, enabled: showGoOnAnyway, run: () => onGoOnAnyway?.() },
         { key: ERROR_KEYS.connectDirectly, enabled: showConnectDirectly, run: () => onConnectDirectly?.() },
@@ -194,6 +240,11 @@
         <AskFinderOffer onAsk={onAskFinder} />
     {/if}
 
+    {#if tally !== null}
+        <StoppedTally lines={tally} operationId={stopped?.operationId ?? null} />
+    {/if}
+    {#if rest.refusal !== null}<p class="rest-refusal type-small" role="alert">{rest.refusal}</p>{/if}
+
     <!-- Technical details (collapsible) -->
     <div class="details-section">
         <button class="details-toggle type-hint" onclick={toggleDetails} aria-expanded={showDetails}>
@@ -219,9 +270,9 @@
 
     {#snippet footer()}
         <ReportOffer incident={reportIncident} />
-        {#if onRetry && showRetry}
-            <Button variant="secondary" onclick={onRetry} aria-keyshortcuts={ERROR_KEYS.retry} keyHint={ERROR_KEYS.retry}
-                >{tString('fileOperations.errorDialog.retry')}</Button
+        {#if showRetry}
+            <Button variant="secondary" onclick={retry} ariaDisabled={rest.starting} aria-keyshortcuts={ERROR_KEYS.retry} keyHint={ERROR_KEYS.retry}
+                >{retryLabel}</Button
             >
         {/if}
         {#if onCopyAnyway && showCopyAnyway}
@@ -282,6 +333,11 @@
 
     .error-icon.icon-info {
         color: var(--color-text-secondary);
+    }
+
+    .rest-refusal {
+        margin: 0 0 var(--spacing-md);
+        color: var(--color-warning-text);
     }
 
     .details-section {

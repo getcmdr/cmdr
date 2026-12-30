@@ -201,9 +201,13 @@ async function readFromNewestRollbackable(
  * Opens the dialog and loads the newest page. Idempotent: a menu/palette/shortcut
  * double-fire opens it once. Always opens (even on a read failure) so the menu
  * item never feels dead; the failure surfaces as a friendly in-dialog notice.
- * `startAt` is where the cursor starts; it never moves on its own after that.
+ * `startAt` is where the cursor starts, or `startOpId` for one operation of the newest page; it never
+ * moves on its own after that.
  */
-export async function openOperationLog({ startAt = 'top' }: { startAt?: OperationLogStart } = {}): Promise<void> {
+export async function openOperationLog({
+  startAt = 'top',
+  startOpId = null,
+}: { startAt?: OperationLogStart; startOpId?: string | null } = {}): Promise<void> {
   if (operationLogState.open) return
 
   // No `trigger` prop: the menu item, ⌥⌘L, and the palette all arrive as the one
@@ -223,7 +227,7 @@ export async function openOperationLog({ startAt = 'top' }: { startAt?: Operatio
     const opening =
       startAt === 'newestRollbackable'
         ? await readFromNewestRollbackable(page)
-        : { entries: page, hasMore: page.length === OPERATION_LOG_PAGE }
+        : { entries: page, hasMore: page.length === OPERATION_LOG_PAGE, startOpId }
     Object.assign(operationLogState, opening)
   } catch (e) {
     operationLogState.loadError = true

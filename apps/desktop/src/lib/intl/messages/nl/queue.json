@@ -77,9 +77,9 @@
     "sourceHash": "da9d7fa",
     "sameAsSourceJustification": "Dutch shares the preposition \"in\" with English for a folder location (macOS nl Finder: \"Search in ^1\" -> \"Zoek in '^1'\", \"items in ^0\" -> \"onderdelen in '^0'\"); the rest of the string is the placeholder. Nearby nl catalog strings keep it bare and unquoted too (\"Bezig in {destination}\", \"Selectie bewaard in {name}\")."
   },
-  "queue.row.status": "{status, select, queued {Wachten} running {Bezig} paused {Gepauzeerd} done {Gereed} cancelled {Geannuleerd} failed {Niet voltooid} other {Bezig}}",
+  "queue.row.status": "{status, select, queued {Wachten} running {Bezig} paused {Gepauzeerd} done {Gereed} partly_done {Deels gereed} cancelled {Geannuleerd} failed {Niet voltooid} other {Bezig}}",
   "@queue.row.status": {
-    "sourceHash": "d7a7517"
+    "sourceHash": "955d371"
   },
   "queue.row.statusAwaitingAnswer": "Antwoord nodig",
   "@queue.row.statusAwaitingAnswer": {

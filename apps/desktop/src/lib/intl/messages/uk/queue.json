@@ -75,9 +75,9 @@
   "@queue.row.itemsInFolder": {
     "sourceHash": "da9d7fa"
   },
-  "queue.row.status": "{status, select, queued {Очікування} running {Виконується} paused {Призупинено} done {Готово} cancelled {Скасовано} failed {Не завершено} other {Виконується}}",
+  "queue.row.status": "{status, select, queued {Очікування} running {Виконується} paused {Призупинено} done {Готово} partly_done {Готово частково} cancelled {Скасовано} failed {Не завершено} other {Виконується}}",
   "@queue.row.status": {
-    "sourceHash": "d7a7517"
+    "sourceHash": "955d371"
   },
   "queue.row.statusAwaitingAnswer": "Потрібна ваша відповідь",
   "@queue.row.statusAwaitingAnswer": {

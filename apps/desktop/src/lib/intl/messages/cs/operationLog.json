@@ -457,6 +457,18 @@
   "@operationLog.status.failed": {
     "sourceHash": "59ea57b"
   },
+  "operationLog.status.partlyDone": "Částečně hotovo",
+  "@operationLog.status.partlyDone": {
+    "sourceHash": "1afdeec"
+  },
+  "operationLog.summary.copiedPartly": "Zkopírováno {doneText} z {totalText} položek",
+  "@operationLog.summary.copiedPartly": {
+    "sourceHash": "0330a43"
+  },
+  "operationLog.summary.movedPartly": "Přesunuto {doneText} z {totalText} položek",
+  "@operationLog.summary.movedPartly": {
+    "sourceHash": "f1ab2ca"
+  },
   "operationLog.status.canceled": "Zrušeno",
   "@operationLog.status.canceled": {
     "sourceHash": "13ca2ee"
@@ -628,5 +640,9 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr nedokázal spustit vrácení změn. Zkuste to za chvíli znovu.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.detail.leftBehind": "{count, plural, one {{countText} soubor zůstal tam, kde byl:} few {{countText} soubory zůstaly tam, kde byly:} many {{countText} souboru zůstalo tam, kde bylo:} other {{countText} souborů zůstalo tam, kde byly:}}",
+  "@operationLog.detail.leftBehind": {
+    "sourceHash": "e347216"
   }
 }

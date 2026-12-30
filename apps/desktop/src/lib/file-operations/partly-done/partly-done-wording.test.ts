@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import {
+  factsOfEvent,
+  factsOfRow,
+  leftBehindSoFar,
+  partlyDoneSentences,
+  partlyDoneTitle,
+  reasonsInShort,
+  tallyLines,
+  type PartlyDoneFacts,
+} from './partly-done-wording'
+import { completed, keptRow, tally } from './test-left-behind'
+
+const names = { source: 'photos', destination: 'backup' }
+const facts = (over: Partial<PartlyDoneFacts> = {}): PartlyDoneFacts => ({
+  isMove: false,
+  total: 700,
+  done: 696,
+  left: 4,
+  retryOf: null,
+  ...over,
+})
+
+describe('the title is the count', () => {
+  it.each([
+    [facts(), 'Copied 696 of 700 files'],
+    [facts({ isMove: true, total: 215, done: 212, left: 3 }), 'Moved 212 of 215 files'],
+    [facts({ total: 3, done: 0, left: 3 }), 'None of the 3 files could be copied'],
+    [facts({ total: 1, done: 0, left: 1 }), 'The file couldn’t be copied'],
+    [facts({ total: 4, done: 3, left: 1, retryOf: { total: 700, done: 696 } }), '1 file still couldn’t be copied'],
+    [facts({ total: 4, done: 4, left: 0, retryOf: { total: 700, done: 696 } }), 'Copied the last 4 files'],
+    // One that got there meanwhile was skipped, so "the last 4" would be untrue.
+    [facts({ total: 4, done: 3, left: 0, retryOf: { total: 700, done: 696 } }), 'Copied 3 of 4 files'],
+  ])('%o', (given, title) => {
+    expect(partlyDoneTitle(given)).toBe(title)
+  })
+
+  it('says the same off the event and off the kept row', () => {
+    expect(partlyDoneTitle(factsOfEvent(completed(), null))).toBe('Copied 696 of 700 files')
+    expect(factsOfRow(keptRow())).toEqual(factsOfEvent(completed(), null))
+  })
+
+  it('has none for a row whose numbers nobody knows', () => {
+    expect(factsOfRow(keptRow({ notTransferred: null }))).toBeNull()
+  })
+})
+
+describe('the sentences under it', () => {
+  it.each([
+    [facts(), ['4 files couldn’t be copied.', 'Everything else is in “backup”.']],
+    [facts({ total: 3, done: 0, left: 3 }), ['3 files couldn’t be copied.', 'Nothing was added to “backup”.']],
+    [
+      facts({ isMove: true, total: 215, done: 212, left: 3 }),
+      ['3 files couldn’t be moved, so they’re still in “photos”.', 'The other 212 are now only in “backup”.'],
+    ],
+    [
+      facts({ total: 4, done: 3, left: 1, retryOf: { total: 700, done: 696 } }),
+      ['Retry copied 3 of 4 files.', '699 of 700 files are now in “backup”.'],
+    ],
+    [facts({ total: 4, done: 4, left: 0, retryOf: { total: 700, done: 696 } }), ['All 700 files are now in “backup”.']],
+  ])('%o', (given, sentences) => {
+    expect(partlyDoneSentences(given, names)).toEqual(sentences)
+  })
+})
+
+it('names the one reason in short, or says how many there are', () => {
+  expect(reasonsInShort([])).toBeNull()
+  expect(reasonsInShort([{ reason: 'permissionDenied' }])).toBe('No permission')
+  expect(reasonsInShort([{ reason: 'permissionDenied' }, { reason: 'inUse' }])).toBe('2 different reasons')
+})
+
+it('says nothing while a running job has all its files', () => {
+  expect(leftBehindSoFar(false, 0)).toBeNull()
+  expect(leftBehindSoFar(false, 1)).toContain('1 file couldn’t be copied')
+})
+
+describe('the numbers of a stopped job', () => {
+  it('has a line for each outcome that has files, and they add up to the job', () => {
+    const stopped = tally({
+      total: 3_400,
+      done: 1_136,
+      inBothPlaces: 64,
+      notTransferred: 2,
+      notSure: 3,
+      skipped: 5,
+      notReached: 2_190,
+    })
+    const lines = tallyLines(stopped, true, names) ?? []
+    expect(lines.map(({ id }) => id)).toEqual([
+      'done',
+      'inBothPlaces',
+      'notSure',
+      'notTransferred',
+      'skipped',
+      'notReached',
+    ])
+    expect(lines.reduce((sum, { count }) => sum + count, 0)).toBe(3_400)
+  })
+
+  it('has none for a job that stopped before it did anything', () => {
+    expect(tallyLines(tally({ total: 9, done: 0, notTransferred: 0, notReached: 9 }), false, names)).toBeNull()
+    expect(tallyLines(null, false, names)).toBeNull()
+  })
+})

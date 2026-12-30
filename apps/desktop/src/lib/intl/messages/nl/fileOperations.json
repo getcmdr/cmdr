@@ -2394,5 +2394,293 @@
   "fileOperations.extract.refusedToast": "{count, plural, one {Het uitpakken van {countText} archief kon niet worden gestart:} other {Het uitpakken van {countText} archieven kon niet worden gestart:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "1cca233"
+  },
+  "fileOperations.partlyDone.titleCopied": "{doneText} van {totalText} bestanden gekopieerd",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "1551b8c"
+  },
+  "fileOperations.partlyDone.titleMoved": "{doneText} van {totalText} bestanden verplaatst",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Het bestand kon niet worden gekopieerd} other {Geen van de {totalText} bestanden kon worden gekopieerd}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "b26fe90"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {Het bestand kon niet worden verplaatst} other {Geen van de {totalText} bestanden kon worden verplaatst}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "36d0ebe"
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, one {{countText} bestand kon nog steeds niet worden gekopieerd} other {{countText} bestanden konden nog steeds niet worden gekopieerd}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "sourceHash": "f129b22"
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, one {{countText} bestand kon nog steeds niet worden verplaatst} other {{countText} bestanden konden nog steeds niet worden verplaatst}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "sourceHash": "683e726"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Het laatste bestand gekopieerd} other {De laatste {countText} bestanden gekopieerd}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "7684d07"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Het laatste bestand verplaatst} other {De laatste {countText} bestanden verplaatst}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "55b43b7"
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, one {Opnieuw proberen met {countText} bestand…} other {Opnieuw proberen met {countText} bestanden…}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "sourceHash": "8af90f2"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {{countText} bestand kon niet worden gekopieerd.} other {{countText} bestanden konden niet worden gekopieerd.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "28d058a"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {{countText} bestand kon niet worden verplaatst en staat nog in ‘{folder}’.} other {{countText} bestanden konden niet worden verplaatst en staan nog in ‘{folder}’.}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "d7c34c4"
+  },
+  "fileOperations.partlyDone.restCopied": "De rest staat in ‘{folder}’.",
+  "@fileOperations.partlyDone.restCopied": {
+    "sourceHash": "17d453f"
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, one {Het andere staat nu alleen in ‘{folder}’.} other {De andere {countText} staan nu alleen in ‘{folder}’.}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "sourceHash": "d9f8c5a"
+  },
+  "fileOperations.partlyDone.nothingAdded": "Er is niets toegevoegd aan ‘{folder}’.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "caea48c"
+  },
+  "fileOperations.partlyDone.retryCopied": "De nieuwe poging heeft {doneText} van {totalText} bestanden gekopieerd.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "d9440d6"
+  },
+  "fileOperations.partlyDone.retryMoved": "De nieuwe poging heeft {doneText} van {totalText} bestanden verplaatst.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "dd46f1b"
+  },
+  "fileOperations.partlyDone.wholeSome": "{doneText} van {totalText} bestanden staan nu in ‘{folder}’.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "sourceHash": "6b9648e"
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, one {Het bestand staat nu in ‘{folder}’.} other {Alle {totalText} bestanden staan nu in ‘{folder}’.}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "sourceHash": "c9c269e"
+  },
+  "fileOperations.partlyDone.showInLog": "Toon alle bestanden in het bewerkingenlogboek",
+  "@fileOperations.partlyDone.showInLog": {
+    "sourceHash": "31d8c32"
+  },
+  "fileOperations.partlyDone.treeLabel": "Bestanden die achterbleven",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "33c9b6d"
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, one {en nog {countText} bestand} other {en nog {countText} bestanden}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "sourceHash": "f8f42e3"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {{countText} bestand kon niet worden gekopieerd. Cmdr gaat door en noemt het aan het eind.} other {{countText} bestanden konden niet worden gekopieerd. Cmdr gaat door en noemt ze aan het eind.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "ba78734"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {{countText} bestand kon niet worden verplaatst en blijft waar het is. Cmdr gaat door en noemt het aan het eind.} other {{countText} bestanden konden niet worden verplaatst en blijven waar ze zijn. Cmdr gaat door en noemt ze aan het eind.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "14bdd58"
+  },
+  "fileOperations.partlyDone.nothingToRetry": "Er is hier niets meer om opnieuw te proberen.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "sourceHash": "59bf821"
+  },
+  "fileOperations.partlyDone.copyRest": "Kopieer de rest",
+  "@fileOperations.partlyDone.copyRest": {
+    "sourceHash": "20ef360"
+  },
+  "fileOperations.partlyDone.moveRest": "Verplaats de rest",
+  "@fileOperations.partlyDone.moveRest": {
+    "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.showFiles": "Toon de bestanden",
+  "@fileOperations.partlyDone.showFiles": {
+    "sourceHash": "3568a97"
+  },
+  "fileOperations.partlyDone.hideFiles": "Verberg de bestanden",
+  "@fileOperations.partlyDone.hideFiles": {
+    "sourceHash": "ced24ea"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Wat er met de bestanden is gebeurd",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "ffc335f"
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>gekopieerd.</strong> Nu in ‘{folder}’.",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "sourceHash": "32fc645"
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>verplaatst.</strong> Nu alleen in ‘{folder}’.",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "sourceHash": "230f41f"
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>op beide plekken.</strong> Ga uit van de originelen in ‘{folder}’.",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>niet te kopiëren,</strong> elk om een eigen reden.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "12baa3b"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>niet te verplaatsen,</strong> elk om een eigen reden. Nog in ‘{folder}’.",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "70c4d4e"
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>overgeslagen.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "sourceHash": "9c167b5"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>onzeker.</strong> Onderweg toen de verbinding wegviel, dus kijk of ze zijn aangekomen.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "cf2d7b7"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>niet gekopieerd.</strong> Zo ver kwam Cmdr niet.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "8fbe073"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>niet verplaatst.</strong> Zo ver kwam Cmdr niet. Nog in ‘{folder}’.",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "e040068"
+  },
+  "fileOperations.partlyDone.reasonsMany": "{countText} verschillende redenen",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "sourceHash": "27fe59e"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} bewerking liet bestanden achter} other {{countText} bewerkingen lieten bestanden achter}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "c4410b8"
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Niet meer aanwezig",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "sourceHash": "d4d39d0"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Verplaatst, hernoemd of verwijderd sinds je begon. Zet ze terug en probeer het opnieuw.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "c02e3ff"
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Niet te lezen van de schijf",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "sourceHash": "28335e5"
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "De schijf is daar misschien beschadigd. Maak eerst een reservekopie van wat belangrijk is en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "sourceHash": "d776583"
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "Geen bevoegdheid",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "sourceHash": "201c89b"
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Controleer of je hier en op de bestemming toegang hebt en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "sourceHash": "53e5200"
+  },
+  "fileOperations.partlyDone.reason.locked": "Beveiligd",
+  "@fileOperations.partlyDone.reason.locked": {
+    "sourceHash": "a424e33"
+  },
+  "fileOperations.partlyDone.hint.locked": "Haal de beveiliging van de bestanden af en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "sourceHash": "5218286"
+  },
+  "fileOperations.partlyDone.reason.inUse": "In gebruik door een andere app",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "sourceHash": "40566ea"
+  },
+  "fileOperations.partlyDone.hint.inUse": "Sluit de bestanden daar en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "sourceHash": "44109ff"
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Naam te lang voor de bestemming",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "sourceHash": "3c19ce6"
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Maak de namen korter en kopieer de bestanden dan nog eens. Opnieuw proberen helpt hier niet: dat zoekt de oude namen.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "sourceHash": "2e29aa3"
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Naam niet toegestaan op de bestemming",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "sourceHash": "df8d74a"
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Hernoem de bestanden en kopieer ze dan nog eens. Opnieuw proberen helpt hier niet: dat zoekt de oude namen.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "sourceHash": "99f364b"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Bestaand bestand niet te vervangen",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "454fc3c"
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "Wat er al stond, is niet aangeraakt. Haal het weg en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "sourceHash": "8af4e12"
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Misschien hetzelfde bestand als op de bestemming",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "sourceHash": "bae4d67"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr kan de twee niet uit elkaar houden en liet beide met rust. Vergelijk ze zelf.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "c2a99f4"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Gewijzigd terwijl Cmdr las",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "2e6d830"
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Een nieuwe poging neemt de bestanden zoals ze nu zijn.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "sourceHash": "2d027d3"
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "In koude opslag in de cloud",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "sourceHash": "5492a08"
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Herstel de bestanden eerst bij je cloudaanbieder en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "sourceHash": "cdf30e4"
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Link niet toegestaan op de bestemming",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "sourceHash": "ea57fce"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "Het systeem liet Cmdr daar geen link maken. Sta het toe of kies een andere plek en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "b1de061"
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Link die in een kring loopt",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "sourceHash": "8f061cc"
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Herstel of verwijder de link. Opnieuw proberen helpt hier niet.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "sourceHash": "a8765e5"
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Beschadigd in het archief",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "sourceHash": "95c6ffb"
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "Het archief is daar kapot, dus opnieuw proberen helpt niet. Zoek een andere kopie.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "sourceHash": "812d3df"
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Bestemmingsmap is weg",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "sourceHash": "84abed9"
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Zet de map terug waar die stond en probeer het dan opnieuw.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "sourceHash": "a3d1c46"
+  },
+  "fileOperations.partlyDone.reason.other": "Er zat iets anders in de weg",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "b958636"
+  },
+  "fileOperations.partlyDone.hint.other": "Opnieuw proberen helpt misschien.",
+  "@fileOperations.partlyDone.hint.other": {
+    "sourceHash": "56f3e71"
   }
 }

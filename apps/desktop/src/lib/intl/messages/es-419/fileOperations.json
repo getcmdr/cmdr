@@ -550,5 +550,113 @@
   "fileOperations.extract.refusedToast": "{count, plural, one {No se pudo empezar a extraer {countText} archivo comprimido:} many {No se pudo empezar a extraer {countText} archivos comprimidos:} other {No se pudo empezar a extraer {countText} archivos comprimidos:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "af88a6a"
+  },
+  "fileOperations.partlyDone.titleCopied": "Se copiaron {doneText} de {totalText} archivos",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "89dc453"
+  },
+  "fileOperations.partlyDone.titleMoved": "Se movieron {doneText} de {totalText} archivos",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "7a33fd8"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {No se pudo copiar el archivo} many {No se pudo copiar ninguno de los {totalText} archivos} other {No se pudo copiar ninguno de los {totalText} archivos}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "4b142cd"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {No se pudo mover el archivo} many {No se pudo mover ninguno de los {totalText} archivos} other {No se pudo mover ninguno de los {totalText} archivos}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "60e5111"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Se copió el último archivo} many {Se copiaron los últimos {countText} archivos} other {Se copiaron los últimos {countText} archivos}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "17afa03"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Se movió el último archivo} many {Se movieron los últimos {countText} archivos} other {Se movieron los últimos {countText} archivos}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "ee43179"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {No se pudo copiar {countText} archivo.} many {No se pudieron copiar {countText} archivos.} other {No se pudieron copiar {countText} archivos.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "d243ba6"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {No se pudo mover {countText} archivo, así que sigue en “{folder}”.} many {No se pudieron mover {countText} archivos, así que siguen en “{folder}”.} other {No se pudieron mover {countText} archivos, así que siguen en “{folder}”.}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "5cda1f3"
+  },
+  "fileOperations.partlyDone.nothingAdded": "No se agregó nada a “{folder}”.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "09b37c5"
+  },
+  "fileOperations.partlyDone.retryCopied": "El reintento copió {doneText} de {totalText} archivos.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "396f3dd"
+  },
+  "fileOperations.partlyDone.retryMoved": "El reintento movió {doneText} de {totalText} archivos.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "c543591"
+  },
+  "fileOperations.partlyDone.treeLabel": "Archivos que se quedaron atrás",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "90a001a"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {No se pudo copiar {countText} archivo. Cmdr continúa y lo mostrará al final.} many {No se pudieron copiar {countText} archivos. Cmdr continúa y los mostrará al final.} other {No se pudieron copiar {countText} archivos. Cmdr continúa y los mostrará al final.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "f486c30"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {No se pudo mover {countText} archivo, así que se queda donde está. Cmdr continúa y lo mostrará al final.} many {No se pudieron mover {countText} archivos, así que se quedan donde están. Cmdr continúa y los mostrará al final.} other {No se pudieron mover {countText} archivos, así que se quedan donde están. Cmdr continúa y los mostrará al final.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "d64e614"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Qué pasó con los archivos",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "829cbbd"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>no se pudieron copiar,</strong> cada uno por su propio motivo.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "b0cf985"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>no se pudieron mover,</strong> cada uno por su propio motivo. Siguen en “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "404ec89"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>sin confirmar.</strong> Iban de camino cuando se cortó la conexión, así que comprueba si llegaron.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "8545c90"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>sin copiar.</strong> Cmdr no llegó hasta ahí.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "308d1f5"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>sin mover.</strong> Cmdr no llegó hasta ahí. Siguen en “{folder}”.",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "ee74ef1"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} operación dejó archivos atrás} many {{countText} operaciones dejaron archivos atrás} other {{countText} operaciones dejaron archivos atrás}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "0da0f73"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Se movió, renombró o eliminó desde que empezaste. Vuelve a ponerlo en su sitio y reintenta.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "31ea60f"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "No se pudo reemplazar el archivo existente",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "a408a6b"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr no puede distinguirlos, así que no tocó ninguno. Compáralos tú.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "15e7895"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Cambió mientras Cmdr leía",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "a8fcfbf"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "El sistema no dejó que Cmdr creara un enlace ahí. Permítelo o elige otro sitio y luego reintenta.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "6bf33b7"
+  },
+  "fileOperations.partlyDone.reason.other": "Algo más se interpuso",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "9adafac"
   }
 }

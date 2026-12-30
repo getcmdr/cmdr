@@ -4,10 +4,18 @@
  * this window knows about that operation.
  */
 
-import { describe, it, expect } from 'vitest'
-import { adoptedOperationFor } from './foreground-request'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { FOUR, keptRow, tally } from './partly-done/test-left-behind'
+import { showStartedRetry } from './partly-done/started-retries'
+import { adoptedOperationFor, operationToShow } from './foreground-request'
 import type { OperationRow } from './queue/operations-store.svelte'
 import type { OperationSnapshot } from '#lib/ipc/bindings.js'
+
+const getKeptOperation = vi.hoisted(() => vi.fn<(id: string) => Promise<OperationSnapshot | null>>())
+vi.mock('#lib/tauri-commands/index.js', () => ({
+  getKeptOperation,
+  requestForegroundOperation: () => Promise.resolve(),
+}))
 
 function row(operationId: string, operationType: OperationSnapshot['operationType'] = 'copy'): OperationRow {
   return {
@@ -70,5 +78,41 @@ describe('adoptedOperationFor', () => {
     expect(adoptedOperationFor([row('op-1', 'rename')], 'op-1')).toBeNull()
     expect(adoptedOperationFor([row('op-1', 'create_folder')], 'op-1')).toBeNull()
     expect(adoptedOperationFor([row('op-1', 'create_file')], 'op-1')).toBeNull()
+  })
+})
+
+describe('operationToShow', () => {
+  beforeEach(() => getKeptOperation.mockReset())
+
+  it('asks for the list of a job that left files behind, since its row has only the numbers', async () => {
+    getKeptOperation.mockResolvedValue(keptRow({ notTransferred: { ...FOUR, tally: tally() } }))
+    const shown = await operationToShow([{ snapshot: keptRow(), progress: null }], 'op-1')
+    expect(shown?.kept?.event.notTransferred?.items).toHaveLength(4)
+    expect(shown?.kept?.event).toMatchObject({ filesProcessed: 700, filesSkipped: 4 })
+  })
+
+  it('shows nothing for one dismissed meanwhile', async () => {
+    getKeptOperation.mockResolvedValue(null)
+    expect(await operationToShow([{ snapshot: keptRow(), progress: null }], 'op-1')).toBeNull()
+  })
+
+  it('watches a running one without asking', async () => {
+    expect((await operationToShow([row('op-1')], 'op-1'))?.kept).toBeUndefined()
+    expect(getKeptOperation).not.toHaveBeenCalled()
+  })
+
+  it('knows a Retry this window started before any row of it got here, once', async () => {
+    const retry = {
+      operationId: 'op-2',
+      operationType: 'copy' as const,
+      sourcePath: '/a',
+      destinationPath: '/b',
+      reverses: null,
+      zipEdit: null,
+      retryOf: { total: 700, done: 696 },
+    }
+    showStartedRetry(retry)
+    expect(await operationToShow([], 'op-2')).toEqual(retry)
+    expect(await operationToShow([], 'op-2')).toBeNull()
   })
 })

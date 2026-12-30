@@ -59,7 +59,7 @@ import { handleTagsSkipped } from '#lib/file-explorer/pane/file-operations/tags-
 import { loadSystemTagColorNames } from '#lib/file-explorer/selection/system-color-tags.svelte.js'
 import { isCommandId, type CommandId } from '#lib/commands/index.js'
 import type { ViewMode } from '#lib/app-status-store.js'
-import { adoptedOperationFor } from '#lib/file-operations/foreground-request.js'
+import { operationToShow } from '#lib/file-operations/foreground-request.js'
 import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
 import { resolveSettingsSection } from '#lib/settings/settings-section-lookup.js'
 import { receiveSettingsLink } from '#lib/settings/settings-link.js'
@@ -540,10 +540,13 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   // warn up, and a Show that opened nothing is otherwise indistinguishable from a
   // request that never arrived.
   await pushTauri(scope, () =>
-    onForegroundOperationRequested((payload) => {
+    onForegroundOperationRequested(async (payload) => {
       void focusMainWindow()
       const rows = getMainWindowOperationRows()
-      const operation = adoptedOperationFor(rows, payload.operationId)
+      const operation = await operationToShow(rows, payload.operationId).catch((error: unknown) => {
+        log.warn('Reading op={operationId} to show it went wrong: {error}', { operationId: payload.operationId, error })
+        return null
+      })
       if (!operation) {
         log.warn('Nothing to show for op={operationId}: this window has no such operation (row count: {rowCount})', {
           operationId: payload.operationId,

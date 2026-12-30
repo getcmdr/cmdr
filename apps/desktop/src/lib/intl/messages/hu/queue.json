@@ -75,9 +75,9 @@
   "@queue.row.itemsInFolder": {
     "sourceHash": "da9d7fa"
   },
-  "queue.row.status": "{status, select, queued {Várakozik} running {Fut} paused {Szüneteltetve} done {Kész} cancelled {Megszakítva} failed {Nem sikerült befejezni} other {Fut}}",
+  "queue.row.status": "{status, select, queued {Várakozik} running {Fut} paused {Szüneteltetve} done {Kész} partly_done {Részben kész} cancelled {Megszakítva} failed {Nem sikerült befejezni} other {Fut}}",
   "@queue.row.status": {
-    "sourceHash": "d7a7517"
+    "sourceHash": "955d371"
   },
   "queue.row.statusAwaitingAnswer": "Válaszolnod kell",
   "@queue.row.statusAwaitingAnswer": {

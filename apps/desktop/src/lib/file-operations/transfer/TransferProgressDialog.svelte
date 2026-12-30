@@ -12,6 +12,7 @@
         NameFilter,
         OsJunkFiles,
         OpKind,
+        RetryOf,
         RollbackSupport,
         SpaceShortfall,
         TagRenameRequest,
@@ -48,6 +49,12 @@
     import { archivePhaseLabel, isIndeterminateProgressPhase, progressCountKind } from '../progress-readout'
     import { rollbackConfirmVariant } from '../reversal-wording'
     import { progressTitle } from './transfer-progress-title'
+    import Icon from '#lib/ui/Icon.svelte'
+    import type { KeptEnding } from '../partly-done/kept-operation'
+    import PartlyDoneActions from '../partly-done/PartlyDoneActions.svelte'
+    import PartlyDoneSummary from '../partly-done/PartlyDoneSummary.svelte'
+    import { createPartlyDoneView } from '../partly-done/partly-done-view.svelte'
+    import { leftBehindSoFar } from '../partly-done/partly-done-wording'
     import TransferProgressMilestones from './TransferProgressMilestones.svelte'
     import TransferRunningActions from './TransferRunningActions.svelte'
     import TransferDoneActions from './TransferDoneActions.svelte'
@@ -74,6 +81,10 @@
         reverses?: OpKind | null
         /** What an adopted edit of a zip does to its entries, for the title. */
         zipEdit?: WriteOperationType | null
+        /** Adopted only: a Retry of what another job left behind. */
+        retryOf?: RetryOf | null
+        /** Adopted only: it's over, and the dialog opens on its summary. */
+        kept?: KeptEnding | null
         operationType: TransferOperationType
         /** Started only. */
         sourcePaths?: string[]
@@ -164,6 +175,8 @@
         adoptOperationId,
         reverses = null,
         zipEdit = null,
+        retryOf = null,
+        kept = null,
         operationType,
         sourcePaths = [],
         sourceFolderPath,
@@ -271,6 +284,8 @@
     // markup reads it through the aliases below.
     const progress = createTransferProgressState({
         adoptOperationId,
+        kept,
+        retryOf,
         operationType,
         sourcePaths,
         destinationPath,
@@ -355,11 +370,21 @@
         operationId: () => progress.operationId,
         offered: () =>
             done !== null &&
+            retryOf === null &&
             reverses === null &&
             UNDOABLE_TYPES.has(operationType) &&
             isOperationLogRecording(),
         settled: () => progress.settleEventReceived,
         onDispatched: () => { progress.closeDone(); },
+    })
+    /** Finished, with files left behind (or after a Retry of them): the summary takes the bars' place. */
+    const summary = createPartlyDoneView({
+        operationId: () => progress.operationId,
+        operationType: () => operationType,
+        done: () => done,
+        retryOf: () => retryOf,
+        paths: () => ({ source: sourceFolderPath, destination: destinationPath ?? null }),
+        close: () => { progress.closeDone(); },
     })
     const undoState = $derived(doneUndo.state)
     const isCancelling = $derived(progress.isCancelling)
@@ -408,6 +433,7 @@
             phase,
             filesTotal,
             finished: done?.event ?? null,
+            retryOf,
             selection: { fileCount, folderCount },
             extracts: extract !== undefined,
             reversal: reversalVariant,
@@ -481,6 +507,8 @@
         // A clash's keys (Enter = Skip, Escape = Cancel). With a clash up there's
         // no `onclose`, so `ModalDialog` passes Escape on to here unhandled.
         if (conflictBody?.handleKeydown(event)) return
+
+        if (summary.handleKeydown(event)) return
 
         if (isDoneEnter(event)) {
             event.preventDefault()
@@ -562,7 +590,9 @@
      both buttons during the MIN_DISPLAY_MS hold-open window. Without this, the user can
      click Rollback after the copy completed and silently get nothing. -->
 {#snippet actions()}
-    {#if done !== null}
+    {#if summary.shown}
+        <PartlyDoneActions {doneUndo} retry={summary.retry} onRetry={summary.pressRetry} onClose={progress.closeDone} />
+    {:else if done !== null}
         <TransferDoneActions {doneUndo} onClose={progress.closeDone} />
     {:else}
         <!-- ❌ No Rollback affordance on a reversal, not even the disabled
@@ -597,12 +627,15 @@
     ariaDescribedby={showDirection && !conflictEvent ? DIRECTION_ID : undefined}
     announceTitleChanges
     containerStyle={conflictEvent ? conflictDialogWidthStyle(DIALOG_WIDTH_PX) : DIALOG_WIDTH_STYLE}
-    resizable={treeOperationId !== null && !conflictEvent ? true : 'horizontal'}
+    resizable={treeOperationId !== null && !conflictEvent && !summary.shown ? true : 'horizontal'}
     restoreHeight={rememberedHeight}
     onResizeEnd={rememberHeight}
     footer={!isDeleteOrTrash && conflictEvent ? undefined : actions}
 >
-    {#snippet title()}{dialogTitle}{/snippet}
+    {#snippet title()}
+        {#if summary.leftFiles}<span class="left-behind-icon" aria-hidden="true"><Icon name="triangle-alert" size={22} /></span>{/if}
+        {dialogTitle}
+    {/snippet}
 
     <!-- Inside the dialog: `aria-modal` hides everything outside it from a screen reader. -->
     <TransferProgressMilestones
@@ -652,11 +685,21 @@
         <!-- What happens to a file that's already there, in the setup dialog's
              own words. Off the operation's registry row, so an adopted dialog
              says it too and a mid-run "… all" answer changes it. -->
-        {#if (isCopy || isMove) && conflictPolicy !== null}
+        {#if (isCopy || isMove) && conflictPolicy !== null && !summary.shown}
             <p class="conflict-policy-caption type-fine-print">{conflictPolicyCaption(conflictPolicy)}</p>
         {/if}
 
-        {#if done !== null}
+        {#if done !== null && summary.shown}
+            <PartlyDoneSummary
+                event={done.event}
+                elapsedMs={done.elapsedMs}
+                {retryOf}
+                sourceName={sourceLabel}
+                destinationName={destinationLabel}
+                onShowInLog={isOperationLogRecording() ? summary.showInLog : undefined}
+                refusal={summary.refusal ?? (doneUndo.refusal === null ? null : tString(doneUndo.refusal))}
+            />
+        {:else if done !== null}
             <!-- Finished: both bars full whatever the last tick said (the
                  completion's own counts), no rate or time left, then what it
                  did. A folder skipped whole filled the bars with every file
@@ -741,7 +784,7 @@
                 <TransferProgressReadout
                     {bytesDone}
                     {bytesTotal}
-                    {filesDone}
+                    filesDone={Math.max(0, filesDone - progress.filesLeftBehind)}
                     {filesTotal}
                     {bytesPerSecond}
                     {filesPerSecond}
@@ -755,6 +798,13 @@
                 />
             </div>
 
+            {#if (isCopy || isMove) && leftBehindSoFar(isMove, progress.filesLeftBehind) !== null}
+                <p class="left-behind type-small" role="status">
+                    <Icon name="triangle-alert" size={13} />
+                    {leftBehindSoFar(isMove, progress.filesLeftBehind)}
+                </p>
+            {/if}
+
             <!-- Current file (active phase only; scanning shows it inside scanPhaseBody).
                  The tree names every file at work, so it takes this line's place. -->
             {#if currentFile && treeOperationId === null}
@@ -763,7 +813,7 @@
             {/if}
         {/if}
 
-        {#if treeOperation !== null && treeOperationId !== null}
+        {#if treeOperation !== null && treeOperationId !== null && !summary.shown}
             <!-- Keyed by id: a tree's operation is fixed for its life. -->
             {#key treeOperationId}
                 <TransferTree
@@ -880,6 +930,20 @@
         white-space: nowrap;
         background: var(--color-bg-tertiary);
         border-radius: var(--radius-sm);
+    }
+
+    .left-behind-icon {
+        display: inline-flex;
+        margin-inline-end: var(--spacing-md);
+        vertical-align: middle;
+        color: var(--color-warning);
+    }
+
+    .left-behind {
+        display: flex;
+        gap: var(--spacing-xs);
+        margin: 0 0 var(--spacing-md);
+        color: var(--color-warning-text);
     }
 
     /* A turned-down Undo: said where the button is, never silently. */

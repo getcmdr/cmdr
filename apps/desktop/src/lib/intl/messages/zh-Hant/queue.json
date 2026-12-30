@@ -75,9 +75,9 @@
   "@queue.row.itemsInFolder": {
     "sourceHash": "da9d7fa"
   },
-  "queue.row.status": "{status, select, queued {等待中} running {進行中} paused {已暫停} done {已完成} cancelled {已取消} failed {無法完成} other {進行中}}",
+  "queue.row.status": "{status, select, queued {等待中} running {進行中} paused {已暫停} done {已完成} partly_done {部分完成} cancelled {已取消} failed {無法完成} other {進行中}}",
   "@queue.row.status": {
-    "sourceHash": "d7a7517"
+    "sourceHash": "955d371"
   },
   "queue.row.statusAwaitingAnswer": "需要你回答",
   "@queue.row.statusAwaitingAnswer": {

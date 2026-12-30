@@ -1,0 +1,244 @@
+/**
+ * What the app says about a copy or move that left files behind: one place for the summary, the
+ * queue row, the notice, and the operation log, so the four can't word one job differently.
+ */
+
+import type {
+  NotTransferredReason,
+  OperationSnapshot,
+  RetryOf,
+  TransferTally,
+  WriteCompleteEvent,
+} from '#lib/ipc/bindings.js'
+import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { formatInteger } from '#lib/intl/number-format.js'
+import { tString } from '#lib/intl/messages.svelte.js'
+import { itemsDone } from '../transfer/transfer-complete-toast'
+
+/** The numbers and names a job is worded from. */
+export interface PartlyDoneFacts {
+  isMove: boolean
+  total: number
+  done: number
+  /** How many couldn't go. */
+  left: number
+  /** Set on a Retry: the job it took the rest of. */
+  retryOf: RetryOf | null
+}
+
+export function factsOfEvent(event: WriteCompleteEvent, retryOf: RetryOf | null): PartlyDoneFacts {
+  return {
+    isMove: event.operationType === 'move',
+    total: event.filesProcessed,
+    done: itemsDone(event),
+    left: event.notTransferred?.files ?? 0,
+    retryOf,
+  }
+}
+
+/** The facts of a row the queue keeps, or `null` when its numbers aren't known (or it isn't one). */
+export function factsOfRow(snapshot: OperationSnapshot): PartlyDoneFacts | null {
+  const list = snapshot.notTransferred
+  const tally = list?.tally
+  if (!list || !tally) return null
+  return {
+    isMove: snapshot.operationType === 'move',
+    total: tally.total,
+    done: tally.done,
+    left: list.files,
+    retryOf: list.retryOf ?? null,
+  }
+}
+
+const REASON: Record<NotTransferredReason, { label: MessageKey; hint: MessageKey }> = {
+  sourceGone: {
+    label: 'fileOperations.partlyDone.reason.sourceGone',
+    hint: 'fileOperations.partlyDone.hint.sourceGone',
+  },
+  sourceDamaged: {
+    label: 'fileOperations.partlyDone.reason.sourceDamaged',
+    hint: 'fileOperations.partlyDone.hint.sourceDamaged',
+  },
+  permissionDenied: {
+    label: 'fileOperations.partlyDone.reason.permissionDenied',
+    hint: 'fileOperations.partlyDone.hint.permissionDenied',
+  },
+  locked: { label: 'fileOperations.partlyDone.reason.locked', hint: 'fileOperations.partlyDone.hint.locked' },
+  inUse: { label: 'fileOperations.partlyDone.reason.inUse', hint: 'fileOperations.partlyDone.hint.inUse' },
+  nameTooLong: {
+    label: 'fileOperations.partlyDone.reason.nameTooLong',
+    hint: 'fileOperations.partlyDone.hint.nameTooLong',
+  },
+  nameRefused: {
+    label: 'fileOperations.partlyDone.reason.nameRefused',
+    hint: 'fileOperations.partlyDone.hint.nameRefused',
+  },
+  placeTaken: {
+    label: 'fileOperations.partlyDone.reason.placeTaken',
+    hint: 'fileOperations.partlyDone.hint.placeTaken',
+  },
+  cantTellIfSameFile: {
+    label: 'fileOperations.partlyDone.reason.cantTellIfSameFile',
+    hint: 'fileOperations.partlyDone.hint.cantTellIfSameFile',
+  },
+  sourceChanged: {
+    label: 'fileOperations.partlyDone.reason.sourceChanged',
+    hint: 'fileOperations.partlyDone.hint.sourceChanged',
+  },
+  inColdStorage: {
+    label: 'fileOperations.partlyDone.reason.inColdStorage',
+    hint: 'fileOperations.partlyDone.hint.inColdStorage',
+  },
+  linkRefused: {
+    label: 'fileOperations.partlyDone.reason.linkRefused',
+    hint: 'fileOperations.partlyDone.hint.linkRefused',
+  },
+  linkLoop: { label: 'fileOperations.partlyDone.reason.linkLoop', hint: 'fileOperations.partlyDone.hint.linkLoop' },
+  damagedInArchive: {
+    label: 'fileOperations.partlyDone.reason.damagedInArchive',
+    hint: 'fileOperations.partlyDone.hint.damagedInArchive',
+  },
+  folderGone: {
+    label: 'fileOperations.partlyDone.reason.folderGone',
+    hint: 'fileOperations.partlyDone.hint.folderGone',
+  },
+  other: { label: 'fileOperations.partlyDone.reason.other', hint: 'fileOperations.partlyDone.hint.other' },
+}
+
+export function reasonLabel(reason: NotTransferredReason): string {
+  return tString(REASON[reason].label)
+}
+
+/** What a person can do about it. */
+export function reasonHint(reason: NotTransferredReason): string {
+  return tString(REASON[reason].hint)
+}
+
+/** The one reason, or how many there are, for a place with no room for the list. */
+export function reasonsInShort(reasons: readonly { reason: NotTransferredReason }[]): string | null {
+  if (reasons.length === 0) return null
+  if (reasons.length === 1) return reasonLabel(reasons[0].reason)
+  return tString('fileOperations.partlyDone.reasonsMany', { countText: formatInteger(reasons.length) })
+}
+
+const counted = (count: number) => ({ count, countText: formatInteger(count) })
+const outOf = (done: number, total: number) => ({
+  doneText: formatInteger(done),
+  total,
+  totalText: formatInteger(total),
+})
+
+/** "Copied 696 of 700 files": the count IS the title. A Retry's title is about what it was to take. */
+export function partlyDoneTitle({ isMove, total, done, left, retryOf }: PartlyDoneFacts): string {
+  if (retryOf !== null) {
+    if (left > 0) {
+      const key = isMove ? 'fileOperations.partlyDone.titleStillMoved' : 'fileOperations.partlyDone.titleStillCopied'
+      return tString(key, counted(left))
+    }
+    const key = isMove ? 'fileOperations.partlyDone.titleRestMoved' : 'fileOperations.partlyDone.titleRestCopied'
+    // A Retry can also skip one that got there meanwhile, so it says what it copied only when that's all.
+    if (done === total) return tString(key, counted(done))
+  }
+  if (done === 0) {
+    const key = isMove ? 'fileOperations.partlyDone.titleNoneMoved' : 'fileOperations.partlyDone.titleNoneCopied'
+    return tString(key, { total, totalText: formatInteger(total) })
+  }
+  return tString(
+    isMove ? 'fileOperations.partlyDone.titleMoved' : 'fileOperations.partlyDone.titleCopied',
+    outOf(done, total),
+  )
+}
+
+/** "4 files couldn't be copied." A move says where they are. */
+export function leftSentence(facts: Pick<PartlyDoneFacts, 'isMove' | 'left'>, sourceName: string): string {
+  return facts.isMove
+    ? tString('fileOperations.partlyDone.leftMoved', { ...counted(facts.left), folder: sourceName })
+    : tString('fileOperations.partlyDone.leftCopied', counted(facts.left))
+}
+
+/** The sentences under the title: what stayed, and where the rest is. */
+export function partlyDoneSentences(facts: PartlyDoneFacts, names: { source: string; destination: string }): string[] {
+  const { isMove, total, done, left, retryOf } = facts
+  const folder = names.destination
+  if (retryOf !== null) {
+    const now = retryOf.done + done
+    const totalText = formatInteger(retryOf.total)
+    if (now >= retryOf.total) {
+      return [tString('fileOperations.partlyDone.wholeAll', { total: retryOf.total, totalText, folder })]
+    }
+    // With nothing there yet, the title and the list have said it all.
+    if (now === 0) return [tString('fileOperations.partlyDone.nothingAdded', { folder })]
+    const some = tString('fileOperations.partlyDone.wholeSome', { doneText: formatInteger(now), totalText, folder })
+    if (left === 0 || done === 0) return [some]
+    return [
+      tString(
+        isMove ? 'fileOperations.partlyDone.retryMoved' : 'fileOperations.partlyDone.retryCopied',
+        outOf(done, total),
+      ),
+      some,
+    ]
+  }
+  const stayed = leftSentence(facts, names.source)
+  if (done === 0) return [stayed, tString('fileOperations.partlyDone.nothingAdded', { folder })]
+  const rest = isMove
+    ? tString('fileOperations.partlyDone.restMoved', { ...counted(done), folder })
+    : tString('fileOperations.partlyDone.restCopied', { folder })
+  return [stayed, rest]
+}
+
+/** The line under the bars while a job goes on without some files, or `null` while it has them all. */
+export function leftBehindSoFar(isMove: boolean, files: number): string | null {
+  if (files <= 0) return null
+  return tString(
+    isMove ? 'fileOperations.partlyDone.runningMoved' : 'fileOperations.partlyDone.runningCopied',
+    counted(files),
+  )
+}
+
+/** One line of a stopped job's numbers. `key` has a `<strong>` tag around its first words. */
+export interface TallyLine {
+  id: Exclude<keyof TransferTally, 'total' | 'bytes' | 'elapsedMs'>
+  count: number
+  key: MessageKey
+  folder: string
+}
+
+/**
+ * What became of every file of a job that stopped, a line per outcome that has any. ❗ The numbers add
+ * up to the whole job, as the backend's tally does. `null` when nothing had happened yet: then the job
+ * stopped before it began, and "Copy the rest" would be the whole.
+ */
+export function tallyLines(
+  tally: TransferTally | null | undefined,
+  isMove: boolean,
+  names: { source: string; destination: string },
+): TallyLine[] | null {
+  if (!tally || tally.notReached >= tally.total) return null
+  const { source, destination } = names
+  const lines: TallyLine[] = [
+    {
+      id: 'done',
+      count: tally.done,
+      key: isMove ? 'fileOperations.partlyDone.tallyMoved' : 'fileOperations.partlyDone.tallyCopied',
+      folder: destination,
+    },
+    { id: 'inBothPlaces', count: tally.inBothPlaces, key: 'fileOperations.partlyDone.tallyBoth', folder: source },
+    { id: 'notSure', count: tally.notSure, key: 'fileOperations.partlyDone.tallyNotSure', folder: destination },
+    {
+      id: 'notTransferred',
+      count: tally.notTransferred,
+      key: isMove ? 'fileOperations.partlyDone.tallyLeftMoved' : 'fileOperations.partlyDone.tallyLeftCopied',
+      folder: source,
+    },
+    { id: 'skipped', count: tally.skipped, key: 'fileOperations.partlyDone.tallySkipped', folder: source },
+    {
+      id: 'notReached',
+      count: tally.notReached,
+      key: isMove
+        ? 'fileOperations.partlyDone.tallyNotReachedMoved'
+        : 'fileOperations.partlyDone.tallyNotReachedCopied',
+      folder: source,
+    },
+  ]
+  return lines.filter(({ count }) => count > 0)
+}

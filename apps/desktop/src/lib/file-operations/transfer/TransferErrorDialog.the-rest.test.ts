@@ -1,0 +1,160 @@
+/** The stop dialog of a copy or move that had got somewhere (#261): its numbers, the files behind them, and
+ *  "Copy the rest", which goes through the queue's own Retry. */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushSync, mount, tick, unmount } from 'svelte'
+import type { OperationSnapshot, TransferTally } from '#lib/ipc/bindings.js'
+import type { WriteOperationError } from '#lib/file-explorer/types.js'
+import { ARM_QUIET_MS } from '#lib/ui/started-elsewhere-guard.js'
+import { DECISION_KEYS_ARM_MS } from '../decision-keys'
+import { FOUR, keptRow, tally } from '../partly-done/test-left-behind'
+import TransferErrorDialog from './TransferErrorDialog.svelte'
+
+const hooks = vi.hoisted(() => ({
+  retry: vi.fn<(id: string) => Promise<unknown>>(),
+  show: vi.fn(() => Promise.resolve()),
+  kept: vi.fn<(id: string) => Promise<unknown>>(),
+  rows: [] as { snapshot: OperationSnapshot; progress: null }[],
+}))
+
+vi.mock('#lib/tauri-commands/index.js', () => ({
+  notifyDialogOpened: vi.fn(() => Promise.resolve()),
+  notifyDialogClosed: vi.fn(() => Promise.resolve()),
+  retryFailedOperation: hooks.retry,
+  requestForegroundOperation: hooks.show,
+  getKeptOperation: hooks.kept,
+}))
+vi.mock('#lib/file-operations/queue/main-window-operations.svelte.js', () => ({
+  getMainWindowOperationRows: () => hooks.rows,
+}))
+
+const full: WriteOperationError = {
+  type: 'destination_full',
+  path: '/disk/backup',
+  volumeName: 'Backup',
+} as WriteOperationError
+const onClose = vi.fn()
+const onRetry = vi.fn()
+let mounted: ReturnType<typeof mount> | null = null
+let target: HTMLElement
+
+async function render(numbers: TransferTally | null, operationType: 'copy' | 'move' = 'copy'): Promise<void> {
+  target = document.createElement('div')
+  document.body.appendChild(target)
+  mounted = mount(TransferErrorDialog, {
+    target,
+    props: {
+      operationType,
+      error: full,
+      progressAtStop: {
+        filesDone: 0,
+        filesTotal: 0,
+        bytesDone: 0,
+        bytesTotal: 0,
+        sourcesRemoved: null,
+        sourcesLeft: null,
+        tally: numbers,
+      },
+      stopped: {
+        operationId: 'op-1',
+        sourcePath: '/card/photos',
+        destinationPath: '/disk/backup',
+        sourceName: 'photos',
+        destinationName: 'backup',
+      },
+      onClose,
+      onRetry,
+    },
+  })
+  await settle()
+}
+
+async function settle(): Promise<void> {
+  flushSync()
+  await vi.advanceTimersByTimeAsync(0)
+  await tick()
+}
+
+const button = (name: string) =>
+  [...target.querySelectorAll('button')].find((candidate) => candidate.textContent.trim().startsWith(name))
+const lines = () => [...target.querySelectorAll('.tally > li .count')].map((count) => count.textContent)
+
+const stopped = tally({ total: 3_400, done: 1_204, notTransferred: 4, notReached: 2_192 })
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  hooks.retry.mockReset().mockResolvedValue({ kind: 'started', operationId: 'op-2' })
+  hooks.kept.mockReset().mockResolvedValue(keptRow({ status: 'failed', notTransferred: FOUR }))
+  hooks.show.mockClear()
+  hooks.rows = [{ snapshot: keptRow({ status: 'failed' }), progress: null }]
+  onClose.mockClear()
+  onRetry.mockClear()
+})
+
+afterEach(() => {
+  if (mounted) void unmount(mounted)
+  mounted = null
+  vi.useRealTimers()
+})
+
+describe('a copy that had to stop', () => {
+  it('says what became of every file, and offers the rest', async () => {
+    await render(stopped)
+    expect(lines()).toEqual(['1,204', '4', '2,192'])
+    expect(button('Copy the rest')).toBeDefined()
+    expect(button('Retry')).toBeUndefined()
+  })
+
+  it('takes the rest through the queue’s Retry, which never replaces what the job moved', async () => {
+    await render(stopped)
+    button('Copy the rest')?.click()
+    button('Copy the rest')?.click()
+    await settle()
+    expect(hooks.retry).toHaveBeenCalledTimes(1)
+    expect(onRetry).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(hooks.show).toHaveBeenCalledWith('op-2')
+  })
+
+  it('answers R with the rest and Return with Close', async () => {
+    await render(stopped)
+    await vi.advanceTimersByTimeAsync(ARM_QUIET_MS + DECISION_KEYS_ARM_MS)
+    const press = (key: string, code: string) => {
+      const event = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true })
+      target.querySelector('.modal-overlay')?.dispatchEvent(event)
+    }
+    press('Enter', 'Enter')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(hooks.retry).not.toHaveBeenCalled()
+    press('r', 'KeyR')
+    expect(hooks.retry).toHaveBeenCalledWith('op-1')
+  })
+
+  it('shows the files behind a number when asked', async () => {
+    await render(stopped)
+    button('Show the files')?.click()
+    await settle()
+    await settle()
+    expect(hooks.kept).toHaveBeenCalledWith('op-1')
+    expect(target.querySelector('[role="tree"]')?.textContent).toContain('No permission')
+    expect(button('Hide the files')?.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('has lines of their own for files in both places and ones nobody is sure of', async () => {
+    const mixed = tally({ total: 100, done: 30, inBothPlaces: 10, notTransferred: 0, notSure: 3, notReached: 57 })
+    await render(mixed, 'move')
+    expect(lines()).toEqual(['30', '10', '3', '57'])
+    expect(target.textContent).toContain('in both places.')
+    expect(target.textContent).toContain('not sure.')
+    expect(button('Move the rest')).toBeDefined()
+  })
+
+  it('stays the plain stop dialog for a job that did nothing, or an engine that stops at once', async () => {
+    hooks.rows = []
+    await render(null)
+    expect(target.querySelector('.tally')).toBeNull()
+    button('Retry')?.click()
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect(hooks.retry).not.toHaveBeenCalled()
+  })
+})

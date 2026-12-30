@@ -74,8 +74,9 @@ import type {
 } from '#lib/file-explorer/types.js'
 import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 import { completionPayload } from './completion-payload'
+import type { KeptEnding } from '../partly-done/kept-operation'
 import type { ProgressAtStop, WriteCompleteEvent } from '#lib/tauri-commands/index.js'
-import type { OperationRow, ProgressStep, RollbackSupport, SizeEstimate } from '#lib/ipc/bindings.js'
+import type { OperationRow, ProgressStep, RetryOf, RollbackSupport, SizeEstimate } from '#lib/ipc/bindings.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -99,6 +100,11 @@ export interface TransferProgressStateConfig extends TransferStartConfig {
    *  has no birth context for an adopted operation and must not run a pane tail
    *  against it (`../../file-explorer/pane/dialogs/dialog-state.svelte.ts`). */
   adoptOperationId?: string
+  /** Adopted, and over already: the view opens on this ending and watches nothing
+   *  (Show on a row the queue kept). */
+  kept?: KeptEnding | null
+  /** Set on a Retry of what another job left behind: its end is always shown. */
+  retryOf?: RetryOf | null
   /** Whether a COMPLETED operation keeps the view open on its done state
    *  ("Keep the progress window open when a file operation finishes"), asked at
    *  the moment it completes. Absent means no. */
@@ -212,6 +218,8 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
    *  a dialog adopts once, at mount. */
   const adoptedOperationId = config.adoptOperationId ?? null
 
+  const kept = config.kept ?? null
+
   /** This operation's backend id, `null` until the start command answers (an
    *  adopted view knows it from the first frame). */
   let operationId = $state<string | null>(null)
@@ -219,7 +227,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
   /** The session for the operation this view is watching. `null` until the id
    *  lands and for the first effect flush after it: a command pressed in that
    *  window waits for it (`cancelRequestedBeforeSession`). */
-  const bound = bindOperationSession(() => operationId)
+  const bound = bindOperationSession(() => (kept === null ? operationId : null))
 
   /** True once this view has handed the operation to the queue window (the
    *  Queue button, the dialog-scoped F2, or the auto-queue path). A plain `let`
@@ -250,10 +258,10 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
   let pendingCancelAck = $state<{ event: WriteCancelledEvent } | null>(null)
   /** The completed operation this view stays open on, when the person asked for
    *  that. Display state only; `doneReported` is the latch. */
-  let done = $state<TransferDone | null>(null)
+  let done = $state.raw<TransferDone | null>(config.kept ?? null)
   /** Latches the kept-open completion report. A plain `let`: the outcome effect
    *  that sets it must not re-run on it. */
-  let doneReported = false
+  let doneReported = config.kept != null
 
   /** Flips true once the settle wait has exceeded `SLOW_SETTLE_LABEL_MS`.
    *  Drives the "(cleaning up)" tail on the dialog label. */
@@ -466,7 +474,9 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
     })
     const payload = completionPayload(event)
     // Every item had left, and the notice about that said so: there's no done state to read.
-    if (!payload.nothingLeft && (config.keepOpenWhenDone?.() ?? false)) {
+    // ❗ With files left behind it stays whatever the setting says: closing would hide them.
+    const staysOpen = event.notTransferred || config.retryOf || (config.keepOpenWhenDone?.() ?? false)
+    if (!payload.nothingLeft && staysOpen) {
       // The done state: the view stays up until the person closes it, and the
       // parent hears NOW, so the panes refresh while the summary is read. No
       // floor to wait out either, since nothing is about to vanish.
@@ -1042,6 +1052,10 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
     get operationSettled(): boolean {
       return session()?.settled ?? false
     },
+    /** How many files it couldn't take so far and went on without. */
+    get filesLeftBehind(): number {
+      return session()?.progress?.filesLeftBehind ?? 0
+    },
     /** The completed operation this view is staying open on, or `null`. */
     get done(): TransferDone | null {
       return done
@@ -1050,7 +1064,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
      *  are readable from here (`../CLAUDE.md`), which the done state's Undo
      *  waits for. */
     get settleEventReceived(): boolean {
-      return session()?.settleEventReceived ?? false
+      return kept !== null || (session()?.settleEventReceived ?? false)
     },
     get isPaused(): boolean {
       return session()?.status === 'paused'

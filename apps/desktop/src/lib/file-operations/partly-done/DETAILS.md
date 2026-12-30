@@ -1,0 +1,50 @@
+# Files left behind: details
+
+Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 (the comment of 2026-12-22).
+
+## The states
+
+- **While it runs**: a line under the bars says how many files stayed so far (`filesLeftBehind` on `write-progress`),
+  and the files bar leaves them out. The bytes bar still counts them as passed.
+- **It went through**: the summary. The title is the count ("Copied 696 of 700 files", amber triangle), then size, time,
+  and speed, what was skipped, what stayed and where the rest is, the list, and a link that closes the dialog and opens
+  the operation log on the job. No bars.
+- **A Retry of it**: the same dialog on the new operation. Its summary speaks of the whole job (`RetryOf`): what still
+  didn't go, or that all of it is there now.
+- **It had to stop**: `TransferErrorDialog` with a line per outcome (`tallyLines`), whose numbers add up to the job.
+  "Not sure" (a server was lost mid-file) and "in both places" (a move that copied without removing) have lines of their
+  own. Retry reads "Copy the rest" or "Move the rest". A job that stopped before it did anything has no numbers and
+  keeps the plain Retry.
+- **In the background**: the notice, and the queue row, whose Show opens the summary.
+
+## Retry
+
+- Offered when the backend's list says one can help (`retryMayHelp`). The button waits until the queue has the job's row
+  (it lands a moment after the ending) and hides if the row says `canRetry: false`.
+- A started Retry closes the dialog and reopens it on the new operation through the queue's own Show
+  (`showStartedRetry`). What to show is kept in this window until then: a Retry of one small file is over before its row
+  arrives, and the operation's session replays the ending.
+- **Decision/Why not adopt it in place**: the dialog is a view of one operation for its whole life, and its teardown
+  releases the first one's tree and foreground slot. Reopening is one event round trip.
+- "Copy the rest" after a stop starts the whole job again, so it meets what landed as a clash and follows the job's own
+  policy; with "Ask" it asks. It never replaces what a move landed.
+
+## The list
+
+- The backend sends the first 500 items and a count per reason over all of them, so a reason can say "2,400 files" and
+  end in "and 1,900 more files".
+- The labels leave out the folder every file is in. A folder with one file is that file's row. Past `OPEN_ROWS` rows the
+  folders start shut, and so does a long flat reason beside others.
+- An ARIA tree with one tab stop and `aria-activedescendant`. Return and letters pass through to the dialog.
+- ❌ No sizes: the backend's list has none.
+
+## Whose turn it is to speak
+
+The dialog, the notice, and the corner must not say one thing twice. While the dialog is up, the foreground slot keeps
+the notice quiet. A summary closed before the job's row lands would leave both slots empty, so the summary notes itself
+as read (`noteSummaryRead`).
+
+## Not here
+
+- What a folder sync or an extract chose to leave out isn't listed by name, only counted.
+- A partly done extract of a whole archive with an entry nobody can place has no Retry.

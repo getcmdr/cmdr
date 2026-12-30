@@ -2392,5 +2392,293 @@
   "fileOperations.extract.refusedToast": "{count, plural, one {Не вдалося почати розпакування {countText} архіву:} few {Не вдалося почати розпакування {countText} архівів:} many {Не вдалося почати розпакування {countText} архівів:} other {Не вдалося почати розпакування {countText} архіву:}}",
   "@fileOperations.extract.refusedToast": {
     "sourceHash": "1cca233"
+  },
+  "fileOperations.partlyDone.titleCopied": "Скопійовано файлів: {doneText} із {totalText}",
+  "@fileOperations.partlyDone.titleCopied": {
+    "sourceHash": "1551b8c"
+  },
+  "fileOperations.partlyDone.titleMoved": "Переміщено файлів: {doneText} із {totalText}",
+  "@fileOperations.partlyDone.titleMoved": {
+    "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Не вдалося скопіювати файл} few {Не вдалося скопіювати жоден із файлів ({totalText})} many {Не вдалося скопіювати жоден із файлів ({totalText})} other {Не вдалося скопіювати жоден із файлів ({totalText})}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "sourceHash": "b26fe90"
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {Не вдалося перемістити файл} few {Не вдалося перемістити жоден із файлів ({totalText})} many {Не вдалося перемістити жоден із файлів ({totalText})} other {Не вдалося перемістити жоден із файлів ({totalText})}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "sourceHash": "36d0ebe"
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, one {Досі не вдалося скопіювати {countText} файл} few {Досі не вдалося скопіювати {countText} файли} many {Досі не вдалося скопіювати {countText} файлів} other {Досі не вдалося скопіювати {countText} файлу}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "sourceHash": "f129b22"
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, one {Досі не вдалося перемістити {countText} файл} few {Досі не вдалося перемістити {countText} файли} many {Досі не вдалося перемістити {countText} файлів} other {Досі не вдалося перемістити {countText} файлу}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "sourceHash": "683e726"
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Скопійовано останній {countText} файл} few {Скопійовано останні {countText} файли} many {Скопійовано останні {countText} файлів} other {Скопійовано останні {countText} файлу}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "sourceHash": "7684d07"
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Переміщено останній {countText} файл} few {Переміщено останні {countText} файли} many {Переміщено останні {countText} файлів} other {Переміщено останні {countText} файлу}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "sourceHash": "55b43b7"
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, one {Нова спроба: {countText} файл…} few {Нова спроба: {countText} файли…} many {Нова спроба: {countText} файлів…} other {Нова спроба: {countText} файлу…}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "sourceHash": "8af90f2"
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {Не вдалося скопіювати {countText} файл.} few {Не вдалося скопіювати {countText} файли.} many {Не вдалося скопіювати {countText} файлів.} other {Не вдалося скопіювати {countText} файлу.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "sourceHash": "28d058a"
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {Не вдалося перемістити {countText} файл, він лишився в «{folder}».} few {Не вдалося перемістити {countText} файли, вони лишилися в «{folder}».} many {Не вдалося перемістити {countText} файлів, вони лишилися в «{folder}».} other {Не вдалося перемістити {countText} файлу, вони лишилися в «{folder}».}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "sourceHash": "d7c34c4"
+  },
+  "fileOperations.partlyDone.restCopied": "Усе інше — у «{folder}».",
+  "@fileOperations.partlyDone.restCopied": {
+    "sourceHash": "17d453f"
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, one {Ще {countText} файл тепер лише в «{folder}».} few {Решта {countText} файли тепер лише в «{folder}».} many {Решта {countText} файлів тепер лише в «{folder}».} other {Решта {countText} файлу тепер лише в «{folder}».}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "sourceHash": "d9f8c5a"
+  },
+  "fileOperations.partlyDone.nothingAdded": "До «{folder}» нічого не додано.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "sourceHash": "caea48c"
+  },
+  "fileOperations.partlyDone.retryCopied": "Під час нової спроби скопійовано файлів: {doneText} із {totalText}.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "sourceHash": "d9440d6"
+  },
+  "fileOperations.partlyDone.retryMoved": "Під час нової спроби переміщено файлів: {doneText} із {totalText}.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "sourceHash": "dd46f1b"
+  },
+  "fileOperations.partlyDone.wholeSome": "Файлів тепер у «{folder}»: {doneText} із {totalText}.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "sourceHash": "6b9648e"
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, one {Файл тепер у «{folder}».} few {Усі файли ({totalText}) тепер у «{folder}».} many {Усі файли ({totalText}) тепер у «{folder}».} other {Усі файли ({totalText}) тепер у «{folder}».}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "sourceHash": "c9c269e"
+  },
+  "fileOperations.partlyDone.showInLog": "Показати всі файли в журналі операцій",
+  "@fileOperations.partlyDone.showInLog": {
+    "sourceHash": "31d8c32"
+  },
+  "fileOperations.partlyDone.treeLabel": "Файли, що лишилися на місці",
+  "@fileOperations.partlyDone.treeLabel": {
+    "sourceHash": "33c9b6d"
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, one {і ще {countText} файл} few {і ще {countText} файли} many {і ще {countText} файлів} other {і ще {countText} файлу}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "sourceHash": "f8f42e3"
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {Не вдалося скопіювати {countText} файл. Cmdr продовжує й покаже його в кінці.} few {Не вдалося скопіювати {countText} файли. Cmdr продовжує й покаже їх у кінці.} many {Не вдалося скопіювати {countText} файлів. Cmdr продовжує й покаже їх у кінці.} other {Не вдалося скопіювати {countText} файлу. Cmdr продовжує й покаже їх у кінці.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "sourceHash": "ba78734"
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {Не вдалося перемістити {countText} файл, він лишається на місці. Cmdr продовжує й покаже його в кінці.} few {Не вдалося перемістити {countText} файли, вони лишаються на місці. Cmdr продовжує й покаже їх у кінці.} many {Не вдалося перемістити {countText} файлів, вони лишаються на місці. Cmdr продовжує й покаже їх у кінці.} other {Не вдалося перемістити {countText} файлу, вони лишаються на місці. Cmdr продовжує й покаже їх у кінці.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "sourceHash": "14bdd58"
+  },
+  "fileOperations.partlyDone.nothingToRetry": "Тут більше нема чого пробувати ще раз.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "sourceHash": "59bf821"
+  },
+  "fileOperations.partlyDone.copyRest": "Скопіювати решту",
+  "@fileOperations.partlyDone.copyRest": {
+    "sourceHash": "20ef360"
+  },
+  "fileOperations.partlyDone.moveRest": "Перемістити решту",
+  "@fileOperations.partlyDone.moveRest": {
+    "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.showFiles": "Показати файли",
+  "@fileOperations.partlyDone.showFiles": {
+    "sourceHash": "3568a97"
+  },
+  "fileOperations.partlyDone.hideFiles": "Сховати файли",
+  "@fileOperations.partlyDone.hideFiles": {
+    "sourceHash": "ced24ea"
+  },
+  "fileOperations.partlyDone.tallyLabel": "Що сталося з файлами",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "sourceHash": "ffc335f"
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>скопійовано.</strong> Тепер у «{folder}».",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "sourceHash": "32fc645"
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>переміщено.</strong> Тепер лише в «{folder}».",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "sourceHash": "230f41f"
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>в обох місцях.</strong> Правильними вважайте оригінали в «{folder}».",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "sourceHash": "3d1ccd3"
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>не вдалося скопіювати,</strong> кожен із власної причини.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "sourceHash": "12baa3b"
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>не вдалося перемістити,</strong> кожен із власної причини. Досі в «{folder}».",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "sourceHash": "70c4d4e"
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>пропущено.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "sourceHash": "9c167b5"
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>невідомо.</strong> Були в дорозі, коли обірвався звʼязок. Перевірте, чи дійшли вони.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "sourceHash": "cf2d7b7"
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>не скопійовано.</strong> До них Cmdr не дійшов.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "sourceHash": "8fbe073"
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>не переміщено.</strong> До них Cmdr не дійшов. Досі в «{folder}».",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "sourceHash": "e040068"
+  },
+  "fileOperations.partlyDone.reasonsMany": "Різних причин: {countText}",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "sourceHash": "27fe59e"
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} операція лишила файли на місці} few {{countText} операції лишили файли на місці} many {{countText} операцій лишили файли на місці} other {{countText} операції лишили файли на місці}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "sourceHash": "c4410b8"
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Уже немає на місці",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "sourceHash": "d4d39d0"
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Переміщено, перейменовано або видалено після початку. Поверніть на місце й спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "sourceHash": "c02e3ff"
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Не читається з диска",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "sourceHash": "28335e5"
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "Можливо, диск у цьому місці пошкоджено. Спершу збережіть копію важливого, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "sourceHash": "d776583"
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "Доступ заборонено",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "sourceHash": "201c89b"
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Перевірте, чи маєте доступ тут і в місці призначення, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "sourceHash": "53e5200"
+  },
+  "fileOperations.partlyDone.reason.locked": "Замкнено",
+  "@fileOperations.partlyDone.reason.locked": {
+    "sourceHash": "a424e33"
+  },
+  "fileOperations.partlyDone.hint.locked": "Відімкніть файли, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "sourceHash": "5218286"
+  },
+  "fileOperations.partlyDone.reason.inUse": "Використовує інша програма",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "sourceHash": "40566ea"
+  },
+  "fileOperations.partlyDone.hint.inUse": "Закрийте там файли, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "sourceHash": "44109ff"
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Назва задовга для місця призначення",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "sourceHash": "3c19ce6"
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Скоротіть назви й скопіюйте файли знову. Нова спроба тут не допоможе: вона шукає старі назви.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "sourceHash": "2e29aa3"
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Назва не дозволена в місці призначення",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "sourceHash": "df8d74a"
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Перейменуйте файли й скопіюйте їх знову. Нова спроба тут не допоможе: вона шукає старі назви.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "sourceHash": "99f364b"
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Не вдалося замінити наявний файл",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "sourceHash": "454fc3c"
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "Те, що там уже було, не зачеплено. Приберіть його з дороги, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "sourceHash": "8af4e12"
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Можливо, той самий файл, що й у місці призначення",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "sourceHash": "bae4d67"
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr не може їх розрізнити, тому не чіпав жодного. Порівняйте їх самі.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "sourceHash": "c2a99f4"
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Змінився, поки Cmdr читав",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "sourceHash": "2e6d830"
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Нова спроба візьме файли такими, якими вони є зараз.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "sourceHash": "2d027d3"
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "В архівному сховищі хмари",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "sourceHash": "5492a08"
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Спершу відновіть файли у свого хмарного постачальника, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "sourceHash": "cdf30e4"
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Посилання не дозволене в місці призначення",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "sourceHash": "ea57fce"
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "Система не дала Cmdr створити там посилання. Дозвольте це або виберіть інше місце, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "sourceHash": "b1de061"
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Посилання, що веде по колу",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "sourceHash": "8f061cc"
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Виправте або видаліть посилання. Нова спроба тут не допоможе.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "sourceHash": "a8765e5"
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Пошкоджено в архіві",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "sourceHash": "95c6ffb"
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "Архів у цьому місці пошкоджено, тому нова спроба не допоможе. Пошукайте іншу копію.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "sourceHash": "812d3df"
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Папка призначення зникла",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "sourceHash": "84abed9"
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Поверніть папку туди, де вона була, а потім спробуйте ще раз.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "sourceHash": "a3d1c46"
+  },
+  "fileOperations.partlyDone.reason.other": "Завадило щось інше",
+  "@fileOperations.partlyDone.reason.other": {
+    "sourceHash": "b958636"
+  },
+  "fileOperations.partlyDone.hint.other": "Нова спроба може допомогти.",
+  "@fileOperations.partlyDone.hint.other": {
+    "sourceHash": "56f3e71"
   }
 }

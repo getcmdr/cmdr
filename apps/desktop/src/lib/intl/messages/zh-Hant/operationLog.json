@@ -455,6 +455,18 @@
   "@operationLog.status.failed": {
     "sourceHash": "59ea57b"
   },
+  "operationLog.status.partlyDone": "部分完成",
+  "@operationLog.status.partlyDone": {
+    "sourceHash": "1afdeec"
+  },
+  "operationLog.summary.copiedPartly": "已複製 {doneText} 個項目，共 {totalText} 個",
+  "@operationLog.summary.copiedPartly": {
+    "sourceHash": "0330a43"
+  },
+  "operationLog.summary.movedPartly": "已移動 {doneText} 個項目，共 {totalText} 個",
+  "@operationLog.summary.movedPartly": {
+    "sourceHash": "f1ab2ca"
+  },
   "operationLog.status.canceled": "已取消",
   "@operationLog.status.canceled": {
     "sourceHash": "13ca2ee"
@@ -626,5 +638,9 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr 無法開始復原。請稍後再試一次。",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.detail.leftBehind": "{count, plural, other {{countText} 個檔案留在原處：}}",
+  "@operationLog.detail.leftBehind": {
+    "sourceHash": "e347216"
   }
 }

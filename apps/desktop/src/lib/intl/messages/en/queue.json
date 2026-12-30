@@ -144,11 +144,11 @@
     "screenshot": "queue.png",
     "screenshotNote": "The operations queue window, pictured here. Your string belongs to a row state this screenshot doesn’t show: an undo in progress, an operation waiting for your answer, or a paused one with its Resume button."
   },
-  "queue.row.status": "{status, select, queued {Waiting} running {Running} paused {Paused} done {Done} cancelled {Canceled} failed {Couldn’t finish} other {Running}}",
+  "queue.row.status": "{status, select, queued {Waiting} running {Running} paused {Paused} done {Done} partly_done {Partly done} cancelled {Canceled} failed {Couldn’t finish} other {Running}}",
   "@queue.row.status": {
-    "description": "Short status word for an operation row in the operation queue. \"Waiting\" means it’s queued behind another operation on the same drive; \"Paused\" means the user paused it; \"Couldn’t finish\" is the gentle wording for a failed operation (avoid the words error/failed).",
+    "description": "Short status word for an operation row in the operation queue. \"Waiting\" means it’s queued behind another operation on the same drive; \"Paused\" means the user paused it; \"Couldn’t finish\" is the gentle wording for a failed operation (avoid the words error/failed). \"Partly done\": it went through, and left some files behind.",
     "placeholders": {
-      "status": "the lifecycle status: queued, running, paused, done, cancelled, or failed"
+      "status": "the lifecycle status: queued, running, paused, done, partly_done, cancelled, or failed"
     },
     "screenshot": "queue.png"
   },

@@ -75,9 +75,9 @@
   "@queue.row.itemsInFolder": {
     "sourceHash": "da9d7fa"
   },
-  "queue.row.status": "{status, select, queued {Esperando} running {En ejecución} paused {En pausa} done {Hecho} cancelled {Cancelado} failed {No se ha podido completar} other {En ejecución}}",
+  "queue.row.status": "{status, select, queued {Esperando} running {En ejecución} paused {En pausa} done {Hecho} partly_done {Completado en parte} cancelled {Cancelado} failed {No se ha podido completar} other {En ejecución}}",
   "@queue.row.status": {
-    "sourceHash": "d7a7517"
+    "sourceHash": "955d371"
   },
   "queue.row.statusAwaitingAnswer": "Respuesta necesaria",
   "@queue.row.statusAwaitingAnswer": {

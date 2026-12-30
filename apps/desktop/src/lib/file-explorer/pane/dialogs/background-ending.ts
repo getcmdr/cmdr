@@ -56,5 +56,7 @@ export function backgroundEndingSpeaks(
   if (getForegroundOperationId() === operationId) return false
   if (leftSomethingOut(payload) || madeSomethingToKnowAbout(payload) || extractLandedNothing(props, payload))
     return true
+  // One that left files behind has a notice of its own, which takes the handoff's place.
+  if ((payload.leftBehind ?? 0) > 0) return false
   return !payload.nothingLeft && isQueueHandoffToastUp(operationId)
 }

@@ -3768,5 +3768,401 @@
       "countText": "how many archives didn’t start, ready to drop into the sentence (for example 1,234)",
       "count": "the same number, used only to pick singular or plural"
     }
+  },
+  "fileOperations.partlyDone.titleCopied": "Copied {doneText} of {totalText} files",
+  "@fileOperations.partlyDone.titleCopied": {
+    "description": "Title of the summary after a copy left files behind; also on its queue row and its notice. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "doneText": "how many made it, already formatted for display",
+      "totalText": "how many files the job had, always two or more, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.titleMoved": "Moved {doneText} of {totalText} files",
+  "@fileOperations.partlyDone.titleMoved": {
+    "description": "Title of the summary after a move left files behind; also on its queue row and its notice. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "doneText": "how many made it, already formatted for display",
+      "totalText": "how many files the job had, always two or more, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {The file couldn’t be copied} other {None of the {totalText} files could be copied}}",
+  "@fileOperations.partlyDone.titleNoneCopied": {
+    "description": "Title of the summary when no file of a copy made it. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "total": "the same number, used only to pick singular or plural",
+      "totalText": "how many files the job had, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.titleNoneMoved": "{total, plural, one {The file couldn’t be moved} other {None of the {totalText} files could be moved}}",
+  "@fileOperations.partlyDone.titleNoneMoved": {
+    "description": "Title of the summary when no file of a move made it. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "total": "the same number, used only to pick singular or plural",
+      "totalText": "how many files the job had, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.titleStillCopied": "{count, plural, one {{countText} file still couldn’t be copied} other {{countText} files still couldn’t be copied}}",
+  "@fileOperations.partlyDone.titleStillCopied": {
+    "description": "Title of the summary after a Retry that again left files behind. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.titleStillMoved": "{count, plural, one {{countText} file still couldn’t be moved} other {{countText} files still couldn’t be moved}}",
+  "@fileOperations.partlyDone.titleStillMoved": {
+    "description": "Title of the summary after a Retry of a move that again left files behind. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.titleRestCopied": "{count, plural, one {Copied the last file} other {Copied the last {countText} files}}",
+  "@fileOperations.partlyDone.titleRestCopied": {
+    "description": "Title after a Retry that copied every file the first try had left behind.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.titleRestMoved": "{count, plural, one {Moved the last file} other {Moved the last {countText} files}}",
+  "@fileOperations.partlyDone.titleRestMoved": {
+    "description": "Title after a Retry that moved every file the first try had left behind.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.titleRetrying": "{count, plural, one {Retrying {countText} file…} other {Retrying {countText} files…}}",
+  "@fileOperations.partlyDone.titleRetrying": {
+    "description": "Progress title while a Retry takes the files that were left behind. Keep the ellipsis.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.leftCopied": "{count, plural, one {{countText} file couldn’t be copied.} other {{countText} files couldn’t be copied.}}",
+  "@fileOperations.partlyDone.leftCopied": {
+    "description": "Sentence in the summary, the queue, the operation log, and the notice. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.leftMoved": "{count, plural, one {{countText} file couldn’t be moved, so it’s still in “{folder}”.} other {{countText} files couldn’t be moved, so they’re still in “{folder}”.}}",
+  "@fileOperations.partlyDone.leftMoved": {
+    "description": "Sentence in the summary, the queue, and the notice after a move left files behind. It’s about a copy or move that went on past files it couldn’t take. No word for “error” or “failed”.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)",
+      "folder": "the name of the folder the files are in, where the move started"
+    }
+  },
+  "fileOperations.partlyDone.restCopied": "Everything else is in “{folder}”.",
+  "@fileOperations.partlyDone.restCopied": {
+    "description": "Follows “4 files couldn’t be copied.” Says the rest arrived.",
+    "placeholders": {
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.restMoved": "{count, plural, one {The other one is now only in “{folder}”.} other {The other {countText} are now only in “{folder}”.}}",
+  "@fileOperations.partlyDone.restMoved": {
+    "description": "Follows the sentence about the files a move left behind. “Only”: the originals are gone from the old place.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)",
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.nothingAdded": "Nothing was added to “{folder}”.",
+  "@fileOperations.partlyDone.nothingAdded": {
+    "description": "In the summary when not one file made it.",
+    "placeholders": {
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.retryCopied": "Retry copied {doneText} of {totalText} files.",
+  "@fileOperations.partlyDone.retryCopied": {
+    "description": "In the summary after a Retry: how many of the files left behind made it this time.",
+    "placeholders": {
+      "doneText": "how many made it, already formatted for display",
+      "totalText": "how many files the job had, always two or more, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.retryMoved": "Retry moved {doneText} of {totalText} files.",
+  "@fileOperations.partlyDone.retryMoved": {
+    "description": "In the summary after a Retry of a move: how many of the files left behind made it this time.",
+    "placeholders": {
+      "doneText": "how many made it, already formatted for display",
+      "totalText": "how many files the job had, always two or more, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.wholeSome": "{doneText} of {totalText} files are now in “{folder}”.",
+  "@fileOperations.partlyDone.wholeSome": {
+    "description": "After a Retry: how much of the whole job, the first try included, is at the destination.",
+    "placeholders": {
+      "doneText": "how many made it, already formatted for display",
+      "totalText": "how many files the job had, always two or more, already formatted for display",
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.wholeAll": "{total, plural, one {The file is now in “{folder}”.} other {All {totalText} files are now in “{folder}”.}}",
+  "@fileOperations.partlyDone.wholeAll": {
+    "description": "After a Retry that got the rest: every file of the job is at the destination.",
+    "placeholders": {
+      "total": "the same number, used only to pick singular or plural",
+      "totalText": "how many files the job had, already formatted for display",
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.showInLog": "Show all files in the operation log",
+  "@fileOperations.partlyDone.showInLog": {
+    "description": "Link in the summary that opens the operation log on this job."
+  },
+  "fileOperations.partlyDone.treeLabel": "Files that stayed behind",
+  "@fileOperations.partlyDone.treeLabel": {
+    "description": "Screen-reader name of the list of files that couldn’t be copied or moved, grouped by reason."
+  },
+  "fileOperations.partlyDone.moreFiles": "{count, plural, one {and {countText} more file} other {and {countText} more files}}",
+  "@fileOperations.partlyDone.moreFiles": {
+    "description": "Last row under a reason when its list is too long to show whole.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.runningCopied": "{count, plural, one {{countText} file couldn’t be copied. Cmdr is carrying on, and lists it at the end.} other {{countText} files couldn’t be copied. Cmdr is carrying on, and lists them at the end.}}",
+  "@fileOperations.partlyDone.runningCopied": {
+    "description": "Line under the progress bars while a copy runs on past files it couldn’t take.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.runningMoved": "{count, plural, one {{countText} file couldn’t be moved, so it stays where it is. Cmdr is carrying on, and lists it at the end.} other {{countText} files couldn’t be moved, so they stay where they are. Cmdr is carrying on, and lists them at the end.}}",
+  "@fileOperations.partlyDone.runningMoved": {
+    "description": "Line under the progress bars while a move runs on past files it couldn’t take.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.nothingToRetry": "There’s nothing left to retry here.",
+  "@fileOperations.partlyDone.nothingToRetry": {
+    "description": "Shown when Retry is pressed but the job was already retried or dismissed elsewhere."
+  },
+  "fileOperations.partlyDone.copyRest": "Copy the rest",
+  "@fileOperations.partlyDone.copyRest": {
+    "description": "Button after a copy that had to stop: copies what’s missing. Short."
+  },
+  "fileOperations.partlyDone.moveRest": "Move the rest",
+  "@fileOperations.partlyDone.moveRest": {
+    "description": "Button after a move that had to stop: moves what’s missing. Short."
+  },
+  "fileOperations.partlyDone.showFiles": "Show the files",
+  "@fileOperations.partlyDone.showFiles": {
+    "description": "Button or link that opens the list of files left behind. Short."
+  },
+  "fileOperations.partlyDone.hideFiles": "Hide the files",
+  "@fileOperations.partlyDone.hideFiles": {
+    "description": "Link that closes the list of files again. Short."
+  },
+  "fileOperations.partlyDone.tallyLabel": "What happened to the files",
+  "@fileOperations.partlyDone.tallyLabel": {
+    "description": "Screen-reader name of the list of numbers below."
+  },
+  "fileOperations.partlyDone.tallyCopied": "<strong>copied.</strong> Now in “{folder}”.",
+  "@fileOperations.partlyDone.tallyCopied": {
+    "description": "A line of numbers after a copy stopped. The number stands in its own column before it, so write it to fit any number. Keep the <strong> tags around the first words.",
+    "placeholders": {
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.tallyMoved": "<strong>moved.</strong> Now only in “{folder}”.",
+  "@fileOperations.partlyDone.tallyMoved": {
+    "description": "Like tallyCopied, for files a stopped move took: the originals are gone from the old place.",
+    "placeholders": {
+      "folder": "the name of the destination folder, a drive, or a server"
+    }
+  },
+  "fileOperations.partlyDone.tallyBoth": "<strong>in both places.</strong> Treat the originals in “{folder}” as the good ones.",
+  "@fileOperations.partlyDone.tallyBoth": {
+    "description": "Like tallyCopied: files a stopped move copied without removing the originals.",
+    "placeholders": {
+      "folder": "the name of the folder the files are in, where the move started"
+    }
+  },
+  "fileOperations.partlyDone.tallyLeftCopied": "<strong>couldn’t be copied,</strong> each for a reason of its own.",
+  "@fileOperations.partlyDone.tallyLeftCopied": {
+    "description": "Like tallyCopied: files that couldn’t be copied before the job stopped for another reason."
+  },
+  "fileOperations.partlyDone.tallyLeftMoved": "<strong>couldn’t be moved,</strong> each for a reason of its own. Still in “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMoved": {
+    "description": "Like tallyCopied: files that couldn’t be moved before the job stopped for another reason.",
+    "placeholders": {
+      "folder": "the name of the folder the files are in, where the move started"
+    }
+  },
+  "fileOperations.partlyDone.tallySkipped": "<strong>skipped.</strong>",
+  "@fileOperations.partlyDone.tallySkipped": {
+    "description": "Like tallyCopied: files left out on purpose, for example since they were there already."
+  },
+  "fileOperations.partlyDone.tallyNotSure": "<strong>not sure.</strong> On the way when the connection dropped, so check whether they arrived.",
+  "@fileOperations.partlyDone.tallyNotSure": {
+    "description": "Like tallyCopied: nobody can tell whether these arrived."
+  },
+  "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>not copied.</strong> Cmdr didn’t get that far.",
+  "@fileOperations.partlyDone.tallyNotReachedCopied": {
+    "description": "Like tallyCopied: files the copy never got to."
+  },
+  "fileOperations.partlyDone.tallyNotReachedMoved": "<strong>not moved.</strong> Cmdr didn’t get that far. Still in “{folder}”.",
+  "@fileOperations.partlyDone.tallyNotReachedMoved": {
+    "description": "Like tallyCopied: files the move never got to.",
+    "placeholders": {
+      "folder": "the name of the folder the files are in, where the move started"
+    }
+  },
+  "fileOperations.partlyDone.reasonsMany": "{countText} different reasons",
+  "@fileOperations.partlyDone.reasonsMany": {
+    "description": "In the queue and the notice, after “12 files couldn’t be copied.”, when they stayed for more than one reason. The number is always two or more.",
+    "placeholders": {
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.toastMany": "{count, plural, one {{countText} job left files behind} other {{countText} jobs left files behind}}",
+  "@fileOperations.partlyDone.toastMany": {
+    "description": "Headline of the one notice that replaces the single ones when many copies and moves left files behind.",
+    "placeholders": {
+      "count": "the same number, used only to pick singular or plural",
+      "countText": "how many, already formatted for display (for example 1,234)"
+    }
+  },
+  "fileOperations.partlyDone.reason.sourceGone": "Not there anymore",
+  "@fileOperations.partlyDone.reason.sourceGone": {
+    "description": "Why files stayed behind: the file was gone when its turn came. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.sourceGone": "Moved, renamed, or deleted since you started. Put them back, then retry.",
+  "@fileOperations.partlyDone.hint.sourceGone": {
+    "description": "What to do about it, right under the heading for this reason: the file was gone when its turn came. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.sourceDamaged": "Can’t be read from the drive",
+  "@fileOperations.partlyDone.reason.sourceDamaged": {
+    "description": "Why files stayed behind: the drive couldn’t read the file. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.sourceDamaged": "The drive may be damaged there. Back up what matters first, then retry.",
+  "@fileOperations.partlyDone.hint.sourceDamaged": {
+    "description": "What to do about it, right under the heading for this reason: the drive couldn’t read the file. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.permissionDenied": "No permission",
+  "@fileOperations.partlyDone.reason.permissionDenied": {
+    "description": "Why files stayed behind: no rights to read the file or to write it. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.permissionDenied": "Check that you have access here and at the destination, then retry.",
+  "@fileOperations.partlyDone.hint.permissionDenied": {
+    "description": "What to do about it, right under the heading for this reason: no rights to read the file or to write it. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.locked": "Locked",
+  "@fileOperations.partlyDone.reason.locked": {
+    "description": "Why files stayed behind: the file, or the one it was to replace, is locked against changes. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.locked": "Unlock the files, then retry.",
+  "@fileOperations.partlyDone.hint.locked": {
+    "description": "What to do about it, right under the heading for this reason: the file, or the one it was to replace, is locked against changes. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.inUse": "In use by another app",
+  "@fileOperations.partlyDone.reason.inUse": {
+    "description": "Why files stayed behind: another app has the file open. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.inUse": "Close the files there, then retry.",
+  "@fileOperations.partlyDone.hint.inUse": {
+    "description": "What to do about it, right under the heading for this reason: another app has the file open. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.nameTooLong": "Name too long for the destination",
+  "@fileOperations.partlyDone.reason.nameTooLong": {
+    "description": "Why files stayed behind: the destination takes no name that long. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.nameTooLong": "Shorten the names, then copy the files again. Retry can’t help here: it looks for the old names.",
+  "@fileOperations.partlyDone.hint.nameTooLong": {
+    "description": "What to do about it, right under the heading for this reason: the destination takes no name that long. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.nameRefused": "Name not allowed at the destination",
+  "@fileOperations.partlyDone.reason.nameRefused": {
+    "description": "Why files stayed behind: the destination takes no name like that. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.nameRefused": "Rename the files, then copy them again. Retry can’t help here: it looks for the old names.",
+  "@fileOperations.partlyDone.hint.nameRefused": {
+    "description": "What to do about it, right under the heading for this reason: the destination takes no name like that. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.placeTaken": "Couldn’t replace the existing file",
+  "@fileOperations.partlyDone.reason.placeTaken": {
+    "description": "Why files stayed behind: something at the destination has the name and couldn’t be replaced. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.placeTaken": "What was already there is untouched. Move it out of the way, then retry.",
+  "@fileOperations.partlyDone.hint.placeTaken": {
+    "description": "What to do about it, right under the heading for this reason: something at the destination has the name and couldn’t be replaced. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.cantTellIfSameFile": "Maybe the same file as at the destination",
+  "@fileOperations.partlyDone.reason.cantTellIfSameFile": {
+    "description": "Why files stayed behind: nobody could tell whether the file at the destination is this very file. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.cantTellIfSameFile": "Cmdr can’t tell the two apart, so it left both alone. Compare them yourself.",
+  "@fileOperations.partlyDone.hint.cantTellIfSameFile": {
+    "description": "What to do about it, right under the heading for this reason: nobody could tell whether the file at the destination is this very file. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.sourceChanged": "Changed while Cmdr was reading",
+  "@fileOperations.partlyDone.reason.sourceChanged": {
+    "description": "Why files stayed behind: the file changed while it was copied. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.sourceChanged": "Retry takes the files as they are now.",
+  "@fileOperations.partlyDone.hint.sourceChanged": {
+    "description": "What to do about it, right under the heading for this reason: the file changed while it was copied. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.inColdStorage": "In cloud cold storage",
+  "@fileOperations.partlyDone.reason.inColdStorage": {
+    "description": "Why files stayed behind: the cloud keeps the file in an archive tier. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.inColdStorage": "Restore the files at your cloud provider first, then retry.",
+  "@fileOperations.partlyDone.hint.inColdStorage": {
+    "description": "What to do about it, right under the heading for this reason: the cloud keeps the file in an archive tier. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.linkRefused": "Link not allowed at the destination",
+  "@fileOperations.partlyDone.reason.linkRefused": {
+    "description": "Why files stayed behind: the file is a link and the system refused to make one. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.linkRefused": "The system didn’t let Cmdr create a link there. Allow it or pick another place, then retry.",
+  "@fileOperations.partlyDone.hint.linkRefused": {
+    "description": "What to do about it, right under the heading for this reason: the file is a link and the system refused to make one. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.linkLoop": "Link that leads in a circle",
+  "@fileOperations.partlyDone.reason.linkLoop": {
+    "description": "Why files stayed behind: the file is a link that leads back to itself. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.linkLoop": "Fix or delete the link. Retry can’t help here.",
+  "@fileOperations.partlyDone.hint.linkLoop": {
+    "description": "What to do about it, right under the heading for this reason: the file is a link that leads back to itself. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.damagedInArchive": "Damaged in the archive",
+  "@fileOperations.partlyDone.reason.damagedInArchive": {
+    "description": "Why files stayed behind: the file is damaged inside its zip or tar. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.damagedInArchive": "The archive is broken there, so retry can’t help. Look for another copy of it.",
+  "@fileOperations.partlyDone.hint.damagedInArchive": {
+    "description": "What to do about it, right under the heading for this reason: the file is damaged inside its zip or tar. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.folderGone": "Destination folder is gone",
+  "@fileOperations.partlyDone.reason.folderGone": {
+    "description": "Why files stayed behind: the folder the file was headed for went away, or isn’t a folder now. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.folderGone": "Put the folder back where it was, then retry.",
+  "@fileOperations.partlyDone.hint.folderGone": {
+    "description": "What to do about it, right under the heading for this reason: the folder the file was headed for went away, or isn’t a folder now. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.reason.other": "Something else got in the way",
+  "@fileOperations.partlyDone.reason.other": {
+    "description": "Why files stayed behind: any other reason. A heading over those files, and a short line in the queue and the notice. Write it to fit one file or many. No word for “error” or “failed”."
+  },
+  "fileOperations.partlyDone.hint.other": "Retry may help.",
+  "@fileOperations.partlyDone.hint.other": {
+    "description": "What to do about it, right under the heading for this reason: any other reason. “Retry” is the button’s name."
   }
 }

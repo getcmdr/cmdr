@@ -7,9 +7,9 @@ F6 (move), F7 (new folder), F8 / Shift+F8 (trash / delete).
 
 - Subdirs with their own docs: `transfer/` (copy + move + the shared `TransferProgressDialog`), `delete/`,
   `attributes/`, `mkdir/`, `mkfile/`, `operation-session/` (per-`operationId` event fan-out + refcounted session
-  registry), `queue/` (the operation-queue window), `transfer-tree/`.
+  registry), `queue/` (the operation-queue window), `transfer-tree/`, `partly-done/` (leftover files).
 - Umbrella-level files (the shared readout, the foreground slots, the main-window conflict host, the mutation-refusal
-  path, the `mkdir/` + `mkfile/` shared field, the prompts' letter keys): DETAILS § File map.
+  path, the `mkdir/` + `mkfile/` shared field, prompts' letter keys): DETAILS § File map.
 
 ## Must-knows
 

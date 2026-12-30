@@ -8,6 +8,9 @@
  * other's behavior.
  */
 
+import type { KeptEnding } from '#lib/file-operations/partly-done/kept-operation.js'
+import type { StoppedOperation } from '#lib/file-operations/partly-done/stopped-operation.js'
+import type { RetryOf } from '#lib/ipc/bindings.js'
 import type { QueuedConfirmKey } from '#lib/file-operations/write-operation-types.js'
 import type { TagRenameRequest } from '#lib/ipc/bindings.js'
 import type { Initiator, NameFilter, OsJunkFiles, ProgressAtStop } from '#lib/tauri-commands/index.js'
@@ -170,6 +173,9 @@ export interface CompletionView {
 export interface TransferCompletePayload {
   filesProcessed: number
   filesSkipped: number
+  /** How many files a copy or move couldn't take. In none of the counts here: the summary, the notice, and
+   *  the queue row say it (`#lib/file-operations/partly-done/`). */
+  leftBehind?: number
   bytesProcessed: number
   /** What a cross-filesystem move left in the source because it never carried it there. `null`
    *  on every other ending, which is the ordinary case. */
@@ -357,6 +363,10 @@ export interface AdoptedOperationData {
   reverses: OpKind | null
   /** What an edit of a zip does (`OperationItems.zipEdit`), for its title: its type says only that a zip changes. */
   zipEdit: WriteOperationType | null
+  /** A Retry of what another job left behind, so its summary speaks of the whole. */
+  retryOf?: RetryOf | null
+  /** It's over, and the queue kept its row: the dialog opens on its summary and watches nothing. */
+  kept?: KeptEnding | null
 }
 
 /** What came of a request to show a running operation in the progress dialog.
@@ -428,6 +438,8 @@ export interface TransferErrorPropsData {
    *  to dispatch again (`restart-props.ts::retryPropsFrom`). Null when this
    *  window didn't start it (an adopted operation), and then there's no Retry. */
   retry: TransferProgressPropsData | null
+  /** The operation that stopped; `null` for one that never started. */
+  stopped: StoppedOperation | null
 }
 
 /**

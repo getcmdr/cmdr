@@ -14,9 +14,11 @@
  */
 
 import type { AdoptedOperationData } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
-import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
+import { getKeptOperation, type OperationSnapshot } from '#lib/tauri-commands/index.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { OperationRow } from './queue/operations-store.svelte'
+import { keptEndingOf } from './partly-done/kept-operation'
+import { takeStartedRetry } from './partly-done/started-retries'
 
 /**
  * Which operations the progress dialog can show, by wire type. The `null` arms
@@ -59,4 +61,18 @@ export function adoptedOperationFor(rows: OperationRow[], operationId: string): 
     reverses: snapshot.reverses,
     zipEdit: snapshot.items?.zipEdit ?? null,
   }
+}
+
+/**
+ * What Show opens for `operationId`: a Retry this window just started, a running operation, or the
+ * summary of one that left files behind. That one's list is asked for here, since the rows have only its
+ * numbers. `null` when there's nothing to show.
+ */
+export async function operationToShow(rows: OperationRow[], operationId: string): Promise<AdoptedOperationData | null> {
+  const operation = takeStartedRetry(operationId) ?? adoptedOperationFor(rows, operationId)
+  const status = rows.find((row) => row.snapshot.operationId === operationId)?.snapshot.status
+  if (operation === null || operation.retryOf || status !== 'partly_done') return operation
+  const snapshot = await getKeptOperation(operationId)
+  const kept = snapshot === null ? null : keptEndingOf(snapshot)
+  return kept === null ? null : { ...operation, kept, retryOf: kept.retryOf }
 }

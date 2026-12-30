@@ -4,7 +4,7 @@
  */
 import type { TransferOperationType, WriteOperationPhase } from '#lib/file-explorer/types.js'
 import type { WriteCompleteEvent } from '#lib/tauri-commands/index.js'
-import type { OpKind, WriteOperationType } from '#lib/ipc/bindings.js'
+import type { OpKind, RetryOf, WriteOperationType } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
@@ -12,6 +12,7 @@ import { isRemovingOriginals } from '../op-kind'
 import { reversalTitleKey, windDownVariant, type RollbackConfirmVariant } from '../reversal-wording'
 import { conflictTitle } from './transfer-dialog-utils'
 import { doneTitle } from './transfer-done-summary'
+import { factsOfEvent, partlyDoneTitle } from '../partly-done/partly-done-wording'
 
 export interface ProgressTitleState {
   operationType: TransferOperationType
@@ -22,6 +23,8 @@ export interface ProgressTitleState {
   filesTotal: number
   /** The completion of a finished operation the dialog stays open on. */
   finished: WriteCompleteEvent | null
+  /** Set on a Retry of what another job left behind. */
+  retryOf: RetryOf | null
   /** The top-level files and folders the person picked, where the dialog knows them. */
   selection: { fileCount?: number; folderCount?: number }
   /** A copy that extracts an archive. */
@@ -57,6 +60,9 @@ const SCAN_TITLE: Record<TransferOperationType, MessageKey> = {
 export function progressTitle(state: ProgressTitleState): string {
   const { operationType, phase, filesTotal, finished, selection, extracts, reversal } = state
   // What it DID, past tense: the done state outranks every phase.
+  if (finished !== null && (finished.notTransferred || state.retryOf !== null)) {
+    return partlyDoneTitle(factsOfEvent(finished, state.retryOf))
+  }
   if (finished !== null) return doneTitle(operationType, finished, { ...selection, extracted: extracts })
   // Named by what the reversal DOES, with the scope the journal
   // already counted, so the title agrees with the confirmation the
@@ -100,6 +106,10 @@ function movingTitle({ operationType, opKind, phase, extracts, ...state }: Progr
   if (operationType === 'tag') return tString('fileOperations.transferProgress.titleActiveTagRename')
   // The queue row's own words: `titleActive` knows no archive edit, and its fallback says "Moving to trash".
   if (operationType === 'archive_edit') return tString('queue.row.label', { type: state.zipEdit ?? operationType })
+  if (state.retryOf !== null && state.filesTotal > 0) {
+    const count = state.filesTotal
+    return tString('fileOperations.partlyDone.titleRetrying', { count, countText: formatInteger(count) })
+  }
   if (extracts) return tString('fileOperations.extract.titleActive')
   return tString('fileOperations.transferProgress.titleActive', { gerund: operationType })
 }

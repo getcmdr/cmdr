@@ -410,7 +410,13 @@ describe("an adopted view's outcomes touch no pane", () => {
 
     expect(dialogs.showTransferErrorDialog).toBe(true)
     // No Retry: this window didn't start it, so there's nothing it could start again.
-    expect(dialogs.transferErrorProps).toEqual({ operationType: 'copy', error, progressAtStop: null, retry: null })
+    expect(dialogs.transferErrorProps).toEqual({
+      operationType: 'copy',
+      error,
+      progressAtStop: null,
+      retry: null,
+      stopped: null,
+    })
     expect(rightPane.spies.clearSelection).not.toHaveBeenCalled()
     expect(refreshListing).not.toHaveBeenCalled()
   })

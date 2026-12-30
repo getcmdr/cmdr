@@ -236,6 +236,8 @@
             operationType={adoptedProgressProps.operationType}
             reverses={adoptedProgressProps.reverses}
             zipEdit={adoptedProgressProps.zipEdit}
+            retryOf={adoptedProgressProps.retryOf}
+            kept={adoptedProgressProps.kept}
             sourceFolderPath={adoptedProgressProps.sourcePath ?? ''}
             destinationPath={adoptedProgressProps.destinationPath ?? undefined}
             onComplete={onAdoptedComplete}
@@ -373,6 +375,7 @@
             operationType={transferErrorProps.operationType}
             error={transferErrorProps.error}
             progressAtStop={transferErrorProps.progressAtStop}
+            stopped={transferErrorProps.stopped}
             onClose={onTransferErrorClose}
             onRetry={transferErrorProps.retry ? onTransferErrorRetry : undefined}
             onCopyAnyway={transferErrorProps.retry ? onTransferErrorCopyAnyway : undefined}

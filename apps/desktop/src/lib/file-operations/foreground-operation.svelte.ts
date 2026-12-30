@@ -107,6 +107,21 @@ export function isForegroundClaimPending(): boolean {
  */
 let foregroundFailureId = $state<string | null>(null)
 
+/**
+ * The operations whose summary was on screen in the progress dialog. A third answer to "has the person
+ * read it?", for a job that left files behind: its row lands only once the backend settled, and by then
+ * the dialog may be closed again, with both slots empty. Nothing renders from it.
+ */
+const summariesRead = new Set<string>()
+
+export function noteSummaryRead(id: string): void {
+  summariesRead.add(id)
+}
+
+export function wasSummaryRead(id: string): boolean {
+  return summariesRead.has(id)
+}
+
 /** Claims the failure slot for `id`, or empties it with `null`. */
 export function setForegroundFailureId(id: string | null): void {
   foregroundFailureId = id
