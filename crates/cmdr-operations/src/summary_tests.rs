@@ -116,3 +116,40 @@ fn a_delete_summary_has_no_destination() {
 
     assert_eq!(summary.items.expect("a delete names its items").to, None);
 }
+
+/// A copy to a USB drive read "to /Volumes/USB", and a synchronize run to the same folder "to USB/sync".
+#[cfg(unix)]
+#[test]
+fn a_copy_to_a_drive_names_the_drive_as_a_synchronize_run_does() {
+    let side = |id: &str, name: &str, root: &str| {
+        TransferSide::new(
+            cmdr_fs::testing::test_volume_id(id),
+            name.to_string(),
+            PathBuf::from(root),
+        )
+    };
+    let own = TransferSide::new(
+        root_volume_id_ref().to_owned(),
+        "Macintosh HD".to_string(),
+        PathBuf::from("/"),
+    );
+    let sources = [PathBuf::from("/Applications/trip.mov")];
+    let read = |sides: Option<&TransferSides>, to: &str| {
+        let items = transfer_summary(&sources, Path::new(to), None, sides)
+            .items
+            .expect("items");
+        (items.from.expect("from"), items.to.expect("to"))
+    };
+    let to_drive = TransferSides::new(own.clone(), side("usb", "USB", "/Volumes/USB"));
+    for (to, reads) in [("/Volumes/USB", "USB"), ("/Volumes/USB/sync", "USB/sync")] {
+        assert_eq!(
+            read(Some(&to_drive), to),
+            ("/Applications".to_string(), reads.to_string())
+        );
+    }
+    // One that isn't on the side it was given reads as the path it is, and so does one with no sides.
+    assert_eq!(read(Some(&to_drive), "/Volumes/Other").1, "/Volumes/Other");
+    assert_eq!(read(None, "/Volumes/USB").1, "/Volumes/USB");
+    let within = TransferSides::new(own.clone(), own);
+    assert_eq!(read(Some(&within), "/opt").1, "/opt");
+}

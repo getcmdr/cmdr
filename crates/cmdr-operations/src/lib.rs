@@ -466,7 +466,7 @@ pub mod fuzzing;
 // at the root. Private, so nothing outside the engine can.
 // ============================================================================
 
-use summary::path_summary;
+use summary::{path_summary, transfer_summary};
 use transfer::volume::copy_volumes_with_progress;
 
 // What `OperationSnapshot`'s field docs link to. Those docs reach `bindings.ts`

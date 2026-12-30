@@ -14,8 +14,10 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::volume::root_volume_id_ref;
 
 use super::manager::{OperationItems, OperationSummaryText};
+use super::transfer_sides::{TransferSide, TransferSides};
 use super::types::{ItemKinds, WriteOperationType};
 
 /// How many top-level names the row's tooltip lists; past that it says how
@@ -46,6 +48,36 @@ pub(crate) fn path_summary(
         destination: destination.map(name),
         items: Some(operation_items(sources, kinds, from, destination.map(local_location))),
     }
+}
+
+/// [`path_summary`] of a copy or move between two volumes on this computer: each folder reads as
+/// [`volume_location`] reads it, so a copy to a drive goes "to Backup/Movies" like a synchronize run,
+/// ❌ not to `/Volumes/Backup/Movies`. Without `sides`, both are paths on the computer's own disk.
+pub(crate) fn transfer_summary(
+    sources: &[PathBuf],
+    destination: &Path,
+    kinds: Option<ItemKinds>,
+    sides: Option<&TransferSides>,
+) -> OperationSummaryText {
+    let mut summary = path_summary(sources, Some(destination), kinds);
+    if let (Some(sides), Some(items)) = (sides, &mut summary.items) {
+        let from = sources.first().and_then(|first| first.parent());
+        items.from = from.map(|from| side_location(&sides.source, from));
+        items.to = Some(side_location(&sides.destination, destination));
+    }
+    summary
+}
+
+/// `path` on the volume of `side`, by the name it had at the start.
+fn side_location(side: &TransferSide, path: &Path) -> String {
+    if side.volume_id != *root_volume_id_ref()
+        && let (Some(root), Some(path)) = (app_of_native(&side.root), app_of_native(path))
+        && root.wire() != "/"
+        && path.strip_prefix(&root).is_some()
+    {
+        return location_on(&side.volume_name, &root, &path);
+    }
+    local_location(path)
 }
 
 /// [`path_summary`] for sources held as app paths (a volume delete's): the names as

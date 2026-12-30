@@ -45,6 +45,7 @@ use super::validation::{
 };
 use super::{
     OperationEventSink, Operations, StartClock, journal, path_summary, rename_probe, scan_bridge, transfer_sides,
+    transfer_summary,
 };
 
 // ============================================================================
@@ -327,7 +328,7 @@ impl Operations {
         );
 
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
-        let summary = path_summary(&sources, Some(&destination), config.source_kinds);
+        let summary = transfer_summary(&sources, &destination, config.source_kinds, sides.as_ref());
         let footprint = Footprint::transfer(local_places(&sources), false, local_place(&destination))
             .landing_as(sources.iter().map(|source| config.leaves.chosen_text(source)));
         self.start_write_operation(
@@ -425,7 +426,7 @@ impl Operations {
             .await;
         clock.lap("the rename probe");
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
-        let summary = path_summary(&sources, Some(&destination), config.source_kinds);
+        let summary = transfer_summary(&sources, &destination, config.source_kinds, sides.as_ref());
         let footprint = Footprint::transfer(local_places(&sources), true, local_place(&destination))
             .landing_as(sources.iter().map(|source| config.leaves.chosen_text(source)));
         let mut op_clock = clock.clone();
