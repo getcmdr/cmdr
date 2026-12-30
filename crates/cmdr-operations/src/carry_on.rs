@@ -1,8 +1,8 @@
 //! What a copy or a move does when one item fails for good: stop, as it always did, or list the
 //! item and go on with the rest.
 //!
-//! **Off unless the engine was built with it** ([`OperationsBuilder::carrying_on_past_failures`],
-//! which nothing in the app calls), and then only for the starts that ask for it
+//! **Only for an engine built with it** ([`OperationsBuilder::carrying_on_past_failures`], as the
+//! app's is), and then only for the starts that ask for it
 //! (`WriteOperationState::carrying_on_like_its_engine`): copy and move. Compress, delete, a
 //! synchronize run, and a rename that runs as a move stop at the first failure.
 //!
