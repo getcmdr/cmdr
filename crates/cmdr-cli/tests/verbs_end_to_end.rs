@@ -103,7 +103,11 @@ impl Cmdr {
 
 fn command(data: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_cmdr-cli"));
-    command.env("CMDR_DATA_DIR", data).env_remove("CMDR_BUNDLE_ID");
+    // On, so a run of these tests in a release build holds the same.
+    command
+        .env("CMDR_DATA_DIR", data)
+        .env("CMDR_CLI_VERBS", "1")
+        .env_remove("CMDR_BUNDLE_ID");
     command
 }
 
@@ -231,6 +235,42 @@ fn with_no_cmdr_to_reach_a_verb_says_why() {
     assert_eq!(said["refusal"], "cmdrNotRunning");
 }
 
+// ── Off, as a release build has them ─────────────────────────────────────────
+
+/// What `cmdr copy a b` is without the verbs: three words for the script to open. Outside a bundle there's
+/// none, so the command says what it can do, and names no verb.
+#[test]
+fn with_the_verbs_off_every_first_word_is_a_path() {
+    let cmdr = Cmdr::answering(&json!({}), 0);
+    for line in [&["copy", "a", "b"][..], &["trash", "a", "--json"], &["list"]] {
+        let output = command(cmdr.data.path())
+            .env("CMDR_CLI_VERBS", "0")
+            .args(line)
+            .output()
+            .expect("the command runs");
+        assert_eq!(output.status.code(), Some(2), "{line:?}");
+        assert_eq!(stdout(&output), "", "{line:?}");
+        let said = stderr(&output);
+        assert!(said.contains("only knows `cmdr mcp`"), "{line:?}: {said}");
+        assert!(!said.contains("verb"), "{line:?}: {said}");
+    }
+    assert_eq!(cmdr.heard(), Vec::<Value>::new());
+}
+
+/// The build decides when nothing else does.
+#[test]
+fn a_dev_build_has_the_verbs_and_a_release_build_doesnt() {
+    let cmdr = Cmdr::answering(&json!({}), 0);
+    let output = command(cmdr.data.path())
+        .env_remove("CMDR_CLI_VERBS")
+        .arg("volumes")
+        .output()
+        .expect("the command runs");
+    let expected = if cfg!(debug_assertions) { 0 } else { 2 };
+    assert_eq!(output.status.code(), Some(expected), "{}", stderr(&output));
+    assert_eq!(cmdr.heard().is_empty(), !cfg!(debug_assertions));
+}
+
 // ── The bundle's script, which a link from before the binary points at ───────
 
 /// `<dir>/Cmdr.app` with the real script, and a stand-in for the binary that prints its words.
@@ -248,53 +288,113 @@ fn bundle(dir: &Path) -> PathBuf {
     script
 }
 
-fn run_script(script: &Path, folder: &Path, line: &[&str]) -> Output {
-    Command::new("sh")
+/// Runs the script as a link from before the binary does (`None`), or as the binary does, with its word on
+/// the verbs.
+fn run_script(script: &Path, folder: &Path, binary_says: Option<&str>, line: &[&str]) -> Output {
+    let mut command = Command::new("sh");
+    command
         .arg(script)
         .args(line)
         .current_dir(folder)
         .env_remove("CMDR_BUNDLE_ID")
-        .output()
-        .expect("the script runs")
+        .env_remove("CMDR_BINARY_SAYS");
+    if let Some(says) = binary_says {
+        command.env("CMDR_BINARY_SAYS", says);
+    }
+    command.output().expect("the script runs")
 }
 
+/// The script never decides what a first word is, so a link that points at it gets what the binary says.
 #[test]
-fn the_script_hands_a_verb_over_word_for_word() {
+fn the_script_hands_every_line_to_the_binary_word_for_word() {
     let dir = tempfile::tempdir().expect("tempdir");
     let script = bundle(dir.path());
-    let output = run_script(&script, dir.path(), &["copy", "a  b", "*", "", "--", "-x"]);
+    let run = |line: &[&str]| run_script(&script, dir.path(), None, line);
+    let output = run(&["copy", "a  b", "*", "", "--", "-x"]);
     assert_eq!(stdout(&output), "[copy][a  b][*][][--][-x]", "{}", stderr(&output));
-    assert_eq!(stdout(&run_script(&script, dir.path(), &["mcp"])), "[mcp]");
+    assert_eq!(stdout(&run(&["mcp"])), "[mcp]");
+    assert_eq!(stdout(&run(&["--help"])), "[--help]");
+    assert_eq!(stdout(&run(&["./copy"])), "[./copy]");
 }
 
+/// ❗ The binary hands back what isn't a verb, so the script never sends that to the binary again.
 #[test]
-fn a_folder_with_a_verbs_name_still_opens() {
+fn what_the_binary_sends_stays_with_the_script() {
     let dir = tempfile::tempdir().expect("tempdir");
     let script = bundle(dir.path());
     std::fs::create_dir(dir.path().join("copy")).expect("mkdir");
-    // The first word is the option here, so what follows is a path as it always was.
-    for line in [
-        &["--print-url", "./copy"][..],
-        &["--print-url", "copy"],
-        &["--print-url", "--", "copy"],
-    ] {
-        let output = run_script(&script, dir.path(), line);
-        assert!(
-            stdout(&output).starts_with("cmdr-cli://open?path="),
-            "{line:?}: {}",
-            stderr(&output)
-        );
+    for says in ["verbs", "paths", "something newer"] {
+        for line in [
+            &["--print-url", "./copy"][..],
+            &["--print-url", "copy"],
+            &["--print-url", "--", "copy"],
+            &["copy", "--print-url"],
+        ] {
+            let output = run_script(&script, dir.path(), Some(says), line);
+            assert!(
+                stdout(&output).starts_with("cmdr-cli://open?path="),
+                "{says} {line:?}: {}",
+                stderr(&output)
+            );
+        }
     }
 }
 
 #[test]
-fn the_script_says_that_a_typo_is_no_verb() {
+fn the_help_lists_verbs_only_where_they_run() {
     let dir = tempfile::tempdir().expect("tempdir");
     let script = bundle(dir.path());
-    let output = run_script(&script, dir.path(), &["trahs", "a.txt"]);
+    let help = |says| stdout(&run_script(&script, dir.path(), Some(says), &["--help"]));
+    let on = help("verbs");
+    assert!(on.contains("cmdr <verb>") && on.contains("copy, move, trash"), "{on}");
+    let off = help("paths");
+    assert!(off.contains("cmdr mcp"), "{off}");
+    for word in ["verb", "copy", "--json"] {
+        assert!(!off.contains(word), "{word}: {off}");
+    }
+    // Nothing else differs, down to the empty lines.
+    let shared: Vec<&str> = on
+        .split("\n\n")
+        .filter(|part| !part.starts_with("Verbs run") && !part.starts_with("The first word"))
+        .collect();
+    assert_eq!(
+        shared
+            .join("\n\n")
+            .replace("       cmdr <verb> [options] [arguments]\n", ""),
+        off
+    );
+}
+
+/// A script from the source tree, or a bundle from before the binary, has nothing that could run a verb.
+#[test]
+fn with_no_binary_beside_it_the_script_reads_every_word_as_a_path() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let script = bundle(dir.path());
+    std::fs::remove_file(dir.path().join("Cmdr.app/Contents/Helpers/cmdr")).expect("rm");
+    std::fs::create_dir(dir.path().join("copy")).expect("mkdir");
+    let output = run_script(&script, dir.path(), None, &["copy", "--print-url"]);
+    assert!(
+        stdout(&output).starts_with("cmdr-cli://open?path="),
+        "{}",
+        stderr(&output)
+    );
+    let mcp = run_script(&script, dir.path(), None, &["mcp"]);
+    assert_eq!(mcp.status.code(), Some(1));
+    assert!(stderr(&mcp).contains("no 'cmdr mcp' yet"), "{}", stderr(&mcp));
+}
+
+#[test]
+fn the_script_says_that_a_typo_is_no_verb_where_there_are_verbs() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let script = bundle(dir.path());
+    let output = run_script(&script, dir.path(), Some("verbs"), &["trahs", "a.txt"]);
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(stdout(&output), "");
     assert!(stderr(&output).contains("no 'trahs' verb"), "{}", stderr(&output));
-    let path = run_script(&script, dir.path(), &["./trahs"]);
+    let path = run_script(&script, dir.path(), Some("verbs"), &["./trahs"]);
     assert!(!stderr(&path).contains("verb"), "{}", stderr(&path));
+
+    let off = run_script(&script, dir.path(), Some("paths"), &["trahs", "a.txt"]);
+    assert_eq!(off.status.code(), Some(1));
+    assert_eq!(stderr(&off), "cmdr: there's no file or folder at trahs\n");
 }

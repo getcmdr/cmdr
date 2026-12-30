@@ -26,10 +26,14 @@ pub(crate) fn already_running(_place: &Place) -> bool {
     false
 }
 
-pub(crate) fn delegate(_args: &[OsString]) -> ExitCode {
+pub(crate) fn delegate(_args: &[OsString], verbs_run: bool) -> ExitCode {
     let _ = writeln!(
         std::io::stderr(),
-        "cmdr: on this system the command knows `cmdr mcp` and its verbs so far, and can't open a path yet"
+        "cmdr: on this system the command {}",
+        match verbs_run {
+            true => "knows `cmdr mcp` and its verbs so far, and can't open a path yet",
+            false => "only knows `cmdr mcp` so far",
+        }
     );
     ExitCode::from(2)
 }

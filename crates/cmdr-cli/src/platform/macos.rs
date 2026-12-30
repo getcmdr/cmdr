@@ -19,6 +19,10 @@ pub(crate) use super::unix::{
 /// The script, relative to the bundle. Pinned with `cli::install::BUNDLE_SCRIPT` in the app.
 const BUNDLE_SCRIPT: &str = "Contents/Resources/bin/cmdr";
 
+/// Where the script reads whether verbs run here: `verbs` or `paths`. Without it, it hands its line to this
+/// binary first.
+const TELLS_THE_SCRIPT: &str = "CMDR_BINARY_SAYS";
+
 /// `open -g` (don't bring it forward) with [`BACKGROUND_ARG`], which LaunchServices hands only to a
 /// fresh launch. The bundle this command ships in answers, or `CMDR_BUNDLE_ID`'s. A bare build
 /// (`target/…/cmdr-cli`) starts nothing: it would otherwise start the installed Cmdr for whatever
@@ -77,18 +81,23 @@ fn path_of(pid: libc::pid_t) -> Option<PathBuf> {
 
 /// `exec` the bundle's script with the same arguments and `argv[0]` set to its own path, so it
 /// finds its bundle exactly as when a link points straight at it.
-pub(crate) fn delegate(args: &[OsString]) -> ExitCode {
+pub(crate) fn delegate(args: &[OsString], verbs_run: bool) -> ExitCode {
     let place = Place::from_environment();
     let Some(bundle) = place.bundle else {
         let _ = writeln!(
             std::io::stderr(),
-            "cmdr: this copy of the command isn't inside Cmdr.app, so it only knows `cmdr mcp` and the verbs"
+            "cmdr: this copy of the command isn't inside Cmdr.app, so it only knows `cmdr mcp`{}",
+            if verbs_run { " and the verbs" } else { "" }
         );
         return ExitCode::from(2);
     };
     let script = bundle.join(BUNDLE_SCRIPT);
     // `exec` replaces this process, so it only returns when it couldn't.
-    let err = Command::new(&script).arg0(&script).args(args).exec();
+    let err = Command::new(&script)
+        .arg0(&script)
+        .args(args)
+        .env(TELLS_THE_SCRIPT, if verbs_run { "verbs" } else { "paths" })
+        .exec();
     let _ = writeln!(std::io::stderr(), "cmdr: couldn't run {}: {err}", script.display());
     ExitCode::FAILURE
 }

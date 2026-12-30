@@ -138,12 +138,10 @@ mod tests {
         }
     }
 
-    /// A link from before the binary shipped points at the script, which hands each verb over. A verb it
-    /// didn't know would open a folder of that name instead.
+    /// The help is the script's, and somebody who can't find a verb there has no other list.
     #[test]
-    fn the_script_hands_over_every_verb_and_its_help_lists_them() {
+    fn the_scripts_help_lists_every_verb() {
         let verbs = Verbs::read().expect("the embedded file reads");
-        let names: Vec<&str> = verbs.verbs.iter().map(|verb| verb.name.as_str()).collect();
         // Read here, not embedded: a lane that only looks at this crate's shape needn't watch the script.
         let script = concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -153,18 +151,15 @@ mod tests {
             .expect("the script")
             .replace("\r\n", "\n");
 
-        let after = script.split_once("\nVERBS='").expect("the script's list").1;
-        let handed: Vec<&str> = after.split_once('\'').expect("its end").0.split_whitespace().collect();
-        assert_eq!(
-            handed, names,
-            "the script's `VERBS` has to be the verbs of verbs.json, in its order"
-        );
-
-        let help = script.split_once("cat <<'EOF'").expect("the help").1;
-        let help = help.split_once("\nEOF\n").expect("its end").0;
+        let help = script.split_once("cat <<'VERBS'").expect("the list of verbs").1;
+        let help = help.split_once("\nVERBS\n").expect("its end").0;
         let words: Vec<&str> = help.split([' ', ',', '.', '\n']).collect();
-        for name in names {
-            assert!(words.contains(&name), "`cmdr --help` doesn't list `{name}`");
+        for verb in &verbs.verbs {
+            assert!(
+                words.contains(&verb.name.as_str()),
+                "`cmdr --help` doesn't list `{}`",
+                verb.name
+            );
         }
     }
 }

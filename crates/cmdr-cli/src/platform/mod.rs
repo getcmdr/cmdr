@@ -93,8 +93,9 @@ const _: fn(&Place) -> bool = already_running;
 /// Whether this place's Cmdr is running already, so a missing socket means the setting is off.
 pub(crate) use imp::already_running;
 
-const _: fn(&[OsString]) -> ExitCode = delegate;
-/// Everything but `cmdr mcp` and the verbs: hand the arguments to the bundle's `cmdr <path>` script.
+const _: fn(&[OsString], bool) -> ExitCode = delegate;
+/// Everything but `cmdr mcp` and the verbs: hand the arguments to the bundle's `cmdr <path>` script, with
+/// whether verbs run here (`verb_switch`).
 pub(crate) use imp::delegate;
 
 const _: fn() -> Option<PathBuf> = os_data_dir;

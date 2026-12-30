@@ -83,13 +83,18 @@ grew to about 970 KB there.
 
 The `sh` script has carried `cmdr <path>` since #95: percent-encoding, `..` as `cd` reads it, the stray-path warning,
 `--print-url`, and `script_tests.rs` pinning its round trip with the app's parser. Delegating keeps that byte for byte
-while the binary becomes the one entry on PATH; the script in turn forwards `mcp` and the verbs to the binary, so a link
-made before the binary shipped gets them too. Its list of verbs (`VERBS`) and its help are held to `verbs.json` by
-`src/verbs.rs`'s tests. Neither can send the other in circles: only a first word that's a verb goes to the binary, and
-the binary hands back only first words that aren't. Porting `cmdr <path>` into Rust is card 12 of
+while the binary becomes the one entry on PATH. The script in turn hands every line to the binary first, so a link made
+before the binary shipped does the same. Neither can send the other in circles: the binary hands back only what isn't
+its own, with `CMDR_BINARY_SAYS` set, and the script keeps whatever comes with it. That variable also says whether verbs
+run (below), which decides the script's help and what it says about a typo. The help's list of verbs is held to
+`verbs.json` by `src/verbs.rs`'s tests. Porting `cmdr <path>` into Rust is card 12 of
 `docs/specs/cli-output-contract.md`.
 
 ## The verbs
+
+**Off in release builds for now.** Dev builds have them. In a release build `cmdr copy` opens something named `copy`, as
+it did before, and `cmdr --help` lists no verb. The environment variable `CMDR_CLI_VERBS` decides over the build: `1`
+turns them on, `0` off. `src/verb_switch.rs` is the one place that decides, and says what has to be done before it goes.
 
 What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it's done.
 

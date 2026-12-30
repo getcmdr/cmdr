@@ -3,12 +3,13 @@
 What a script may rely on ([#1995](https://github.com/getcmdr/cmdr/issues/1995)), and how commands come out of the tool
 table. The plan around it: `docs/specs/agent-access-plan.md`.
 
-**Status**: written 2026-12-28 against `main` at `58b16dc1fc`. The verbs run (card 3), and none is released: until card
-5 a change that starts a job ends with 10, not 0 (§ Changes, waiting, and people). David decided two things on
-2026-12-28: the verbs are short (`cmdr copy`, not `cmdr copy-items`), and a change waits until it's done unless
-`--no-wait` says not to. G6a, G9a, and G10 are milestones of `docs/specs/agent-grants-plan.md`, not on `main` yet. Until
-G6a, an agent with no grant keeps today's rule: reads of names and sizes run, and a person confirms each transfer,
-trash, rename, compress, extract, and rollback.
+**Status**: written 2026-12-28 against `main` at `58b16dc1fc`. The verbs run in dev builds (card 3). In a release build
+every first word is a path until `CMDR_CLI_VERBS=1` is set (`crates/cmdr-cli/src/verb_switch.rs`), and until card 5 a
+change that starts a job ends with 10, not 0 (§ Changes, waiting, and people). David decided two things on 2026-12-28:
+the verbs are short (`cmdr copy`, not `cmdr copy-items`), and a change waits until it's done unless `--no-wait` says not
+to. G6a, G9a, and G10 are milestones of `docs/specs/agent-grants-plan.md`, not on `main` yet. Until G6a, an agent with
+no grant keeps today's rule: reads of names and sizes run, and a person confirms each transfer, trash, rename, compress,
+extract, and rollback.
 
 ## The promise
 

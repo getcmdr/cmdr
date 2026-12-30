@@ -6,7 +6,8 @@
 //!   socket; when it can't, it answers each request with a typed error (`unreachable.rs`).
 //! - `cmdr <verb>` (`verbs.json`) checks its words (`command_line`), makes its paths whole
 //!   (`shell_path`), asks the same socket to run one MCP tool (`forward`), and ends with the exit code
-//!   of the answer (`run`). What a verb may do is the app's to say, as it is for `cmdr mcp`.
+//!   of the answer (`run`). What a verb may do is the app's to say, as it is for `cmdr mcp`. Release
+//!   builds have no verbs yet (`verb_switch`).
 //! - Anything else (`cmdr <path>`, `--help`, `--version`) goes to the `sh` script that ships beside
 //!   it in the bundle (`platform::delegate`), which has owned `cmdr <path>` since getcmdr/cmdr#95.
 //!
@@ -20,6 +21,7 @@ mod reach;
 mod run;
 mod shell_path;
 mod unreachable;
+mod verb_switch;
 mod verbs;
 
 use std::ffi::OsString;
@@ -37,11 +39,12 @@ fn main() -> ExitCode {
             let _ = writeln!(std::io::stderr(), "cmdr: `cmdr mcp` takes no options");
             ExitCode::from(2)
         }
+        _ if !verb_switch::verbs_run() => platform::delegate(&args, false),
         // The first word alone decides, ❌ never what's in the folder: a file named `copy` is `./copy`.
         Some(word) => match verbs::Verbs::read() {
             Ok(verbs) => match verbs.find(word) {
                 Some(verb) => run::verb(&verbs, verb, &args[1..]),
-                None => platform::delegate(&args),
+                None => platform::delegate(&args, true),
             },
             // The file is embedded and tested. ❌ Never open a folder for what may be a verb.
             Err(err) => {
@@ -49,7 +52,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        None => platform::delegate(&args),
+        None => platform::delegate(&args, true),
     }
 }
 
