@@ -95,7 +95,10 @@ impl OperationManager {
     /// stale snapshot must never land last.
     pub(super) fn emit_changed(&self) {
         self.emits.fetch_add(1, Ordering::SeqCst);
-        let (number, operations) = self.numbered_list();
+        let (number, mut operations) = self.numbered_list();
+        for list in operations.iter_mut().filter_map(|row| row.not_transferred.as_mut()) {
+            *list = list.numbers_only();
+        }
         let mut sent = self.sent.lock_ignore_poison();
         if number < *sent {
             return;

@@ -65,7 +65,7 @@ pub use known_size::KnownSize;
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason, Unpackable};
 pub(crate) use leftovers::*;
 pub use link_doubt::LinkDoubt;
-pub(crate) use not_transferred::{Headed, NOT_TRANSFERRED_CAP, NotSureItem, NotTransferred, NotTransferredItem};
+pub(crate) use not_transferred::*;
 pub(crate) use out_of_reach::*;
 pub use questions::*;
 pub use queue_row::*;
@@ -325,8 +325,10 @@ pub struct OperationSnapshot {
     /// `transfer-error-messages.ts` owns the wording. DETAILS § "Retained
     /// failures".
     pub error: Option<WriteOperationError>,
-    /// What it carried on past and left behind: always there on a retained `PartlyDone` row, and on a
-    /// `Failed` one that had left some behind before it stopped. `None` on every live row.
+    /// What it carried on past and left behind: always there on a retained `PartlyDone` row, and on the
+    /// `Failed` one of a copy or move built to carry on, whose list can be empty beside its tally.
+    /// `None` on every live row. ❗ `operations-changed` sends it without its `items`
+    /// (`get_kept_operation` has them).
     pub not_transferred: Option<NotTransferred>,
     /// The queue row may offer Retry: a retained failure that kept a way to
     /// start again (`routing/retry.rs`), with no Retry for it already starting.

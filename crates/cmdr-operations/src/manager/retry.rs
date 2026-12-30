@@ -11,7 +11,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::super::Operations;
-use super::super::types::{LifecycleStatus, RetryOutcome, WriteOperationError, WriteOperationStartResult};
+use super::super::types::{LifecycleStatus, RetryOf, RetryOutcome, WriteOperationError, WriteOperationStartResult};
 use crate::stayed::WhatStayed;
 
 use super::{OperationManager, OperationSnapshot};
@@ -92,6 +92,23 @@ impl RetainedFailure {
     }
 }
 
+/// The job a Retry of `row` takes the rest of, so its own ending can say how much of the whole is there.
+/// `None` for a stopped one: its Retry is the whole start again, and counts everything itself.
+fn first_job_of(row: &OperationSnapshot) -> Option<RetryOf> {
+    let list = row.not_transferred.as_ref()?;
+    let tally = list.tally.filter(|_| row.status == LifecycleStatus::PartlyDone)?;
+    Some(match list.retry_of {
+        Some(first) => RetryOf {
+            done: first.done + tally.done,
+            ..first
+        },
+        None => RetryOf {
+            total: tally.total,
+            done: tally.done,
+        },
+    })
+}
+
 impl OperationManager {
     /// Gives `operation_id` a way to start again if it fails. Called by the
     /// routing that started it, right after the start returned the id.
@@ -132,7 +149,7 @@ impl OperationManager {
         engine: &Operations,
         operation_id: &OperationId,
     ) -> Result<RetryOutcome, WriteOperationError> {
-        let retry = {
+        let (retry, first) = {
             let mut inner = self.inner.lock_ignore_poison();
             let Some(failure) = inner
                 .failures
@@ -145,7 +162,7 @@ impl OperationManager {
                 (Some(retry), false) => {
                     let retry = Arc::clone(retry);
                     failure.retrying = true;
-                    retry
+                    (retry, first_job_of(&failure.snapshot))
                 }
                 _ => return Ok(RetryOutcome::NothingToRetry),
             }
@@ -154,6 +171,9 @@ impl OperationManager {
         let started = retry.start_again(engine).await;
         match started {
             Ok(result) => {
+                if let Some(first) = first {
+                    self.note_retry_of(&OperationId::from_wire(result.operation_id.as_str()), first);
+                }
                 if let Some(writer) = engine.operation_log().writer() {
                     writer.note_retried(operation_id, &OperationId::from_wire(result.operation_id.as_str()));
                 }

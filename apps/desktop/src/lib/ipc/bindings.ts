@@ -3349,6 +3349,63 @@ export const commands = {
    */
   retryFailedOperation: (operationId: string) =>
     typedError<RetryOutcome, WriteOperationError>(__TAURI_INVOKE('retry_failed_operation', { operationId })),
+  /**
+   *  One kept operation with everything it left behind, or `None` once it's dismissed. Queue updates say only
+   *  how many files stayed, so whoever opens the list asks here.
+   */
+  getKeptOperation: (operationId: string) =>
+    __TAURI_INVOKE<{
+      operationId: string
+      operationType: WriteOperationType
+      status: LifecycleStatus
+      source: string | null
+      destination: string | null
+      // See [`OperationDescriptor::rollback_support`](super::OperationDescriptor::rollback_support).
+      rollbackSupport: RollbackSupport
+      /**
+       *  See [`OperationDescriptor::reverses`](super::OperationDescriptor::reverses). Static for the op's whole life,
+       *  which is why it rides the thin snapshot rather than the 200 ms progress
+       *  tick.
+       */
+      reverses: OpKind | null
+      /**
+       *  Why the operation stopped, on a retained `Failed` row only; `None` on
+       *  every live row. The typed variant, never rendered prose: the frontend's
+       *  `transfer-error-messages.ts` owns the wording. DETAILS § "Retained
+       *  failures".
+       */
+      error: WriteOperationError | null
+      /**
+       *  What it carried on past and left behind: always there on a retained `PartlyDone` row, and on the
+       *  `Failed` one of a copy or move built to carry on, whose list can be empty beside its tally.
+       *  `None` on every live row. ❗ `operations-changed` sends it without its `items`
+       *  (`get_kept_operation` has them).
+       */
+      notTransferred: NotTransferred | null
+      /**
+       *  The queue row may offer Retry: a retained failure that kept a way to
+       *  start again (`routing/retry.rs`), with no Retry for it already starting.
+       *  `false` on every live row. Whether the ERROR is worth retrying is the
+       *  frontend's call (`offersRetry`), the same one the error dialog makes.
+       */
+      canRetry: boolean
+      // See [`OperationSummaryText::items`].
+      items: OperationItems | null
+      /**
+       *  What a copy or move does with a file that already exists at the
+       *  destination, as it runs NOW: the confirmed policy until a clash answered
+       *  with "… all" latches another (a broadcast follows that change). `None` for
+       *  an operation with no policy, and on a retained failure.
+       *  `conflict_policy_cell.rs`.
+       */
+      conflictPolicy: ConflictResolution | null
+      /**
+       *  When the operation started running, in Unix milliseconds: the moment the
+       *  manager admitted it, the same clock as [`OperationStatus::started_at`].
+       *  `None` while it waits in the queue, and on a retained failure.
+       */
+      startedAt: number | null
+    } | null>('get_kept_operation', { operationId }),
   // Drops every retained failure. Backs the queue window's "Dismiss all".
   dismissAllFailedOperations: () => __TAURI_INVOKE<void>('dismiss_all_failed_operations'),
   /**
@@ -22348,11 +22405,22 @@ export type NotTransferred = {
   // The first ones, in the order they failed. Capped, so `files` can be far more.
   items: NotTransferredItem[]
   /**
+   *  How many files stayed for each reason, in the order each first came up. ❗ All of them, the ones
+   *  `items` has no room for included, so they add up to `files`.
+   */
+  reasons?: NotTransferredReasonCount[]
+  // Whether a Retry can help any of them, one past the list's cap included.
+  retryMayHelp?: boolean
+  /**
    *  What the operation was on when a server was lost, where nobody can tell whether it landed. ❗ None
    *  of them failed, so neither `files` nor `items` has them. All of them, uncapped: an operation ends
    *  on the first, so there are as many as it had at work at once.
    */
   notSure?: NotSureItem[]
+  // What became of all its files. Only on a row the queue keeps, and only where that's known.
+  tally?: TransferTally | null
+  // The job this one was a Retry of. Only on a row the queue keeps.
+  retryOf?: RetryOf | null
 }
 
 // One item a copy or move couldn't transfer.
@@ -22373,6 +22441,8 @@ export type NotTransferredItem = {
   holdsUncounted: boolean
   // Why. Its own `path` may name the destination, where that is what refused.
   reason: WriteOperationError
+  // The kind of `reason`, which [`NotTransferred::reasons`] counts by.
+  kind: NotTransferredReason
   /**
    *  Something that was at the destination before still has the name this was to take: after a
    *  failed Overwrite, the original.
@@ -22414,8 +22484,18 @@ export type NotTransferredReason =
   | 'linkLoop'
   // It's damaged inside its archive, or the archive breaks off before it.
   | 'damagedInArchive'
+  // The folder it was headed for went, or isn't a folder now: a Retry found it so.
+  | 'folderGone'
   // Anything else, a reason only a newer version knows included.
   | 'other'
+
+// How many files one reason kept where they were.
+export type NotTransferredReasonCount = {
+  // Why they stayed.
+  reason: NotTransferredReason
+  // How many.
+  files: number
+}
 
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =
@@ -23164,8 +23244,10 @@ export type OperationSnapshot = {
    */
   error: WriteOperationError | null
   /**
-   *  What it carried on past and left behind: always there on a retained `PartlyDone` row, and on a
-   *  `Failed` one that had left some behind before it stopped. `None` on every live row.
+   *  What it carried on past and left behind: always there on a retained `PartlyDone` row, and on the
+   *  `Failed` one of a copy or move built to carry on, whose list can be empty beside its tally.
+   *  `None` on every live row. ❗ `operations-changed` sends it without its `items`
+   *  (`get_kept_operation` has them).
    */
   notTransferred: NotTransferred | null
   /**
@@ -24542,6 +24624,11 @@ export type ProgressAtStop = {
    *  it had moved). `None` for one that copies first: its originals are all still there.
    */
   itemsMoved?: number | null
+  /**
+   *  What became of every file, for a copy or move that goes on past an item that fails
+   *  (`carry_on.rs`). `None` for any other, and where nobody knows how many there were.
+   */
+  tally?: TransferTally | null
 }
 
 /**
@@ -26313,6 +26400,14 @@ export type RestrictedWindowSettings = {
   compareIgnoreLineEndings: boolean | null
   // The compare window's remembered "Show all lines" toggle.
   compareShowAllLines: boolean | null
+}
+
+// The job a Retry took the rest of, so that its ending can speak of the whole.
+export type RetryOf = {
+  // How many files the first job was to take.
+  total: number
+  // How many of them had made it before this Retry.
+  done: number
 }
 
 // Why `retry_open_with` launched nothing.
@@ -32956,6 +33051,28 @@ export type TransferRole =
   // The volume the files were going TO.
   | 'destination'
 
+// What became of every file of a copy or move, so that the numbers add up to `total`.
+export type TransferTally = {
+  // Every file it was to take.
+  total: number
+  // Copied; for a move, moved, so that the original is gone.
+  done: number
+  // A move only: landed, with the original still in its old place too.
+  inBothPlaces: number
+  // Left out by an answer or a rule, a file that already existed among them.
+  skipped: number
+  // Failed, each for its own reason ([`NotTransferred::files`]).
+  notTransferred: number
+  // Nobody can tell ([`NotTransferred::not_sure`]).
+  notSure: number
+  // It stopped before it got to these.
+  notReached: number
+  // The bytes of what landed.
+  bytes: number
+  // How long it ran, in milliseconds, on a row the queue keeps.
+  elapsedMs: number | null
+}
+
 // An open row above a window's first row.
 export type TransferTreeAncestor = {
   // Its flat row index.
@@ -37814,6 +37931,11 @@ export type WriteProgressEvent = {
    *  and `bytes_done` is the bytes written.
    */
   sizeEstimate?: SizeEstimate | null
+  /**
+   *  How many files it couldn't transfer and went on without so far (`carry_on.rs`). `files_done`
+   *  has them, since it's done with them.
+   */
+  filesLeftBehind?: number
 }
 
 /**

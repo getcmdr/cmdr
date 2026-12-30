@@ -220,6 +220,15 @@ pub async fn retry_failed_operation(operation_id: String) -> Result<RetryOutcome
     }
 }
 
+/// One kept operation with everything it left behind, or `None` once it's dismissed. Queue updates say only
+/// how many files stayed, so whoever opens the list asks here.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_kept_operation(operation_id: String) -> Option<OperationSnapshot> {
+    let mut rows = operations().ok()?.list_operations().into_iter();
+    rows.find(|row| row.operation_id == operation_id && !row.status.is_live())
+}
+
 /// Drops every retained failure. Backs the queue window's "Dismiss all".
 #[tauri::command]
 #[specta::specta]

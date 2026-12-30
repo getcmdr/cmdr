@@ -49,6 +49,7 @@ fn tick(id: &str, phase: WriteOperationPhase, bytes: (u64, u64), files: (usize, 
         step: None,
         counted_before: false,
         outgrew_totals: false,
+        files_left_behind: 0,
         size_estimate: None,
     }
 }

@@ -201,6 +201,17 @@ async fn a_drive_that_reads_nothing_any_more_stops_the_job() {
         assert!(is_damaged(&error), "{error:?}");
         let list = list.expect("the ones before it");
         assert_eq!(list.files, 2, "❗ not one bad spot after another: {list:?}");
+        let tally = rig.journaled.events.errors.lock_ignore_poison()[0]
+            .progress_at_stop
+            .clone();
+        let tally = tally.and_then(|at_stop| at_stop.tally).expect("what became of each");
+        assert_eq!((tally.total, tally.not_transferred), (FILES.len(), 2), "{tally:?}");
+        let landed = tally.done + tally.in_both_places;
+        assert_eq!(
+            landed + tally.not_transferred + tally.not_reached,
+            tally.total,
+            "{tally:?}"
+        );
         for path in FILES {
             assert!(rig.at_source(path), "❗ {path} is gone from the source");
         }

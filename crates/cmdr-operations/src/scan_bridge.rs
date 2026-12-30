@@ -482,6 +482,7 @@ pub(super) fn emit_scan_progress(manager: &OperationManager, operation_id: &Oper
         activity: None,
         step: None,
         outgrew_totals: false,
+        files_left_behind: 0,
         size_estimate: None,
     };
     #[cfg(test)]

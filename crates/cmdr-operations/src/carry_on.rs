@@ -22,11 +22,15 @@ use std::sync::{Mutex, OnceLock};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::NotTransferredReason;
 
 use super::endings::{LeftOut, NotLanded};
 use super::not_sure::NotSure;
 use super::stayed::Stayed;
-use super::types::{Headed, NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
+use super::types::{
+    Headed, NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, NotTransferredReasonCount, WriteOperationError,
+    count_reasons, kind_of,
+};
 
 /// What one operation failed on and carried on past. Lives on the op state
 /// (`WriteOperationState::carry_on`).
@@ -71,9 +75,9 @@ pub(crate) struct BeforeARead(usize);
 struct LeftOutItems {
     files: usize,
     items: Vec<NotTransferredItem>,
-    /// Those `items` has no room for: the path and the files of each, so that a folder can still take
-    /// back what failed in it.
-    unlisted: Vec<(Box<str>, usize)>,
+    /// Those `items` has no room for: the path, the files, and the reason of each, so that a folder can
+    /// still take back what failed in it.
+    unlisted: Vec<(Box<str>, usize, NotTransferredReason)>,
     stayed: Stayed,
 }
 
@@ -89,10 +93,18 @@ impl LeftOutItems {
         let is_in_it = |path: &str| path != folder && is_at_or_in(path, folder);
         let listed = self.items.extract_if(.., |item| is_in_it(&item.path));
         let listed: usize = listed.map(|item| item.files).sum();
-        let unlisted = self.unlisted.extract_if(.., |(path, _)| is_in_it(path));
-        let files = listed + unlisted.map(|(_, files)| files).sum::<usize>();
+        let unlisted = self.unlisted.extract_if(.., |(path, ..)| is_in_it(path));
+        let files = listed + unlisted.map(|(_, files, _)| files).sum::<usize>();
         self.files -= files;
         files
+    }
+
+    /// How many files stayed for each reason. Added up only when somebody asks: a folder can still take
+    /// back what's counted.
+    fn reasons(&self) -> Vec<NotTransferredReasonCount> {
+        let listed = self.items.iter().map(|item| (item.kind, item.files));
+        let unlisted = self.unlisted.iter().map(|(_, files, kind)| (*kind, *files));
+        count_reasons(listed.chain(unlisted))
     }
 }
 
@@ -181,6 +193,7 @@ impl CarryOn {
             left_out.stayed.forget_what_is_in(&folder.item);
         }
         left_out.stayed.add(failed.headed);
+        let kind = kind_of(failed.error);
         if left_out.items.len() < NOT_TRANSFERRED_CAP {
             log::warn!(
                 target: "copy",
@@ -194,10 +207,11 @@ impl CarryOn {
                 files,
                 holds_uncounted,
                 reason: failed.error.clone(),
+                kind,
                 original_stands: failed.at_its_place == AtItsPlace::TheOriginal,
             });
         } else {
-            left_out.unlisted.push((failed.path.into(), files));
+            left_out.unlisted.push((failed.path.into(), files, kind));
         }
     }
 
@@ -277,10 +291,13 @@ impl CarryOn {
     pub(crate) fn not_transferred(&self) -> Option<NotTransferred> {
         let not_sure = self.not_sure.items();
         let left_out = self.left_out.lock_ignore_poison();
-        (left_out.files > 0 || !not_sure.is_empty()).then(|| NotTransferred {
-            files: left_out.files,
-            items: left_out.items.clone(),
-            not_sure,
+        (left_out.files > 0 || !not_sure.is_empty()).then(|| {
+            let reasons = left_out.reasons();
+            NotTransferred {
+                retry_may_help: reasons.iter().any(|count| count.reason.retry_may_help()),
+                reasons,
+                ..NotTransferred::of(left_out.files, left_out.items.clone(), not_sure)
+            }
         })
     }
 

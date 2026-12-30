@@ -2722,10 +2722,13 @@ rows.
   `OperationEventSink` trait and not in `CollectorEventSink`: test sinks stay side-effect-free.
 - **An operation that carried on past failures and went through is kept the same way**, as a `PartlyDone` row
   (`retain_partly_done`, from `emit_complete`): with no `error`, and with `OperationSnapshot::not_transferred`, the
-  event's own list (500 items at most, `files` counting all). A `Failed` row has that list too when it left files behind
-  before it stopped. A canceled operation isn't kept. ❗ A `PartlyDone` row never offers the whole recipe, which
-  transfers what landed again: its Retry takes what stayed (§ "Retry of what stayed"). Whether a row can still do
-  something is `LifecycleStatus::is_live`, ❌ never membership in the list.
+  event's own list (500 items at most, `files` counting all) and its tally. A `Failed` row of a copy or move that
+  carries on has one too, with an empty list where nothing had failed before it stopped. ❗ `operations-changed` sends
+  it without the items (`NotTransferred::numbers_only`), or 20 kept rows are megabytes in every update;
+  `list_operations` has them, and the app's `get_kept_operation` asks for one row. A canceled operation isn't kept. ❗ A
+  `PartlyDone` row never offers the whole recipe, which transfers what landed again: its Retry takes what stayed (§
+  "Retry of what stayed"). Whether a row can still do something is `LifecycleStatus::is_live`, ❌ never membership in
+  the list.
 - **⚠️ A failure whose record is still LIVE is filtered out of the snapshot.** `emit_error` runs inside the op's own
   task, before `on_settled` removes the record, so for a moment the op is both running and failed. Emitting both rows
   would put one `operationId` in the list twice, and the queue window's keyed `{#each}` throws on a duplicate key.
@@ -2794,6 +2797,8 @@ first one's policy and "Only some files", that meets clashes afresh, and a move'
   cost more than the rest of a small file.
 - **How a row starts again is worked out off the manager's lock** (`manager/retry.rs::starts_again`): it goes through
   everything that landed.
+- **The new operation's kept row knows the whole job** (`NotTransferred::retry_of`: how many files it had, and how many
+  had made it before), through a Retry of a Retry too, so its summary can say "699 of 700 files are now there".
 - **`operations.retried_as` ties the two** in the history (`crates/cmdr-operation-log/DETAILS.md`), for every Retry that
   started, a failed operation's too.
 - **A "not sure" item never gets here**: it stops its operation, so it's on a `Failed` row, whose Retry is the whole
@@ -4205,16 +4210,20 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
   (`merge_leaves.rs::leave_failed_child`), ❌ never with a bare `scan_for_copy`. Nor does the filter count anything in a
   folder that won't open: nobody saw what's in it.
 - **The list is `NotTransferred`** on `write-complete`, `write-error`, and `write-cancelled`: the first 500 items, each
-  with its typed reason and whether what it was to replace still stands, and the count of every file. A folder that
-  fails after a file in it did takes that file along, listed or only counted, so nothing counts twice. A
-  `write-complete` can have a list, so ❌ don't read that event alone as "all of it arrived". `files` is 0 when it has
-  only items it isn't sure of.
+  with its typed reason and whether what it was to replace still stands, the count of every file, and how many stayed
+  for each reason (`reasons`, ❗ the ones past the 500 too, so a dialog can show them first). A folder that fails after
+  a file in it did takes that file along, listed or only counted, so nothing counts twice. A `write-complete` can have a
+  list, so ❌ don't read that event alone as "all of it arrived". `files` is 0 when it has only items it isn't sure of.
 - ❗ **The history keeps the list and says `partly_done`** for one that went through
   (`crates/cmdr-operation-log/DETAILS.md` § "What a job left behind"): `journal.rs::with_what_stayed`, which every
   finalize of a copy, a move, and a move out of a zip goes through. Its header says how many of how many
   (`endings.rs::header`: "696 of 700", where a finished one's says only what it did), and counts each item left behind
   as skipped, an empty folder (or one nobody could count) as one. The reasons it keeps are kinds, ❌ never the OS's
   words (`types/not_transferred.rs::kind_of`), and `carry_on.rs::after` going on past another error owes it one.
+- **What became of every file is `TransferTally`** (`Endings::tally`), on `ProgressAtStop` of one that stopped and on
+  every kept row. ❗ Its numbers add up to its `total`, since the error dialog shows them one under the other. How many
+  failed comes from the list: a move that stages records its endings only as it gives its files their places.
+- **`write-progress` says how many files it left behind so far** (`files_left_behind`), which `files_done` includes.
 - **An archive read as one stream** that breaks has everything after that point on the list, and the operation ends as
   that failure (`note_broken_archive`), list included.
 - **A move out of a zip leaves a picked folder whole in the zip** when something in it failed, since the zip edit takes

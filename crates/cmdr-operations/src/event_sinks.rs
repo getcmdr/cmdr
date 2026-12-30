@@ -69,6 +69,7 @@ impl WriteProgressEvent {
             activity: None,
             step: None,
             outgrew_totals: false,
+            files_left_behind: 0,
             size_estimate: None,
         }
     }

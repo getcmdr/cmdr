@@ -195,6 +195,10 @@ export const dismissFailedOperation = forwardIpc(() => commands.dismissFailedOpe
  *  gone) rejects with the typed `WriteOperationError` and leaves the row. */
 export const retryFailedOperation = unwrapIpc(() => commands.retryFailedOperation)
 
+/** One kept operation with everything it left behind, or `null` once it's dismissed. The rows in
+ *  `operations-changed` say only how many files stayed, so whoever shows the list asks here. */
+export const getKeptOperation = forwardIpc(() => commands.getKeptOperation)
+
 /** Edit > Select all (⌘A) while the queue window is focused. The menu
  *  accelerator fires before the page's keydown sees ⌘A, so this is how the
  *  window learns of it (`menu_handlers.rs` routes it here instead of the native

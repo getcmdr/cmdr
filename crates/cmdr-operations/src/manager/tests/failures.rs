@@ -9,6 +9,7 @@ use super::*;
 use crate::manager::failures::FAILURE_CAPACITY;
 use crate::stayed::WhatStayed;
 use crate::types::{NotTransferred, NotTransferredItem, RetryOutcome, WriteOperationStartResult};
+use cmdr_operation_log::types::NotTransferredReason;
 
 /// A representative real failure.
 fn io_error(path: &str) -> WriteOperationError {
@@ -550,18 +551,16 @@ async fn a_live_operations_recipe_carries_onto_its_failure() {
 
 /// One file that couldn't go, of a job that went on.
 fn one_left() -> NotTransferred {
-    NotTransferred {
+    let item = NotTransferredItem {
+        path: "/a".to_string(),
+        is_folder: false,
         files: 1,
-        items: vec![NotTransferredItem {
-            path: "/a".to_string(),
-            is_folder: false,
-            files: 1,
-            holds_uncounted: false,
-            reason: io_error("/a"),
-            original_stands: false,
-        }],
-        not_sure: Vec::new(),
-    }
+        holds_uncounted: false,
+        reason: io_error("/a"),
+        kind: NotTransferredReason::Other,
+        original_stands: false,
+    };
+    NotTransferred::of(1, vec![item], Vec::new())
 }
 
 /// ❗ Its recipe is the whole transfer, which would copy again what landed.
@@ -588,4 +587,30 @@ async fn a_partly_done_row_is_kept_like_a_failure_and_never_starts_the_whole_job
 
     mgr.dismiss_all_failures();
     assert!(rows_for(mgr, op.as_str()).is_empty());
+}
+
+/// ❗ Every queue update carries every kept row, so it says how many files stayed, never which: 20 rows of
+/// 500 items were 2.6 MB each time.
+#[test]
+fn a_broadcast_has_the_numbers_of_a_kept_row_and_the_list_has_its_items() {
+    use crate::host::testing::{FakeVolumes, RecordingEngineEvents};
+    let events = Arc::new(RecordingEngineEvents::default());
+    let heard = Arc::clone(&events) as Arc<dyn crate::host::EngineEvents>;
+    let engine = crate::Operations::builder(Arc::new(FakeVolumes::default()), heard).build();
+    let op = OperationId::from_wire("partly");
+
+    engine
+        .manager()
+        .retain_partly_done(&op, WriteOperationType::Copy, &one_left());
+
+    let last = events
+        .operations_changed
+        .lock_ignore_poison()
+        .pop()
+        .expect("a broadcast");
+    let told = last.operations[0].not_transferred.clone().expect("its numbers");
+    assert!(told.items.is_empty(), "❗ {told:?}");
+    assert_eq!((told.files, told.reasons[0].files), (1, 1));
+    let kept = engine.list_operations().remove(0).not_transferred.expect("its list");
+    assert_eq!(kept.items.len(), 1);
 }

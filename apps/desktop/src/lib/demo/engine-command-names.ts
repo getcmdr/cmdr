@@ -161,6 +161,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'start_queued_operation_now',
   'dismiss_failed_operation',
   'retry_failed_operation',
+  'get_kept_operation',
   'dismiss_all_failed_operations',
   // `operations_host/commands/paths.rs`'s `NAMES`
   'path_exists',

@@ -33,6 +33,8 @@ token_enum! {
         LinkLoop => "link_loop",
         /// It's damaged inside its archive, or the archive breaks off before it.
         DamagedInArchive => "damaged_in_archive",
+        /// The folder it was headed for went, or isn't a folder now: a Retry found it so.
+        FolderGone => "folder_gone",
         /// Anything else, a reason only a newer version knows included.
         Other => "other",
     }
@@ -54,6 +56,7 @@ impl NotTransferredReason {
             | Self::SourceChanged
             | Self::InColdStorage
             | Self::LinkRefused
+            | Self::FolderGone
             | Self::Other => true,
         }
     }

@@ -23,7 +23,8 @@ use cmdr_operation_log::rollback::SkipBreakdown;
 use super::{
     AskedAboutArchive, AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, MayBeDeletedItems,
     NotTransferred, OperationSnapshot, OutOfReach, ProgressAxis, RecoveredOriginal, SkipReasonCount, StagedLeftovers,
-    TopLevelSkipped, TransferActivity, TrashRefusedItems, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    TopLevelSkipped, TransferActivity, TransferTally, TrashRefusedItems, WriteOperationError, WriteOperationPhase,
+    WriteOperationType,
 };
 
 // ============================================================================
@@ -117,6 +118,10 @@ pub struct WriteProgressEvent {
     /// and `bytes_done` is the bytes written.
     #[serde(default)]
     pub size_estimate: Option<SizeEstimate>,
+    /// How many files it couldn't transfer and went on without so far (`carry_on.rs`). `files_done`
+    /// has them, since it's done with them.
+    #[serde(default)]
+    pub files_left_behind: usize,
 }
 
 /// The sizes a transfer can tell while one of its files' length is unknown.
@@ -493,6 +498,10 @@ pub struct ProgressAtStop {
     /// it had moved). `None` for one that copies first: its originals are all still there.
     #[serde(default)]
     pub items_moved: Option<u32>,
+    /// What became of every file, for a copy or move that goes on past an item that fails
+    /// (`carry_on.rs`). `None` for any other, and where nobody knows how many there were.
+    #[serde(default)]
+    pub tally: Option<TransferTally>,
     // What the operation did, as its history counts it: without the skipped items that `files_done`
     // (the bar's count) holds. For the host's record of how it ended, so it doesn't cross the wire.
     #[serde(skip)]

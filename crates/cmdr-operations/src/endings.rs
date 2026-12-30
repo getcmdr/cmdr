@@ -19,8 +19,8 @@ use cmdr_operation_log::types::{ExecutionStatus, SkipReason};
 use super::mutation_error::MutationError;
 use super::scan_cache::LeftOutByFilter;
 use super::types::{
-    AttributeSkip, SkipReasonCount, TopLevelSkipped, Unpackable, WriteCompleteEvent, WriteOperationError,
-    WriteOperationType,
+    AttributeSkip, SkipReasonCount, TopLevelSkipped, TransferTally, Unpackable, WriteCompleteEvent,
+    WriteOperationError, WriteOperationType,
 };
 
 /// How items ended. `bytes` is all the items' together, as the operation's own total counts them.
@@ -593,6 +593,30 @@ impl Endings {
                 totals.bytes,
             )
         }
+    }
+
+    /// What became of every file so far, `failed` and `not_sure` as the operation's list has them. `None`
+    /// while nobody knows how many there are.
+    ///
+    /// ❗ `failed` comes from the list: a move that stages has nothing recorded here until it gives its files
+    /// their places, and can stop before that.
+    pub(crate) fn tally(&self, failed: usize, not_sure: usize) -> Option<TransferTally> {
+        let totals = self.0.lock_ignore_poison();
+        let (planned, _) = totals.planned?;
+        let recorded = totals.left_out.of(LeftOut::Failed);
+        let accounted = totals.settled() - recorded + failed + not_sure;
+        let total = (planned + totals.left_before_plan).max(accounted);
+        Some(TransferTally {
+            total,
+            done: totals.moved() + totals.removed,
+            in_both_places: totals.landed.min(totals.originals_stayed),
+            skipped: totals.skipped() - recorded + totals.in_place,
+            not_transferred: failed,
+            not_sure,
+            not_reached: total - accounted,
+            bytes: totals.bytes,
+            elapsed_ms: None,
+        })
     }
 
     /// The history's header. A finished operation counts what it did, the number its message says, ❌

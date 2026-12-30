@@ -242,6 +242,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::start_queued_operation_now,
                     crate::commands::file_system::dismiss_failed_operation,
                     crate::commands::file_system::retry_failed_operation,
+                    crate::commands::file_system::get_kept_operation,
                     crate::commands::file_system::dismiss_all_failed_operations,
                     crate::commands::file_system::copy_between_volumes,
                     crate::commands::file_system::move_between_volumes,

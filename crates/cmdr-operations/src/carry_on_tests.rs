@@ -74,6 +74,9 @@ fn the_list_is_capped_and_the_count_beside_it_is_the_real_one() {
     assert_eq!(list.items.len(), NOT_TRANSFERRED_CAP);
     assert_eq!(list.files, NOT_TRANSFERRED_CAP + 7 + 40);
     assert_eq!(list.items[0].path, "/0", "the first ones, in order");
+    let reasons: Vec<_> = list.reasons.iter().map(|count| (count.reason, count.files)).collect();
+    let denied = NotTransferredReason::PermissionDenied;
+    assert_eq!(reasons, [(denied, list.files)], "❗ the ones past the cap too");
 }
 
 /// A file in a folder that then fails as a whole is that folder's, ❌ not one more. One beside it isn't.

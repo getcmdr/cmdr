@@ -83,6 +83,7 @@ fn item(path: &str, is_folder: bool, original_stands: bool) -> NotTransferredIte
         files: 1,
         holds_uncounted: false,
         reason: WriteOperationError::FileLocked { path: path.to_owned() },
+        kind: cmdr_operation_log::types::NotTransferredReason::Locked,
         original_stands,
     }
 }
@@ -90,11 +91,7 @@ fn item(path: &str, is_folder: bool, original_stands: bool) -> NotTransferredIte
 fn completed(files_skipped: usize, files: usize, items: Vec<NotTransferredItem>) -> WriteCompleteEvent {
     let id = OperationId::from_wire("op");
     WriteCompleteEvent {
-        not_transferred: Some(NotTransferred {
-            files,
-            items,
-            not_sure: Vec::new(),
-        }),
+        not_transferred: Some(NotTransferred::of(files, items, Vec::new())),
         ..WriteCompleteEvent::counted(&id, WriteOperationType::Move, 2, files_skipped, 0)
     }
 }
@@ -240,11 +237,11 @@ fn the_list_of_an_operation_that_stopped_is_judged_too() {
     let stopped = |stands| {
         let error = WriteOperationError::Cancelled { message: "test".into() };
         let id = OperationId::from_wire("op");
-        WriteErrorEvent::new(&id, WriteOperationType::Move, error).listing(Some(NotTransferred {
-            files: 1,
-            items: vec![item(BAD, false, stands)],
-            not_sure: Vec::new(),
-        }))
+        WriteErrorEvent::new(&id, WriteOperationType::Move, error).listing(Some(NotTransferred::of(
+            1,
+            vec![item(BAD, false, stands)],
+            Vec::new(),
+        )))
     };
     let judge = |event: &WriteErrorEvent| {
         let (before, after) = (snapshot(&start()), snapshot(&start()));
@@ -274,15 +271,15 @@ fn a_folder_nobody_counted_has_to_say_so() {
 fn judge_doubt(act: &StepAct, after: &Entries, failed: Vec<NotTransferredItem>, place: &str) -> Result<(), String> {
     let error = WriteOperationError::ConnectionInterrupted { path: PLACE.to_owned() };
     let stopped = WriteErrorEvent::new(&OperationId::from_wire("op"), WriteOperationType::Move, error);
-    let stopped = stopped.listing(Some(NotTransferred {
-        files: failed.len(),
-        items: failed,
-        not_sure: vec![NotSureItem {
+    let stopped = stopped.listing(Some(NotTransferred::of(
+        failed.len(),
+        failed,
+        vec![NotSureItem {
             path: BAD.to_owned(),
             is_folder: false,
             place: place.to_owned(),
         }],
-    }));
+    )));
     let (before, after) = (snapshot(&start()), snapshot(after));
     let judged = catch_unwind(AssertUnwindSafe(|| {
         assert_step_was_safe(&before, &after, act, Outcome::Failed(&stopped), &Leniency::default())

@@ -203,3 +203,40 @@ fn an_original_that_stayed_is_counted_either_way() {
     let totals = endings.0.lock_ignore_poison();
     assert_eq!((totals.landed, totals.originals_stayed), (2, 3));
 }
+
+/// ❗ The numbers a stopped job's dialog shows add up to the whole job, whatever became of each file.
+#[test]
+fn a_tally_adds_up_to_the_whole_job() {
+    let endings = Endings::default();
+    assert_eq!(endings.tally(0, 0), None, "nobody knows how many there are");
+    // One that was gone before the plan, which counts none of it.
+    endings.record(NotLanded::FAILED.ending(0), 1);
+    endings.plan(99, 1_000);
+    endings.record(landed(10), 40);
+    endings.record(NotLanded::ALREADY_THERE.ending(0), 5);
+    endings.record(NotLanded::because(SkipReason::NameRefused).ending(0), 2);
+    endings.record(NotLanded::FAILED.ending(0), 3);
+    endings.record(ItemEnding::InPlace, 1);
+
+    let tally = endings.tally(4, 2).expect("a plan");
+    assert_eq!((tally.total, tally.done, tally.in_both_places), (100, 40, 0));
+    assert_eq!((tally.skipped, tally.not_transferred, tally.not_sure), (8, 4, 2));
+    assert_eq!(tally.not_reached, 46);
+
+    // A move whose originals went for 30 of them.
+    endings.only_went(30);
+    let tally = endings.tally(4, 2).expect("a plan");
+    assert_eq!((tally.done, tally.in_both_places), (30, 10));
+    let sum = tally.done + tally.in_both_places + tally.skipped + tally.not_transferred;
+    assert_eq!(sum + tally.not_sure + tally.not_reached, tally.total);
+}
+
+/// More items than the plan knew of never make a number go below zero.
+#[test]
+fn a_tally_past_its_plan_still_adds_up() {
+    let endings = Endings::default();
+    endings.plan(1, 1);
+    endings.record(landed(1), 3);
+    let tally = endings.tally(0, 1).expect("a plan");
+    assert_eq!((tally.total, tally.not_reached), (4, 0));
+}

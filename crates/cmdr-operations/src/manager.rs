@@ -143,6 +143,8 @@ struct OpRecord {
     /// that started it (`retry::attach_retry`). Carried onto the retained
     /// failure; `None` for an operation kind without Retry.
     retry: Option<Arc<dyn StartAgain>>,
+    /// The job this one is a Retry of, for its kept row.
+    retry_of: Option<super::types::RetryOf>,
 }
 
 struct ManagerInner {
@@ -339,6 +341,7 @@ impl OperationManager {
                     claimed_preview,
                     in_scan_wait,
                     retry: None,
+                    retry_of: None,
                 },
             );
             inner.order.push(operation_id.clone());
@@ -428,6 +431,7 @@ impl OperationManager {
                     claimed_preview: None,
                     in_scan_wait: false,
                     retry: None,
+                    retry_of: None,
                 },
             );
             inner.order.push(operation_id.clone());

@@ -1,7 +1,9 @@
 //! The failures the manager keeps after their operations settled, so a person can still read
 //! why: retaining one, and dismissing one or all. How a kept one starts again is `retry.rs`.
 
-use super::super::types::{LifecycleStatus, NotTransferred, WriteOperationError, WriteOperationType};
+use super::super::types::{
+    LifecycleStatus, NotTransferred, RetryOf, TransferTally, WriteOperationError, WriteOperationType,
+};
 use super::retry::{RetainedFailure, starts_again};
 use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -72,12 +74,17 @@ impl OperationManager {
         // and a logger doing file I/O must never hold up admission.
         // ❗ Asked while the operation's state is still there. Nobody retries what may have landed.
         let may_retry = match (error, not_transferred) {
-            (None, Some(list)) => list.not_sure.is_empty() && list.a_retry_may_help(),
+            (None, Some(list)) => list.not_sure.is_empty() && list.retry_may_help,
             (None, None) => false,
             (Some(_), _) => true,
         };
-        let state = self.registry.get(operation_id).filter(|_| may_retry);
-        let mut stayed = state.and_then(|state| state.what_stayed());
+        let state = self.registry.get(operation_id);
+        let kept_list = self.kept_list(
+            operation_id,
+            not_transferred,
+            state.as_ref().and_then(|state| state.transfer_tally()),
+        );
+        let mut stayed = state.filter(|_| may_retry).and_then(|state| state.what_stayed());
         let status = match error {
             Some(_) => LifecycleStatus::Failed,
             None => LifecycleStatus::PartlyDone,
@@ -104,6 +111,7 @@ impl OperationManager {
             // Prefer the live record's descriptor, so the failed row reads like the
             // running row it replaces. It's gone only if the op settled before its
             // own error event landed, and then the event's own type is all there is.
+            let retry_of = inner.records.get(operation_id).and_then(|record| record.retry_of);
             let (operation_type, summary, reverses, late_start, record_gone) = match inner.records.get(operation_id) {
                 Some(rec) => (
                     rec.descriptor.operation_type,
@@ -137,7 +145,7 @@ impl OperationManager {
                     // a reversal, and the row that explains it must not rename itself.
                     reverses,
                     error: error.cloned(),
-                    not_transferred: not_transferred.cloned(),
+                    not_transferred: kept_list.map(|list| NotTransferred { retry_of, ..list }),
                     // Filled in by `RetainedFailure::row` from the recipe it holds.
                     can_retry: false,
                     items: summary.items,
@@ -154,6 +162,44 @@ impl OperationManager {
         // there'd be no toast and no chip until the queue window next opens.
         if record_gone {
             self.emit_changed();
+        }
+    }
+
+    /// The list a kept row has: `list`, or an empty one beside the `tally` of an operation that stopped with
+    /// nothing on it.
+    fn kept_list(
+        &self,
+        operation_id: &OperationId,
+        list: Option<&NotTransferred>,
+        tally: Option<TransferTally>,
+    ) -> Option<NotTransferred> {
+        let started = self.status.snapshot(operation_id, None).map(|status| status.started_at);
+        let now = crate::rt::wall_now().duration_since(std::time::UNIX_EPOCH);
+        let now = now.map_or(0, |now| now.as_millis() as u64);
+        let elapsed_ms = started.map(|started| now.saturating_sub(started));
+        let tally = tally.map(|tally| TransferTally { elapsed_ms, ..tally });
+        match list {
+            Some(list) => Some(NotTransferred { tally, ..list.clone() }),
+            None => tally.map(|tally| NotTransferred {
+                tally: Some(tally),
+                ..NotTransferred::of(0, Vec::new(), Vec::new())
+            }),
+        }
+    }
+
+    /// Notes on `operation_id`, whose Retry of what stayed just started, which job it goes on from. It may
+    /// have ended in between, so its kept row takes it too.
+    pub(super) fn note_retry_of(&self, operation_id: &OperationId, first: RetryOf) {
+        let mut inner = self.inner.lock_ignore_poison();
+        if let Some(record) = inner.records.get_mut(operation_id) {
+            record.retry_of = Some(first);
+        }
+        let kept = inner
+            .failures
+            .iter_mut()
+            .find(|failure| failure.snapshot.operation_id == operation_id.as_str());
+        if let Some(list) = kept.and_then(|failure| failure.snapshot.not_transferred.as_mut()) {
+            list.retry_of = Some(first);
         }
     }
 

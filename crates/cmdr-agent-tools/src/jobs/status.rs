@@ -354,7 +354,10 @@ async fn read_status(
             // A retained failure: the manager keeps it out of band until someone dismisses it.
             LifecycleStatus::Failed => State::settled(Outcome {
                 error: op.error.as_ref().and_then(|error| serde_json::to_value(error).ok()),
-                not_transferred: op.not_transferred.as_ref().map(|list| list.for_the_log()),
+                // One that stopped with nothing on its list still has its numbers there.
+                not_transferred: (op.not_transferred.as_ref())
+                    .filter(|list| list.files > 0 || !list.not_sure.is_empty())
+                    .map(|list| list.for_the_log()),
                 ..ending_only(op.operation_type, SettledEnding::Failed)
             }),
             LifecycleStatus::PartlyDone => State::settled(Outcome {

@@ -33,11 +33,68 @@ pub struct NotTransferred {
     pub files: usize,
     /// The first ones, in the order they failed. Capped, so `files` can be far more.
     pub items: Vec<NotTransferredItem>,
+    /// How many files stayed for each reason, in the order each first came up. ❗ All of them, the ones
+    /// `items` has no room for included, so they add up to `files`.
+    #[serde(default)]
+    pub reasons: Vec<NotTransferredReasonCount>,
+    /// Whether a Retry can help any of them, one past the list's cap included.
+    #[serde(default)]
+    pub retry_may_help: bool,
     /// What the operation was on when a server was lost, where nobody can tell whether it landed. ❗ None
     /// of them failed, so neither `files` nor `items` has them. All of them, uncapped: an operation ends
     /// on the first, so there are as many as it had at work at once.
     #[serde(default)]
     pub not_sure: Vec<NotSureItem>,
+    /// What became of all its files. Only on a row the queue keeps, and only where that's known.
+    #[serde(default)]
+    pub tally: Option<TransferTally>,
+    /// The job this one was a Retry of. Only on a row the queue keeps.
+    #[serde(default)]
+    pub retry_of: Option<RetryOf>,
+}
+
+/// How many files one reason kept where they were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotTransferredReasonCount {
+    /// Why they stayed.
+    pub reason: NotTransferredReason,
+    /// How many.
+    pub files: usize,
+}
+
+/// What became of every file of a copy or move, so that the numbers add up to `total`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferTally {
+    /// Every file it was to take.
+    pub total: usize,
+    /// Copied; for a move, moved, so that the original is gone.
+    pub done: usize,
+    /// A move only: landed, with the original still in its old place too.
+    pub in_both_places: usize,
+    /// Left out by an answer or a rule, a file that already existed among them.
+    pub skipped: usize,
+    /// Failed, each for its own reason ([`NotTransferred::files`]).
+    pub not_transferred: usize,
+    /// Nobody can tell ([`NotTransferred::not_sure`]).
+    pub not_sure: usize,
+    /// It stopped before it got to these.
+    pub not_reached: usize,
+    /// The bytes of what landed.
+    pub bytes: u64,
+    /// How long it ran, in milliseconds, on a row the queue keeps.
+    pub elapsed_ms: Option<u64>,
+}
+
+/// The job a Retry took the rest of, so that its ending can speak of the whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RetryOf {
+    /// How many files the first job was to take.
+    pub total: usize,
+    /// How many of them had made it before this Retry.
+    pub done: usize,
 }
 
 /// One item that may or may not be at the destination now.
@@ -68,6 +125,8 @@ pub struct NotTransferredItem {
     pub holds_uncounted: bool,
     /// Why. Its own `path` may name the destination, where that is what refused.
     pub reason: WriteOperationError,
+    /// The kind of `reason`, which [`NotTransferred::reasons`] counts by.
+    pub kind: NotTransferredReason,
     /// Something that was at the destination before still has the name this was to take: after a
     /// failed Overwrite, the original.
     pub original_stands: bool,
@@ -77,10 +136,33 @@ pub struct NotTransferredItem {
 pub(crate) const NOT_TRANSFERRED_CAP: usize = 500;
 
 impl NotTransferred {
-    /// Whether any of these can go the next time. One past the list's cap may.
-    pub(crate) fn a_retry_may_help(&self) -> bool {
-        let listed: usize = self.items.iter().map(|item| item.files).sum();
-        self.files > listed || self.items.iter().any(|item| kind_of(&item.reason).retry_may_help())
+    /// A list of `files` files with nothing known about the operation around it. ❗ `reasons` are `items`'
+    /// own, so a list that holds only some of them says its own.
+    pub(crate) fn of(files: usize, items: Vec<NotTransferredItem>, not_sure: Vec<NotSureItem>) -> Self {
+        let reasons = count_reasons(items.iter().map(|item| (item.kind, item.files)));
+        Self {
+            files,
+            items,
+            retry_may_help: reasons.iter().any(|count| count.reason.retry_may_help()),
+            reasons,
+            not_sure,
+            tally: None,
+            retry_of: None,
+        }
+    }
+
+    /// The numbers without the items, for the queue's broadcast: every update carries every kept row, and
+    /// 20 of them with 500 items each are megabytes.
+    pub(crate) fn numbers_only(&self) -> Self {
+        Self {
+            files: self.files,
+            items: Vec::new(),
+            reasons: self.reasons.clone(),
+            retry_may_help: self.retry_may_help,
+            not_sure: self.not_sure.clone(),
+            tally: self.tally,
+            retry_of: self.retry_of,
+        }
     }
 
     /// The list as the history keeps it and an agent gets it: each reason as a kind, without the OS's words.
@@ -90,7 +172,7 @@ impl NotTransferred {
             is_folder: item.is_folder,
             files: item.files as u64,
             holds_uncounted: item.holds_uncounted,
-            reason: kind_of(&item.reason),
+            reason: item.kind,
             original_stands: item.original_stands,
         };
         let not_sure = |item: &NotSureItem| LoggedNotSureItem {
@@ -106,8 +188,22 @@ impl NotTransferred {
     }
 }
 
+/// `items`' files added up for each reason, in the order each first came up.
+pub(crate) fn count_reasons(
+    items: impl Iterator<Item = (NotTransferredReason, usize)>,
+) -> Vec<NotTransferredReasonCount> {
+    let mut reasons: Vec<NotTransferredReasonCount> = Vec::new();
+    for (reason, files) in items {
+        match reasons.iter_mut().find(|known| known.reason == reason) {
+            Some(known) => known.files += files,
+            None => reasons.push(NotTransferredReasonCount { reason, files }),
+        }
+    }
+    reasons
+}
+
 /// Only what `carry_on.rs` goes on past ever gets here, so the rest has no kind of its own.
-fn kind_of(error: &WriteOperationError) -> NotTransferredReason {
+pub(crate) fn kind_of(error: &WriteOperationError) -> NotTransferredReason {
     use NotTransferredReason as Kind;
     use WriteOperationError as E;
     match error {
@@ -125,6 +221,7 @@ fn kind_of(error: &WriteOperationError) -> NotTransferredReason {
         E::LinkNeedsConsent { .. } | E::LinksNeedDeveloperMode { .. } => Kind::LinkRefused,
         E::SymlinkLoop { .. } => Kind::LinkLoop,
         E::ArchiveEntryDamaged { .. } => Kind::DamagedInArchive,
+        E::DestinationNotFound { .. } | E::DestinationNotAFolder { .. } => Kind::FolderGone,
         _ => Kind::Other,
     }
 }

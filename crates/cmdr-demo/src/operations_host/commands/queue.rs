@@ -29,6 +29,7 @@ pub(super) const NAMES: &[&str] = &[
     "start_queued_operation_now",
     "dismiss_failed_operation",
     "retry_failed_operation",
+    "get_kept_operation",
     "dismiss_all_failed_operations",
 ];
 
@@ -102,6 +103,11 @@ impl DemoOperations {
                 let outcome: Result<RetryOutcome, _> =
                     e.retry_failed_operation(&OperationId::from_wire(a.operation_id)).await;
                 answer(outcome)
+            }
+            "get_kept_operation" => {
+                let a: OperationIdArgs = parse(command, args)?;
+                let mut rows = e.list_operations().into_iter();
+                ok(rows.find(|row| row.operation_id == a.operation_id && !row.status.is_live()))
             }
             "dismiss_all_failed_operations" => {
                 e.dismiss_all_failed_operations();

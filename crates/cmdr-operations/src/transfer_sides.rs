@@ -271,6 +271,7 @@ fn progress_at_stop(
         sources_removed: sources.map(|counts| counts.removed),
         sources_left: sources.map(|counts| counts.left),
         items_moved: None,
+        tally: state.transfer_tally(),
         items_done: state.endings.header(ExecutionStatus::Failed).items_done,
     })
 }

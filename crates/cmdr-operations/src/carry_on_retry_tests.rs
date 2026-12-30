@@ -165,6 +165,16 @@ async fn a_retry_takes_just_what_stayed_to_where_it_was_headed() {
         let id = rig.transfer(is_move, to, &["/photos"]).await;
         let row = rig.journaled.partly_done(&id);
         assert!(row.can_retry, "❗ {cell}: both were headed for one folder");
+        let tally = row
+            .not_transferred
+            .and_then(|list| list.tally)
+            .expect("the whole job's numbers");
+        let total = PHOTOS.len();
+        assert_eq!(
+            (tally.total, tally.done, tally.not_transferred),
+            (total, total - 2, 2),
+            "{cell}"
+        );
         put(&rig.src, "/photos/deep/new.txt").await;
 
         let (again, complete) = rig.journaled.retry(&id).await;
@@ -224,13 +234,20 @@ async fn a_retry_says_what_was_gone_and_takes_the_rest() {
         let gone = app_path_buf("/photos/deep/b.txt");
         rig.src.delete(&gone).await.expect("it goes");
 
-        let (_, complete) = rig.journaled.retry(&id).await;
+        let (again, complete) = rig.journaled.retry(&id).await;
 
         let list = complete.not_transferred.clone();
         let list = list.unwrap_or_else(|| panic!("❗ move: {is_move}, the one that was gone: {complete:?}"));
         assert_eq!((list.files, list.items.len()), (1, 1), "move: {is_move}, {list:?}");
         assert_eq!(list.items[0].path, gone.wire());
         assert!(stands(&rig.dst, "/to/photos/deep/c.txt").await, "move: {is_move}");
+        let row = rig.journaled.partly_done(&again);
+        let whole = row
+            .not_transferred
+            .and_then(|list| list.retry_of)
+            .expect("whose rest it took");
+        let total = PHOTOS.len();
+        assert_eq!((whole.total, whole.done), (total, total - 2), "move: {is_move}");
     }
 }
 

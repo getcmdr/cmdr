@@ -11,7 +11,7 @@ use super::WriteOperationState;
 use crate::carry_on::FailedItem;
 use crate::endings::NotLanded;
 use crate::stayed::WhatStayed;
-use crate::types::{Headed, WriteOperationError};
+use crate::types::{Headed, TransferTally, WriteOperationError};
 use crate::wire_paths::start_native;
 
 impl WriteOperationState {
@@ -68,6 +68,12 @@ impl WriteOperationState {
         for (headed, is_folder, error) in lost {
             self.carry_on.lost_its_folder(headed, is_folder, &error);
         }
+    }
+
+    /// What became of every file of it so far, where it carries on past a failed one.
+    pub(crate) fn transfer_tally(&self) -> Option<TransferTally> {
+        let (failed, not_sure) = (self.carry_on.files_left_out(), self.carry_on.not_sure.items().len());
+        self.endings.tally(failed, not_sure).filter(|_| self.carry_on.is_on())
     }
 
     /// What it left behind and what it landed, for its Retry. `None` before it knew its destination.

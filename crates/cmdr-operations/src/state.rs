@@ -948,6 +948,7 @@ impl WriteOperationState {
             stats.eta_seconds
         };
         event.bottleneck = Some(stats.bottleneck);
+        event.files_left_behind = self.carry_on.files_left_out();
 
         // Stash the finished event: see [`last_progress`](Self::last_progress).
         // WITHOUT its activity, which is the one field a re-send must never
