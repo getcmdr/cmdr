@@ -549,6 +549,31 @@ pub async fn read_clipboard_text(app: tauri::AppHandle) -> Result<Option<String>
     clipboard::platform::read_text(app)
 }
 
+/// [`read_clipboard_text`] for the box of "Go to folder": `None` as well when the text is only what
+/// stands beside files copied or cut in Cmdr, local ones or a server's or a phone's. Those are on
+/// their way to another folder, so their own path is no place to go. "Copy path" and another app's
+/// text come through.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_clipboard_text_to_go_to(app: tauri::AppHandle) -> Result<Option<String>, ClipboardFilesError> {
+    off_runtime(move || {
+        let text =
+            clipboard::platform::read_text(app.clone()).map_err(|detail| ClipboardFilesError::Unexpected { detail })?;
+        let Some(text) = text.filter(|text| !text.trim().is_empty()) else {
+            return Ok(None);
+        };
+        // A clipboard that won't say what files it holds (Linux has no file reader) has only text.
+        let carries_remote_files =
+            clipboard::platform::read_remote_entry(app.clone()).is_ok_and(|entry| entry.is_some());
+        let files = clipboard::platform::read_file_urls(app)
+            .map(|held| held.paths)
+            .unwrap_or_default();
+        let beside_files = carries_remote_files || clipboard::own_files::is_text_beside(&files, &text);
+        Ok((!beside_files).then_some(text))
+    })
+    .await
+}
+
 /// Reads the highest-intent non-file clipboard flavor (image / PDF / text) and
 /// writes it into `directory` as a new `pasted.<ext>` file. Answers
 /// `Done { file }` with the created file's name + kind (`file: None` = nothing

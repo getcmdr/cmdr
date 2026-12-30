@@ -160,6 +160,7 @@ export const notInDemo = {
   cutRemotePathsToClipboard: OS_CLIPBOARD,
   readClipboardFiles: OS_CLIPBOARD,
   readClipboardText: CLIPBOARD_READ,
+  readClipboardTextToGoTo: CLIPBOARD_READ,
   pasteClipboardAsFile: OS_CLIPBOARD,
   // Network volumes, servers, and saved places
   listSmbVolumes: NETWORK,

@@ -7,8 +7,9 @@ smoke checklist.
 
 - `go-to-path.ts`: `goToPath(explorer, input)` handler: resolve → switch on the typed `kind` → navigate via the shared
   primitives → record the resolved target into recents. Plus the pure helpers (see below).
-- `GoToPathDialog.svelte`: the modal: auto-focused box (clipboard-prefilled when the clipboard resolves to a real path),
-  the list, and the line below it. § What the list shows.
+- `GoToPathDialog.svelte`: the modal: auto-focused box (clipboard-prefilled when the clipboard resolves to a real path,
+  and not from files copied or cut in Cmdr: `readClipboardTextToGoTo`), the list, and the line below it. § What the list
+  shows.
 - `folder-lookup.svelte.ts`: what happens between a keystroke and the answers to it. § A typed name.
 - `place-text.ts`: `isPathText`, and a path as a row shows it (`~`, name and folder, the cut a narrow row shortens at).
 - `GoToPathAncestorToastContent.svelte`: INFO toast for the nearest-ancestor outcome. Props `requested` and `landed`.
@@ -127,7 +128,8 @@ Run through this after any change to the dialog, the handler, or the recents mir
 1. Start dev: `pnpm dev` at repo root.
 2. Press `⌘G` → the dialog opens with the textbox focused. Press `Esc` → it closes and the pane refocuses.
 3. Copy an existing directory path to the clipboard (for example `pbcopy <<< ~/Documents`), press `⌘G` → the box is
-   prefilled with that path and selected. Copy a non-existent path, press `⌘G` → the box opens empty.
+   prefilled with that path and selected. Copy a non-existent path, or ⌘C a file in Cmdr, press `⌘G` → the box opens
+   empty, with the recents.
 4. Type an existing directory, press `Enter` → the focused pane navigates into it; the dialog closes.
 5. Type an existing file (for example `~/Downloads/foo.txt`), press `Enter` → the pane goes to the parent and the cursor
    lands on the file (not opened).

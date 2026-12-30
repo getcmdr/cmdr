@@ -26,7 +26,7 @@ const {
 vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
-  readClipboardText: readClipboardTextMock,
+  readClipboardTextToGoTo: readClipboardTextMock,
   resolveGoToPath: resolveGoToPathMock,
   findFoldersByName: findFoldersByNameMock,
   forgetFolderVisits: forgetFolderVisitsMock,

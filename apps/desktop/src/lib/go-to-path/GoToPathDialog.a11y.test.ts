@@ -35,7 +35,7 @@ const { getRecentPathsListMock, resolveGoToPathMock, findFoldersByNameMock } = v
 vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
-  readClipboardText: vi.fn(() => Promise.resolve(null)),
+  readClipboardTextToGoTo: vi.fn(() => Promise.resolve(null)),
   getHomeFolder: vi.fn(() => Promise.resolve('/Users/test')),
   resolveGoToPath: resolveGoToPathMock,
   findFoldersByName: findFoldersByNameMock,

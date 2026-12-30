@@ -24,6 +24,9 @@ mod mock;
 pub(crate) mod platform;
 mod state;
 
+// Whether the clipboard's text is only the paths beside copied files.
+pub(crate) mod own_files;
+
 // Files on a server or a phone, in a clipboard format of Cmdr's own.
 pub(crate) mod remote;
 

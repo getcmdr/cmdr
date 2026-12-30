@@ -675,6 +675,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::clipboard::cut_remote_paths_to_clipboard,
                     crate::commands::clipboard::read_clipboard_files,
                     crate::commands::clipboard::read_clipboard_text,
+                    crate::commands::clipboard::read_clipboard_text_to_go_to,
                     crate::commands::clipboard::paste_clipboard_as_file,
                     crate::commands::usage::get_launch_day_count,
                     crate::space_poller::set_disk_space_size_format,

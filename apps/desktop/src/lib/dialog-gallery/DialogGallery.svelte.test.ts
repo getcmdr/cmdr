@@ -67,6 +67,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   refreshListing: vi.fn(() => Promise.resolve()),
   resolveGoToPath: vi.fn(() => Promise.resolve({ status: 'ok', data: { kind: 'directory' } })),
   readClipboardText: vi.fn(() => Promise.resolve(null)),
+  readClipboardTextToGoTo: vi.fn(() => Promise.resolve(null)),
   getHomeFolder: vi.fn(() => Promise.resolve('')),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   // The sign-in sheet: what it asks the backend before it can render honestly.

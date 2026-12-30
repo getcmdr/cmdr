@@ -584,7 +584,7 @@ What a visitor reaches that the desktop hands to the OS, answered the way a page
   (`ui.demoDesktopOnly.*`), the app a picker's cancel (`null`) or the reveal's success.
 - **Copy path** and the other text copies (`copy_to_clipboard`): `navigator.clipboard.writeText`, inside the click's
   gesture. A browser refusal rejects with a string, as Tauri does. Reading the clipboard stays out
-  (`readClipboardText`): a page reads it only behind a permission prompt, so Go to path opens without its prefill.
+  (`readClipboardTextToGoTo`): a page reads it only behind a permission prompt, so Go to path opens without its prefill.
 - **Favorites** (`favorites.ts`): in memory, seeded with the four the volume list always had, with the desktop store's
   rules (`src-tauri/src/favorites/store.rs`: a re-add moves the folder to the end, a letter has one owner across the
   favorites and the disk row, whose default is `C`, a reorder never drops an entry). Each edit sends `volumes-changed`

@@ -46,6 +46,9 @@ export const readClipboardFiles = unwrapIpc(() => commands.readClipboardFiles, t
 
 export const readClipboardText = unwrapIpc(() => commands.readClipboardText)
 
+/** The clipboard's text for the "Go to folder" box: `null` for the paths beside files copied or cut in Cmdr. */
+export const readClipboardTextToGoTo = unwrapIpc(() => commands.readClipboardTextToGoTo, throwClipboardFilesError)
+
 /**
  * Reads the highest-intent non-file clipboard flavor (image / PDF / text) and
  * writes it into `directory` as a new `pasted.<ext>` file, returning the created

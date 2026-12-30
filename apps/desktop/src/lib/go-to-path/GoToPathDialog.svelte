@@ -25,7 +25,7 @@
         findFoldersByName,
         forgetFolderVisits,
         getHomeFolder,
-        readClipboardText,
+        readClipboardTextToGoTo,
         resolveGoToPath,
     } from '#lib/tauri-commands/index.js'
     import type { GoToPathResolution, GoToText, PaneRows, PlaceKind, TextPart } from '#lib/ipc/bindings.js'
@@ -392,7 +392,7 @@
         )
 
         try {
-            const clip = (await readClipboardText())?.trim() ?? ''
+            const clip = (await readClipboardTextToGoTo())?.trim() ?? ''
             // Only prefill while the dialog is untouched (the user may have typed or
             // picked a recent already, here or after the resolve await: Enter
             // belongs to that) and the clipboard resolves to something on disk.
