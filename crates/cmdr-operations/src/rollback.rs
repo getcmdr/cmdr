@@ -27,7 +27,7 @@
 //! pause (the op's `PauseGate`), and progress (`write-progress` frames).
 
 use crate::rt::Instant;
-use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
@@ -271,6 +271,20 @@ impl ReversalRunner {
     }
 }
 
+/// The place `act` leaves empty once it's done: what an undo takes back from there, or deletes.
+/// `None` for an act that changes an item where it is.
+fn place_it_empties(act: &InverseAct<'_>) -> Option<AppPathBuf> {
+    match act {
+        InverseAct::RemoveFile { path, .. }
+        | InverseAct::RemoveDir { path, .. }
+        | InverseAct::RemoveMovedCopy { path, .. } => Some((*path).to_owned()),
+        InverseAct::Restore { from_path, .. } | InverseAct::RemoveWaitingCopy { from_path, .. } => {
+            Some((*from_path).to_owned())
+        }
+        InverseAct::WriteXattr { .. } | InverseAct::WriteAttributes { .. } | InverseAct::RestoreOriginal { .. } => None,
+    }
+}
+
 impl RollbackRunner for ReversalRunner {
     fn one_file<'a>(
         &'a self,
@@ -293,148 +307,161 @@ impl RollbackRunner for ReversalRunner {
     fn perform<'a>(&'a self, act: InverseAct<'a>) -> Pin<Box<dyn Future<Output = Result<(), ActRefusal>> + Send + 'a>> {
         Box::pin(async move {
             self.leave_the_check();
-            match act {
-                // One node each, and the engine has already established that it may
-                // go: a file verified unchanged, a directory verified empty. Neither
-                // recurses.
-                InverseAct::RemoveFile { volume, path } => {
-                    delete_clearing_blockers(&self.state.scope().host().runtime(), volume, path, NodeKind::File).await
-                }
-                InverseAct::RemoveDir { volume, path } => {
-                    let runtime = self.state.scope().host().runtime();
-                    delete_clearing_blockers(&runtime, volume, path, NodeKind::Directory).await
-                }
-                InverseAct::Restore {
-                    from,
-                    from_path,
-                    to,
-                    to_path,
-                    same_volume,
-                    force,
-                    is_directory,
-                    moved_copy_may_wait,
-                } => {
-                    // Put the folder back before the file. A move of a FOLDER
-                    // empties its source tree and removes it, so the original
-                    // location no longer exists — and a rename into a missing
-                    // parent fails with ENOENT, which reads as "already gone" and
-                    // counts the item as REVERSED. A reversal reporting success
-                    // having restored nothing is the one outcome this engine may
-                    // never produce. Creating a directory only ever adds, so it
-                    // can't take anything away from the user.
-                    if let Some(parent) = to_path.parent() {
-                        to.create_directory_all(parent).await?;
+            let left = place_it_empties(&act);
+            // Boxed: the acts' futures are big, and this one only adds what follows them.
+            let done = Box::pin(async move {
+                match act {
+                    // One node each, and the engine has already established that it may
+                    // go: a file verified unchanged, a directory verified empty. Neither
+                    // recurses.
+                    InverseAct::RemoveFile { volume, path } => {
+                        delete_clearing_blockers(&self.state.scope().host().runtime(), volume, path, NodeKind::File)
+                            .await
                     }
-                    // ❗ On an object store a rename of a big file isn't one call
-                    // (`Volume::rename_work`), and `rename` refuses it: that one
-                    // goes back the way a cross-volume one does, copied (on the
-                    // server, where it can) and then deleted.
-                    //
-                    // ❗ Nor does an object store's one call do for a small file: a copy and a
-                    // delete inside, whose refusal doesn't say that the file is home already.
-                    let renames_in_one_call = same_volume
-                        && (force || !from.renames_can_copy())
-                        && matches!(
-                            from.rename_work(from_path).await,
-                            Ok(cmdr_fs::volume::RenameWork::OneCall)
-                        );
-                    let renamed = match renames_in_one_call {
-                        // A same-FS move / rename-back / trash-restore: one rename,
-                        // atomic, nothing to stream.
-                        true => match self.rename(from, from_path, to_path, force).await {
-                            Ok(()) => true,
-                            // `root`'s row onto a drive under it (`/Volumes/USB`): the
-                            // kernel refuses the rename back (`EXDEV`), so it goes back
-                            // the cross-volume way. ❌ Never forced (DETAILS § "Renames
-                            // that run as moves").
-                            Err(err) if !force && err.os_class() == Some(OsErrorClass::CrossDevice) => false,
-                            Err(err) => return Err(err.into()),
-                        },
-                        false => false,
-                    };
-                    if renamed {
-                        // A restore out of Windows' Recycle Bin drops the item's `$I`
-                        // record (a no-op elsewhere). Only on a local disk; the browser
-                        // build has no OS trash (`delete::trash` is gated off there).
-                        #[cfg(not(target_family = "wasm"))]
-                        if let Some(in_trash) = from
-                            .local_path()
-                            .and_then(|root| crate::wire_paths::os_key_under(&root, from_path))
-                        {
-                            crate::delete::trash::forget_restored(&in_trash);
-                        }
-                        Ok(())
-                    } else if is_directory {
+                    InverseAct::RemoveDir { volume, path } => {
                         let runtime = self.state.scope().host().runtime();
-                        empty_folder::remake_at_home(&runtime, (from, from_path), (to, to_path)).await
-                    } else {
-                        // Cross-volume, or a rename that copies: the staged per-file move, which is what buys
-                        // mid-file cancel, byte progress, a `.cmdr-tmp-*` landing,
-                        // retry, and stall detection. The callback carries BOTH: the
-                        // stop travels to the backend as a `Break`, and the bytes so
-                        // far move the bar inside one large file.
-                        let on_progress = |progress: super::transfer::transfer_driver::FileProgress| {
-                            if self.should_stop() {
-                                return ControlFlow::Break(());
-                            }
-                            self.frame(progress.written, false);
-                            ControlFlow::Continue(())
-                        };
-                        // What an earlier flush refused was for the files before this one.
-                        self.landing_refused.store(false, Ordering::Relaxed);
-                        // A copy that stops may have landed all the same.
-                        self.hidden.renamed_onto(to_path, &Ok(()));
-                        // Only a disk's flush costs anything. A server's or a phone's write is
-                        // kept once it's answered, so there each file is finished at once, which
-                        // leaves the least behind when the app stops.
-                        if moved_copy_may_wait && to.backend_kind() == BackendKind::Local {
-                            let landing = land_file(from, from_path, to, to_path, &self.state, &on_progress);
-                            let mut half = Box::pin(landing).await?;
-                            half.arrived = Some(half.look_at_home(to.as_ref(), to_path).await);
-                            return Err(ActRefusal::MovedCopyWaits(Box::new(half)));
-                        }
-                        let moving = move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress);
-                        Box::pin(moving).await.map_err(|refused| match refused {
-                            MoveFileRefusal::NotMoved(e) => ActRefusal::Volume(e),
-                            MoveFileRefusal::SourceStays(half) => ActRefusal::MovedCopyStays(half),
-                        })
+                        delete_clearing_blockers(&runtime, volume, path, NodeKind::Directory).await
                     }
+                    InverseAct::Restore {
+                        from,
+                        from_path,
+                        to,
+                        to_path,
+                        same_volume,
+                        force,
+                        is_directory,
+                        moved_copy_may_wait,
+                    } => {
+                        // Put the folder back before the file. A move of a FOLDER
+                        // empties its source tree and removes it, so the original
+                        // location no longer exists — and a rename into a missing
+                        // parent fails with ENOENT, which reads as "already gone" and
+                        // counts the item as REVERSED. A reversal reporting success
+                        // having restored nothing is the one outcome this engine may
+                        // never produce. Creating a directory only ever adds, so it
+                        // can't take anything away from the user.
+                        if let Some(parent) = to_path.parent() {
+                            to.create_directory_all(parent).await?;
+                        }
+                        // ❗ On an object store a rename of a big file isn't one call
+                        // (`Volume::rename_work`), and `rename` refuses it: that one
+                        // goes back the way a cross-volume one does, copied (on the
+                        // server, where it can) and then deleted.
+                        //
+                        // ❗ Nor does an object store's one call do for a small file: a copy and a
+                        // delete inside, whose refusal doesn't say that the file is home already.
+                        let renames_in_one_call = same_volume
+                            && (force || !from.renames_can_copy())
+                            && matches!(
+                                from.rename_work(from_path).await,
+                                Ok(cmdr_fs::volume::RenameWork::OneCall)
+                            );
+                        let renamed = match renames_in_one_call {
+                            // A same-FS move / rename-back / trash-restore: one rename,
+                            // atomic, nothing to stream.
+                            true => match self.rename(from, from_path, to_path, force).await {
+                                Ok(()) => true,
+                                // `root`'s row onto a drive under it (`/Volumes/USB`): the
+                                // kernel refuses the rename back (`EXDEV`), so it goes back
+                                // the cross-volume way. ❌ Never forced (DETAILS § "Renames
+                                // that run as moves").
+                                Err(err) if !force && err.os_class() == Some(OsErrorClass::CrossDevice) => false,
+                                Err(err) => return Err(err.into()),
+                            },
+                            false => false,
+                        };
+                        if renamed {
+                            // A restore out of Windows' Recycle Bin drops the item's `$I`
+                            // record (a no-op elsewhere). Only on a local disk; the browser
+                            // build has no OS trash (`delete::trash` is gated off there).
+                            #[cfg(not(target_family = "wasm"))]
+                            if let Some(in_trash) = from
+                                .local_path()
+                                .and_then(|root| crate::wire_paths::os_key_under(&root, from_path))
+                            {
+                                crate::delete::trash::forget_restored(&in_trash);
+                            }
+                            Ok(())
+                        } else if is_directory {
+                            let runtime = self.state.scope().host().runtime();
+                            empty_folder::remake_at_home(&runtime, (from, from_path), (to, to_path)).await
+                        } else {
+                            // Cross-volume, or a rename that copies: the staged per-file move, which is what buys
+                            // mid-file cancel, byte progress, a `.cmdr-tmp-*` landing,
+                            // retry, and stall detection. The callback carries BOTH: the
+                            // stop travels to the backend as a `Break`, and the bytes so
+                            // far move the bar inside one large file.
+                            let on_progress = |progress: super::transfer::transfer_driver::FileProgress| {
+                                if self.should_stop() {
+                                    return ControlFlow::Break(());
+                                }
+                                self.frame(progress.written, false);
+                                ControlFlow::Continue(())
+                            };
+                            // What an earlier flush refused was for the files before this one.
+                            self.landing_refused.store(false, Ordering::Relaxed);
+                            // A copy that stops may have landed all the same.
+                            self.hidden.renamed_onto(to_path, &Ok(()));
+                            // Only a disk's flush costs anything. A server's or a phone's write is
+                            // kept once it's answered, so there each file is finished at once, which
+                            // leaves the least behind when the app stops.
+                            if moved_copy_may_wait && to.backend_kind() == BackendKind::Local {
+                                let landing = land_file(from, from_path, to, to_path, &self.state, &on_progress);
+                                let mut half = Box::pin(landing).await?;
+                                half.arrived = Some(half.look_at_home(to.as_ref(), to_path).await);
+                                return Err(ActRefusal::MovedCopyWaits(Box::new(half)));
+                            }
+                            let moving =
+                                move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress);
+                            Box::pin(moving).await.map_err(|refused| match refused {
+                                MoveFileRefusal::NotMoved(e) => ActRefusal::Volume(e),
+                                MoveFileRefusal::SourceStays(half) => ActRefusal::MovedCopyStays(half),
+                            })
+                        }
+                    }
+                    InverseAct::RemoveWaitingCopy {
+                        from,
+                        from_path,
+                        home,
+                        home_path,
+                        half,
+                    } => remove_landed_source(&self.state, from, from_path, home, home_path, half)
+                        .await
+                        .map_err(ActRefusal::MovedCopyStays),
+                    // ❗ A plain delete, which clears no lock: the person may have set it since.
+                    InverseAct::RemoveMovedCopy { volume, path } => Ok(volume.delete(path).await?),
+                    // The two acts that change an item in place (`rollback/in_place_acts.rs`).
+                    InverseAct::WriteXattr {
+                        volume_id,
+                        volume,
+                        path,
+                        name,
+                        value,
+                    } => {
+                        let listings = self.state.scope().host().listings();
+                        write_xattr(listings, volume.as_ref(), volume_id, path, name, value).await
+                    }
+                    InverseAct::WriteAttributes {
+                        volume_id,
+                        volume,
+                        path,
+                        target,
+                    } => write_attributes(volume.as_ref(), volume_id, path, target).await,
+                    InverseAct::RestoreOriginal {
+                        volume_id,
+                        volume,
+                        path,
+                        over,
+                    } => Box::pin(self.edit.put_back(&self.state, volume_id, volume, path, over)).await,
                 }
-                InverseAct::RemoveWaitingCopy {
-                    from,
-                    from_path,
-                    home,
-                    home_path,
-                    half,
-                } => remove_landed_source(&self.state, from, from_path, home, home_path, half)
-                    .await
-                    .map_err(ActRefusal::MovedCopyStays),
-                // ❗ A plain delete, which clears no lock: the person may have set it since.
-                InverseAct::RemoveMovedCopy { volume, path } => Ok(volume.delete(path).await?),
-                // The two acts that change an item in place (`rollback/in_place_acts.rs`).
-                InverseAct::WriteXattr {
-                    volume_id,
-                    volume,
-                    path,
-                    name,
-                    value,
-                } => {
-                    let listings = self.state.scope().host().listings();
-                    write_xattr(listings, volume.as_ref(), volume_id, path, name, value).await
-                }
-                InverseAct::WriteAttributes {
-                    volume_id,
-                    volume,
-                    path,
-                    target,
-                } => write_attributes(volume.as_ref(), volume_id, path, target).await,
-                InverseAct::RestoreOriginal {
-                    volume_id,
-                    volume,
-                    path,
-                    over,
-                } => Box::pin(self.edit.put_back(&self.state, volume_id, volume, path, over)).await,
+            })
+            .await;
+            if done.is_ok()
+                && let Some(place) = left
+            {
+                self.state.scope().host().events().item_left(&place);
             }
+            done
         })
     }
 

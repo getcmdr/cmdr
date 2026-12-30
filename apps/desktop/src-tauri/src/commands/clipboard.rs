@@ -334,6 +334,9 @@ async fn read_remote_for_paste(
                 }
                 return;
             }
+            if let Some(held) = clipboard::cut_paste::entry_now(&mark) {
+                clipboard::entry_is_asked_about(&held);
+            }
             tauri::async_runtime::spawn(async move {
                 let left = on_volume.left(end).await;
                 if !left.unsure.is_empty() {
@@ -343,6 +346,9 @@ async fn read_remote_for_paste(
                     if let Some(held) = clipboard::cut_paste::entry_now(&mark) {
                         clipboard::entry_is_unsure(&held);
                     }
+                }
+                if let Some(held) = clipboard::cut_paste::entry_now(&mark) {
+                    clipboard::entry_is_known(&held);
                 }
                 let left = clipboard::cut_paste::still_on(&mark, left.paths);
                 let count = left.len();

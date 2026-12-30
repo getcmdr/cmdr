@@ -59,6 +59,7 @@ pub struct RecordingEngineEvents {
     pub transfers_finished: Mutex<Vec<Vec<VolumeId>>>,
     pub leftovers_kept: Mutex<Vec<LeftoversKeptEvent>>,
     pub renamed_items_back: Mutex<Vec<RenamedItemBack>>,
+    pub items_left: Mutex<Vec<AppPathBuf>>,
     pub instant_mutations: Mutex<Vec<InstantMutationFact>>,
     /// `(initiator, narrowed, report)` per reversal that ran.
     pub rollbacks: Mutex<Vec<(Initiator, bool, RollbackReport)>>,
@@ -86,6 +87,9 @@ impl EngineEvents for RecordingEngineEvents {
     }
     fn renamed_item_back(&self, notice: RenamedItemBack) {
         self.renamed_items_back.lock_ignore_poison().push(notice);
+    }
+    fn item_left(&self, place: &AppPath) {
+        self.items_left.lock_ignore_poison().push(place.to_owned());
     }
     fn instant_mutation_settled(&self, fact: InstantMutationFact) {
         self.instant_mutations.lock_ignore_poison().push(fact);

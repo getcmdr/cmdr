@@ -107,9 +107,10 @@ impl super::Operations {
         // An edited name reads over the source's own, in its volume's alphabet
         // (`RenameTarget::edited_path`); a `.` or `..` refuses here, before anything runs.
         let to = to.resolve(&from, self.namer_of_volume(&volume_id))?;
+        let asked = super::wire_paths::start_key(&from);
         let (from, to) = (root.place(from), root.place(to));
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
-        let typed = RenameEnds { from, to };
+        let typed = RenameEnds { from, to, asked };
         // Kept for the refusal line below: `rename_managed_inner` consumes both, and a
         // refusal nobody can place is a refusal nobody can diagnose.
         let attempted = super::wire_paths::start_key(&typed.from);
@@ -188,6 +189,8 @@ fn log_rename_refusal(
 struct RenameEnds {
     from: AppPathBuf,
     to: AppPathBuf,
+    /// The source as the caller spelled it, before its share's root moved it.
+    asked: AppPathBuf,
 }
 
 /// The refusal of a link its mount acts through, as an instant rename says it.
@@ -542,6 +545,9 @@ async fn rename_managed_inner(
         .manager()
         .run_instant(descriptor, state, renamed_and_journaled)
         .await;
+    if result.is_ok() && landing != Landing::OntoItself {
+        engine.host().events().item_left(&typed.asked);
+    }
     (result, InstantTarget::Volume)
 }
 

@@ -312,15 +312,21 @@ pub(crate) fn note_gone(operation_id: &OperationId, source: &str) {
     CUT_PASTES.lock_ignore_poison().note_gone(operation_id, source);
 }
 
-/// What was at `place` got another name or went to the trash outside any operation that reports its
-/// sources (F2, a single trash): it's off a waiting cut.
+/// What was at `place` went to the trash outside any operation that reports it (the single trash):
+/// it's off a waiting cut.
 pub(crate) fn note_moved_away(place: &str) {
-    if super::state::note_left(None, place) {
-        shrink_waiting_cut();
-    }
+    note_left_for_good(place);
+    shrink_waiting_cut();
 }
 
-fn shrink_waiting_cut() {
+/// [`note_moved_away`] for an operation that says it item by item and then settles (a rename, a
+/// rollback): [`shrink_waiting_cut`] follows once.
+pub(crate) fn note_left_for_good(place: &str) {
+    super::state::note_left(None, place);
+}
+
+/// The clipboard names only what's still on the waiting cut, where other apps read its mark.
+pub(crate) fn shrink_waiting_cut() {
     if let Some((was, rest)) = super::state::shrunk_cut() {
         super::platform::take_off_cut(was, rest);
     }

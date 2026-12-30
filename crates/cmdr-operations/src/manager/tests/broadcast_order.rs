@@ -41,6 +41,7 @@ impl EngineEvents for GatedQueueEvents {
     fn transfer_finished(&self, _volume_ids: &[VolumeId]) {}
     fn renamed_item_back(&self, _notice: RenamedItemBack) {}
     fn leftovers_kept(&self, _notice: LeftoversKeptEvent) {}
+    fn item_left(&self, _place: &cmdr_fs::app_path::AppPath) {}
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
     fn rollback_settled(&self, _initiator: Initiator, _narrowed: bool, _report: &RollbackReport) {}
     fn error_report(&self, _report: OperationErrorReport) {}

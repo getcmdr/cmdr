@@ -37,6 +37,8 @@ struct Entry {
     write_count: WriteCount,
     /// Some of its files may or may not have moved: a paste asks before it moves any.
     unsure: bool,
+    /// How many ended moves of it still ask the source what stayed. Until they know, a paste asks too.
+    asking: usize,
     places: LeftPlaces,
 }
 
@@ -60,7 +62,7 @@ impl CutFiles {
     fn new(paths: Vec<PathBuf>, write_count: WriteCount) -> Self {
         let places: Vec<String> = paths.iter().map(|path| place_of(path)).collect();
         Self {
-            places: LeftPlaces::watching(places.iter().map(String::as_str)),
+            places: LeftPlaces::watching_local(places.iter().map(String::as_str)),
             paths,
             write_count,
             handed_over: false,
@@ -235,6 +237,22 @@ pub(super) fn shrunk_cut() -> Option<(Vec<PathBuf>, Vec<PathBuf>)> {
     (rest.len() < cut.paths.len()).then(|| (cut.paths.clone(), rest))
 }
 
+/// The clipboard no longer holds the waiting cut of `paths`, which lost files for good: it's over. ❗ Else
+/// another app's cut of newcomers under the same names would be taken for it, and lose them.
+#[allow(
+    dead_code,
+    reason = "Windows only: elsewhere no other app's cut can be taken for Cmdr's"
+)]
+pub(crate) fn end_shrunk(paths: &[PathBuf]) {
+    let mut last = LAST_WRITE.write_ignore_poison();
+    if matches!(&*last, Some(LastWrite::CutFiles(cut)) if !cut.handed_over
+        && same_paths(&cut.paths, paths)
+        && cut.paths.iter().any(|path| cut.places.has_left_for_good(&place_of(path))))
+    {
+        *last = None;
+    }
+}
+
 /// The write `write_count` just put the entry `mark` names on the clipboard. `cut_places`: where its
 /// files are, in every spelling an operation may report them by; none for a copy.
 pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[String]) {
@@ -242,7 +260,8 @@ pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[
         mark,
         write_count,
         unsure: false,
-        places: LeftPlaces::watching(cut_places.iter().map(String::as_str)),
+        asking: 0,
+        places: LeftPlaces::watching_remote(cut_places.iter().map(String::as_str)),
     }));
 }
 
@@ -252,7 +271,9 @@ pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[
 pub(crate) fn still_holds_entry(held: Option<(&EntryMark, WriteCount)>) -> bool {
     let mut last = LAST_WRITE.write_ignore_poison();
     match &*last {
-        Some(LastWrite::Entry(ours)) if Some((&ours.mark, ours.write_count)) == held => !ours.unsure,
+        Some(LastWrite::Entry(ours)) if Some((&ours.mark, ours.write_count)) == held => {
+            !ours.unsure && ours.asking == 0
+        }
         Some(LastWrite::Entry(_)) => {
             *last = None;
             false
@@ -280,6 +301,25 @@ pub(crate) fn entry_is_unsure(mark: &EntryMark) {
         && ours.mark == *mark
     {
         ours.unsure = true;
+    }
+}
+
+/// A move of the entry stopped, and its source is asked what stayed. ❗ From the terminal event on: the
+/// answer can take a phone minutes. [`entry_is_known`] follows.
+pub(crate) fn entry_is_asked_about(mark: &EntryMark) {
+    if let Some(LastWrite::Entry(ours)) = &mut *LAST_WRITE.write_ignore_poison()
+        && ours.mark == *mark
+    {
+        ours.asking += 1;
+    }
+}
+
+/// The source answered, or can't ([`entry_is_unsure`] comes first then).
+pub(crate) fn entry_is_known(mark: &EntryMark) {
+    if let Some(LastWrite::Entry(ours)) = &mut *LAST_WRITE.write_ignore_poison()
+        && ours.mark == *mark
+    {
+        ours.asking = ours.asking.saturating_sub(1);
     }
 }
 

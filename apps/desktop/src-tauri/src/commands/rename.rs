@@ -271,17 +271,10 @@ pub(crate) async fn rename_file_replying(
     // wedges the phone.
     // Named up front, so a `StillRunning` reply can say which operation to watch and cancel.
     let operation_id = cmdr_operation_log::new_operation_id();
-    let place = from_path.wire().into_owned();
-    let renaming = engine.rename_managed_as(operation_id.clone(), from_path, to_path, force, volume_id, initiator);
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        Some(operation_id),
-        async move {
-            renaming.await?;
-            // Past the reply's deadline too: a cut of the old name is off the clipboard's cut.
-            crate::clipboard::cut_paste::note_moved_away(&place);
-            Ok(())
-        },
+        Some(operation_id.clone()),
+        engine.rename_managed_as(operation_id, from_path, to_path, force, volume_id, initiator),
         on_settled,
     )
     .await

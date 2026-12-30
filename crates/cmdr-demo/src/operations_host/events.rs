@@ -46,6 +46,7 @@ impl EngineEvents for DemoEngineEvents {
     /// Nothing outlives the page, so no crash leaves an item hidden for the next one to find.
     fn renamed_item_back(&self, _notice: RenamedItemBack) {}
 
+    fn item_left(&self, _place: &cmdr_fs::app_path::AppPath) {}
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
 
     fn rollback_settled(&self, _initiator: Initiator, _narrowed: bool, _report: &RollbackReport) {}
