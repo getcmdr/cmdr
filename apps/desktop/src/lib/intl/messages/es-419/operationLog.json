@@ -15,6 +15,10 @@
   "@operationLog.skipReason.archiveUnverifiable": {
     "sourceHash": "dbdfbcc"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Este elemento está de nuevo en su lugar original, pero los datos adicionales de otras apps (flujos de datos alternativos) no se copiaron de vuelta. Solo los tiene la copia movida, así que Cmdr conservó ambos. Elimina la copia movida si no necesitas esos datos.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "de077d8"
+  },
   "operationLog.summary.trash": "{platform, select, windows {{count, plural, one {Se movió {countText} elemento a la Papelera de reciclaje} many {Se movieron {countText} elementos a la Papelera de reciclaje} other {Se movieron {countText} elementos a la Papelera de reciclaje}}} other {{count, plural, one {Se movió {countText} elemento al basurero} many {Se movieron {countText} elementos al basurero} other {Se movieron {countText} elementos al basurero}}}}",
   "@operationLog.summary.trash": {
     "sourceHash": "4da0100"

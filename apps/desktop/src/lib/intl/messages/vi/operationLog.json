@@ -336,6 +336,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Mục này đã về lại vị trí gốc, nhưng dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) không được sao chép về. Chỉ bản sao đã di chuyển có dữ liệu đó, nên Cmdr giữ lại cả hai. Hãy xóa bản sao đã di chuyển nếu bạn không cần dữ liệu đó.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr không xác định được chính xác vị trí của mục này từ nhật ký thao tác, nên giữ nguyên mục này.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

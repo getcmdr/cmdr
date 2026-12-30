@@ -2600,6 +2600,7 @@
     "exceptions": {
       "operationLog.skipReason.homeChanged": "“Its original place” is the everyday phrase for where it was, not the original file.",
       "operationLog.skipReason.movedCopyChanged": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyHoldsMore": "“Its original place” is the everyday phrase for where it was, not the original file.",
       "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
       "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
       "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."

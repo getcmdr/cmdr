@@ -337,6 +337,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Este item está de volta ao lugar original, mas os dados extras de outros apps (fluxos de dados alternativos) não foram copiados de volta. Só a cópia movida tem esses dados, por isso o Cmdr manteve ambos. Apague a cópia movida se você não precisar desses dados.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "O Cmdr não conseguiu saber pelo registro de operações onde exatamente este item está, então não mexeu nele.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

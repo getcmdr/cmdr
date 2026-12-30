@@ -336,6 +336,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Этот объект снова на исходном месте, но дополнительные данные других приложений (альтернативные потоки данных) не скопированы обратно. Они есть только у перемещенной копии, поэтому Cmdr оставил оба файла. Удалите перемещенную копию, если эти данные вам не нужны.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr не удалось точно определить по журналу операций, где находится этот объект, поэтому он оставлен как есть.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

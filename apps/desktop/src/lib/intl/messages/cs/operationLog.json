@@ -336,6 +336,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Tato položka je zpátky na původním místě, ale další data z jiných aplikací (alternativní datové proudy) se nezkopírovala zpět. Má je jen přesunutá kopie, takže Cmdr nechal obě. Pokud ta data nepotřebujete, přesunutou kopii smažte.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr z historie operací nepoznal, kde přesně tato položka je, takže ji nechal beze změny.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

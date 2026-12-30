@@ -338,6 +338,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Dit onderdeel staat weer op zijn originele plek, maar extra gegevens van andere apps (alternatieve gegevensstromen) zijn niet teruggekopieerd. Alleen de verplaatste kopie heeft ze, dus Cmdr heeft ze allebei bewaard. Verwijder de verplaatste kopie als je die gegevens niet nodig hebt.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr kon uit het bewerkingenlogboek niet precies opmaken waar dit onderdeel staat, dus heeft het dit ongemoeid gelaten.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

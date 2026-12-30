@@ -336,6 +336,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Ez újra az eredeti helyén van, de más appok kiegészítő adatai (alternatív adatfolyamok) nem lettek visszamásolva. Ezek csak az áthelyezett másolatnál vannak meg, ezért a Cmdr mindkettőt megtartotta. Töröld az áthelyezett másolatot, ha nincs szükséged ezekre az adatokra.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "A Cmdr a műveletnaplóból nem tudta pontosan megállapítani, hol van ez az elem, ezért nem nyúlt hozzá.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

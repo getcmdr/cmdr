@@ -339,6 +339,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Das Objekt liegt wieder am ursprünglichen Ort, aber Zusatzdaten anderer Apps (alternative Datenströme) wurden nicht zurückkopiert. Nur die bewegte Kopie hat sie, deshalb hat Cmdr beide behalten. Lösche die bewegte Kopie, wenn du diese Daten nicht brauchst.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr konnte aus dem Vorgangsprotokoll nicht genau erkennen, wo sich dieses Objekt befindet, und hat es deshalb unverändert gelassen.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

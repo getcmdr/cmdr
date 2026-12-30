@@ -336,6 +336,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Цей елемент знову на початковому місці, але додаткові дані інших програм (альтернативні потоки даних) не скопійовано назад. Їх має лише переміщена копія, тож Cmdr залишив обидва файли. Видаліть переміщену копію, якщо ці дані вам не потрібні.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr не вдалося точно визначити за журналом операцій, де розташований цей елемент, тож Cmdr залишив його як є.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

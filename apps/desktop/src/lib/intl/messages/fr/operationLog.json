@@ -336,6 +336,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "Cet élément est de retour à son emplacement d’origine, mais les données supplémentaires d’autres apps (flux de données alternatifs) n’ont pas été recopiées. Seule la copie déplacée les a, Cmdr a donc gardé les deux. Supprimez la copie déplacée si vous n’avez pas besoin de ces données.",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr n’a pas pu savoir d’après l’historique des opérations où se trouve exactement cet élément, Cmdr l’a donc laissé tel quel.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

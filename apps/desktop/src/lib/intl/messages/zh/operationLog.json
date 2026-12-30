@@ -335,6 +335,10 @@
   "@operationLog.skipReason.movedCopyChanged": {
     "sourceHash": "9de1a30"
   },
+  "operationLog.skipReason.movedCopyHoldsMore": "这一项已经回到原来的位置，但其他 App 的额外数据（备用数据流）没有拷贝回来。只有移动过去的副本才有这些数据，所以 Cmdr 把两份都保留了下来。如果你不需要这些数据，请删除移动过去的副本。",
+  "@operationLog.skipReason.movedCopyHoldsMore": {
+    "sourceHash": "5f611ba"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr 无法从操作日志确定这一项的确切位置，所以没有动它。",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"
