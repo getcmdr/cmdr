@@ -565,6 +565,28 @@ async fn roots_where_one_holds_the_other_are_refused_at_open() {
         resolve_sides(&disk.at("/L"), &other.at("/L/inner")).await.is_ok(),
         "the same path on another volume"
     );
+    // A phone's folder is `/DCIM` in its rows and `mtp://…/DCIM` from its root.
+    let phone = InMemoryVolume::new("phone")
+        .with_root("mtp://phone/1")
+        .with_rows_from_slash();
+    let phone = Disk::of("nested-phone", phone);
+    phone.dir("/L/inner").await;
+    phone.dir("/L2").await;
+    for (l, r) in [
+        ("/L", "mtp://phone/1/L/inner"),
+        ("mtp://phone/1", "/L"),
+        ("/L", "mtp://phone/1/L"),
+    ] {
+        assert!(
+            matches!(
+                resolve_sides(&phone.at(l), &phone.at(r)).await,
+                Err(SyncError::RootsOverlap)
+            ),
+            "{l} and {r}"
+        );
+    }
+    let siblings = resolve_sides(&phone.at("/L"), &phone.at("mtp://phone/1/L2")).await;
+    assert!(siblings.is_ok(), "siblings on a phone");
 }
 
 #[tokio::test]

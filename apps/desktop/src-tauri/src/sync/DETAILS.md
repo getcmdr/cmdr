@@ -75,7 +75,7 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
 - **The plan that runs is the one the guards checked**: `start` reads the drives first, then reviews, compares, and
   drafts under ONE lock (`State::review`, `State::approved`), so no change fits in between.
 - **Overlapping roots** (`facts::roots_overlap`): the same volume id, or two volumes with a `local_path()` (one host
-  namespace), and one root at or under the other by `AppPath::same_root` and folded names (`fold_name`). Folding on a
+  namespace), and one root at or under the other, each as its volume's rows spell it (`Volume::listing_path`: a phone's folder has two spellings), by `AppPath::same_root` and folded names (`fold_name`). Folding on a
   case-sensitive volume refuses two folders that differ only in case: the safe mistake. Refused at open
   (`RootsOverlap`), by the guards (`SideFacts::overlaps_other_root`), and by the engine's start.
 - **The removal limit** is `sync.maxRemovalPercent` (`apps/desktop/src-tauri/src/settings/sync.rs`; 100 turns it off). An unknown stored value reads

@@ -504,6 +504,32 @@ async fn roots_that_overlap_on_one_volume_refuse_the_run() {
     );
 }
 
+/// ❗ A phone's folder is `/DCIM` in its rows and `mtp://…/DCIM` from its root: two roots that
+/// overlap do so in either spelling, or a mirror deletes what it just copied.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn roots_that_overlap_on_a_phone_refuse_the_run_in_either_spelling() {
+    let phone = in_memory("Phone").with_root("mtp://phone/1").with_rows_from_slash();
+    let rig = Rig::with(phone, in_memory("Right")).await;
+    rig.file(Left, "a.txt", b"a").await;
+    let step = rig.copy(Left, "a.txt", false).await;
+    let at = |text: &str| cmdr_fs::app_path::AppPathBuf::from_wire(text).expect("an app path");
+    let refused = async |left: &str, right: &str| {
+        let mut run = rig.plan(vec![step.clone()]);
+        run.right_volume_id = test_volume_id(rig.left_id);
+        (run.left_root, run.right_root) = (at(left), at(right));
+        let started = rig
+            .engine
+            .start_sync(Arc::new(CollectorEventSink::new()), run, Initiator::User);
+        matches!(started.await, Err(WriteOperationError::DestinationInsideSource { .. }))
+    };
+    for (left, right) in [("/L", "/L"), ("/L", "/L/inside"), ("/L/inside", "/L"), ("/", "/L")] {
+        let url = |inner: &str| format!("mtp://phone/1{}", inner.trim_end_matches('/'));
+        assert!(refused(left, &url(right)).await, "{left} and {}", url(right));
+        assert!(refused(&url(left), right).await, "{} and {right}", url(left));
+    }
+    assert!(!refused("/L", "mtp://phone/1/Lother").await, "siblings");
+}
+
 /// A permanent delete takes the item; a set-aside moves it into the run's
 /// folder on the same volume, keeping its place under it; a delete of an item
 /// that changed since review leaves it; one already gone is done.

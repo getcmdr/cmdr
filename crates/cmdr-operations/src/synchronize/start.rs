@@ -392,12 +392,15 @@ async fn refuse_overlapping_roots(
     if run.left_volume_id != run.right_volume_id && !share_one_namespace(left, right) {
         return Ok(());
     }
-    let ends = [(&**left, &*run.left_root), (&**right, &*run.right_root)];
+    // As each volume's rows spell it: a phone's `/DCIM` and `mtp://…/DCIM` are one folder.
+    let left_root = left.listing_path(&run.left_root);
+    let right_root = right.listing_path(&run.right_root);
+    let ends = [(&**left, &*left_root), (&**right, &*right_root)];
     let [real_left, real_right] = [where_it_really_is(ends[0]).await, where_it_really_is(ends[1]).await];
     let unsure = real_left.is_none() || real_right.is_none();
-    let real_left = real_left.as_deref().unwrap_or(&run.left_root);
-    let real_right = real_right.as_deref().unwrap_or(&run.right_root);
-    if roots_overlap(&run.left_root, &run.right_root)
+    let real_left = real_left.as_deref().unwrap_or(&left_root);
+    let real_right = real_right.as_deref().unwrap_or(&right_root);
+    if roots_overlap(&left_root, &right_root)
         || roots_overlap(real_left, real_right)
         || (unsure && may_overlap_unseen(ends, removes_anything(run)).await?)
     {

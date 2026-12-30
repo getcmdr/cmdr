@@ -68,12 +68,14 @@ pub(crate) fn roots_overlap(left: &Side, right: &Side) -> bool {
     let same_storage = left.volume_id == right.volume_id
         || Arc::ptr_eq(&left.volume, &right.volume)
         || (left.volume.local_path().is_some() && right.volume.local_path().is_some());
+    // As each volume's rows spell it: a phone's `/DCIM` and `mtp://…/DCIM` are one folder.
+    let left_root = left.volume.listing_path(&left.root);
+    let right_root = right.volume.listing_path(&right.root);
     same_storage
-        && left.root.same_root(&right.root)
-        && left
-            .root
+        && left_root.same_root(&right_root)
+        && left_root
             .names()
-            .zip(right.root.names())
+            .zip(right_root.names())
             .all(|(a, b)| fold_name(a) == fold_name(b))
 }
 

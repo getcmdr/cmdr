@@ -341,7 +341,8 @@ The full top-level inventory is here:
   to the root their share answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine
   compares paths as text), so ❗ a new start asks it first. A transfer within one volume also takes both ends to the
   spelling the volume's rows carry (`transfer_root`, `landing_beside`; a phone's `/DCIM` and `mtp://…/DCIM` are one
-  folder, `two_spellings_tests.rs`). `source_binding.rs` is the optional set of sources an op may touch (keyed, as
+  folder, `two_spellings_tests.rs`). A compress and a synchronize keep their paths, and compare them in that spelling
+  where they refuse an overlap. `source_binding.rs` is the optional set of sources an op may touch (keyed, as
   `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs` its twin for
   the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize";
   `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an op that waited
