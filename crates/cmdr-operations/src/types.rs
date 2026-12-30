@@ -190,14 +190,6 @@ pub enum RollbackSupport {
     AttributeChange,
 }
 
-impl RollbackSupport {
-    /// Whether a cancel with `rollback = true` can undo anything.
-    #[must_use]
-    pub const fn is_supported(self) -> bool {
-        matches!(self, Self::Supported)
-    }
-}
-
 /// Which of an operation's two progress counts decides how long it has left:
 /// its bytes, or its file count. Decided once, in `eta.rs`, with hysteresis,
 /// and carried on `write-progress` and the transfer tree's view alike, so every

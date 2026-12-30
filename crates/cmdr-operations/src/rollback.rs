@@ -599,14 +599,6 @@ impl RollbackRunner for ReversalRunner {
     }
 }
 
-impl super::types::OperationSnapshot {
-    /// Whether this operation's strategy can reverse. Whether to offer it right now is the
-    /// view's call on top of it, keyed on the phase.
-    pub fn can_reverse(&self) -> bool {
-        self.rollback_support == super::types::RollbackSupport::Supported
-    }
-}
-
 /// A reversal a test can watch, stop, and park.
 #[cfg(any(test, feature = "testing"))]
 #[path = "rollback/live_reversal.rs"]
