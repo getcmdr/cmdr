@@ -1,7 +1,8 @@
 //! `cmdr <verb> --help`, from `verbs.json`, so it reads the same with Cmdr closed.
 
+use crate::command_line::own_flags;
 use crate::said::said;
-use crate::verbs::{Does, Field, Kind, Verb, Verbs};
+use crate::verbs::{Does, Field, Kind, Verb, Verbs, Waits};
 
 /// How wide the help gets: what a terminal has at least.
 const WIDTH: usize = 80;
@@ -35,31 +36,57 @@ pub(crate) fn of(verbs: &Verbs, verb: &Verb) -> String {
             explained(flag).as_deref(),
         );
     }
-    for (flag, help) in OWN_FLAGS {
-        entry(&mut out, flag, Some(help));
+    for flag in own_flags(verb) {
+        let (typed, help) = own_flag(flag, verb);
+        entry(&mut out, typed, Some(help));
     }
     out.push(String::new());
     out.extend(wrapped(
-        match verb.does {
+        match (verb.does, verb.waits) {
             // It's done once the job is, not once there's an answer.
-            Does::Reads if verb.tool == "operation_status" => {
+            (_, Some(Waits::IfAsked)) => {
                 "Ends with 0 only once all of the job is done, 9 when it ended with something left, and 10 while it isn't over."
             }
-            Does::Reads => {
+            (_, Some(Waits::ForItsOwn)) => {
+                "Stays until the job is over. Ends with 0 only when all of it is done, so what comes after `&&` runs only then; 9 when something was left out, 10 when it isn't over, and 11 when nobody knows. Ctrl-C cancels the job, and what has arrived stays."
+            }
+            (_, Some(Waits::ForWhatItStops)) => {
+                "Stays until the jobs have stopped, so their files are free after it. Then it ends with 0."
+            }
+            (Does::Reads, None) => {
                 "Ends with 0 once it has the answer, 6 when there's nothing there, and 7 when Cmdr can't be reached."
             }
-            Does::Changes => "Ends with 0 only when all of it is done, so what comes after `&&` runs only then.",
+            (Does::Changes, None) => "Ends with 0 only when all of it is done, so what comes after `&&` runs only then.",
         },
         0,
     ));
     out.join("\n")
 }
 
-/// The flags every verb has.
-const OWN_FLAGS: [(&str, &str); 2] = [
-    ("--json", "Print the answer as one line of JSON, a refusal too."),
-    ("--help", "Show this help."),
-];
+/// How one of `cmdr`'s own flags is typed, and what it does for `verb`.
+fn own_flag(name: &str, verb: &Verb) -> (&'static str, &'static str) {
+    match name {
+        "no-wait" => (
+            "--no-wait",
+            "End once the job has begun, with 0. It isn't done then: `cmdr job <id> --wait` waits for that.",
+        ),
+        "wait" => ("--wait", "Stay until the job is over."),
+        "timeout" if verb.waits == Some(Waits::IfAsked) => (
+            "--timeout <seconds>",
+            "With --wait: stay this long at most, then end with 10.",
+        ),
+        "timeout" => (
+            "--timeout <seconds>",
+            "Stay this long at most, counted from the job's start, then end with 10. The job goes on.",
+        ),
+        "json" => ("--json", "Print the answer as one line of JSON, a refusal too."),
+        "jsonl" => (
+            "--jsonl",
+            "Print a line of JSON for each thing that happens. The last one has the answer.",
+        ),
+        _ => ("--help", "Show this help."),
+    }
+}
 
 /// `<paths>...`, in brackets when it can be left out.
 fn as_usage(arg: &Field) -> String {
@@ -153,6 +180,9 @@ mod tests {
             }
             let long = help.lines().find(|line| line.chars().count() > WIDTH);
             assert_eq!(long, None, "`{}`", verb.name);
+            for flag in own_flags(verb) {
+                assert!(help.contains(&format!("\n  --{flag}")), "{help}");
+            }
             for word in ["cmdr://", "_items", "volumeId", "operationId"] {
                 assert!(!help.contains(word), "`{}` says {word}: {help}", verb.name);
             }

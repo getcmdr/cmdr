@@ -62,6 +62,21 @@ pub(super) async fn call_as(
     tool: &str,
     params: Value,
 ) -> [Value; 2] {
+    let mut heard = Vec::new();
+    let call = json!({ "name": tool, "arguments": params });
+    let replies = session_as(app, exe, declared, call, |notification| heard.push(notification)).await;
+    assert_eq!(heard, Vec::<Value>::new(), "nobody asked for progress");
+    replies
+}
+
+/// [`call_as`], with the whole `tools/call` params, and what comes before a reply handed to `heard`.
+pub(super) async fn session_as(
+    app: &tauri::App<tauri::test::MockRuntime>,
+    exe: &str,
+    declared: &str,
+    call: Value,
+    mut heard: impl FnMut(Value),
+) -> [Value; 2] {
     let peer = SocketPeer::from_facts(
         true,
         &AgentFacts {
@@ -92,15 +107,21 @@ pub(super) async fn call_as(
         json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
         json!({
             "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {"name": tool, "arguments": params},
+            "params": call,
         }),
     ];
     let mut replies = Vec::new();
     for message in messages {
         write.write_all(format!("{message}\n").as_bytes()).await.expect("write");
         if message.get("id").is_some() {
-            let line = lines.next_line().await.expect("read").expect("a reply");
-            replies.push(serde_json::from_str(&line).expect("JSON"));
+            replies.push(loop {
+                let line = lines.next_line().await.expect("read").expect("a reply");
+                let said: Value = serde_json::from_str(&line).expect("JSON");
+                if said.get("id").is_some() {
+                    break said;
+                }
+                heard(said);
+            });
         }
     }
     stop.cancel();

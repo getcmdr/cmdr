@@ -2,7 +2,8 @@
 //! event (wrapped for the wire, `operations_host/wire.rs`), and a terminal one carries its app
 //! side effects first (`terminal_effects.rs`). A question an operation parks on
 //! (a clash, sources gone, Locked items) also bumps the terminal ring's change
-//! signal, which a waiting `operation_status` sleeps on.
+//! signal, which a waiting `operation_status` sleeps on, and so does progress for
+//! one that follows this operation.
 //!
 //! Built one per operation, by the factory `install` gives the engine: the IPC edge
 //! takes one from `operations_host::event_sink`.
@@ -76,7 +77,10 @@ impl OperationEventSink for TauriEventSink {
         self.flush_items();
         crate::shell_progress::note_progress(&self.app, &event);
         crate::background::tray::note_progress(&self.app, &event);
+        let operation_id = OperationId::from_wire(event.operation_id.as_str());
         let _ = wire::WriteProgress(event).emit(&self.app);
+        // A wait that follows it wakes and reads how far it is.
+        cmdr_ui_state::terminal_ops::note(Some(&operation_id));
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
         self.flush_items();
@@ -112,7 +116,7 @@ impl OperationEventSink for TauriEventSink {
         self.flush_items();
         let _ = wire::WriteConflict(event.into_event()).emit(&self.app);
         // Parked on a question: a waiting `operation_status` wakes and reads it.
-        cmdr_ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note(None);
     }
     fn emit_conflict_resolved(&self, event: WriteConflictResolvedEvent) {
         self.flush_items();
@@ -135,17 +139,17 @@ impl OperationEventSink for TauriEventSink {
     fn emit_sources_gone(&self, event: WriteSourcesGoneEvent) {
         self.flush_items();
         let _ = wire::WriteSourcesGone(event).emit(&self.app);
-        cmdr_ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note(None);
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.flush_items();
         let _ = wire::WriteLockedSources(event).emit(&self.app);
-        cmdr_ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note(None);
     }
     fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
         self.flush_items();
         let _ = wire::WriteUnopenableArchive(event).emit(&self.app);
-        cmdr_ui_state::terminal_ops::note_parked();
+        cmdr_ui_state::terminal_ops::note(None);
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.flush_items();

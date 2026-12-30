@@ -4,22 +4,43 @@
 //! `"$variable"` never starts part of what was meant.
 
 use std::ffi::{OsStr, OsString};
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
 use crate::plain::shown;
 use crate::shell_path::{Shell, names_a_folder_by_its_dots};
-use crate::verbs::{Field, Holds, Kind, Verb};
+use crate::verbs::{Field, Holds, Kind, Verb, Waits};
+use crate::voice::Format;
 
-/// The flags every verb will have, and doesn't yet.
-const LATER_FLAGS: [&str; 5] = ["jsonl", "no-wait", "params", "timeout", "wait"];
+/// A flag every verb will have, and doesn't yet.
+const LATER_FLAG: &str = "params";
 
-/// Whether the words ask for `--json`, readable even when the rest of them makes no sense.
-pub(crate) fn asks_for_json(words: &[OsString]) -> bool {
-    words
-        .iter()
-        .take_while(|word| *word != "--")
-        .any(|word| word == "--json")
+/// How the words ask for the answer, readable even when the rest of them makes no sense.
+pub(crate) fn format(words: &[OsString]) -> Format {
+    let asks_for = |flag: &str| words.iter().take_while(|word| *word != "--").any(|word| word == flag);
+    match (asks_for("--jsonl"), asks_for("--json")) {
+        (true, _) => Format::JsonLines,
+        (false, true) => Format::Json,
+        (false, false) => Format::Plain,
+    }
+}
+
+/// A command line that makes sense.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Line {
+    /// The params for the verb's tool.
+    pub(crate) params: Value,
+    pub(crate) wait: Wait,
+}
+
+/// How long the command stays with a job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Wait {
+    /// Not at all: `--no-wait`, and `job` without `--wait`.
+    No,
+    /// Until it's over, or for this long at most.
+    UntilOver(Option<Duration>),
 }
 
 /// Whether the words ask for help, which wins over whatever else is wrong with them.
@@ -30,9 +51,17 @@ pub(crate) fn asks_for_help(words: &[OsString]) -> bool {
         .any(|word| word == "--help" || word == "-h")
 }
 
-/// The params for `verb`'s tool, or a sentence about what's wrong with `words`.
-pub(crate) fn params(verb: &Verb, words: &[OsString], shell: Shell) -> Result<Value, String> {
-    let (by_position, flags) = sort_out(verb, words)?;
+/// What `words` ask of `verb`, or a sentence about what's wrong with them.
+pub(crate) fn read(verb: &Verb, words: &[OsString], shell: Shell) -> Result<Line, String> {
+    let SortedOut {
+        by_position,
+        flags,
+        own,
+    } = sort_out(verb, words)?;
+    let wait = own.wait(verb)?;
+    if format(words) == Format::JsonLines && own.json {
+        return Err("`--json` and `--jsonl` are two ways to print the answer. Pick one.".to_string());
+    }
     let names_a_volume = flags
         .iter()
         .any(|(field, _)| field.field == "volumeId" || field.field == "destinationVolumeId");
@@ -91,15 +120,94 @@ pub(crate) fn params(verb: &Verb, words: &[OsString], shell: Shell) -> Result<Va
             call.fill(field, &given)?;
         }
     }
-    Ok(call.params)
+    Ok(Line {
+        params: call.params,
+        wait,
+    })
 }
 
-/// The words by position, and each flag with its value.
-type SortedOut<'a> = (Vec<&'a OsStr>, Vec<(&'a Field, &'a OsStr)>);
+/// The words by position, each flag of the tool's with its value, and `cmdr`'s own flags.
+struct SortedOut<'a> {
+    by_position: Vec<&'a OsStr>,
+    flags: Vec<(&'a Field, &'a OsStr)>,
+    own: OwnFlags,
+}
+
+/// The flags `cmdr` answers itself.
+#[derive(Default)]
+struct OwnFlags {
+    json: bool,
+    no_wait: bool,
+    wait: bool,
+    timeout: Option<Duration>,
+}
+
+impl OwnFlags {
+    /// Whether `verb` has the flag `name`. One that would do nothing is refused like any other it doesn't
+    /// have, ❌ never ignored.
+    fn fits(name: &str, verb: &Verb) -> bool {
+        match name {
+            "json" | "jsonl" | "help" => true,
+            "no-wait" => verb.waits == Some(Waits::ForItsOwn),
+            "wait" => verb.waits == Some(Waits::IfAsked),
+            "timeout" => verb.waits.is_some(),
+            _ => false,
+        }
+    }
+
+    /// Notes flag `name`, which [`fits`](Self::fits). `value` gives the word it needs.
+    fn note<'a>(&mut self, name: &str, value: impl FnOnce() -> Result<&'a OsStr, String>) -> Result<(), String> {
+        match name {
+            "json" => self.json = true,
+            "no-wait" => self.no_wait = true,
+            "wait" => self.wait = true,
+            "timeout" => {
+                let value = value()?;
+                let seconds = value
+                    .to_str()
+                    .and_then(|text| text.parse::<u32>().ok())
+                    .ok_or_else(|| {
+                        format!(
+                            "`--timeout` takes a whole number of seconds, and `{}` isn't one.",
+                            shown(value)
+                        )
+                    })?;
+                if self.timeout.replace(Duration::from_secs(seconds.into())).is_some() {
+                    return Err("`--timeout` is there twice, and it takes one value.".to_string());
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn wait(&self, verb: &Verb) -> Result<Wait, String> {
+        let stays = match verb.waits {
+            None => false,
+            Some(Waits::IfAsked) => self.wait,
+            Some(Waits::ForItsOwn | Waits::ForWhatItStops) => !self.no_wait,
+        };
+        match (stays, self.timeout) {
+            (true, timeout) => Ok(Wait::UntilOver(timeout)),
+            (false, None) => Ok(Wait::No),
+            (false, Some(_)) if self.no_wait => {
+                Err("`--no-wait` doesn't wait, so `--timeout` has nothing to limit. Pick one.".to_string())
+            }
+            (false, Some(_)) => Err("`--timeout` limits a wait, so it needs `--wait` with it.".to_string()),
+        }
+    }
+}
+
+/// The flags of `cmdr`'s own that `verb` has.
+pub(crate) fn own_flags(verb: &Verb) -> impl Iterator<Item = &'static str> {
+    let all = ["no-wait", "wait", "timeout", "json", "jsonl", "help"];
+    all.into_iter().filter(|name| OwnFlags::fits(name, verb))
+}
 
 fn sort_out<'a>(verb: &'a Verb, words: &'a [OsString]) -> Result<SortedOut<'a>, String> {
     let mut by_position = Vec::new();
     let mut flags = Vec::new();
+    let mut own = OwnFlags::default();
     let mut words = words.iter();
     while let Some(word) = words.next() {
         let bytes = word.as_encoded_bytes();
@@ -120,7 +228,7 @@ fn sort_out<'a>(verb: &'a Verb, words: &'a [OsString]) -> Result<SortedOut<'a>, 
                     verb.flags
                         .iter()
                         .map(|flag| format!("--{}", flag.name))
-                        .chain(["--json".to_string(), "--help".to_string()])
+                        .chain(own_flags(verb).map(|name| format!("--{name}")))
                 )
             )
         };
@@ -133,29 +241,37 @@ fn sort_out<'a>(verb: &'a Verb, words: &'a [OsString]) -> Result<SortedOut<'a>, 
             Some((name, value)) => (name, Some(value)),
             None => (named, None),
         };
-        if name == "json" && value.is_none() {
-            continue;
-        }
-        if LATER_FLAGS.contains(&name) {
+        if name == LATER_FLAG {
             return Err(format!("`--{name}` isn't ready yet, so nothing happened."));
+        }
+        // `--on-conflict --dry-run` is a forgotten value, not a value that looks like a flag.
+        let mut value_after = || match value {
+            Some(value) => Ok(OsStr::new(value)),
+            None => (words.next())
+                .filter(|value| !value.as_encoded_bytes().starts_with(b"-"))
+                .map(OsString::as_os_str)
+                .ok_or_else(|| {
+                    format!("`--{name}` needs a value. If the value starts with a dash, write `--{name}=<value>`.")
+                }),
+        };
+        // A bare one takes no value: `--json=true` is no flag.
+        if OwnFlags::fits(name, verb) && (value.is_none() || name == "timeout") {
+            own.note(name, value_after)?;
+            continue;
         }
         let field = verb.flags.iter().find(|flag| flag.name == name).ok_or_else(unknown)?;
         let value = match value {
             Some(value) => OsStr::new(value),
             None if field.kind == Kind::Boolean => OsStr::new("true"),
-            // `--on-conflict --dry-run` is a forgotten value, not a value that looks like a flag.
-            None => match words.next() {
-                Some(value) if !value.as_encoded_bytes().starts_with(b"-") => value.as_os_str(),
-                _ => {
-                    return Err(format!(
-                        "`--{name}` needs a value. If the value starts with a dash, write `--{name}=<value>`."
-                    ));
-                }
-            },
+            None => value_after()?,
         };
         flags.push((field, value));
     }
-    Ok((by_position, flags))
+    Ok(SortedOut {
+        by_position,
+        flags,
+        own,
+    })
 }
 
 struct Call<'v> {

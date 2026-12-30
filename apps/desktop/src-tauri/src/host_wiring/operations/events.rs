@@ -14,7 +14,7 @@ use tauri_specta::Event as _;
 use crate::operations_host::{VolumesBusyChanged, renamed_items_back, wire};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::RollbackReport;
-use cmdr_operation_log::types::{Initiator, RollbackState};
+use cmdr_operation_log::types::{Initiator, OperationId, RollbackState};
 use cmdr_operations::host::{
     AsideAttempt, EngineEvents, InstantMutationFact, InstantOp, InstantOutcome, InstantTarget, OperationErrorReport,
     TreeFailure,
@@ -39,6 +39,8 @@ impl TauriEngineEvents {
 impl EngineEvents for TauriEngineEvents {
     fn operations_changed(&self, snapshot: OperationsChanged) {
         crate::grants::agent_ops::agent_ops().sweep(&snapshot.operations, crate::operation_log_host::operation_log());
+        // A paused operation, or one taken out of the queue, ends an agent's wait for it.
+        cmdr_ui_state::terminal_ops::note(None);
         let Some(app) = &self.app else {
             return;
         };
@@ -121,6 +123,8 @@ impl EngineEvents for TauriEngineEvents {
         if let Err(e) = tick.emit(app) {
             log::warn!(target: "op_manager", "failed to forward scan progress for op={}: {e}", tick.0.operation_id);
         }
+        let operation_id = OperationId::from_wire(tick.0.operation_id.as_str());
+        cmdr_ui_state::terminal_ops::note(Some(&operation_id));
     }
 
     fn conflict_compare_progress(&self, event: WriteConflictCompareProgressEvent) {

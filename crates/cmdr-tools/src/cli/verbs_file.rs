@@ -116,6 +116,9 @@ fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
     if verb.takes_away {
         out.insert("takesAway".into(), json!(true));
     }
+    if let Some(waits) = verb.waits {
+        out.insert("waits".into(), json!(waits.token()));
+    }
     out.insert("brief".into(), json!(words.in_text(verb.brief.unwrap_or(entry.brief))));
     if let Some(needs) = entry.needs {
         let needs = match needs {

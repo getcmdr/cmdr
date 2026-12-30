@@ -56,8 +56,12 @@ What the bundled `cmdr mcp` (`crates/cmdr-cli/DETAILS.md`) forwards to, and the 
   one session per connection, under a `CancellationToken` that `stop_socket` cancels, so stopping ends every session,
   not only the accept loop. `stop_socket` removes the socket file; a crash leaves it, and the next start replaces it.
 - **For `cmdr <verb>`** (`handler.rs`): `initialize` names the experimental capability `cmdr_cli::answer_code::CAPABILITY`,
-  and the result of a tool that has a verb carries its exit code in `_meta` (`ToolId::exit_code_after`). Both doors send
+  and the result of a tool that has a verb carries its exit code in `_meta` (`ToolId::exit_code_after`), with the jobs it
+  left going, which `cmdr` waits for. Both doors send
   both, and other clients ignore them. ❌ Never drop either: `cmdr` then refuses every verb.
+- **Progress** (`progress.rs`): a client that sends a progress token with an `operation_status` that waits gets
+  `notifications/progress` for each step, and the one answer at the end. It asks the tool with `untilProgress` over and
+  over, so the steps are the tool's own. MCP wants a number that only grows, so a step that didn't isn't sent.
 - **Lifecycle**: `agents.enabled` is the socket's one switch, in every build. `set_agent_socket` starts and stops it (a start is refused under the organization's `DisableAgentAccess`, `managed_policy/DETAILS.md` § Key catalog)
   (idempotent), launch goes through `start_mcp_server_background(app, agents, config)`, and the settings window's
   switch through `set_agents_enabled`. `start_mcp_server` and `rebind_interactive` are the HTTP door's alone

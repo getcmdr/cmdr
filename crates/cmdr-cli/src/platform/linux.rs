@@ -10,7 +10,8 @@ use crate::locate::Place;
 use crate::reach::Unreachable;
 
 pub(crate) use super::unix::{
-    Connection, SCOPE_ESCAPES, SEPARATOR, SEPARATORS, address, connect, escaped_for_a_scope, run, start_of,
+    Connection, SCOPE_ESCAPES, SEPARATOR, SEPARATORS, address, connect, end_as_ctrl_c_does, escaped_for_a_scope,
+    on_ctrl_c, run, start_of,
 };
 
 /// No package ships this command here yet, so there's nothing it knows how to start. A

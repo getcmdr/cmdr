@@ -524,7 +524,7 @@ impl SettledOps for HoldsTheEnd {
         })
     }
 
-    fn subscribe(&self) -> watch::Receiver<u64> {
+    fn subscribe(&self, _: Option<&OperationId>) -> watch::Receiver<u64> {
         watch::channel(0).1
     }
 }

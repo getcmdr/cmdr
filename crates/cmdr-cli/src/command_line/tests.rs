@@ -1,10 +1,7 @@
 use std::ffi::OsString;
 
-use serde_json::{Value, json};
-
-use super::{asks_for_json, params};
+use super::*;
 use crate::platform;
-use crate::shell_path::Shell;
 use crate::verbs::Verbs;
 
 /// The params of `cmdr <line>`, run in `folder`.
@@ -13,7 +10,7 @@ fn run_in(folder: &str, line: &[&str]) -> Result<Value, String> {
     let (name, words) = line.split_first().expect("a verb");
     let verb = verbs.find(name).expect("a known verb");
     let words: Vec<OsString> = words.iter().map(|word| word.into()).collect();
-    params(verb, &words, Shell::at(folder))
+    read(verb, &words, Shell::at(folder)).map(|line| line.params)
 }
 
 fn run(line: &[&str]) -> Result<Value, String> {
@@ -154,7 +151,7 @@ fn every_other_verb_that_needs_a_word_is_refused_without_it() {
     let verbs = Verbs::read().expect("the embedded file reads");
     for verb in &verbs.verbs {
         let needs_one = verb.args.iter().any(|arg| arg.required);
-        let answer = params(verb, &[], Shell::at("/work"));
+        let answer = read(verb, &[], Shell::at("/work")).map(|line| line.params);
         assert_eq!(answer.is_err(), needs_one, "{}", verb.name);
         let falls_back = verb.args.iter().any(|arg| arg.or_here);
         assert_eq!(falls_back, verb.name == "list", "{}", verb.name);
@@ -172,7 +169,7 @@ fn an_empty_word_is_refused_wherever_it_stands() {
                 .map(|at| OsString::from(if at == empty_at { "" } else { "/x/y" }))
                 .collect();
             assert!(
-                params(verb, &words, Shell::at("/work")).is_err(),
+                read(verb, &words, Shell::at("/work")).is_err(),
                 "{} {words:?}",
                 verb.name
             );
@@ -181,7 +178,7 @@ fn an_empty_word_is_refused_wherever_it_stands() {
             let mut words: Vec<OsString> = verb.args.iter().map(|_| "/x/y".into()).collect();
             words.push(format!("--{}=", flag.name).into());
             assert!(
-                params(verb, &words, Shell::at("/work")).is_err(),
+                read(verb, &words, Shell::at("/work")).is_err(),
                 "{} {words:?}",
                 verb.name
             );
@@ -205,12 +202,56 @@ fn an_option_nobody_knows_is_refused_with_the_ones_there_are() {
     }
 }
 
-/// Said in the contract, and nothing they promise is there yet. ❌ Never ignored: a change with a
-/// `--no-wait` that did nothing would read as done.
 #[test]
 fn an_option_that_comes_later_is_refused() {
-    for typed in ["--no-wait", "--wait", "--timeout=5", "--jsonl", "--params"] {
-        assert_refused(&["copy", "/a", "/b", typed], "isn't ready yet");
+    assert_refused(&["copy", "/a", "/b", "--params"], "isn't ready yet");
+}
+
+fn wait_of(words: &[&str]) -> Wait {
+    let verbs = Verbs::read().expect("the embedded file reads");
+    let (name, words) = words.split_first().expect("a verb");
+    let words: Vec<OsString> = words.iter().map(|word| word.into()).collect();
+    read(verbs.find(name).expect("a verb"), &words, Shell::here())
+        .expect("a good line")
+        .wait
+}
+
+/// ❗ A change waits unless it's told not to: `cmdr copy a b && rm a`.
+#[test]
+fn a_change_waits_and_a_read_of_a_job_waits_when_asked() {
+    let for_good = Wait::UntilOver(None);
+    assert_eq!(wait_of(&["copy", "/a", "/b"]), for_good);
+    assert_eq!(wait_of(&["mkdir", "/a"]), for_good);
+    assert_eq!(wait_of(&["cancel", "op-1"]), for_good);
+    assert_eq!(wait_of(&["copy", "/a", "/b", "--no-wait"]), Wait::No);
+    assert_eq!(wait_of(&["job", "op-1"]), Wait::No);
+    assert_eq!(wait_of(&["job", "op-1", "--wait"]), for_good);
+    let five = Wait::UntilOver(Some(Duration::from_secs(5)));
+    assert_eq!(wait_of(&["copy", "--timeout", "5", "/a", "/b"]), five);
+    assert_eq!(wait_of(&["job", "op-1", "--wait", "--timeout=5"]), five);
+}
+
+/// ❌ Never ignored: whoever typed it counts on what it does.
+#[test]
+fn a_wait_option_that_would_do_nothing_is_refused() {
+    for line in [
+        &["list", "--no-wait"][..],
+        &["list", "--timeout", "5"],
+        &["copy", "/a", "/b", "--wait"],
+        &["pause", "op-1", "--timeout", "5"],
+        &["cancel", "op-1", "--no-wait"],
+        &["job", "op-1", "--no-wait"],
+        &["copy", "/a", "/b", "--no-wait=false"],
+    ] {
+        assert_refused(line, "option");
+    }
+    assert_refused(&["job", "op-1", "--timeout", "5"], "needs `--wait`");
+    assert_refused(&["copy", "/a", "/b", "--no-wait", "--timeout", "5"], "Pick one");
+    assert_refused(&["copy", "/a", "/b", "--json", "--jsonl"], "Pick one");
+    assert_refused(&["copy", "/a", "/b", "--timeout", "5", "--timeout", "6"], "twice");
+    assert_refused(&["copy", "/a", "/b", "--timeout"], "needs a value");
+    for bad in ["-1", "1.5", "soon", "99999999999999"] {
+        assert_refused(&["copy", "/a", "/b", &format!("--timeout={bad}")], "whole number");
     }
 }
 
@@ -237,8 +278,9 @@ fn after_two_dashes_every_word_is_a_name() {
         run(&["trash", "--", "-rf", "--json", "-", "--"]),
         Ok(json!({ "paths": [here("-rf"), here("--json"), here("-"), here("--")] }))
     );
-    assert!(!asks_for_json(&["--".into(), "--json".into()]));
-    assert!(asks_for_json(&["--bogus".into(), "--json".into()]));
+    assert_eq!(format(&["--".into(), "--json".into()]), Format::Plain);
+    assert_eq!(format(&["--bogus".into(), "--json".into()]), Format::Json);
+    assert_eq!(format(&["--bogus".into(), "--jsonl".into()]), Format::JsonLines);
 }
 
 #[test]
@@ -259,10 +301,10 @@ fn a_name_with_odd_bytes_is_refused_in_any_place() {
     let odd = || OsString::from_vec(b"/x/\xff.txt".to_vec());
     let verbs = Verbs::read().expect("the embedded file reads");
     let trash = verbs.find("trash").expect("a verb");
-    let why = params(trash, &["/a".into(), odd()], Shell::at("/work")).expect_err("odd bytes");
+    let why = read(trash, &["/a".into(), odd()], Shell::at("/work")).expect_err("odd bytes");
     assert!(why.contains("exactly"), "{why}");
     let list = verbs.find("list").expect("a verb");
-    assert!(params(list, &["--volume-id".into(), odd()], Shell::at("/work")).is_err());
+    assert!(read(list, &["--volume-id".into(), odd()], Shell::at("/work")).is_err());
     let flag = OsString::from_vec(b"--volume-id=\xff".to_vec());
-    assert!(params(list, &["/a".into(), flag], Shell::at("/work")).is_err());
+    assert!(read(list, &["/a".into(), flag], Shell::at("/work")).is_err());
 }

@@ -1049,7 +1049,7 @@ async fn between_the_ending_and_the_skip_list_the_operation_is_not_at_rest_and_n
     let complete = rig.sink.complete.lock().expect("no poison")[0].clone();
     let id = complete.operation_id.clone();
     assert_eq!(started["operationId"], id.as_str());
-    let mut changes = cmdr_ui_state::terminal_ops::subscribe();
+    let mut changes = cmdr_ui_state::terminal_ops::subscribe(None);
     changes.mark_unchanged();
     let call = call_agreed_to(None);
     let params = json!({ "operationId": id });

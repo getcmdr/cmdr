@@ -4,12 +4,11 @@ What a script may rely on ([#1995](https://github.com/getcmdr/cmdr/issues/1995))
 table. The plan around it: `docs/specs/agent-access-plan.md`.
 
 **Status**: written 2026-12-28 against `main` at `58b16dc1fc`. The verbs run in dev builds (card 3). In a release build
-every first word is a path until `CMDR_CLI_VERBS=1` is set (`crates/cmdr-cli/src/verb_switch.rs`), and until card 5 a
-change that starts a job ends with 10, not 0 (§ Changes, waiting, and people). David decided two things on 2026-12-28:
-the verbs are short (`cmdr copy`, not `cmdr copy-items`), and a change waits until it's done unless `--no-wait` says not
-to. G6a, G9a, and G10 are milestones of `docs/specs/agent-grants-plan.md`, not on `main` yet. Until G6a, an agent with
-no grant keeps today's rule: reads of names and sizes run, and a person confirms each transfer, trash, rename, compress,
-extract, and rollback.
+every first word is a path until `CMDR_CLI_VERBS=1` is set (`crates/cmdr-cli/src/verb_switch.rs`), and what's left
+before a release is in § Cards. David decided two things on 2026-12-28: the verbs are short (`cmdr copy`, not
+`cmdr copy-items`), and a change waits until it's done unless `--no-wait` says not to. G6a, G9a, and G10 are milestones
+of `docs/specs/agent-grants-plan.md`, not on `main` yet. Until G6a, an agent with no grant keeps today's rule: reads of
+names and sizes run, and a person confirms each transfer, trash, rename, compress, extract, and rollback.
 
 ## The promise
 
@@ -169,7 +168,7 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
 
 **`--jsonl`** is `--json` as it happens, one object per line, each with `event`: `started` (with `answer`), `progress`
 (with `operationId`, `state`, and `progress`, the fields `job` answers), and last, always, `end` with `exit` and
-`answer` (what `--json` would print). Skip events you don't know.
+`answer` (what `--json` would print), unless Ctrl-C came before there was an answer. Skip events you don't know.
 
 **Plain** is made from the same JSON: `rows` in the table names the list and columns to show, everything else prints as
 `field: value`, with `…Human` in place of raw numbers. Control characters in a name are escaped, and so are line
@@ -197,32 +196,38 @@ separators and direction marks. An empty table prints nothing on stdout and says
 - **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
   skipped, too), or that a rollback has undone since, all or in part; a partial rollback or tag.
 - **10**: it isn't over. `--timeout` ran out, the job waits on a question, or `cmdr job` without `--wait` found it
-  queued, running, or paused. Until card 5, also every change that started a job, and `cancel`. The job goes on:
-  `cmdr job <id> --wait` picks it up.
+  queued, running, or paused. The job goes on: `cmdr job <id> --wait` picks it up.
 - **11**: nobody knows if it happened, so look before retrying. The connection broke after the call was sent
   (`outcomeUnknown`), `outcome: "unknown"`, an eject that ran out of time (`timedOut`: it may still land), an answer
   that came with no code, or a copy that ended with no list left of what it left out (`leftOut: null`).
 
-`cmdr job <id>` uses them too. Ctrl-C ends with 130 (before an answer, read it like 11). The shell keeps 126 and up;
-ours stay below 64. **A token never moves to another code**: its code stands beside it in `refusal_tokens.rs`, and the
-generator hands the list to `cmdr`. For an answer, the app picks the code (`crates/cmdr-tools/src/exit_code.rs`) and
-sends it in the MCP result's `_meta`, so `cmdr` never guesses.
+`cmdr job <id>` uses them too. Ctrl-C ends with 130 (before an answer, read it like 11), whatever became of the job. On
+macOS and Linux the signal itself ends the command, so a script around it stops too, as with `cp`. The shell keeps 126
+and up; ours stay below 64. **A token never moves to another code**: its code stands beside it in `refusal_tokens.rs`,
+and the generator hands the list to `cmdr`. For an answer, the app picks the code (`crates/cmdr-tools/src/exit_code.rs`)
+and sends it in the MCP result's `_meta`, so `cmdr` never guesses.
 
 ## Changes, waiting, and people
 
 - **A command ends when its work does**, as `cp` and `mv` do. Copy, move, trash, compress, extract, and `rollback` start
   a job, print its id and progress on stderr, and stay until it ends. So `cmdr copy a b && rm a` is safe: only a copy
   that left nothing out exits 0. Creates (outside an archive), tags, and one rename are over when the tool answers.
-- ❗ **Until card 5 builds the wait**, a command that starts a job prints `started` and its `operationId`, says on
-  stderr that it isn't done, and ends with **10**. So `&& rm a` doesn't run, and `cmdr job <id>` ends with 0 once it's
-  all done. `--no-wait`, `--wait`, `--timeout`, and `--jsonl` are refused (2), ❌ never ignored.
+
 - **`--no-wait`** answers `started` and an `operationId` at once, and exits 0: begun, ❌ not done. It's for an agent
   whose shell ends long commands, and for several jobs side by side. `cmdr job <id> --wait` waits for one later.
-- **The wait ends early** when the job needs someone (10), after `--timeout <seconds>` (10), which counts from the job's
-  start, and on Ctrl-C (130). None of them stops the job: `cmdr cancel <id>` does, and stderr says so.
-- **On a job**: `cancel` stays until what it cancelled has stopped, so the files are free after it. `pause`, `resume`,
-  `start-now`, and the other queue verbs answer at once.
-- **How it waits**: `operation_status` gets `untilProgress` (boolean): a wait may also end on a progress tick, at most
+- **The wait ends early** when the job needs someone (10: a question, or somebody paused it) and after
+  `--timeout <seconds>` (10), which counts from the job's start. Neither stops the job: `cmdr cancel <id>` does, and
+  stderr says so.
+- **Ctrl-C cancels the job** (David, 2026-12-30), as it stops `cp`: what had arrived stays, nothing is rolled back, and
+  the command stays until the job has stopped, then ends with 130. A second Ctrl-C ends the command right away, and the
+  job stops on its own. For `cmdr job <id> --wait`, which only watches a job, maybe a person's, it ends the wait alone.
+  So it does for `cancel`.
+- **A closed terminal or a `kill` leaves the job going.** Nobody asked for less than all of it, and a copy that's cut
+  short loses more than one that finishes. `cmdr jobs` lists it.
+- **On a job**: `cancel` stays until what it cancelled has stopped, so the files are free after it, and ends with 0;
+  with 9 when Cmdr had no such job for one of the ids. `pause`, `resume`, `start-now`, and the other queue verbs answer
+  at once.
+- **How it waits**: `operation_status` gets `untilProgress` (boolean): a wait may also end once the job got on, at most
   once per progress interval, with `waited: "progress"`. `cmdr` then asks again, past the 55 seconds one call may wait.
   MCP clients that send a progress token get the same ticks.
 - **Two things are called queued.** `state: "queued"` with an `operationId` is a job waiting for its turn, which the
@@ -291,8 +296,8 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
    with verbs.
 4. **Plain output and help (S).** Done: `crates/cmdr-cli/DETAILS.md` § The verbs. A verb's table (`showing`) and its own
    words (`saying`, `explaining`) stand in the column.
-5. **Waiting (M)**: the wait every change has, `--no-wait`, `job --wait`, `--timeout`, `--jsonl`, and `untilProgress`,
-   MCP progress included. The tool half is free; the rest needs 3.
+5. **Waiting (M)**: Done: `crates/cmdr-cli/DETAILS.md` § The verbs, and `untilProgress` and MCP progress in
+   `crates/cmdr-agent-tools/DETAILS.md`.
 6. **The sandbox: `socketBlocked` and its sentence (S).** Done, and helps `cmdr mcp` today.
 7. **`status`, `request-access`, and the license in `initialize` (S).** The license is free; the rest needs 3 and G6a.
 8. **Queued changes: code 8 (S).** Blocked by 3 and #1994's G9a, and lands with it: a day later, queued reads as 0.

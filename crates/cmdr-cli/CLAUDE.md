@@ -16,14 +16,18 @@ bundle's `sh` script (`apps/desktop/src-tauri/src/cli/`).
   hand-off, and the OS data folder.
 
 - **Verbs**: `verbs` (reads `verbs.json`), `command_line` (words to params), `shell_path` (paths made whole), `forward`
-  (the one call), `run` (exit codes), `plain`, `notes`, `said`, and `help` (what a person reads). `verb_switch` keeps
-  them out of release builds for now. The contract: `docs/specs/cli-output-contract.md`.
+  (the calls), `wait` + `ctrl_c` (a job until it's over), `run` (exit codes), `plain`, `notes`, `said`, and `help` (what
+  a person reads). `verb_switch` keeps them out of release builds for now. The contract:
+  `docs/specs/cli-output-contract.md`.
 
 ## Must-knows
 
 - **A wrong command line reaches nobody**: everything is checked before the connection. ❌ Never skip, repair, or guess
   a word, and ❌ never read a missing or empty path as this folder (`list` alone does, by its `orHere`).
-- **Exit 0 is Cmdr's to say** (`crates/cmdr-tools/src/exit_code.rs`), ❌ never this crate's. No code reads as 11.
+- **Exit 0 is Cmdr's to say** (`crates/cmdr-tools/src/exit_code.rs`), ❌ never this crate's. No code reads as 11, and a
+  wait that ends any other way than "over" has a code that isn't 0.
+- ❗ **Ctrl-C cancels the job and ends the process by the signal**, ❌ never with `exit(130)` on Unix: a script goes on
+  after that. No other signal cancels anything.
 - ❗ **Nothing goes to a terminal but through `plain::shown` or `plain::json_line`**: a file's name is anyone's text.
 - **A verb gets no way around the app's gate**, and no flag that answers a question for a person.
 

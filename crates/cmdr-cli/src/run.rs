@@ -1,36 +1,44 @@
-//! `cmdr <verb>`, end to end: check the words, reach Cmdr, ask, print, and end with the code the contract
-//! says (`docs/specs/cli-output-contract.md` § Exit codes).
+//! `cmdr <verb>`, end to end: check the words, reach Cmdr, ask, wait for the job if there is one, print, and
+//! end with the code the contract says (`docs/specs/cli-output-contract.md` § Exit codes).
 //!
 //! stdout has the answer, and stderr has what's said to a person. With `--json` stdout always holds
 //! exactly one object, whatever went wrong.
 
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
-use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::Duration;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
-use crate::command_line;
-use crate::forward::{self, HELLO_LIMIT, NoReply, Reply};
+use crate::command_line::{self, Line, Wait};
+use crate::ctrl_c::CtrlC;
+use crate::forward::{self, HELLO_LIMIT, Jobs, Next, NotAsked, Reply, Talk};
 use crate::help;
 use crate::locate::Place;
 use crate::notes;
-use crate::plain::{self, json_line, shown};
+use crate::plain::{self, json_line};
+use crate::platform;
 use crate::reach::{self, Unreachable};
 use crate::said::said;
 use crate::shell_path::Shell;
-use crate::verbs::{Does, Verb, Verbs};
+use crate::verbs::{Does, Verb, Verbs, Waits};
+use crate::voice::{Format, Voice};
+use crate::wait::{Ended, Waiting};
 
 /// Something broke inside Cmdr.
 const BROKE: u8 = 1;
 const WRONG_COMMAND_LINE: u8 = 2;
 /// Every refusal whose token names no other code, one this copy doesn't know too.
 const REFUSED: u8 = 3;
+const NOT_THERE: u8 = 6;
 const UNREACHABLE: u8 = 7;
+const PARTLY_DONE: u8 = 9;
 const NOT_OVER: u8 = 10;
 const NOBODY_KNOWS: u8 = 11;
+/// What a shell reads after Ctrl-C.
+const CTRL_C: u8 = 130;
 
 /// The highest code Cmdr may send: the shell keeps 126 and up, and the contract stays far below.
 const HIGHEST: u8 = 63;
@@ -39,70 +47,92 @@ const HIGHEST: u8 = 63;
 const INVALID_PARAMS: i64 = -32602;
 
 /// How long a change may take to answer before stderr says that a person may be deciding.
-const QUIET_FOR: Duration = Duration::from_secs(2);
+const QUIET_FOR: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 2_000 });
 
-/// What a command ends with: what goes to stdout, to stderr, and the code.
+/// How long a call that's still out gets to answer after Ctrl-C. One that just started a job answers by then,
+/// so there's an id to cancel. One that waits for a person doesn't, and the question goes with the connection.
+const LAST_CALL: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 1_000 });
+
+/// What a command ends with.
 #[derive(Debug, PartialEq)]
 struct End {
-    out: Option<String>,
-    /// A line each.
+    /// What `--json` prints, or `None` when Ctrl-C came before there was an answer.
+    answer: Option<Value>,
+    /// What a person reads on stdout.
+    plain: Option<String>,
+    /// Lines for stderr.
     err: Vec<String>,
+    /// ❗ [`CTRL_C`] ends the process the way Ctrl-C does, so a script around it stops too.
     code: u8,
 }
 
 pub(crate) fn verb(verbs: &Verbs, verb: &Verb, words: &[OsString]) -> ExitCode {
-    let as_json = command_line::asks_for_json(words);
+    let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
+    let live = err.is_terminal();
+    let mut voice = Voice {
+        out: &mut out,
+        err: &mut err,
+        format: command_line::format(words),
+        live,
+        on_screen: 0,
+    };
     if command_line::asks_for_help(words) {
         let help = help::of(verbs, verb);
-        return finish(&End {
-            out: Some(if as_json {
-                json_line(&json!({ "help": help }))
-            } else {
-                help
-            }),
+        let end = End {
+            answer: Some(json!({ "help": help })),
+            plain: Some(help),
             err: Vec::new(),
             code: 0,
-        });
+        };
+        return finish(&end, &mut voice);
     }
-    let end = match command_line::params(verb, words, Shell::here()) {
-        Ok(params) => ask(verbs, verb, &params, as_json),
-        Err(wrong) => refused(as_json, Map::new(), None, &wrong, WRONG_COMMAND_LINE),
+    let end = match command_line::read(verb, words, Shell::here()) {
+        Ok(line) => connect_and_run(verbs, verb, &line, &mut voice),
+        Err(wrong) => refused(Map::new(), None, &wrong, WRONG_COMMAND_LINE),
     };
-    finish(&end)
+    finish(&end, &mut voice)
 }
 
 /// Prints `end`, and ends with its code.
-fn finish(end: &End) -> ExitCode {
+fn finish(end: &End, voice: &mut Voice) -> ExitCode {
+    let message = end.answer.as_ref().map(|answer| &answer["message"]);
     for line in &end.err {
-        let _ = writeln!(std::io::stderr(), "cmdr: {line}");
+        // With `--json` a refusal's sentence is in the object.
+        if voice.format == Format::Plain || message != Some(&json!(line)) {
+            voice.say(line);
+        }
     }
-    let mut stdout = std::io::stdout().lock();
-    let printed = match &end.out {
-        Some(out) => writeln!(stdout, "{out}").and_then(|()| stdout.flush()),
+    voice.clear();
+    let out = match (voice.format, &end.answer) {
+        (Format::Plain, _) => end.plain.clone(),
+        (_, None) => None,
+        (Format::Json, Some(answer)) => Some(json_line(answer)),
+        (Format::JsonLines, Some(answer)) => Some(json_line(
+            &json!({ "event": "end", "exit": end.code, "answer": answer }),
+        )),
+    };
+    let printed = match out {
+        Some(out) => writeln!(voice.out, "{out}").and_then(|()| voice.out.flush()),
         None => Ok(()),
     };
     match printed {
+        _ if end.code == CTRL_C => platform::end_as_ctrl_c_does(),
         Err(err) if end.code == 0 => {
-            let _ = writeln!(
-                std::io::stderr(),
-                "cmdr: it's done, but the answer couldn't be printed: {err}"
-            );
+            voice.say(&format!("it's done, but the answer couldn't be printed: {err}"));
             ExitCode::from(BROKE)
         }
         _ => ExitCode::from(end.code),
     }
 }
 
-fn ask(verbs: &Verbs, verb: &Verb, params: &Value, as_json: bool) -> End {
+fn connect_and_run(verbs: &Verbs, verb: &Verb, line: &Line, voice: &mut Voice) -> End {
     let place = Place::from_environment();
-    let unreachable = |why: Unreachable| {
-        refused(
-            as_json,
-            Map::new(),
-            Some(why.token()),
-            &why.message(&place),
-            UNREACHABLE,
-        )
+    let unreachable = |why: Unreachable| refused(Map::new(), Some(why.token()), &why.message(&place), UNREACHABLE);
+    let (heard, hears) = mpsc::channel();
+    // A read ends with Ctrl-C as any command does. A change may leave a job behind.
+    let ctrl_c = match (verb.waits, line.wait) {
+        (None, _) | (Some(Waits::IfAsked), Wait::No) => CtrlC::unheard(),
+        (Some(_), _) => CtrlC::told_to(heard.clone()),
     };
     let connection = match reach::connect_or_start(&place) {
         Ok(connection) => connection,
@@ -111,68 +141,269 @@ fn ask(verbs: &Verbs, verb: &Verb, params: &Value, as_json: bool) -> End {
     let Ok(from_cmdr) = connection.try_clone() else {
         return unreachable(Unreachable::CouldNotConnect);
     };
-    let said = forward::listen(from_cmdr);
-    // Dropped with the answer in, which ends the wait below.
-    let (answered, waiting) = mpsc::channel::<()>();
-    let reply = forward::call(&said, connection, HELLO_LIMIT, &verb.tool, params, || {
-        if verb.does == Does::Changes {
-            std::thread::spawn(move || {
-                if still_quiet_after(QUIET_FOR, &waiting) {
-                    let _ = writeln!(
-                        std::io::stderr(),
-                        "cmdr: still waiting. Cmdr may be asking about this in its window. Ctrl-C takes the question down."
-                    );
-                }
-            });
+    forward::listen(from_cmdr, heard);
+    match Talk::begin(connection, hears, HELLO_LIMIT) {
+        Ok(talk) => Command {
+            verbs,
+            verb,
+            line,
+            talk,
+            voice,
+            ctrl_c: &ctrl_c,
         }
-    });
-    drop(answered);
-    match reply {
-        Ok(reply) => end_of(verbs, verb, params, reply, as_json),
-        Err(NoReply::NotAsked) => unreachable(Unreachable::CouldNotConnect),
-        Err(NoReply::Silent) => unreachable(Unreachable::NotResponding),
-        Err(NoReply::TooOld) => unreachable(Unreachable::TooOld),
-        Err(NoReply::Unknown) => refused(
-            as_json,
-            Map::new(),
-            Some("outcomeUnknown"),
-            "The connection to Cmdr broke before the answer came, so it may have happened or not. Look before you try again.",
-            NOBODY_KNOWS,
-        ),
+        .run(),
+        Err(NotAsked::Gone) => unreachable(Unreachable::CouldNotConnect),
+        Err(NotAsked::Silent) => unreachable(Unreachable::NotResponding),
+        Err(NotAsked::TooOld) => unreachable(Unreachable::TooOld),
     }
 }
 
-/// Whether `quiet_for` passed with the other end of `waiting` still open.
-fn still_quiet_after(quiet_for: Duration, waiting: &mpsc::Receiver<()>) -> bool {
-    waiting.recv_timeout(quiet_for) == Err(RecvTimeoutError::Timeout)
+/// One command, past Cmdr's hello.
+struct Command<'c, 'o, W> {
+    verbs: &'c Verbs,
+    verb: &'c Verb,
+    line: &'c Line,
+    talk: Talk<W>,
+    voice: &'c mut Voice<'o>,
+    ctrl_c: &'c CtrlC,
+}
+
+impl<W: Write> Command<'_, '_, W> {
+    /// Asks Cmdr, and stays with the job the answer names for as long as `line` says.
+    fn run(mut self) -> End {
+        let (verbs, verb, line) = (self.verbs, self.verb, self.line);
+        // `cmdr job <id> --wait` asks for nothing but the wait.
+        if let (Some(Waits::IfAsked), Wait::UntilOver(limit)) = (verb.waits, line.wait) {
+            let id = line.params["operationId"].as_str().unwrap_or_default().to_string();
+            let jobs = Jobs {
+                ids: vec![id],
+                exit: None,
+            };
+            return self.stay(None, &jobs, limit, false);
+        }
+        // Ahead of the call, so a Ctrl-C while it goes out still cancels what it starts.
+        self.ctrl_c.is_heard();
+        let Ok(asked) = self.talk.ask(&verb.tool, &line.params) else {
+            return broke_off(None);
+        };
+        let mut interrupted = false;
+        let mut until = (verb.does == Does::Changes).then(|| Instant::now() + QUIET_FOR);
+        let reply = loop {
+            match self.talk.next(until) {
+                Next::Reply(replied, reply) if replied == asked => break reply,
+                Next::Reply(..) => {}
+                Next::Late | Next::Gone if interrupted => {
+                    return End {
+                        answer: None,
+                        plain: None,
+                        err: vec![
+                            "Stopped before Cmdr answered. If it had begun all the same, `cmdr jobs` lists it."
+                                .to_string(),
+                        ],
+                        code: CTRL_C,
+                    };
+                }
+                Next::Late => {
+                    self.voice.say(
+                        "still waiting. Cmdr may be asking about this in its window. Ctrl-C takes the question down.",
+                    );
+                    until = None;
+                }
+                Next::CtrlC => {
+                    interrupted = true;
+                    until = Some(Instant::now() + LAST_CALL);
+                }
+                Next::Gone => return broke_off(None),
+            }
+        };
+        let jobs = match &reply {
+            Reply::Answer { jobs: Some(jobs), .. } => jobs.clone(),
+            _ => {
+                let end = end_of(verbs, verb, &line.params, reply);
+                return if interrupted { End { code: CTRL_C, ..end } } else { end };
+            }
+        };
+        let mut end = end_of(verbs, verb, &line.params, reply);
+        let started = verb.waits == Some(Waits::ForItsOwn);
+        if started {
+            self.voice.event(&json!({ "event": "started", "answer": end.answer }));
+        }
+        match line.wait {
+            Wait::No if !interrupted => {
+                end.err = vec![format!(
+                    "Started, and not done yet. `cmdr job {} --wait` waits for its end.",
+                    jobs.ids.join(" ")
+                )];
+                // Begun is what `--no-wait` asks for.
+                End { code: 0, ..end }
+            }
+            wait => {
+                let limit = match wait {
+                    Wait::UntilOver(limit) => limit,
+                    Wait::No => None,
+                };
+                if started {
+                    self.voice.say(&format!("started job {}", jobs.ids.join(" ")));
+                }
+                self.stay(Some(end), &jobs, limit, interrupted)
+            }
+        }
+    }
+
+    /// Waits for `jobs`, and ends the way they do. `answered` is what the verb's own call ended with.
+    fn stay(mut self, answered: Option<End>, jobs: &Jobs, limit: Option<Duration>, interrupted: bool) -> End {
+        let (verbs, verb, line) = (self.verbs, self.verb, self.line);
+        let waits = verb.waits.unwrap_or(Waits::IfAsked);
+        // The second one, once the first came before the job was known, ends the process.
+        if !interrupted {
+            self.ctrl_c.is_heard();
+        }
+        let mut waiting = Waiting {
+            verbs,
+            verb,
+            talk: &mut self.talk,
+            voice: self.voice,
+            waits,
+            until: limit.map(|limit| Instant::now() + limit),
+            interrupted: false,
+            cancelling: None,
+            goes_on: false,
+        };
+        let mut last = None;
+        for id in &jobs.ids {
+            if interrupted {
+                waiting.cancel(id);
+            }
+            let ended = waiting.for_job(id);
+            let over = matches!(ended, Ended::Over { .. })
+            // Cmdr named it as one it cancelled, and forgets one that never began.
+            || (waits == Waits::ForWhatItStops && matches!(ended, Ended::Unknown { .. }));
+            last = Some((id, ended));
+            if !over {
+                break;
+            }
+        }
+        let interrupted = waiting.interrupted;
+        let Some((id, ended)) = last else {
+            return broke_off(None);
+        };
+        let of_status = |status: &Value, code: u8, err: Vec<String>| {
+            let shown = answer_end(verbs, verb, &line.params, status.clone(), code);
+            End { err, ..shown }
+        };
+        let end = match ended {
+            Ended::Over { .. } | Ended::Unknown { .. } if waits == Waits::ForWhatItStops => End {
+                code: jobs.exit.unwrap_or(NOBODY_KNOWS),
+                err: Vec::new(),
+                ..answered.unwrap_or_else(|| broke_off(Some(id)))
+            },
+            Ended::Over { status, exit } => {
+                let code = known(exit);
+                let err = match code {
+                    _ if interrupted => Vec::new(),
+                    PARTLY_DONE => vec!["Not all of it was done, or not all of it still is.".to_string()],
+                    NOBODY_KNOWS => {
+                        vec!["Cmdr can't say whether all of it was done. Look before you delete anything.".to_string()]
+                    }
+                    _ => Vec::new(),
+                };
+                of_status(&status, code, err)
+            }
+            // The job this command started is gone from Cmdr's memory, so what became of it is too.
+            Ended::Unknown { status } if waits == Waits::ForItsOwn => of_status(
+                &status,
+                NOBODY_KNOWS,
+                vec![format!(
+                    "Cmdr doesn't know job {id} any more. Somebody may have taken it out of the queue. Look before you try again."
+                )],
+            ),
+            Ended::Unknown { status } => of_status(&status, NOT_THERE, Vec::new()),
+            Ended::NeedsSomeone { status } => {
+                let why = match status["state"].as_str() {
+                    Some("paused") => {
+                        format!("The job is paused, so it isn't done. `cmdr resume {id}` goes on with it")
+                    }
+                    _ => "The job has a question, so it isn't done. Answer it in Cmdr's window".to_string(),
+                };
+                let err = vec![format!("{why}, and `cmdr job {id} --wait` waits for its end.")];
+                of_status(&status, NOT_OVER, err)
+            }
+            Ended::TimeIsUp { status } => of_status(
+                &status,
+                NOT_OVER,
+                vec![format!(
+                    "The time is up, and the job goes on. `cmdr job {id} --wait` waits for its end, and `cmdr cancel {id}` stops it."
+                )],
+            ),
+            Ended::LeftAlone => End {
+                answer: None,
+                plain: None,
+                err: vec![format!(
+                    "Stopped waiting. Job {id} goes on, and `cmdr cancel {id}` stops it."
+                )],
+                code: CTRL_C,
+            },
+            Ended::Refused(refusal) => {
+                let end = end_of(verbs, verb, &line.params, refusal);
+                // A refusal to say how a job is going isn't a refusal to run it, so its code would say that nothing
+                // changed.
+                match waits {
+                    Waits::IfAsked => end,
+                    _ => End {
+                        code: NOBODY_KNOWS,
+                        ..end
+                    },
+                }
+            }
+            Ended::Lost => broke_off(Some(id)),
+        };
+        match interrupted && end.answer.is_some() {
+            true => {
+                let stopped = match end.code {
+                    0 => "It was done before it could be cancelled.",
+                    PARTLY_DONE => "Cancelled. What had arrived stays, and nothing was rolled back.",
+                    _ => "Cmdr can't say how it ended. Look at both places.",
+                };
+                let mut err = end.err;
+                err.push(stopped.to_string());
+                End {
+                    err,
+                    code: CTRL_C,
+                    ..end
+                }
+            }
+            false => end,
+        }
+    }
+}
+
+/// The connection broke with a call out. `job` is the one it was about, once there is one.
+fn broke_off(job: Option<&str>) -> End {
+    let mut facts = Map::new();
+    let sentence = match job {
+        Some(id) => {
+            facts.insert("operationId".into(), json!(id));
+            format!(
+                "The connection to Cmdr broke while job {id} was going, so nobody knows how it ended. `cmdr job {id}` says, if Cmdr still knows. Look before you try again."
+            )
+        }
+        None => {
+            "The connection to Cmdr broke before the answer came, so it may have happened or not. Look before you try again."
+                .to_string()
+        }
+    };
+    refused(facts, Some("outcomeUnknown"), &sentence, NOBODY_KNOWS)
+}
+
+/// The code Cmdr sent. No code, or one no contract has, is ❌ never read as done.
+fn known(exit: Option<u8>) -> u8 {
+    exit.filter(|code| *code <= HIGHEST).unwrap_or(NOBODY_KNOWS)
 }
 
 /// What Cmdr said, as this command's end.
-fn end_of(verbs: &Verbs, verb: &Verb, params: &Value, reply: Reply, as_json: bool) -> End {
+fn end_of(verbs: &Verbs, verb: &Verb, params: &Value, reply: Reply) -> End {
     match reply {
-        Reply::Answer { text, exit } => {
-            // No code, or one no contract has: ❌ never read as done.
-            let code = exit.filter(|code| *code <= HIGHEST).unwrap_or(NOBODY_KNOWS);
-            let answer = as_an_object(&text);
-            let mut err = notes::of(verbs, verb, params, &answer);
-            if verb.does == Does::Changes && code == NOT_OVER {
-                err.push("It's started, and not done yet. `cmdr job <operation-id>` says how it's going.".to_string());
-            }
-            // With the counts alone, there are no rows to show.
-            let rows = verb.rows.as_ref().filter(|_| params["countOnly"] != json!(true));
-            let out = match as_json {
-                true => json_line(&answer),
-                false => plain::rendered(rows, &answer),
-            };
-            if out.is_empty() {
-                err.push("Nothing to show.".to_string());
-            }
-            End {
-                out: Some(out).filter(|out| !out.is_empty()),
-                err,
-                code,
-            }
-        }
+        Reply::Answer { text, exit, .. } => answer_end(verbs, verb, params, as_an_object(&text), known(exit)),
         Reply::Refusal { code, message, data } => {
             let mut facts = match data {
                 Value::Object(facts) => facts,
@@ -196,25 +427,40 @@ fn end_of(verbs: &Verbs, verb: &Verb, params: &Value, reply: Reply, as_json: boo
                 ),
                 _ => said(verbs, verb, &message),
             };
-            refused(as_json, facts, token.as_deref(), &message, exit)
+            refused(facts, token.as_deref(), &message, exit)
         }
     }
 }
 
-/// A refusal: with `--json` one object on stdout, otherwise a sentence on stderr and nothing on stdout.
-fn refused(as_json: bool, mut facts: Map<String, Value>, token: Option<&str>, message: &str, code: u8) -> End {
-    if !as_json {
-        return End {
-            out: None,
-            err: vec![shown(message)],
-            code,
-        };
+/// `answer` as this command's end.
+fn answer_end(verbs: &Verbs, verb: &Verb, params: &Value, answer: Value, code: u8) -> End {
+    let mut err = notes::of(verbs, verb, params, &answer);
+    // A job somebody has to wait for, and nobody here did: a Cmdr that names no job to wait for.
+    if verb.does == Does::Changes && code == NOT_OVER {
+        err.push("It's started, and not done yet. `cmdr job <operation-id>` says how it's going.".to_string());
     }
+    // With the counts alone, there are no rows to show.
+    let rows = verb.rows.as_ref().filter(|_| params["countOnly"] != json!(true));
+    let plain = Some(plain::rendered(rows, &answer)).filter(|plain| !plain.is_empty());
+    if plain.is_none() {
+        err.push("Nothing to show.".to_string());
+    }
+    End {
+        answer: Some(answer),
+        plain,
+        err,
+        code,
+    }
+}
+
+/// A refusal: with `--json` one object on stdout, otherwise a sentence on stderr and nothing on stdout.
+fn refused(mut facts: Map<String, Value>, token: Option<&str>, message: &str, code: u8) -> End {
     facts.insert("refusal".into(), json!(token));
     facts.insert("message".into(), json!(message));
     End {
-        out: Some(json_line(&Value::Object(facts))),
-        err: Vec::new(),
+        answer: Some(Value::Object(facts)),
+        plain: None,
+        err: vec![message.to_string()],
         code,
     }
 }

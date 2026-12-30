@@ -20,6 +20,7 @@ use tokio::sync::watch;
 use super::*;
 use crate::OperationLogReads;
 use crate::test_support::{TEST_RESULT_TOKENS, agent_call};
+use cmdr_fs::testing::wait_until_async;
 
 /// A settled record of the test's own: what it holds, a signal it fires by hand, and how many
 /// times a handler read it.
@@ -27,6 +28,8 @@ struct FakeSettled {
     ops: Mutex<HashMap<String, SettledOp>>,
     signal: watch::Sender<u64>,
     reads: AtomicUsize,
+    /// The operation whose progress the last wait asked for.
+    follows: Mutex<Option<String>>,
 }
 
 impl FakeSettled {
@@ -35,6 +38,7 @@ impl FakeSettled {
             ops: Mutex::new(HashMap::new()),
             signal: watch::channel(0).0,
             reads: AtomicUsize::new(0),
+            follows: Mutex::new(None),
         })
     }
 
@@ -58,7 +62,8 @@ impl SettledOps for FakeSettled {
         self.ops.lock().expect("the record").get(operation_id.as_str()).cloned()
     }
 
-    fn subscribe(&self) -> watch::Receiver<u64> {
+    fn subscribe(&self, progress_of: Option<&OperationId>) -> watch::Receiver<u64> {
+        *self.follows.lock().expect("the record") = progress_of.map(ToString::to_string);
         self.signal.subscribe()
     }
 }
@@ -521,6 +526,82 @@ async fn a_wake_for_another_operation_waits_on() {
     assert_eq!(answer["state"], "running");
     assert_eq!(answer["waited"], "timedOut");
     assert_eq!(settled.reads(), 3, "one more read, for the one wake");
+}
+
+/// How long a slow machine gets for what should take no time.
+const WAIT: Duration = Duration::from_secs(20);
+
+/// One wait of `operation_status`, as `cmdr copy` waits: it answers each time the operation gets on.
+async fn wait_for_progress(host: &Host, id: &str) -> Value {
+    let params = json!({ "operationId": id, "waitSeconds": 30, "untilProgress": true });
+    status_of(host, params).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wait_for_progress_answers_a_tick_with_one_read_and_no_sooner_than_the_interval() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = Arc::new(host(&engine, &settled, &FakeJournal::empty()));
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-progress");
+    let id = fixture.holder_id().clone();
+    fixture.gets_to(&engine, 1);
+
+    let started = std::time::Instant::now();
+    let waiting = tokio::spawn({
+        let (host, id) = (Arc::clone(&host), id.to_string());
+        async move { wait_for_progress(&host, &id).await }
+    });
+    wait_until_async(WAIT, "the first read", || settled.reads() == 1).await;
+    fixture.gets_to(&engine, 2_048);
+    settled.signal.send_modify(|n| *n += 1);
+    let answer = waiting.await.expect("the wait ends");
+    assert_eq!(answer["waited"], "progress");
+    assert_eq!(answer["state"], "running");
+    assert_eq!(answer["progress"]["bytesDone"], 2_048);
+    assert_eq!(settled.reads(), 2, "one read for the one tick");
+    assert!(
+        started.elapsed() >= PROGRESS_INTERVAL,
+        "a client that asks again at once can't spin"
+    );
+    assert_eq!(
+        settled.follows.lock().expect("the record").as_deref(),
+        Some(id.as_str())
+    );
+}
+
+/// The signal is shared, so a wake may be about anything. ❌ It's no progress unless this one got on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wake_with_nothing_new_isnt_progress() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = Arc::new(host(&engine, &settled, &FakeJournal::empty()));
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-no-progress");
+    let id = fixture.holder_id().clone();
+    let waiting = tokio::spawn({
+        let (host, id) = (Arc::clone(&host), id.to_string());
+        async move { wait_for_progress(&host, &id).await }
+    });
+    wait_until_async(WAIT, "the first read", || settled.reads() == 1).await;
+    settled.settle("op-someone-else", completed_copy());
+    wait_until_async(WAIT, "the read for the wake", || settled.reads() == 2).await;
+    assert!(!waiting.is_finished(), "nothing happened to this one");
+    settled.settle(id.as_str(), completed_copy());
+    let answer = waiting.await.expect("the wait ends");
+    assert_eq!(answer["state"], "settled");
+    assert!(answer.get("waited").is_none(), "{answer}");
+}
+
+/// Without the flag a wait sleeps through progress, as it always did.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wait_that_didnt_ask_for_progress_follows_none() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-silent");
+    let id = fixture.holder_id().as_str();
+    let answer = status_of(&host, json!({ "operationId": id, "waitSeconds": 1 })).await;
+    assert_eq!(answer["waited"], "timedOut");
+    assert_eq!(*settled.follows.lock().expect("the record"), None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

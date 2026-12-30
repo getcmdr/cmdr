@@ -4,12 +4,10 @@
 //! Dev builds have the verbs. A release build doesn't, unless [`TURNS_THEM_ON`] says so: there,
 //! `cmdr copy` opens something named `copy`, as before there were verbs, and `cmdr --help` lists none.
 //!
-//! ❗ Two things have to be done before this file goes, since the first release with verbs fixes what a
-//! script may rely on (`docs/specs/cli-output-contract.md`):
-//!
-//! 1. **Waiting** (card 5 there). Until then a copy ends with 10 the moment it starts.
-//! 2. **#1994's rule for naming an agent.** Until then a verb's agent is the shell above `cmdr`, so one
-//!    grant would cover every program that runs from that shell.
+//! ❗ Before this file goes, #1994's rule for naming an agent has to be in: until then a verb's agent is
+//! the shell above `cmdr`, so one grant would cover every program that runs from that shell. The first
+//! release with verbs also fixes what a script may rely on (`docs/specs/cli-output-contract.md`), so the
+//! cards it needs have to be done.
 
 use std::ffi::OsStr;
 
@@ -47,7 +45,11 @@ mod tests {
             (true, Some("1"), true),
             (true, Some("0"), false),
         ] {
-            assert_eq!(decided(dev_build, asked.map(OsStr::new)), runs, "{dev_build} {asked:?}");
+            assert_eq!(
+                decided(dev_build, asked.map(str::as_ref)),
+                runs,
+                "{dev_build} {asked:?}"
+            );
         }
     }
 }

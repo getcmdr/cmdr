@@ -312,12 +312,15 @@ generated line per other tool it can reach (`deferred_tool_lines`). An outside c
 
 What a `cmdr <verb>` ends with; the codes: `docs/specs/cli-output-contract.md` § Exit codes. A refusal's stands beside
 its token (`refusal(…).exits(…)`, 3 when it says nothing) and reaches `cmdr` in `verbs.json`. An answer's is read off
-the shaped answer by `ToolId::exit_code_after`, which the app's `mcp/handler.rs` puts in the result's `_meta`.
+the shaped answer by `ToolId::exit_code_after`, which the app's `mcp/handler.rs` puts in the result's `_meta`, with the
+jobs the answer left going, for `cmdr` to wait for: the one it `started`, or the ones `queue cancel` is stopping.
 
 - **One module, not a method per tool**: five of the tools aren't typed `Tool`s, and a script leans on every 0
   (`cmdr copy a b && rm a`), so they're reviewed side by side.
 - ❗ **A tool that changes things earns its 0 with a shape that says "done"** (`created`, `renamed`, `tagged`, a dry
   run). `started` is 10. Anything unlisted is 11, so a new answer can't pass for a finished change.
+- ❗ **A settled job is 0 only when a count or a list says that nothing stayed.** An old journal row without either
+  is 11.
 
 ## Refusal tokens (`refusal_tokens.rs`)
 
@@ -1170,7 +1173,8 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
   caller; golden results pin their answers byte for byte
   (`apps/desktop/src-tauri/src/tool_cells/tests/operation_log_golden_tests.rs`).
 - **`operation_status`** — one operation's state by id from the engine, the terminal ring, or the journal, and a
-  `waitSeconds` wait that subscribes to the ring's settle-or-park signal (`crates/cmdr-agent-tools/src/jobs/status.rs`).
+  `waitSeconds` wait (with `untilProgress`, one that also ends on progress) that subscribes to the ring's change signal
+  (`crates/cmdr-agent-tools/src/jobs/status.rs`).
 - **`create_folder` / `create_file` / `tag_items`** (`cmdr-agent-tools`' `write/`, `Access::LightWrite`,
   `Load::Deferred`, run through `host_params`) — the path-addressed twins of `mkdir`, `mkfile`, and `tag`: no pane and
   no dialog, a `parent` (or tag `paths`) plus optional `volumeId`, `dryRun` on all three, and the journal credits the

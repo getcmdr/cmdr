@@ -6,12 +6,13 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::mpsc::{self, Receiver};
 
 use cmdr_cli::address::{socket_dir, socket_path};
-use cmdr_cli::answer_code::{CAPABILITY, META_KEY};
+use cmdr_cli::answer_code::{CAPABILITY, META_KEY, WAIT_KEY};
 use serde_json::{Value, json};
 // The package's other dependencies, which its library and binary use.
 use libc as _;
@@ -29,6 +30,46 @@ struct Cmdr {
 enum Does {
     Answers(Value),
     HangsUp,
+    /// Starts a job, and settles it at the first wait, or once it's cancelled.
+    Copies {
+        until_cancelled: bool,
+    },
+}
+
+/// A tool's answer with its code, and the jobs it leaves going.
+fn answer(text: &Value, exit: u8, jobs: Value) -> Value {
+    json!({ "result": {
+        "content": [{ "type": "text", "text": text.to_string() }],
+        "_meta": { META_KEY: exit, WAIT_KEY: jobs },
+    }})
+}
+
+/// What each call gets while a copy runs: the number of the call, or an older one's, with its answer.
+fn copy_answers(call: &Value, until_cancelled: bool, waiting: &mut Value) -> Vec<(Value, Value)> {
+    let id = call["id"].clone();
+    let ended = |ending: &str, exit| {
+        let status = json!({ "operationId": "op-1", "state": "settled", "outcome": { "ending": ending } });
+        answer(&status, exit, Value::Null)
+    };
+    match call["params"]["name"].as_str() {
+        Some("copy_items") => {
+            let started = json!({ "started": "copy", "operationId": "op-1" });
+            vec![(
+                id,
+                answer(&started, 10, json!({ "operationIds": ["op-1"], "exit": null })),
+            )]
+        }
+        Some("operation_status") if until_cancelled => {
+            *waiting = id;
+            vec![]
+        }
+        Some("operation_status") => vec![(id, ended("completed", 0))],
+        Some("queue") => vec![
+            (id, answer(&json!({ "action": "cancel" }), 10, Value::Null)),
+            (waiting.take(), ended("cancelled", 9)),
+        ],
+        other => panic!("nobody asks for {other:?}"),
+    }
 }
 
 impl Cmdr {
@@ -51,6 +92,7 @@ impl Cmdr {
                 let lines = BufReader::new(connection.try_clone().expect("clone")).lines();
                 // Heard before the answer goes out, so it's there once the command ends.
                 let _ = heard.send(json!("connected"));
+                let mut waiting = Value::Null;
                 for line in lines.map_while(Result::ok) {
                     let message: Value = serde_json::from_str(&line).expect("JSON");
                     let mut reply = json!({ "jsonrpc": "2.0", "id": message["id"] });
@@ -60,6 +102,14 @@ impl Cmdr {
                         }
                         Some("tools/call") => {
                             let _ = heard.send(message["params"].clone());
+                            if let Does::Copies { until_cancelled } = does {
+                                for (id, mut said) in copy_answers(&message, until_cancelled, &mut waiting) {
+                                    said["id"] = id;
+                                    // The command may be gone by now.
+                                    let _ = writeln!(connection, "{said}");
+                                }
+                                continue;
+                            }
                             let Does::Answers(answer) = &does else { break };
                             for (key, value) in answer.as_object().expect("an object") {
                                 reply[key] = value.clone();
@@ -147,6 +197,106 @@ fn a_copy_that_only_started_stops_what_follows_it() {
     assert_eq!(stdout(&output).lines().count(), 1);
 }
 
+/// `line` and what a script does after it, in a real shell: whether that ran, and what stderr said.
+fn what_follows(cmdr: &Cmdr, line: &str) -> (bool, String) {
+    let after = cmdr.work.path().join("after");
+    let output = in_a_shell(cmdr, &format!("\"$CMDR\" {line} && touch after"));
+    (after.exists(), stderr(&output))
+}
+
+fn in_a_shell(cmdr: &Cmdr, script: &str) -> Output {
+    Command::new("sh")
+        .args(["-c", script])
+        .env("CMDR", env!("CARGO_BIN_EXE_cmdr-cli"))
+        .env("CMDR_DATA_DIR", cmdr.data.path())
+        .env("CMDR_CLI_VERBS", "1")
+        .env_remove("CMDR_BUNDLE_ID")
+        .current_dir(cmdr.work.path())
+        .output()
+        .expect("the shell runs")
+}
+
+/// ❗ The lines this is all for: `cmdr move a b && rm -r c`, `cmdr copy a b && rm a`.
+#[test]
+fn what_follows_a_change_runs_only_once_all_of_it_is_done() {
+    let done = Cmdr::that(Does::Copies { until_cancelled: false });
+    let (ran, said) = what_follows(&done, "copy a b");
+    assert!(ran, "{said}");
+    assert_eq!(said, "cmdr: started job op-1\n");
+    // Each way it can end short of that.
+    for exit in [1, 3, 5, 8, 9, 10, 11, 64, 200] {
+        let cmdr = Cmdr::answering(&json!({ "state": "settled" }), exit);
+        for line in ["copy a b", "move a b", "job op-1 --wait", "cancel op-1"] {
+            assert!(!what_follows(&cmdr, line).0, "{line} with {exit}");
+        }
+    }
+    let gone = Cmdr::that(Does::HangsUp);
+    assert!(!what_follows(&gone, "move a b").0);
+}
+
+/// A running `cmdr copy a b`, once Cmdr has heard its first wait.
+fn copy_that_runs(cmdr: &Cmdr) -> std::process::Child {
+    let child = command(cmdr.data.path())
+        .args(["copy", "a", "b"])
+        .current_dir(cmdr.work.path())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("the command runs");
+    let mut heard = cmdr.calls.iter();
+    assert!(heard.any(|call| call["name"] == "operation_status"));
+    child
+}
+
+fn send(signal: libc::c_int, child: &std::process::Child) {
+    let pid = libc::pid_t::try_from(child.id()).expect("a pid");
+    // SAFETY: a plain call. The child is ours and not waited for yet, so its pid is still its own.
+    assert_eq!(unsafe { libc::kill(pid, signal) }, 0);
+}
+
+/// ❗ Ended by the signal, not with a code that says 130: a shell goes on with a script after a command that
+/// took the signal for itself.
+#[test]
+fn ctrl_c_cancels_the_job_and_ends_the_command_by_the_signal() {
+    let cmdr = Cmdr::that(Does::Copies { until_cancelled: true });
+    let child = copy_that_runs(&cmdr);
+    send(libc::SIGINT, &child);
+    let output = child.wait_with_output().expect("it ends");
+    assert_eq!(output.status.signal(), Some(libc::SIGINT), "{}", stderr(&output));
+    assert_eq!(
+        cmdr.heard(),
+        [json!({ "name": "queue", "arguments": { "action": "cancel", "operationIds": ["op-1"] } })]
+    );
+    let out = stdout(&output);
+    assert!(out.contains("outcome.ending: cancelled"), "{out}");
+    assert!(
+        stderr(&output).contains("nothing was rolled back"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A closed terminal and a `kill`: nobody asked for less than the whole copy, so it goes on in Cmdr.
+#[test]
+fn a_command_that_goes_away_otherwise_leaves_the_job_going() {
+    for signal in [libc::SIGHUP, libc::SIGTERM, libc::SIGKILL] {
+        let cmdr = Cmdr::that(Does::Copies { until_cancelled: true });
+        let child = copy_that_runs(&cmdr);
+        send(signal, &child);
+        let output = child.wait_with_output().expect("it ends");
+        assert_eq!(output.status.signal(), Some(signal));
+        assert_eq!(cmdr.heard(), Vec::<Value>::new(), "nothing is cancelled");
+    }
+}
+
+/// `nohup cmdr copy a b &` starts with Ctrl-C ignored, and it stays that way.
+#[test]
+fn a_command_that_was_started_to_ignore_ctrl_c_ignores_it() {
+    let cmdr = Cmdr::that(Does::Copies { until_cancelled: false });
+    let output = in_a_shell(&cmdr, "trap '' INT; \"$CMDR\" copy a b & kill -INT $!; wait $!");
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+}
+
 #[test]
 fn a_wrong_command_line_reaches_nobody() {
     let cmdr = Cmdr::answering(&json!({}), 0);
@@ -160,7 +310,7 @@ fn a_wrong_command_line_reaches_nobody() {
         &["trash", "a", "--volume-id", "vol-1"],
         &["copy", "a"],
         &["copy", "a", "b", "--on-conflict=overwrite"],
-        &["copy", "a", "b", "--no-wait"],
+        &["list", "a", "--no-wait"],
         &["mkdir", "a/"],
         &["list", "a", "b"],
     ] {

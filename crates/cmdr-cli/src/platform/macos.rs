@@ -13,7 +13,8 @@ use crate::locate::{Place, plist_value};
 use crate::reach::Unreachable;
 
 pub(crate) use super::unix::{
-    Connection, SCOPE_ESCAPES, SEPARATOR, SEPARATORS, address, connect, escaped_for_a_scope, run, start_of,
+    Connection, SCOPE_ESCAPES, SEPARATOR, SEPARATORS, address, connect, end_as_ctrl_c_does, escaped_for_a_scope,
+    on_ctrl_c, run, start_of,
 };
 
 /// The script, relative to the bundle. Pinned with `cli::install::BUNDLE_SCRIPT` in the app.

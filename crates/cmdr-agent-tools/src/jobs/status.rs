@@ -5,7 +5,8 @@
 //! **Waits subscribe, never poll.** It subscribes to [`SettledOps`]' signal BEFORE the first read,
 //! then sleeps on that signal, the deadline, and the call's Stop; a wake re-reads once. With a
 //! signal that never fires, a wait reads exactly twice: at the start and at the deadline
-//! (`status/tests.rs` counts).
+//! (`status/tests.rs` counts). `untilProgress` also ends a wait when this operation got on, at most once
+//! per [`PROGRESS_INTERVAL`], so a client that asks again at once can't spin.
 //!
 //! **No wrong answers.** An id that's nowhere (not live, not in the settled record, not
 //! journaled as finished) is `unknown`, ❌ never "still running". A total the scan hasn't counted
@@ -38,6 +39,9 @@ use crate::tool::{Failure, NoRefusal, Tool};
 /// commonly allows, so the answer arrives before the client gives up on it.
 const MAX_WAIT_SECONDS: u64 = 55;
 
+/// The soonest a wait ends on progress: the cadence the engine publishes at.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+
 /// `operation_status`'s request. Its derived schema is the tool's input schema.
 #[derive(Deserialize, JsonSchema, Debug)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -49,13 +53,16 @@ pub(crate) struct OperationStatusRequest {
     /// waited: timedOut with the state then.
     #[schemars(range(max = MAX_WAIT_SECONDS))]
     pub(crate) wait_seconds: Option<u64>,
+    /// With waitSeconds: also end the wait each time the operation gets on, with waited: progress
+    /// and its progress then. Ask again for the next step. Default false.
+    pub(crate) until_progress: Option<bool>,
 }
 
 /// The `operation_status` tool.
 pub(crate) struct OperationStatusTool;
 
 /// What a call read: the operation as of the last read, and why a wait ended without it coming to
-/// rest (`timedOut`, `cancelled`).
+/// rest (`timedOut`, `cancelled`, `progress`).
 pub(crate) struct StatusAnswer {
     view: StatusView,
     waited: Option<&'static str>,
@@ -85,23 +92,37 @@ impl Tool for OperationStatusTool {
             return Ok(StatusView::unknown(op_id).into_answer(None));
         }
         // Subscribed before the first read, so a settle between the read and the wait still wakes it.
-        let mut changes = settled_ops.subscribe();
-        let deadline = rt::time::now() + wait;
+        let follow = request.until_progress == Some(true);
+        let mut changes = settled_ops.subscribe(follow.then_some(op_id));
+        let begun = rt::time::now();
+        let deadline = begun + wait;
 
         let mut status = read_status(host, settled_ops.as_ref(), op_id).await?;
         if wait.is_zero() {
             return Ok(status.into_answer(None));
         }
+        let first = status.how_far();
         let mut signal_live = true;
         loop {
             if status.state.is_at_rest() || status.question.is_some() {
                 return Ok(status.into_answer(None));
             }
+            // It got on, so the wait ends: now, or once the interval is over. What happens until then still
+            // counts, so a settle isn't told as progress.
+            let got_on = follow && status.how_far() != first;
+            if got_on && rt::time::now() >= begun + PROGRESS_INTERVAL {
+                return Ok(status.into_answer(Some("progress")));
+            }
+            let until = if got_on {
+                deadline.min(begun + PROGRESS_INTERVAL)
+            } else {
+                deadline
+            };
             let woke = if signal_live {
                 tokio::select! {
                     biased;
                     () = ctx.cancel.cancelled() => Wake::Cancelled,
-                    changed = rt::time::timeout_at(deadline, changes.changed()) => match changed {
+                    changed = rt::time::timeout_at(until, changes.changed()) => match changed {
                         Ok(Ok(())) => Wake::Changed,
                         // The host dropped its signal, so nothing will wake this again: wait out the
                         // deadline or the Stop instead of spinning on a closed channel.
@@ -113,7 +134,7 @@ impl Tool for OperationStatusTool {
                 tokio::select! {
                     biased;
                     () = ctx.cancel.cancelled() => Wake::Cancelled,
-                    () = rt::time::sleep_until(deadline) => Wake::TimedOut,
+                    () = rt::time::sleep_until(until) => Wake::TimedOut,
                 }
             };
             match woke {
@@ -123,6 +144,7 @@ impl Tool for OperationStatusTool {
                     let last = read_status(host, settled_ops.as_ref(), op_id).await?;
                     return Ok(last.into_answer(Some("cancelled")));
                 }
+                Wake::TimedOut if got_on => return Ok(status.into_answer(Some("progress"))),
                 Wake::TimedOut => {
                     let last = read_status(host, settled_ops.as_ref(), op_id).await?;
                     return Ok(last.into_answer(Some("timedOut")));
@@ -418,6 +440,19 @@ impl StatusView {
         }
     }
 
+    /// How far it is: what differs once it got on. Its state counts, so leaving the queue does too.
+    fn how_far(&self) -> (&'static str, Option<(usize, usize, u64, u64)>) {
+        let counts = |status: &OperationStatus| {
+            (
+                status.files_done,
+                status.files_total,
+                status.bytes_done,
+                status.bytes_total,
+            )
+        };
+        (self.state.token(), self.progress.as_ref().map(counts))
+    }
+
     fn row(&self) -> Option<&OperationRow> {
         self.journal.as_ref().map(|journal| &journal.operation)
     }
@@ -428,7 +463,7 @@ impl StatusView {
     }
 
     /// The answer an agent reads; `waited` says why a wait ended without the operation coming to
-    /// rest (`timedOut`, `cancelled`).
+    /// rest (`timedOut`, `cancelled`, `progress`).
     fn answer(&self, waited: Option<&str>, budget: usize) -> Value {
         let mut out = Map::new();
         out.insert("operationId".into(), json!(self.operation_id.as_str()));

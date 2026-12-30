@@ -77,8 +77,9 @@ fn every_derived_schema_uses_only_the_allowed_keywords() {
     }
 }
 
-/// The hand schema the derived one replaced, in the order the wire carries it. The one content
-/// change is `minimum: 0` on `waitSeconds`, which it already had; none loosens a contract.
+/// The hand schema the derived one replaced, in the order the wire carries it, plus `untilProgress`, which
+/// came later (#1995). The one content change is `minimum: 0` on `waitSeconds`, which it already had; none
+/// loosens a contract.
 #[test]
 fn operation_status_derives_to_the_schema_its_hand_twin_had() {
     let hand = json!({
@@ -93,6 +94,10 @@ fn operation_status_derives_to_the_schema_its_hand_twin_had() {
                 "minimum": 0,
                 "maximum": 55,
                 "description": "Wait up to this long for the operation to settle, or to stop on a question it needs answered, then answer. Default 0: answer at once. A wait that runs out answers waited: timedOut with the state then."
+            },
+            "untilProgress": {
+                "type": "boolean",
+                "description": "With waitSeconds: also end the wait each time the operation gets on, with waited: progress and its progress then. Ask again for the next step. Default false."
             }
         },
         "required": ["operationId"],

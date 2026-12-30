@@ -1,10 +1,12 @@
 //! What a `cmdr <verb>` reads off the socket to end with: the exit code beside each real answer. The rules
 //! are `ToolId::exit_code_after`'s, tested there over answers written by hand; these come from the tools.
 
-use cmdr_cli::answer_code::{CAPABILITY, META_KEY};
+use cmdr_cli::answer_code::{CAPABILITY, META_KEY, WAIT_KEY};
+use cmdr_operations::testing::QueuedOperationFixture;
 use serde_json::{Value, json};
 
 use super::credit_tests::{app, call_as};
+use crate::operations_host::app_engine;
 use crate::test_support::TestDir;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -46,6 +48,16 @@ async fn each_answer_to_a_verb_brings_its_exit_code() {
     )
     .await;
     assert_eq!(nothing["result"]["_meta"][META_KEY], 6, "{nothing}");
+
+    // What it cancelled is still stopping, so `cmdr cancel` waits for it.
+    let parked = QueuedOperationFixture::park_on(app_engine(), "exit-codes");
+    let running = parked.holder_id().as_str();
+    let stopping = ask("queue", json!({ "action": "cancel", "operationIds": [running] })).await;
+    assert_eq!(stopping["result"]["_meta"][META_KEY], 10, "{stopping}");
+    assert_eq!(
+        stopping["result"]["_meta"][WAIT_KEY],
+        json!({ "operationIds": [running], "exit": 0 })
+    );
 
     // No verb runs it, so there's no code to read.
     let other = ask("read_resource", json!({ "uri": "cmdr://dialogs/available" })).await;

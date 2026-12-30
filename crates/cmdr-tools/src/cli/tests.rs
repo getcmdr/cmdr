@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::rules::problems;
 use super::verbs_file::{fields_of, holds, write};
-use super::{Cli, Entry, Verb, table};
+use super::{Cli, Entry, Verb, Waits, table};
 use crate::agent_path;
 
 const VERBS_JSON: &str = include_str!("../../../cmdr-cli/src/verbs.json");
@@ -182,6 +182,28 @@ fn a_verb_that_changes_things_and_falls_back_to_this_folder_is_a_problem() {
         &[entry("frob_items", HERE)],
         "`frob` changes things, so a path left out has to be refused, not read as this folder",
     );
+}
+
+/// ❗ A change that can start a job and has no wait would end before its work does, with a code that says so
+/// and nothing that follows it. The answers are what the tools give (`exit_code.rs`).
+#[test]
+fn exactly_the_verbs_whose_tool_can_leave_a_job_going_wait_for_it() {
+    for entry in table() {
+        let Cli::Verbs(verbs) = entry.cli else { continue };
+        let started = crate::ToolId::from_wire_name(&entry.tool)
+            .exit_code_after(&json!({ "started": "x", "operationId": "op-1" }))
+            .and_then(|(_, jobs)| jobs);
+        for verb in verbs {
+            let expected = match verb.name {
+                "cancel" => Some(Waits::ForWhatItStops),
+                "job" => Some(Waits::IfAsked),
+                // It says what it did, and nothing of a tag is a job.
+                "tag" | "untag" => None,
+                _ => started.is_some().then_some(Waits::ForItsOwn),
+            };
+            assert_eq!(verb.waits, expected, "`{}`", verb.name);
+        }
+    }
 }
 
 /// `cmdr` needs a code for every answer, and a tool no verb runs has none to send.

@@ -1,5 +1,5 @@
 //! The `SettledOps` seam: how recently finished operations ended, and a signal that fires when
-//! one settles or parks.
+//! one settles, parks, changes state, or gets on.
 //!
 //! The engine forgets an operation the moment it settles, so its ending survives only where the
 //! host recorded it (the app's terminal ring, `crates/cmdr-ui-state/src/terminal_ops.rs`). The signal is what
@@ -16,10 +16,12 @@ pub trait SettledOps: Send + Sync {
     /// that's still going, one never seen, or one old enough to have dropped off the record.
     fn settled(&self, operation_id: &OperationId) -> Option<SettledOp>;
 
-    /// A receiver whose value changes each time any operation settles OR parks on a question
-    /// (a name clash, sources gone, Locked items). Subscribe BEFORE reading state, then wait
-    /// on `changed()`: a settle between the read and the wait still wakes it.
-    fn subscribe(&self) -> watch::Receiver<u64>;
+    /// A receiver whose value changes each time any operation settles, parks on a question
+    /// (a name clash, sources gone, Locked items), or goes from one state to another (paused, started,
+    /// taken out of the queue), and each time `progress_of` publishes progress, when one is named.
+    /// Subscribe BEFORE reading state, then wait on `changed()`: a settle between the read and the wait
+    /// still wakes it.
+    fn subscribe(&self, progress_of: Option<&OperationId>) -> watch::Receiver<u64>;
 }
 
 /// How one operation ended, as the host recorded it at its terminal event.

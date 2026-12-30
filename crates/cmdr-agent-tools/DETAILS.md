@@ -211,8 +211,15 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
     each wake re-reads once. It returns when the op settles, is unknown, is paused, or parks on a question
     (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, `unopenableArchive`, the engine's armed slots; the
     last is only the person's to answer), with `waited` only when the deadline (`timedOut`) or the Stop (`cancelled`)
-    ended it. A closed signal falls back to waiting out the deadline, ❌ never a spin. `waitSeconds` caps at 55, under
-    an MCP client's usual minute.
+    ended it. A closed signal falls back to waiting out the deadline, ❌ never a spin. A pause and a queued operation
+    taken out wake it too.
+  - **`untilProgress`** also ends a wait once this operation got on (its state or its counts differ from the first
+    read), with `waited: progress`. The caller asks again for the next step. It's held back until 200 ms after the wait
+    began, the engine's own cadence, so a caller that asks at once can't spin. The signal is per operation
+    (`subscribe(Some(id))`), so a busy neighbour's progress costs this wait no read. `cmdr <verb>` waits this way, and
+    an MCP client with a progress token gets the same ticks as notifications
+    (`apps/desktop/src-tauri/src/mcp/progress.rs`).
+  - `waitSeconds` caps at 55, under an MCP client's usual minute.
   - **No wrong zero**: a total the scan hasn't counted is `null`, and a count the source doesn't keep (the journal has
     no skip count) is left out. Sizes carry `…Human` twins and progress a `spoken` line.
 

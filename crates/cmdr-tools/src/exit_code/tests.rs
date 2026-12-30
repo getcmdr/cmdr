@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::ExitCode::{Done, NobodyKnows, NotOver, NotThere, PartlyDone, Refused};
 use super::{ExitCode, of_answer};
-use crate::refusal_tokens;
+use crate::{ToolId, refusal_tokens};
 
 #[track_caller]
 fn assert_code(tool: &str, answer: Value, expected: ExitCode) {
@@ -109,6 +109,56 @@ fn a_job_is_done_only_when_it_ended_and_left_nothing_out() {
         settled(json!({ "ending": "completed", "filesSkipped": 0, "leftOut": null })),
         Done,
     );
+}
+
+/// An old trash from the journal, which didn't count what the Trash refused.
+#[test]
+fn a_job_that_doesnt_say_what_it_skipped_is_nobody_knows() {
+    let job = |outcome: Value| json!({ "state": "settled", "kind": "trash", "outcome": outcome });
+    let uncounted = json!({ "ending": "completed", "filesDone": 2 });
+    assert_code("operation_status", job(uncounted), NobodyKnows);
+    let counted = json!({ "ending": "completed", "filesDone": 2, "filesSkipped": 0 });
+    assert_code("operation_status", job(counted), Done);
+}
+
+/// What `cmdr` waits for, and what it ends with then. ❗ A job that was started ends with its own code.
+#[test]
+fn an_answer_names_the_jobs_it_left_going() {
+    let after = |tool: &str, answer: Value| {
+        ToolId::from_wire_name(tool)
+            .exit_code_after(&answer)
+            .and_then(|(_, jobs)| jobs)
+    };
+    assert_eq!(
+        after("copy_items", json!({ "started": "copy", "operationId": "op-1" })),
+        Some(json!({ "operationIds": ["op-1"], "exit": null }))
+    );
+    let cancel = |asked: Value, changed: Value| {
+        after(
+            "queue",
+            json!({ "action": "cancel", "operationIds": asked, "changed": changed }),
+        )
+    };
+    assert_eq!(
+        cancel(json!(["op-1", "op-2"]), json!(["op-1", "op-2"])),
+        Some(json!({ "operationIds": ["op-1", "op-2"], "exit": 0 }))
+    );
+    assert_eq!(
+        cancel(json!(["op-1", "op-typo"]), json!(["op-1"])),
+        Some(json!({ "operationIds": ["op-1"], "exit": 9 }))
+    );
+    assert_eq!(cancel(json!(["op-typo"]), json!([])), None);
+    for (tool, over) in [
+        ("create_folder", json!({ "created": "folder", "operationId": "op-1" })),
+        ("copy_items", json!({ "dryRun": true })),
+        (
+            "queue",
+            json!({ "action": "pause", "operationIds": ["op-1"], "changed": ["op-1"] }),
+        ),
+        ("operation_status", json!({ "operationId": "op-1", "state": "running" })),
+    ] {
+        assert_eq!(after(tool, over.clone()), None, "{tool}: {over}");
+    }
 }
 
 /// `cmdr job <copy> && rm a`, after someone undid that copy in Cmdr: the originals are the only ones left.

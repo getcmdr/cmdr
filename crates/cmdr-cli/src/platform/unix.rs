@@ -70,6 +70,60 @@ pub(crate) fn address(data_dir: &Path) -> String {
     socket_path(data_dir).display().to_string()
 }
 
+/// Holds SIGINT back on every thread and hands it to one that waits for it, so `told` runs as plain code
+/// rather than in a signal handler. ❗ Threads take the mask of the one that starts them, so this comes
+/// before any other.
+pub(crate) fn on_ctrl_c(told: Box<dyn Fn() + Send>) {
+    if is_ignored(libc::SIGINT) {
+        return;
+    }
+    let held = only(libc::SIGINT);
+    // SAFETY: `held` is an initialized set that outlives the call, and no old mask is asked for.
+    if unsafe { libc::pthread_sigmask(libc::SIG_BLOCK, &raw const held, std::ptr::null_mut()) } != 0 {
+        return;
+    }
+    std::thread::spawn(move || {
+        loop {
+            let mut came = 0;
+            // SAFETY: both point at live values of this thread's own.
+            if unsafe { libc::sigwait(&raw const held, &raw mut came) } == 0 {
+                told();
+            }
+        }
+    });
+}
+
+/// ❗ By the signal itself, not with a 130 of our own: a shell stops the script or the loop around a command
+/// only when the signal is what ended it (`cmdr move a b; rm -r c` in a script).
+pub(crate) fn end_as_ctrl_c_does() -> ! {
+    let held = only(libc::SIGINT);
+    // SAFETY: plain calls over an initialized set. The default action of SIGINT ends the process.
+    unsafe {
+        libc::signal(libc::SIGINT, libc::SIG_DFL);
+        libc::pthread_sigmask(libc::SIG_UNBLOCK, &raw const held, std::ptr::null_mut());
+        libc::raise(libc::SIGINT);
+    }
+    std::process::exit(130)
+}
+
+fn is_ignored(signal: libc::c_int) -> bool {
+    // SAFETY: a zeroed `sigaction` is a valid value to be written over, and no new action is set.
+    unsafe {
+        let mut now: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(signal, std::ptr::null(), &raw mut now) == 0 && now.sa_sigaction == libc::SIG_IGN
+    }
+}
+
+fn only(signal: libc::c_int) -> libc::sigset_t {
+    // SAFETY: `sigemptyset` initializes the set before anything reads it.
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&raw mut set);
+        libc::sigaddset(&raw mut set, signal);
+        set
+    }
+}
+
 /// Pump until Cmdr closes its end. Stdin's EOF half-closes the socket, so Cmdr finishes what's in
 /// flight, answers it, and closes; this returns then, while the stdin thread may still sit in a
 /// `read` the process exit ends.

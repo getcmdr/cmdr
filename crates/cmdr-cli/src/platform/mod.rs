@@ -95,6 +95,15 @@ const _: fn(&Place) -> bool = already_running;
 /// Whether this place's Cmdr is running already, so a missing socket means the setting is off.
 pub(crate) use imp::already_running;
 
+const _: fn(Box<dyn Fn() + Send>) = on_ctrl_c;
+/// Runs this at each Ctrl-C from now on, on a thread of its own, where the process would end. Nothing
+/// changes for a process that was started to ignore Ctrl-C (`nohup`, a script's `&`).
+pub(crate) use imp::on_ctrl_c;
+
+const _: fn() -> ! = end_as_ctrl_c_does;
+/// Ends the process the way Ctrl-C does with nobody listening, which a shell reads as 130.
+pub(crate) use imp::end_as_ctrl_c_does;
+
 const _: fn(&[OsString], bool) -> ExitCode = delegate;
 /// Everything but `cmdr mcp` and the verbs: hand the arguments to the bundle's `cmdr <path>` script, with
 /// whether verbs run here (`verb_switch`).

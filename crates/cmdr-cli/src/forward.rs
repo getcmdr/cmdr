@@ -1,11 +1,11 @@
-//! One tool call over the agent socket, the way any MCP client makes one: `initialize`, then
-//! `tools/call`. The same door as `cmdr mcp`, so the app's own gate, questions, and grants decide.
+//! Talks to Cmdr over the agent socket the way any MCP client does: `initialize`, then `tools/call`s. The
+//! same door as `cmdr mcp`, so the app's own gate, questions, and grants decide.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use cmdr_cli::answer_code::{CAPABILITY, META_KEY};
+use cmdr_cli::answer_code::{CAPABILITY, META_KEY, WAIT_KEY};
 use serde_json::{Value, json};
 
 /// The MCP version `cmdr` speaks.
@@ -15,34 +15,68 @@ const PROTOCOL: &str = "2025-06-18";
 pub(crate) const HELLO_LIMIT: Duration = Duration::from_secs(10);
 
 const HELLO_ID: u64 = 1;
-const CALL_ID: u64 = 2;
+
+/// What reaches a command while it waits. One channel carries all of it, so a wait can end on time or on
+/// Ctrl-C, which a read of a socket or a pipe can't.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Heard {
+    /// A message from Cmdr.
+    Said(Value),
+    /// The connection ended.
+    Gone,
+    /// Somebody wants the command to stop.
+    CtrlC,
+}
 
 /// What came back.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Reply {
-    /// The tool answered: its text, and the exit code Cmdr reads it as.
-    Answer { text: String, exit: Option<u8> },
+    /// The tool answered.
+    Answer {
+        /// Its text.
+        text: String,
+        /// The exit code Cmdr reads it as.
+        exit: Option<u8>,
+        /// The jobs it left going, which a verb waits for.
+        jobs: Option<Jobs>,
+    },
     /// A refusal, or something broke.
     Refusal { code: i64, message: String, data: Value },
 }
 
-/// Why nothing did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NoReply {
-    /// The connection broke before the call went out, so nothing happened.
-    NotAsked,
-    /// Cmdr took the connection and never answered `initialize`, so it wasn't asked for anything.
-    Silent,
-    /// This Cmdr can't say how a verb ended, so it wasn't asked.
-    TooOld,
-    /// The call went out and no answer came, so nobody knows whether it ran.
-    Unknown,
+/// Jobs that go on after an answer (`answer_code::WAIT_KEY`).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Jobs {
+    pub(crate) ids: Vec<String>,
+    /// What the command ends with once they're all over. `None`: with the job's own code.
+    pub(crate) exit: Option<u8>,
 }
 
-/// What Cmdr says on `connection`, a message each, until the connection ends. A thread of its own reads it,
-/// since a wait on a channel can end on time and a read of a socket or a pipe can't.
-pub(crate) fn listen(connection: impl Read + Send + 'static) -> Receiver<Value> {
-    let (say, said) = mpsc::channel();
+/// Why nothing was asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NotAsked {
+    /// The connection broke on the way in.
+    Gone,
+    /// Cmdr took the connection and never answered `initialize`.
+    Silent,
+    /// This Cmdr can't say how a verb ended.
+    TooOld,
+}
+
+/// What a wait for an answer ended with.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Next {
+    /// The answer to the call with this number.
+    Reply(u64, Reply),
+    /// The connection ended, so nobody knows what became of the calls still out.
+    Gone,
+    CtrlC,
+    /// The time was up.
+    Late,
+}
+
+/// Hands what Cmdr says on `connection` to `heard`, until the connection ends. On a thread of its own.
+pub(crate) fn listen(connection: impl Read + Send + 'static, heard: Sender<Heard>) {
     std::thread::spawn(move || {
         let mut connection = BufReader::new(connection);
         loop {
@@ -50,76 +84,99 @@ pub(crate) fn listen(connection: impl Read + Send + 'static) -> Receiver<Value> 
             // A last line with no newline was cut off.
             let read = connection.read_until(b'\n', &mut line);
             if read.unwrap_or(0) == 0 || line.last() != Some(&b'\n') {
-                return;
+                break;
             }
             let Ok(message) = serde_json::from_slice::<Value>(&line) else {
                 continue;
             };
-            if say.send(message).is_err() {
+            if heard.send(Heard::Said(message)).is_err() {
                 return;
             }
         }
+        let _ = heard.send(Heard::Gone);
     });
-    said
 }
 
-/// Runs `tool` with `params`: `said` is what Cmdr says ([`listen`]), and `to_cmdr` is where to write. Cmdr
-/// gets `hello_limit` to answer `initialize`. ❗ The call itself has no limit, however long a person takes
-/// with a question in Cmdr. `asked` runs as it goes out.
-pub(crate) fn call(
-    said: &Receiver<Value>,
-    mut to_cmdr: impl Write,
-    hello_limit: Duration,
-    tool: &str,
-    params: &Value,
-    asked: impl FnOnce(),
-) -> Result<Reply, NoReply> {
-    let hello = json!({
-        "jsonrpc": "2.0", "id": HELLO_ID, "method": "initialize",
-        "params": {
-            "protocolVersion": PROTOCOL,
-            "capabilities": {},
-            "clientInfo": { "name": "cmdr", "version": env!("CARGO_PKG_VERSION") },
-        },
-    });
-    send(&mut to_cmdr, &hello).map_err(|_| NoReply::NotAsked)?;
-    let welcome = answer_to(said, HELLO_ID, Some(hello_limit)).map_err(|why| match why {
-        RecvTimeoutError::Timeout => NoReply::Silent,
-        RecvTimeoutError::Disconnected => NoReply::NotAsked,
-    })?;
-    let info = welcome.get("result").ok_or(NoReply::NotAsked)?;
-    if info["capabilities"]["experimental"].get(CAPABILITY).is_none() {
-        return Err(NoReply::TooOld);
-    }
-    send(
-        &mut to_cmdr,
-        &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
-    )
-    .map_err(|_| NoReply::NotAsked)?;
+/// A session with Cmdr, past its `initialize`.
+pub(crate) struct Talk<W> {
+    to_cmdr: W,
+    heard: Receiver<Heard>,
+    last_id: u64,
+}
 
-    let ask = json!({
-        "jsonrpc": "2.0", "id": CALL_ID, "method": "tools/call",
-        "params": { "name": tool, "arguments": params },
-    });
-    asked();
-    // Past here part of it may have arrived, so a broken connection says nothing about what ran.
-    send(&mut to_cmdr, &ask).map_err(|_| NoReply::Unknown)?;
-    let mut answer = answer_to(said, CALL_ID, None).map_err(|_| NoReply::Unknown)?;
-    if let Some(error) = answer.get_mut("error") {
-        return Ok(Reply::Refusal {
-            code: error["code"].as_i64().unwrap_or_default(),
-            message: error["message"].as_str().unwrap_or_default().to_string(),
-            data: error["data"].take(),
+impl<W: Write> Talk<W> {
+    /// Says hello. Cmdr gets `limit` to answer.
+    pub(crate) fn begin(mut to_cmdr: W, heard: Receiver<Heard>, limit: Duration) -> Result<Self, NotAsked> {
+        let hello = json!({
+            "jsonrpc": "2.0", "id": HELLO_ID, "method": "initialize",
+            "params": {
+                "protocolVersion": PROTOCOL,
+                "capabilities": {},
+                "clientInfo": { "name": "cmdr", "version": env!("CARGO_PKG_VERSION") },
+            },
         });
+        send(&mut to_cmdr, &hello).map_err(|_| NotAsked::Gone)?;
+        let mut talk = Self {
+            to_cmdr,
+            heard,
+            last_id: HELLO_ID,
+        };
+        // The limit is for all of it, so a Cmdr that keeps saying other things doesn't stretch it.
+        let until = Instant::now() + limit;
+        let welcome = loop {
+            match talk.hear(Some(until)) {
+                Ok(Heard::Said(message)) if answers(&message) == Some(HELLO_ID) => break message,
+                // Ctrl-C ends the process by itself until something was asked for.
+                Ok(Heard::Said(_) | Heard::CtrlC) => {}
+                Ok(Heard::Gone) | Err(RecvTimeoutError::Disconnected) => return Err(NotAsked::Gone),
+                Err(RecvTimeoutError::Timeout) => return Err(NotAsked::Silent),
+            }
+        };
+        let info = welcome.get("result").ok_or(NotAsked::Gone)?;
+        if info["capabilities"]["experimental"].get(CAPABILITY).is_none() {
+            return Err(NotAsked::TooOld);
+        }
+        let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+        send(&mut talk.to_cmdr, &ready).map_err(|_| NotAsked::Gone)?;
+        Ok(talk)
     }
-    let result = &answer["result"];
-    let text = result["content"][0]["text"].as_str().ok_or(NoReply::Unknown)?;
-    Ok(Reply::Answer {
-        text: text.to_string(),
-        exit: result["_meta"][META_KEY]
-            .as_u64()
-            .and_then(|code| u8::try_from(code).ok()),
-    })
+
+    /// Asks for `tool` with `params`, and answers the call's number. An error says nothing about whether it
+    /// ran, since part of the call may have arrived.
+    pub(crate) fn ask(&mut self, tool: &str, params: &Value) -> std::io::Result<u64> {
+        self.last_id += 1;
+        let ask = json!({
+            "jsonrpc": "2.0", "id": self.last_id, "method": "tools/call",
+            "params": { "name": tool, "arguments": params },
+        });
+        send(&mut self.to_cmdr, &ask)?;
+        Ok(self.last_id)
+    }
+
+    /// The next answer to any call, past Cmdr's own notifications and requests. ❗ With no `until` it waits as
+    /// long as it takes, as it has to while a person may be deciding.
+    pub(crate) fn next(&mut self, until: Option<Instant>) -> Next {
+        loop {
+            match self.hear(until) {
+                Ok(Heard::Said(mut message)) => {
+                    if let Some(id) = answers(&message) {
+                        // An answer that isn't one is as good as none.
+                        return reply_in(&mut message).map_or(Next::Gone, |reply| Next::Reply(id, reply));
+                    }
+                }
+                Ok(Heard::CtrlC) => return Next::CtrlC,
+                Ok(Heard::Gone) | Err(RecvTimeoutError::Disconnected) => return Next::Gone,
+                Err(RecvTimeoutError::Timeout) => return Next::Late,
+            }
+        }
+    }
+
+    fn hear(&self, until: Option<Instant>) -> Result<Heard, RecvTimeoutError> {
+        match until {
+            Some(until) => self.heard.recv_timeout(until.saturating_duration_since(Instant::now())),
+            None => self.heard.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        }
+    }
 }
 
 /// MCP's stdio framing: one message a line. In one write, so it never leaves in halves.
@@ -129,26 +186,44 @@ fn send(to_cmdr: &mut impl Write, message: &Value) -> std::io::Result<()> {
     to_cmdr.flush()
 }
 
-/// The answer to request `id`, past any notification or request of Cmdr's own. The limit is for all of it,
-/// so a Cmdr that keeps saying other things doesn't stretch it.
-fn answer_to(said: &Receiver<Value>, id: u64, limit: Option<Duration>) -> Result<Value, RecvTimeoutError> {
-    let until = limit.map(|limit| Instant::now() + limit);
-    loop {
-        let message = match until {
-            Some(until) => said.recv_timeout(until.saturating_duration_since(Instant::now()))?,
-            None => said.recv().map_err(|_| RecvTimeoutError::Disconnected)?,
-        };
-        let is_an_answer = message.get("result").is_some() || message.get("error").is_some();
-        if is_an_answer && message["id"].as_u64() == Some(id) {
-            return Ok(message);
-        }
+/// The number of the request `message` answers, if it answers one.
+fn answers(message: &Value) -> Option<u64> {
+    let is_an_answer = message.get("result").is_some() || message.get("error").is_some();
+    message["id"].as_u64().filter(|_| is_an_answer)
+}
+
+fn reply_in(answer: &mut Value) -> Option<Reply> {
+    if let Some(error) = answer.get_mut("error") {
+        return Some(Reply::Refusal {
+            code: error["code"].as_i64().unwrap_or_default(),
+            message: error["message"].as_str().unwrap_or_default().to_string(),
+            data: error["data"].take(),
+        });
     }
+    let result = &answer["result"];
+    let code = |value: &Value| value.as_u64().and_then(|code| u8::try_from(code).ok());
+    let jobs = &result["_meta"][WAIT_KEY];
+    let ids = jobs["operationIds"].as_array().map(|ids| {
+        let ids = ids.iter().filter_map(Value::as_str);
+        ids.map(str::to_string).collect::<Vec<_>>()
+    });
+    Some(Reply::Answer {
+        text: result["content"][0]["text"].as_str()?.to_string(),
+        exit: code(&result["_meta"][META_KEY]),
+        jobs: ids.filter(|ids| !ids.is_empty()).map(|ids| Jobs {
+            ids,
+            exit: code(&jobs["exit"]),
+        }),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::{self, Cursor};
+    use std::sync::mpsc;
+
+    const CALL_ID: u64 = HELLO_ID + 1;
 
     /// A Cmdr that has its lines ready, and keeps what it was sent. With no lines left the connection ends.
     struct Scripted {
@@ -200,23 +275,41 @@ mod tests {
         }}))
     }
 
-    fn trash(cmdr: &mut Scripted) -> Result<Reply, NoReply> {
-        let said = listen(Cursor::new(std::mem::take(&mut cmdr.says)));
-        let params = json!({ "paths": ["/x"] });
-        call(&said, cmdr, Duration::from_secs(60), "trash_items", &params, || {})
+    /// What one call ended with.
+    #[derive(Debug, PartialEq)]
+    enum Ended {
+        NotAsked(NotAsked),
+        /// The call went out and nothing came back.
+        Unknown,
+        Replied(Reply),
+    }
+
+    fn trash(cmdr: &mut Scripted) -> Ended {
+        let (say, heard) = mpsc::channel();
+        listen(Cursor::new(std::mem::take(&mut cmdr.says)), say);
+        let mut talk = match Talk::begin(cmdr, heard, Duration::from_secs(60)) {
+            Ok(talk) => talk,
+            Err(why) => return Ended::NotAsked(why),
+        };
+        if talk.ask("trash_items", &json!({ "paths": ["/x"] })).is_err() {
+            return Ended::Unknown;
+        }
+        match talk.next(None) {
+            Next::Reply(CALL_ID, reply) => Ended::Replied(reply),
+            Next::Gone => Ended::Unknown,
+            other => panic!("{other:?}"),
+        }
     }
 
     /// Cmdr's listener is up and nothing behind it answers. What else it says doesn't buy it time.
     #[test]
     fn a_cmdr_that_never_answers_the_hello_is_given_up_on_and_asked_for_nothing() {
-        let (say, said) = mpsc::channel();
-        say.send(json!({ "jsonrpc": "2.0", "method": "notifications/message" }))
-            .expect("the other end is here");
+        let (say, heard) = mpsc::channel();
+        let other = json!({ "jsonrpc": "2.0", "method": "notifications/message" });
+        say.send(Heard::Said(other)).expect("the other end is here");
         let mut cmdr = Scripted::new(&[]);
-        let reply = call(&said, &mut cmdr, Duration::ZERO, "trash_items", &json!({}), || {
-            panic!("it's never asked");
-        });
-        assert_eq!(reply, Err(NoReply::Silent));
+        let talk = Talk::begin(&mut cmdr, heard, Duration::ZERO);
+        assert_eq!(talk.err(), Some(NotAsked::Silent));
         assert_eq!(cmdr.methods(), [r#""initialize""#]);
         // Up to here the connection was open.
         drop(say);
@@ -226,20 +319,21 @@ mod tests {
     /// limit the hello has.
     #[test]
     fn the_limit_ends_with_the_hello() {
-        let (say, said) = mpsc::channel();
+        let (say, heard) = mpsc::channel();
         let welcome = serde_json::from_str(&welcome()).expect("JSON");
-        say.send(welcome).expect("the other end is here");
+        say.send(Heard::Said(welcome)).expect("the other end is here");
         let mut cmdr = Scripted::new(&[]);
         let limit = Duration::from_millis(500);
         let begun = Instant::now();
-        let reply = call(&said, &mut cmdr, limit, "trash_items", &json!({}), || {
-            std::thread::spawn(move || {
-                // allowed-test-sleep: the answer has to come after the hello's limit
-                std::thread::sleep(limit);
-                let _ = say.send(json!({ "id": CALL_ID, "result": { "content": [{ "text": "{}" }] } }));
-            });
+        let mut talk = Talk::begin(&mut cmdr, heard, limit).expect("Cmdr answers the hello");
+        let id = talk.ask("trash_items", &json!({})).expect("it's asked");
+        std::thread::spawn(move || {
+            // allowed-test-sleep: the answer has to come after the hello's limit
+            std::thread::sleep(limit);
+            let late = json!({ "id": CALL_ID, "result": { "content": [{ "text": "{}" }] } });
+            let _ = say.send(Heard::Said(late));
         });
-        assert!(matches!(reply, Ok(Reply::Answer { .. })), "{reply:?}");
+        assert!(matches!(talk.next(None), Next::Reply(replied, _) if replied == id));
         assert!(begun.elapsed() >= limit);
     }
 
@@ -250,15 +344,20 @@ mod tests {
             line(&json!({ "jsonrpc": "2.0", "method": "notifications/message" })),
             line(&json!({ "jsonrpc": "2.0", "id": CALL_ID, "method": "ping" })),
             line(&json!({ "jsonrpc": "2.0", "id": CALL_ID, "result": {
-                "content": [{ "type": "text", "text": "{}" }], "_meta": { META_KEY: 10 },
+                "content": [{ "type": "text", "text": "{}" }],
+                "_meta": { META_KEY: 10, WAIT_KEY: { "operationIds": ["op-1"], "exit": null } },
             }})),
         ]);
         let reply = trash(&mut cmdr);
         assert_eq!(
             reply,
-            Ok(Reply::Answer {
+            Ended::Replied(Reply::Answer {
                 text: "{}".to_string(),
-                exit: Some(10)
+                exit: Some(10),
+                jobs: Some(Jobs {
+                    ids: vec!["op-1".to_string()],
+                    exit: None,
+                }),
             })
         );
         assert_eq!(
@@ -272,21 +371,25 @@ mod tests {
     fn a_cmdr_that_sends_no_codes_is_never_asked() {
         let old = line(&json!({ "jsonrpc": "2.0", "id": HELLO_ID, "result": { "capabilities": { "tools": {} } } }));
         let mut cmdr = Scripted::new(&[old]);
-        assert_eq!(trash(&mut cmdr), Err(NoReply::TooOld));
+        assert_eq!(trash(&mut cmdr), Ended::NotAsked(NotAsked::TooOld));
         assert_eq!(cmdr.methods(), [r#""initialize""#]);
     }
 
     #[test]
     fn a_connection_that_breaks_before_the_call_did_nothing_and_after_it_nobody_knows() {
-        assert_eq!(trash(&mut Scripted::new(&[])), Err(NoReply::NotAsked));
+        assert_eq!(trash(&mut Scripted::new(&[])), Ended::NotAsked(NotAsked::Gone));
 
         let half = r#"{"jsonrpc":"2.0","id":2,"result":{"content":[]}}"#.to_string();
-        assert_eq!(trash(&mut Scripted::new(&[welcome(), half])), Err(NoReply::Unknown));
+        assert_eq!(trash(&mut Scripted::new(&[welcome(), half])), Ended::Unknown);
 
-        for (takes, expected) in [(0, NoReply::NotAsked), (1, NoReply::NotAsked), (2, NoReply::Unknown)] {
+        for (takes, expected) in [
+            (0, Ended::NotAsked(NotAsked::Gone)),
+            (1, Ended::NotAsked(NotAsked::Gone)),
+            (2, Ended::Unknown),
+        ] {
             let mut cmdr = Scripted::new(&[welcome()]);
             cmdr.takes = takes;
-            assert_eq!(trash(&mut cmdr), Err(expected), "sent before the break: {takes}");
+            assert_eq!(trash(&mut cmdr), expected, "sent before the break: {takes}");
         }
     }
 }

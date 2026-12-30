@@ -49,7 +49,9 @@ Must-knows: `CLAUDE.md`.
   holds the crate's `SettledOp` (kind, ending, and the counts the terminal event carried). **The change signal**
   (`subscribe`, a `tokio::sync::watch` counter) bumps after every `settle` (`write-settled`, which attaches the skip
   list; the ending is recorded `Pending` until then, which `operation_status` reads as not at rest) and every
-  `note_parked` (the sink's conflict, sources-gone, and Locked-items emits, each after its slot is armed), so
+  `note(None)`: the sink's conflict, sources-gone, and Locked-items emits, each after its slot is armed, and
+  `operations-changed` (a pause, a queued operation taken out). `note(Some(id))` is an operation's progress, which wakes
+  only a waiter that named it (`subscribe(Some(id))`), so nothing happens for one that nobody follows. So
   `operation_status` waits on events, never a poll loop. **Why not `operations-changed`**: the manager removes a settled
   op from its registry BEFORE `operations-changed` fires, so that snapshot never carries a terminal status
   (`LifecycleStatus` never reaches `Done`/`Cancelled`/`Failed` on a live record); the terminal outcome lives only in the

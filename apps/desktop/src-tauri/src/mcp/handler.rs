@@ -20,10 +20,11 @@ use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 
+use super::progress::execute_and_tell;
 use super::socket::SocketPeer;
 use crate::grants;
 use cmdr_tools::resources::{get_all_resources, read_resource_as};
-use cmdr_tools::{ToolCtx, ToolError, ToolId, execute_tool, get_all_tools};
+use cmdr_tools::{ToolCtx, ToolError, ToolId, get_all_tools};
 
 /// What a client reads at `initialize` to decide when to reach for this server.
 const INSTRUCTIONS: &str = concat!(
@@ -137,6 +138,7 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
         #[cfg(test)]
         let _running = tests::ToolCallRunning::enter();
         let client_left = context.ct;
+        let watching = context.meta.get_progress_token();
         // A client's disconnect is its cancel: it also takes down whatever the tool holds open.
         let declared = context.peer.peer_info().map(|info| info.client_info.name.clone());
         let ctx = self.ctx(client_left.clone(), declared.as_deref());
@@ -145,7 +147,7 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
         // `rmcp` runs this in a task of its own, so nothing else stops an `await` or a `search`
         // once the client that asked has gone.
         let outcome = tokio::select! {
-            outcome = execute_tool(&self.app, &ctx, &name, &arguments) => outcome,
+            outcome = execute_and_tell(&self.app, &ctx, &name, &arguments, &context.peer, watching) => outcome,
             () = client_left.cancelled() => {
                 // allowed-log-private: a name from the tool table
                 log::debug!("MCP: tool {logged_name} stopped, the client went away");
@@ -210,12 +212,15 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
     }
 }
 
-/// The exit code a `cmdr <verb>` ends with after `answer`, in the result's `_meta`
-/// (`ToolId::exit_code_after`). `None` for a tool no verb runs.
+/// The exit code a `cmdr <verb>` ends with after `answer`, in the result's `_meta`, and the jobs it waits
+/// for first (`ToolId::exit_code_after`). `None` for a tool no verb runs.
 fn exit_code_meta(name: &str, answer: &Value) -> Option<MetaObject> {
-    let exit = ToolId::from_wire_name(name).exit_code_after(answer)?;
+    let (exit, jobs) = ToolId::from_wire_name(name).exit_code_after(answer)?;
     let mut meta = MetaObject::default();
     meta.0.insert(answer_code::META_KEY.to_string(), exit.into());
+    if let Some(jobs) = jobs {
+        meta.0.insert(answer_code::WAIT_KEY.to_string(), jobs);
+    }
     Some(meta)
 }
 

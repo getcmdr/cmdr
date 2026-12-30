@@ -30,11 +30,12 @@
 //! rather than a wrong answer.
 //!
 //! **The change signal** ([`subscribe`]) bumps after each [`settle`] (`write-settled`, which carries the
-//! skip list) and each [`note_parked`] (the sink's conflict, sources-gone, and Locked-items emits,
-//! `host_wiring/operations/sinks.rs`). It carries no payload: a waiter re-reads the
-//! state it cares about, so one signal serves every id.
+//! skip list) and each [`note`]: a park (the sink's conflict, sources-gone, and Locked-items emits,
+//! `host_wiring/operations/sinks.rs`), a change of state (`operations-changed`), and an operation's
+//! progress, which only a waiter that follows that operation hears. It carries no payload: a waiter
+//! re-reads the state it cares about.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -66,6 +67,10 @@ static BUFFER: LazyLock<Mutex<VecDeque<TerminalOp>>> = LazyLock::new(|| Mutex::n
 
 /// Bumped on every settle and every park; see the module doc.
 static CHANGES: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(0).0);
+
+/// The signal of each operation somebody follows the progress of: every bump of [`CHANGES`], and its own
+/// progress. Gone with its last waiter.
+static FOLLOWED: LazyLock<Mutex<HashMap<OperationId, watch::Sender<u64>>>> = LazyLock::new(Mutex::default);
 
 /// Record a settled operation and wake waiters, as the entry stands (tests only: the app records
 /// through [`record_quietly`] and [`settle`]).
@@ -120,23 +125,47 @@ pub fn settle(operation_id: &OperationId, skipped: Option<SkippedItems>) {
     bump();
 }
 
-/// An operation parked on a question (a name clash, sources gone, Locked
-/// items): its slot is armed before the sink hears, so a woken waiter reads
-/// the question.
-pub fn note_parked() {
-    bump();
+/// Something happened that a wait may be about. `progressed` names an operation that published progress,
+/// which wakes only who follows it. `None` is an operation that parked on a question (its slot is armed
+/// before the sink hears, so a woken waiter reads the question) or went to another state.
+pub fn note(progressed: Option<&OperationId>) {
+    let Some(operation_id) = progressed else {
+        return bump();
+    };
+    if let Some(follower) = followed().get(operation_id) {
+        step(follower);
+    }
 }
 
-/// A receiver that changes on every settle and park. Subscribe BEFORE reading
-/// state, so a change between the read and the wait still wakes it.
-pub fn subscribe() -> watch::Receiver<u64> {
-    CHANGES.subscribe()
+/// A receiver that changes on every settle, park, and change of state, and on `progress_of`'s progress when
+/// one is named. Subscribe BEFORE reading state, so a change between the read and the wait still wakes it.
+pub fn subscribe(progress_of: Option<&OperationId>) -> watch::Receiver<u64> {
+    let Some(operation_id) = progress_of else {
+        return CHANGES.subscribe();
+    };
+    let mut followed = followed();
+    followed.retain(|_, follower| follower.receiver_count() > 0);
+    followed
+        .entry(operation_id.clone())
+        .or_insert_with(|| watch::channel(0).0)
+        .subscribe()
 }
 
 fn bump() {
-    // `send_modify` stores even with no receiver, so a later subscriber's
-    // baseline is current.
-    CHANGES.send_modify(|n| *n = n.wrapping_add(1));
+    step(&CHANGES);
+    followed().values().for_each(step);
+}
+
+/// `send_modify` stores even with no receiver, so a later subscriber's baseline is current.
+fn step(signal: &watch::Sender<u64>) {
+    signal.send_modify(|n| *n = n.wrapping_add(1));
+}
+
+fn followed() -> std::sync::MutexGuard<'static, HashMap<OperationId, watch::Sender<u64>>> {
+    match FOLLOWED.lock() {
+        Ok(followed) => followed,
+        Err(poisoned) => poisoned.into_inner(),
+    }
 }
 
 /// The most recent terminal record for `operation_id`, if it's still in the
@@ -219,13 +248,36 @@ mod tests {
     #[test]
     fn a_settle_and_a_park_each_wake_a_subscriber() {
         let _guard = TEST_LOCK.lock_ignore_poison();
-        let mut changes = subscribe();
+        let mut changes = subscribe(None);
         assert!(!changes.has_changed().expect("the sender lives"));
         record_as("op-wake", WriteOperationType::Copy, SettledEnding::Completed);
         assert!(changes.has_changed().expect("the sender lives"), "a settle wakes");
         changes.mark_unchanged();
-        note_parked();
+        note(None);
         assert!(changes.has_changed().expect("the sender lives"), "a park wakes");
+    }
+
+    #[test]
+    fn progress_wakes_only_who_follows_that_operation() {
+        let _guard = TEST_LOCK.lock_ignore_poison();
+        let (one, other) = (OperationId::from_wire("op-one"), OperationId::from_wire("op-other"));
+        let mut everything = subscribe(None);
+        let mut follows = subscribe(Some(&one));
+        let woke = |receiver: &mut watch::Receiver<u64>| {
+            let woke = receiver.has_changed().expect("the sender lives");
+            receiver.mark_unchanged();
+            woke
+        };
+        note(Some(&other));
+        assert!(!woke(&mut follows) && !woke(&mut everything), "another one's progress");
+        note(Some(&one));
+        assert!(woke(&mut follows) && !woke(&mut everything), "its own");
+        note(None);
+        assert!(woke(&mut follows) && woke(&mut everything), "a park");
+        drop(follows);
+        // A subscription clears out who left.
+        let _another = subscribe(Some(&other));
+        assert!(!followed().contains_key(&one));
     }
 
     #[test]

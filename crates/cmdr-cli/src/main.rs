@@ -5,8 +5,8 @@
 //!   no Tauri, no index. If Cmdr isn't running, it starts it with no window and waits for the
 //!   socket; when it can't, it answers each request with a typed error (`unreachable.rs`).
 //! - `cmdr <verb>` (`verbs.json`) checks its words (`command_line`), makes its paths whole
-//!   (`shell_path`), asks the same socket to run one MCP tool (`forward`), and ends with the exit code
-//!   of the answer (`run`). What a verb may do is the app's to say, as it is for `cmdr mcp`. Release
+//!   (`shell_path`), asks the same socket to run one MCP tool (`forward`), waits for the job it starts
+//!   (`wait`, `ctrl_c`), and ends with the exit code of the answer (`run`). What a verb may do is the app's to say, as it is for `cmdr mcp`. Release
 //!   builds have no verbs yet (`verb_switch`).
 //! - Anything else (`cmdr <path>`, `--help`, `--version`) goes to the `sh` script that ships beside
 //!   it in the bundle (`platform::delegate`), which has owned `cmdr <path>` since getcmdr/cmdr#95.
@@ -14,6 +14,7 @@
 //! Docs: `crates/cmdr-cli/DETAILS.md`.
 
 mod command_line;
+mod ctrl_c;
 mod forward;
 mod help;
 mod locate;
@@ -27,6 +28,8 @@ mod shell_path;
 mod unreachable;
 mod verb_switch;
 mod verbs;
+mod voice;
+mod wait;
 
 use std::ffi::OsString;
 use std::io::Write;

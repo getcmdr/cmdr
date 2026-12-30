@@ -1,7 +1,7 @@
 //! Every verb, by the tool it runs: what it takes by position, its own words for its help, and the table
 //! plain output shows. A flag that says nothing here has the schema's words.
 
-use super::{Cli, Verb};
+use super::{Cli, Verb, Waits};
 
 /// `queue`'s verbs, one for each of its actions. Here to keep the table short.
 pub(crate) const QUEUE: Cli = Cli::Verbs(&[
@@ -16,6 +16,7 @@ pub(crate) const QUEUE: Cli = Cli::Verbs(&[
         .saying("Go on with a paused job.")
         .explaining(&[("operationId", "The job's id, as cmdr jobs gives it.")]),
     Verb::new("cancel", &["operationIds"])
+        .waiting(Waits::ForWhatItStops)
         .setting(&[("action", "cancel")])
         .hiding(&["operationId"])
         .saying("Cancel jobs. What they've done so far stays.")
@@ -66,6 +67,7 @@ const DESTINATION: (&str, &str) = ("destination", "The folder they go in.");
 
 /// `copy_items`' verb.
 pub(crate) const COPY: Cli = Cli::Verbs(&[Verb::new("copy", &["paths", "destination"])
+    .waiting(Waits::ForItsOwn)
     .saying("Copy files and folders into a folder. A person confirms in Cmdr.")
     .explaining(&[
         ("paths", "The files and folders to copy, all on one volume."),
@@ -74,6 +76,7 @@ pub(crate) const COPY: Cli = Cli::Verbs(&[Verb::new("copy", &["paths", "destinat
 
 /// `move_items`' verb.
 pub(crate) const MOVE: Cli = Cli::Verbs(&[Verb::new("move", &["paths", "destination"])
+    .waiting(Waits::ForItsOwn)
     .taking_away()
     .saying("Move files and folders into a folder. A person confirms in Cmdr.")
     .explaining(&[
@@ -83,12 +86,14 @@ pub(crate) const MOVE: Cli = Cli::Verbs(&[Verb::new("move", &["paths", "destinat
 
 /// `trash_items`' verb.
 pub(crate) const TRASH: Cli = Cli::Verbs(&[Verb::new("trash", &["paths"])
+    .waiting(Waits::ForItsOwn)
     .taking_away()
     .saying("Move files and folders to the Trash. A person confirms in Cmdr.")
     .explaining(&[("paths", "The files and folders to trash, all on one volume.")])]);
 
 /// `rename_items`' verb: one item, the first row of the tool's list.
 pub(crate) const RENAME: Cli = Cli::Verbs(&[Verb::new("rename", &["renames/0/path", "renames/0/newName"])
+    .waiting(Waits::ForItsOwn)
     .taking_away()
     .saying("Give a file or folder another name in the same folder. A person confirms in Cmdr.")
     .explaining(&[
@@ -98,6 +103,7 @@ pub(crate) const RENAME: Cli = Cli::Verbs(&[Verb::new("rename", &["renames/0/pat
 
 /// `compress_items`' verb.
 pub(crate) const COMPRESS: Cli = Cli::Verbs(&[Verb::new("compress", &["paths", "destination"])
+    .waiting(Waits::ForItsOwn)
     .saying("Pack files and folders into a new zip or 7z archive. A person confirms in Cmdr.")
     .explaining(&[
         ("paths", "The files and folders to pack, all on one volume."),
@@ -109,6 +115,7 @@ pub(crate) const COMPRESS: Cli = Cli::Verbs(&[Verb::new("compress", &["paths", "
 
 /// `extract_archive`'s verb.
 pub(crate) const EXTRACT: Cli = Cli::Verbs(&[Verb::new("extract", &["path", "destination"])
+    .waiting(Waits::ForItsOwn)
     .saying("Extract an archive into a folder. A person confirms in Cmdr.")
     .explaining(&[
         (
@@ -120,6 +127,7 @@ pub(crate) const EXTRACT: Cli = Cli::Verbs(&[Verb::new("extract", &["path", "des
 
 /// `create_folder`'s verb.
 pub(crate) const MKDIR: Cli = Cli::Verbs(&[Verb::new("mkdir", &[])
+    .waiting(Waits::ForItsOwn)
     .creating("parent", "name")
     .saying("Create a folder.")
     .explaining(&[(
@@ -129,6 +137,7 @@ pub(crate) const MKDIR: Cli = Cli::Verbs(&[Verb::new("mkdir", &[])
 
 /// `create_file`'s verb.
 pub(crate) const CREATE_FILE: Cli = Cli::Verbs(&[Verb::new("create-file", &[])
+    .waiting(Waits::ForItsOwn)
     .creating("parent", "name")
     .saying("Create an empty file.")
     .explaining(&[(
@@ -230,7 +239,8 @@ pub(crate) const JOB_ITEMS: Cli = Cli::Verbs(&[Verb::new("job-items", &["operati
 
 /// `operation_status`' verb.
 pub(crate) const JOB: Cli = Cli::Verbs(&[Verb::new("job", &["operationId"])
-    .hiding(&["waitSeconds"])
+    .waiting(Waits::IfAsked)
+    .hiding(&["waitSeconds", "untilProgress"])
     .saying("Say how a job is going, or how it ended.")
     .explaining(&[(
         "operationId",

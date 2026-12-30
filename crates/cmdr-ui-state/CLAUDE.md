@@ -10,7 +10,8 @@ What the UI knows, mirrored for the backend. The frontend (through the commands 
 - `archive_password.rs`: what the encrypted-archive prompt is asking, so `unlock` can answer it.
 - `listing_errors.rs`: a ring of recent listing failures.
 - `terminal_ops.rs`: a ring of write operations that settled, for `await operation_complete` and `operation_status`,
-  plus the one change signal (settle or park) a waiting `operation_status` sleeps on.
+  plus the change signal (settle, park, change of state, or a followed operation's progress) a waiting
+  `operation_status` sleeps on.
 
 ## Must-knows
 

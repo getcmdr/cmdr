@@ -103,6 +103,8 @@ async fn serve_connection<R, S>(
 mod credit_tests;
 #[cfg(all(test, unix))] // Its folders are real paths under `/`, as the credit cells' are.
 mod exit_code_tests;
+#[cfg(all(test, unix))] // It shares the credit cells' session.
+mod progress_tests;
 // The test client speaks to a Unix socket; the pipe's listener has no client here.
 #[cfg(all(test, unix))]
 mod tests;

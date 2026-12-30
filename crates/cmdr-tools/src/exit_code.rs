@@ -6,7 +6,7 @@
 //! answers it only for a shape that says the change is done, and one nobody listed here is
 //! [`ExitCode::NobodyKnows`].
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::ToolId;
 
@@ -45,10 +45,32 @@ impl ExitCode {
 
 impl ToolId {
     /// The exit code a `cmdr <verb>` ends with after this tool gave `answer`, or `None` for a tool no verb
-    /// runs.
-    pub fn exit_code_after(&self, answer: &Value) -> Option<u8> {
-        of_answer(self.as_wire_name(), answer).map(ExitCode::code)
+    /// runs. Beside it, the jobs a verb waits for before it ends, if the answer left any going:
+    /// `{ operationIds, exit }`, where `exit` is the code once they're all over, or `null` for the job's own.
+    pub fn exit_code_after(&self, answer: &Value) -> Option<(u8, Option<Value>)> {
+        let tool = self.as_wire_name();
+        Some((of_answer(tool, answer)?.code(), jobs_behind(tool, answer)))
     }
+}
+
+/// The jobs `answer` left going.
+fn jobs_behind(tool: &str, answer: &Value) -> Option<Value> {
+    if of_answer(tool, answer) != Some(ExitCode::NotOver) {
+        return None;
+    }
+    if tool == "queue" {
+        let ids = |key: &str| answer.get(key).and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+        let changed = ids("changed");
+        // An id that names no job of this caller's may be a typo, so the rest being over isn't all of it.
+        let exit = match ids("operationIds").iter().all(|id| changed.contains(id)) {
+            true => ExitCode::Done,
+            false => ExitCode::PartlyDone,
+        };
+        return Some(json!({ "operationIds": changed, "exit": exit.code() }));
+    }
+    // `operation_status` answers about a job somebody else started, or that this caller waits for by itself.
+    let id = answer.get("started").and(answer.get("operationId"))?;
+    Some(json!({ "operationIds": [id], "exit": null }))
 }
 
 /// The code for `answer`, which `tool` gave, or `None` for a tool no verb runs.
@@ -139,10 +161,13 @@ fn of_job(answer: &Value) -> ExitCode {
     if stayed || was_undone(answer) {
         return ExitCode::PartlyDone;
     }
-    // A copy or a move whose list of what stayed is gone, and no count says that nothing did.
-    match outcome.get("leftOut") {
-        Some(Value::Null) if outcome.get("filesSkipped").is_none() => ExitCode::NobodyKnows,
-        _ => ExitCode::Done,
+    // Neither a count nor a list says that nothing stayed: a copy's list is gone (`null`), or the job is from
+    // before Cmdr kept count.
+    let counted = outcome.get("filesSkipped").is_some() || outcome["leftOut"].is_object();
+    let keeps_count = outcome.get("leftOut").is_some() || answer.get("kind").is_some();
+    match keeps_count && !counted {
+        true => ExitCode::NobodyKnows,
+        false => ExitCode::Done,
     }
 }
 

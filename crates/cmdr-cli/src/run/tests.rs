@@ -1,17 +1,47 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::forward::Heard;
 
-fn end(verb: &str, reply: Reply, as_json: bool) -> End {
+/// What came out of one command.
+#[derive(Debug, PartialEq)]
+struct Printed {
+    out: Option<String>,
+    err: Vec<String>,
+    code: u8,
+}
+
+fn end(verb: &str, reply: Reply, as_json: bool) -> Printed {
     let verbs = Verbs::read().expect("the embedded file reads");
     let verb = verbs.find(verb).expect("a verb");
-    end_of(&verbs, verb, &json!({}), reply, as_json)
+    let end = end_of(&verbs, verb, &json!({}), reply);
+    let format = if as_json { Format::Json } else { Format::Plain };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut voice = Voice {
+        out: &mut out,
+        err: &mut err,
+        format,
+        live: false,
+        on_screen: 0,
+    };
+    let _ = finish(&end, &mut voice);
+    let text = |bytes: Vec<u8>| String::from_utf8(bytes).expect("UTF-8");
+    let out = text(out);
+    Printed {
+        out: out.strip_suffix('\n').map(str::to_string),
+        err: text(err)
+            .lines()
+            .map(|line| line.strip_prefix("cmdr: ").expect("our name first").to_string())
+            .collect(),
+        code: end.code,
+    }
 }
 
 fn answer(text: &str, exit: Option<u8>) -> Reply {
     Reply::Answer {
         text: text.to_string(),
         exit,
+        jobs: None,
     }
 }
 
@@ -77,7 +107,7 @@ fn a_refusal_ends_with_its_tokens_code() {
 
 #[test]
 fn json_is_one_object_on_one_line_whatever_happened() {
-    let object = |end: End| -> Value {
+    let object = |end: Printed| -> Value {
         let out = end.out.expect("an object");
         assert!(!out.contains('\n'), "{out}");
         serde_json::from_str(&out).expect("JSON")
@@ -104,7 +134,7 @@ fn json_is_one_object_on_one_line_whatever_happened() {
 fn without_json_a_refusal_is_a_sentence_on_stderr_and_nothing_on_stdout() {
     assert_eq!(
         end("trash", refusal(-32602, json!({ "refusal": "protected" })), false),
-        End {
+        Printed {
             out: None,
             err: vec!["No.".to_string()],
             code: 3
@@ -152,10 +182,465 @@ fn plain_output_is_a_table_and_an_empty_one_says_so_on_stderr() {
     assert_eq!(empty.err, ["Nothing to show."]);
 }
 
+// ── The wait, against a Cmdr that answers by a script ────────────────────────
+
+/// What a `tools/call` of `tool` with `arguments` gets, or nothing yet.
+type Script = Box<dyn FnMut(&str, &Value) -> Vec<Heard>>;
+
+/// The other end of a [`Talk`]: writes down each call and answers it.
+struct Fake {
+    say: mpsc::Sender<Heard>,
+    script: Script,
+    calls: Vec<(String, Value)>,
+}
+
+impl Write for &mut Fake {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let message: Value = serde_json::from_slice(bytes).expect("a whole message at a time");
+        let id = &message["id"];
+        let answers = match message["method"].as_str() {
+            Some("initialize") => {
+                let capability = cmdr_cli::answer_code::CAPABILITY;
+                vec![Heard::Said(json!({ "id": id, "result": {
+                    "capabilities": { "experimental": { capability: {} } },
+                }}))]
+            }
+            Some("tools/call") => {
+                let (tool, arguments) = (&message["params"]["name"], &message["params"]["arguments"]);
+                let tool = tool.as_str().expect("a tool");
+                self.calls.push((tool.to_string(), arguments.clone()));
+                (self.script)(tool, arguments)
+            }
+            _ => vec![],
+        };
+        for mut answer in answers {
+            if let Heard::Said(answer) = &mut answer
+                && answer.get("id").is_none()
+            {
+                answer["id"] = id.clone();
+            }
+            let _ = self.say.send(answer);
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A tool's answer with its code, as the app sends it.
+fn answered(answer: &Value, exit: u8, wait_for: Option<Value>) -> Heard {
+    let mut meta = json!({ cmdr_cli::answer_code::META_KEY: exit });
+    if let Some(jobs) = wait_for {
+        meta[cmdr_cli::answer_code::WAIT_KEY] = jobs;
+    }
+    let content = json!([{ "type": "text", "text": answer.to_string() }]);
+    Heard::Said(json!({ "result": { "content": content, "_meta": meta } }))
+}
+
+fn started() -> Heard {
+    answered(
+        &json!({ "started": "copy", "operationId": "op-1" }),
+        10,
+        Some(json!({ "operationIds": ["op-1"], "exit": null })),
+    )
+}
+
+fn step(bytes: u64) -> Heard {
+    let progress = json!({ "bytesDone": bytes, "spoken": format!("{bytes} B of 9 B") });
+    let status = json!({ "operationId": "op-1", "state": "running", "progress": progress, "waited": "progress" });
+    answered(&status, 10, None)
+}
+
+fn settled(ending: &str, exit: u8) -> Heard {
+    let status = json!({ "operationId": "op-1", "state": "settled", "outcome": { "ending": ending } });
+    answered(&status, exit, None)
+}
+
+/// What a whole command did.
+struct Ran {
+    end: End,
+    out: String,
+    err: String,
+    calls: Vec<(String, Value)>,
+}
+
+impl Ran {
+    fn events(&self) -> Vec<Value> {
+        self.out
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("JSON"))
+            .collect()
+    }
+
+    fn asked_for(&self, tool: &str) -> usize {
+        self.calls.iter().filter(|(called, _)| called == tool).count()
+    }
+}
+
+fn ran(words: &[&str], live: bool, script: impl FnMut(&str, &Value) -> Vec<Heard> + 'static) -> Ran {
+    ran_with(words, live, |_| Box::new(script))
+}
+
+/// [`ran`], for a script that also says things later.
+fn ran_with(words: &[&str], live: bool, script: impl FnOnce(mpsc::Sender<Heard>) -> Script) -> Ran {
+    let verbs = Verbs::read().expect("the embedded file reads");
+    let (name, words) = words.split_first().expect("a verb");
+    let verb = verbs.find(name).expect("a verb");
+    let words: Vec<OsString> = words.iter().map(|word| word.into()).collect();
+    let line = command_line::read(verb, &words, Shell::here()).expect("a good line");
+    let (say, heard) = mpsc::channel();
+    let mut fake = Fake {
+        script: script(say.clone()),
+        say,
+        calls: Vec::new(),
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut voice = Voice {
+        out: &mut out,
+        err: &mut err,
+        format: command_line::format(&words),
+        live,
+        on_screen: 0,
+    };
+    let talk = Talk::begin(&mut fake, heard, Duration::from_secs(60)).unwrap_or_else(|why| panic!("{why:?}"));
+    let end = Command {
+        verbs: &verbs,
+        verb,
+        line: &line,
+        talk,
+        voice: &mut voice,
+        ctrl_c: &CtrlC::unheard(),
+    }
+    .run();
+    // The process ends by the signal there, and this one runs the tests.
+    if end.code != CTRL_C {
+        let _ = finish(&end, &mut voice);
+    }
+    Ran {
+        end,
+        out: String::from_utf8(out).expect("UTF-8"),
+        err: String::from_utf8(err).expect("UTF-8"),
+        calls: fake.calls,
+    }
+}
+
+const COPY: [&str; 4] = ["copy", "/a", "/b", "--json"];
+
+/// A Cmdr whose copy starts and then answers each wait with the next of `statuses`.
+fn copying(statuses: Vec<Vec<Heard>>) -> impl FnMut(&str, &Value) -> Vec<Heard> {
+    let mut statuses = statuses.into_iter();
+    move |tool, _| match tool {
+        "copy_items" => vec![started()],
+        "operation_status" => statuses.next().expect("asked once more than there's an answer"),
+        other => panic!("nobody asked for {other}"),
+    }
+}
+
+/// ❗ `cmdr copy a b && rm a`. The one way to a 0 is Cmdr calling the job done.
 #[test]
-fn the_wait_is_mentioned_only_while_no_answer_is_in() {
-    let (answered, waiting) = mpsc::channel::<()>();
-    assert!(still_quiet_after(Duration::ZERO, &waiting));
-    drop(answered);
-    assert!(!still_quiet_after(Duration::from_secs(60), &waiting));
+fn a_change_ends_when_its_job_does_and_with_the_jobs_code() {
+    for (ending, code) in [
+        ("completed", 0),
+        ("completed", 9),
+        ("cancelled", 9),
+        ("failed", 9),
+        ("completed", 11),
+    ] {
+        let ran = ran(
+            &COPY,
+            false,
+            copying(vec![vec![step(1)], vec![step(2)], vec![settled(ending, code)]]),
+        );
+        assert_eq!(ran.end.code, code, "{ending}");
+        assert_eq!(ran.asked_for("operation_status"), 3);
+        let printed: Value = serde_json::from_str(&ran.out).expect("one object");
+        assert_eq!(printed["state"], "settled", "the job's end, as `cmdr job` answers it");
+        assert!(ran.err.starts_with("cmdr: started job op-1\n"), "{}", ran.err);
+    }
+}
+
+/// ❗ Whatever a wait can end with short of the job being over, it's never a 0.
+#[test]
+fn a_wait_that_ends_before_the_job_is_never_a_zero() {
+    let status = |more: Value, exit| {
+        let mut status = json!({ "operationId": "op-1", "state": "running" });
+        for (key, value) in more.as_object().expect("fields") {
+            status[key] = value.clone();
+        }
+        vec![answered(&status, exit, None)]
+    };
+    let refusal = json!({ "code": -32602, "message": "No.", "data": { "refusal": "needsGrant" } });
+    for (what, last, code) in [
+        ("a question", status(json!({ "pendingQuestion": "conflict" }), 10), 10),
+        ("a pause", status(json!({ "state": "paused" }), 10), 10),
+        // Taken out of the queue by a person, or a Cmdr that crashed and came back.
+        ("forgotten", status(json!({ "state": "unknown" }), 6), 11),
+        (
+            "no code",
+            vec![Heard::Said(json!({ "result": { "content": [{ "text": "{}" }] } }))],
+            11,
+        ),
+        ("a code no contract has", vec![settled("completed", 200)], 11),
+        (
+            "not JSON",
+            vec![Heard::Said(
+                json!({ "result": { "content": [{ "text": "done" }], "_meta": { cmdr_cli::answer_code::META_KEY: 10 } } }),
+            )],
+            11,
+        ),
+        ("gone", vec![Heard::Gone], 11),
+        ("a refusal", vec![Heard::Said(json!({ "error": refusal }))], 11),
+    ] {
+        let ran = ran(&COPY, false, copying(vec![vec![step(1)], last]));
+        assert_eq!(ran.end.code, code, "{what}");
+        assert_eq!(ran.out.lines().count(), 1, "{what}: one object all the same");
+        let printed: Value = serde_json::from_str(&ran.out).expect("JSON");
+        assert!(
+            ran.err.lines().count() >= 2 || printed["message"].is_string(),
+            "{what}: somebody hears why: {}",
+            ran.err
+        );
+    }
+}
+
+#[test]
+fn no_wait_ends_with_begun_and_asks_for_nothing_more() {
+    let ran = ran(&["copy", "/a", "/b", "--json", "--no-wait"], false, copying(vec![]));
+    assert_eq!(ran.end.code, 0);
+    let printed: Value = serde_json::from_str(&ran.out).expect("one object");
+    assert_eq!(printed, json!({ "started": "copy", "operationId": "op-1" }));
+    assert!(
+        ran.err.contains("not done yet") && ran.err.contains("cmdr job op-1 --wait"),
+        "{}",
+        ran.err
+    );
+}
+
+#[test]
+fn a_timeout_ends_the_wait_and_leaves_the_job() {
+    let words = ["copy", "/a", "/b", "--json", "--timeout", "0"];
+    let still = answered(&json!({ "operationId": "op-1", "state": "running" }), 10, None);
+    let ran = ran(&words, false, copying(vec![vec![still]]));
+    assert_eq!(ran.end.code, 10);
+    assert_eq!(ran.calls[1].1["waitSeconds"], 0);
+    assert_eq!(ran.asked_for("queue"), 0, "nothing is cancelled");
+    assert!(ran.err.contains("cmdr cancel op-1"), "{}", ran.err);
+}
+
+/// David's choice: Ctrl-C stops a command as it stops `cp`. What arrived stays, so nothing is rolled back.
+#[test]
+fn ctrl_c_cancels_the_job_and_waits_until_it_has_stopped() {
+    let mut waits = 0;
+    let ran = ran(&COPY, false, move |tool, arguments| match tool {
+        "copy_items" => vec![started()],
+        "operation_status" => {
+            waits += 1;
+            // Its answer comes once the job has stopped.
+            if waits == 1 {
+                vec![Heard::CtrlC]
+            } else {
+                panic!("one wait is out already")
+            }
+        }
+        "queue" => {
+            assert_eq!(*arguments, json!({ "action": "cancel", "operationIds": ["op-1"] }));
+            let Heard::Said(mut stopped) = settled("cancelled", 9) else {
+                unreachable!()
+            };
+            stopped["id"] = json!(3);
+            let cancelled = json!({ "action": "cancel", "operationIds": ["op-1"], "changed": ["op-1"] });
+            vec![answered(&cancelled, 10, None), Heard::Said(stopped)]
+        }
+        other => panic!("nobody asked for {other}"),
+    });
+    assert_eq!(ran.end.code, 130);
+    assert_eq!(ran.end.answer.expect("the job's end")["outcome"]["ending"], "cancelled");
+    assert!(
+        ran.end.err.iter().any(|line| line.contains("nothing was rolled back")),
+        "{:?}",
+        ran.end.err
+    );
+    assert_eq!(ran.calls.len(), 3);
+}
+
+/// ❗ A copy that got done before the cancel reached it, and one that nobody knows about, are no 0 and no 9:
+/// somebody pressed Ctrl-C, so nothing that follows may run.
+#[test]
+fn after_ctrl_c_no_ending_is_anything_but_130() {
+    for (exit, says) in [(0, "done before"), (11, "can't say")] {
+        let ran = ran(&COPY, false, move |tool, _| match tool {
+            "copy_items" => vec![started()],
+            "operation_status" => vec![Heard::CtrlC, settled("completed", exit)],
+            _ => vec![],
+        });
+        assert_eq!(ran.end.code, 130);
+        assert!(ran.end.err.last().expect("a line").contains(says), "{:?}", ran.end.err);
+    }
+}
+
+/// The call was out, and it had started a job by then.
+#[test]
+fn ctrl_c_before_the_answer_still_cancels_what_it_started() {
+    let ran = ran(&COPY, false, |tool, _| match tool {
+        "copy_items" => vec![Heard::CtrlC, started()],
+        "queue" => vec![],
+        _ => vec![settled("cancelled", 9)],
+    });
+    assert_eq!(ran.end.code, 130);
+    assert_eq!(ran.asked_for("queue"), 1);
+}
+
+#[test]
+fn ctrl_c_with_a_question_up_ends_at_once_with_nothing_started() {
+    let ran = ran(&COPY, false, |_, _| vec![Heard::CtrlC]);
+    assert_eq!(ran.end.code, 130);
+    assert_eq!(ran.end.answer, None);
+    assert_eq!(ran.calls.len(), 1, "nothing to cancel");
+    assert!(ran.end.err[0].contains("cmdr jobs"), "{:?}", ran.end.err);
+}
+
+/// Nothing is left to wait for: it stands still, and this command may not stop it.
+#[test]
+fn ctrl_c_that_cmdr_refuses_says_so_and_ends() {
+    let mut waits = 0;
+    let ran = ran(&COPY, false, move |tool, _| match tool {
+        "copy_items" => vec![started()],
+        "queue" => vec![Heard::Said(
+            json!({ "error": { "code": -32602, "message": "Not from here." } }),
+        )],
+        _ => {
+            waits += 1;
+            let asks = json!({ "state": "running", "pendingQuestion": "conflict" });
+            match waits {
+                1 => vec![Heard::CtrlC, step(1)],
+                _ => vec![answered(&asks, 10, None)],
+            }
+        }
+    });
+    assert_eq!(ran.end.code, 130);
+    assert!(ran.err.contains("Not from here."), "{}", ran.err);
+    assert!(ran.end.err[0].contains("goes on"), "{:?}", ran.end.err);
+}
+
+/// Somebody else's job, maybe a person's in the window: watching it is no reason to stop it.
+#[test]
+fn ctrl_c_on_a_job_this_command_only_watches_leaves_it_going() {
+    let ran = ran(&["job", "op-1", "--wait"], false, |_, _| vec![Heard::CtrlC]);
+    assert_eq!(ran.end.code, 130);
+    assert_eq!(ran.asked_for("queue"), 0);
+    assert!(ran.end.err[0].contains("goes on"), "{:?}", ran.end.err);
+}
+
+#[test]
+fn a_watched_job_ends_with_its_own_code_and_an_unknown_one_isnt_there() {
+    let unknown = answered(&json!({ "operationId": "op-1", "state": "unknown" }), 6, None);
+    for (last, code) in [(settled("completed", 0), 0), (settled("failed", 9), 9), (unknown, 6)] {
+        let mut answers = vec![step(1), last].into_iter();
+        let ran = ran(&["job", "op-1", "--wait", "--json"], false, move |tool, _| {
+            assert_eq!(tool, "operation_status");
+            vec![answers.next().expect("an answer")]
+        });
+        assert_eq!(ran.end.code, code);
+    }
+}
+
+/// `cmdr cancel <id> && rm …`: its files are free only once it has stopped.
+#[test]
+fn cancel_waits_until_every_job_has_stopped() {
+    let answer = json!({ "action": "cancel", "operationIds": ["op-1", "op-2"], "changed": ["op-1", "op-2"] });
+    for (exit, code) in [(0, 0), (9, 9)] {
+        let jobs = json!({ "operationIds": ["op-1", "op-2"], "exit": exit });
+        let says = answer.clone();
+        let mut paused_once = false;
+        let ran = ran(&["cancel", "op-1", "op-2", "--json"], false, move |tool, arguments| {
+            match (tool, arguments["operationId"].as_str()) {
+                ("queue", _) => vec![answered(&says, 10, Some(jobs.clone()))],
+                // It was paused, and says so until it has stopped.
+                (_, Some("op-1")) if !paused_once => {
+                    paused_once = true;
+                    vec![answered(&json!({ "state": "paused" }), 10, None)]
+                }
+                (_, Some("op-1")) => vec![settled("cancelled", 9)],
+                // It never began, so Cmdr has forgotten it.
+                _ => vec![answered(&json!({ "state": "unknown" }), 6, None)],
+            }
+        });
+        assert_eq!(ran.end.code, code);
+        assert_eq!(ran.end.answer.as_ref(), Some(&answer), "its own answer, not a job's");
+        assert_eq!(ran.asked_for("operation_status"), 3);
+    }
+    let jobs = json!({ "operationIds": ["op-1", "op-2"], "exit": 0 });
+    let ran = ran(&["cancel", "op-1", "op-2"], false, move |tool, _| match tool {
+        "queue" => vec![answered(&answer, 10, Some(jobs.clone()))],
+        _ => vec![Heard::Gone],
+    });
+    assert_eq!(ran.end.code, 11, "one that may still write");
+}
+
+#[test]
+fn json_lines_say_what_happens_as_it_happens() {
+    let words = ["copy", "/a", "/b", "--jsonl"];
+    let ran = ran(
+        &words,
+        true,
+        copying(vec![vec![step(1)], vec![settled("completed", 0)]]),
+    );
+    let events = ran.events();
+    let names: Vec<&str> = events.iter().filter_map(|event| event["event"].as_str()).collect();
+    assert_eq!(names, ["started", "progress", "end"]);
+    assert_eq!(events[0]["answer"]["operationId"], "op-1");
+    assert_eq!(events[1]["operationId"], "op-1");
+    assert_eq!(events[1]["state"], "running");
+    assert_eq!(events[1]["progress"]["bytesDone"], 1);
+    assert_eq!(events[2]["exit"], 0);
+    assert_eq!(events[2]["answer"]["state"], "settled");
+}
+
+/// Only a terminal gets a line that changes, and what follows starts on an empty one.
+#[test]
+fn progress_is_one_live_line_on_a_terminal_and_nothing_elsewhere() {
+    let steps = || copying(vec![vec![step(10)], vec![step(9)], vec![settled("failed", 9)]]);
+    let piped = ran(&COPY, false, steps());
+    assert!(
+        !piped.err.contains("B of 9 B") && !piped.err.contains('\r'),
+        "{:?}",
+        piped.err
+    );
+    let live = ran(&COPY, true, steps());
+    assert!(
+        live.err
+            .contains("\rcmdr: 10 B of 9 B\rcmdr: 9 B of 9 B \r                 \rcmdr: Not all"),
+        "{:?}",
+        live.err
+    );
+}
+
+/// A create asks nobody and answers at once; one outside a grant may take a person five minutes.
+#[test]
+fn stderr_says_that_a_person_may_be_deciding_only_while_no_answer_is_in() {
+    let made = || answered(&json!({ "created": "folder" }), 0, None);
+    let quick = ran(&["mkdir", "/a"], false, move |_, _| vec![made()]);
+    assert_eq!((quick.err.as_str(), quick.end.code), ("", 0));
+
+    let slow = ran_with(&["mkdir", "/a"], false, |say| {
+        Box::new(move |_, _| {
+            let say = say.clone();
+            std::thread::spawn(move || {
+                // allowed-test-sleep: the answer has to come after the quiet has been too long
+                std::thread::sleep(Duration::from_millis(100));
+                let Heard::Said(mut late) = made() else { unreachable!() };
+                late["id"] = json!(2);
+                let _ = say.send(Heard::Said(late));
+            });
+            vec![]
+        })
+    });
+    assert_eq!(slow.end.code, 0);
+    assert!(
+        slow.err.starts_with("cmdr: still waiting. Cmdr may be asking"),
+        "{}",
+        slow.err
+    );
 }

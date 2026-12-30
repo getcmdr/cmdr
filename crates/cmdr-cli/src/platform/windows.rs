@@ -9,7 +9,7 @@ use std::io::{self, Read, Write};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use cmdr_cli::address::pipe_name;
@@ -18,10 +18,12 @@ use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 use tokio::runtime::{Builder, Runtime};
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HANDLE};
 use windows_sys::Win32::Security::{GetLengthSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
+use windows_sys::Win32::System::Console::{CTRL_C_EVENT, SetConsoleCtrlHandler};
 use windows_sys::Win32::System::Pipes::{GetNamedPipeServerProcessId, WaitNamedPipeW};
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows_sys::core::BOOL;
 
 use super::{ConnectError, Start};
 use crate::locate::Place;
@@ -177,6 +179,32 @@ fn why_not(err: &io::Error) -> ConnectError {
 
 pub(crate) fn address(data_dir: &Path) -> String {
     pipe_name(data_dir)
+}
+
+/// What Ctrl-C runs. Windows calls a plain function on a thread of its own, so what it runs is here.
+static ON_CTRL_C: Mutex<Option<Box<dyn Fn() + Send>>> = Mutex::new(None);
+
+pub(crate) fn on_ctrl_c(told: Box<dyn Fn() + Send>) {
+    *ON_CTRL_C.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);
+    // SAFETY: `handle_ctrl` is a function that lives as long as the process.
+    unsafe { SetConsoleCtrlHandler(Some(handle_ctrl), 1) };
+}
+
+/// Only Ctrl-C: a closed console and a sign-out end the process as they always do.
+unsafe extern "system" fn handle_ctrl(event: u32) -> BOOL {
+    if event != CTRL_C_EVENT {
+        return 0;
+    }
+    let on_ctrl_c = ON_CTRL_C.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(told) = on_ctrl_c.as_ref() {
+        told();
+    }
+    1
+}
+
+/// Windows has no signal to end by, so it's the code alone.
+pub(crate) fn end_as_ctrl_c_does() -> ! {
+    std::process::exit(130)
 }
 
 /// Pump until either side closes. A pipe has no half-close, so stdin's EOF (the client is done,

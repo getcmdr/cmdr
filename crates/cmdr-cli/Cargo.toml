@@ -31,7 +31,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [target.'cfg(unix)'.dependencies]
-# `geteuid` (is the socket folder ours?), and on macOS `proc_listallpids` / `proc_pidpath` (is
+# `geteuid` (is the socket folder ours?), Ctrl-C while a verb waits, and on macOS `proc_listallpids` / `proc_pidpath` (is
 # this bundle's Cmdr already running?).
 libc = "0.2"
 
@@ -45,6 +45,7 @@ tokio = { version = "1", features = ["rt", "net", "io-util", "io-std", "macros"]
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security",
+  "Win32_System_Console",
   "Win32_System_Pipes",
   "Win32_System_Threading",
 ] }

@@ -106,8 +106,9 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   which opens it if it's there and says it's no verb if it isn't. So a typo opens Cmdr at most, and changes nothing.
 - **The words** (`command_line.rs`): every one has to have a place, or the line is refused. The one list takes what the
   arguments after it leave. An empty word is an unset variable, so it's refused everywhere. A flag's value that starts
-  with a dash needs `=`, since `--on-conflict --dry-run` is a forgotten value. Flags the contract promises and nothing
-  does yet (`--no-wait`, `--timeout`, …) are refused too: ignored, they'd change what an exit code means.
+  with a dash needs `=`, since `--on-conflict --dry-run` is a forgotten value. A flag that would do nothing for a verb
+  (`--no-wait` on a read) is refused, and so is `--params`, which nothing does yet: ignored, they'd change what an exit
+  code means.
 - **Paths** (`shell_path.rs`): `getcwd()` goes in front, not `$PWD`, so a path names what `rm` would act on with it.
   Nothing else changes, trailing slashes and `..` included. Refused, since they can't go on exactly: bytes that aren't
   Unicode (the call is JSON), a relative path beside a volume, a drive-relative one on Windows, and a `~` or a scheme
@@ -126,7 +127,33 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   wait can end on time, so there's no limit to set per system. On Windows the two threads share one overlapped pipe (§
   The byte pump).
 - **No limit on the call itself**: a person may take the app's five minutes. A change with no answer after two seconds
-  says on stderr that Cmdr may be asking. Ctrl-C ends the process, so the connection, so the question.
+  says on stderr that Cmdr may be asking. Ctrl-C takes the question down with the connection.
+- **The wait** (`wait.rs`, `run.rs`): an answer that leaves jobs going names them in its `_meta`
+  (`answer_code::WAIT_KEY`, from `exit_code.rs`), with the code for when they're all over (`cancel`) or none for the
+  job's own. For each, `cmdr` asks `operation_status` with `untilProgress`, again after every answer, until Cmdr's code
+  isn't 10. One ask may take its own wait plus 30 seconds, twice over for a computer that slept; past that Cmdr hangs,
+  and it's 11.
+  - ❗ **Every way out but "Cmdr calls it done" has a code of its own**: a question or a pause 10, `--timeout` 10, a job
+    Cmdr has forgotten 11, a broken connection 11, a refusal to say how it's going 11 (its own token's code would say
+    that nothing changed). `src/run/tests.rs` goes through them.
+  - `cancel` waits until what it cancelled has stopped. Cmdr forgets a queued job that's cancelled, so there `unknown`
+    counts as stopped. The one look that repeats on a timer is at a job that was paused: Cmdr answers at once about it,
+    and it stays paused until it has stopped, which takes milliseconds.
+  - Progress is one line that changes on a terminal's stderr, and nothing elsewhere. `--jsonl` has it on stdout.
+- **Ctrl-C** (`ctrl_c.rs`, `platform::on_ctrl_c`): it ends the process until Cmdr was asked for something. Then the
+  first one cancels the job (`queue cancel`, which keeps what arrived) and the command stays until it has stopped; the
+  second ends the process. With the call still out, it gets a second to answer, so a job that just began is cancelled
+  too; a question doesn't answer by then, and goes with the connection.
+  - ❗ **The command ends by the signal itself** on Unix, not with a 130 of its own: a shell stops the script around a
+    command only if the signal is what ended it, so `cmdr move a b; rm -r c` stops there as it does with `mv`. Windows
+    has no such thing, so there it's the code.
+  - Unix holds SIGINT back on every thread and one waits for it, so nothing runs inside a signal handler. A process that
+    was started to ignore it (`nohup`, a script's `&`) goes on ignoring it.
+  - **On a job it only watches** (`cmdr job <id> --wait`) Ctrl-C ends the wait alone: the job may be a person's, started
+    in the window.
+- **Decision: a closed terminal or a `kill` leaves the job going.** Nobody asked for less than all of it, `&&` runs
+  nothing after a command that a signal ended, and a copy cut short is the one that loses something. `cmdr jobs` finds
+  it again.
 - **The code** (`run.rs`): an answer's comes in its `_meta`, a refusal's from its token through `verbs.json`. An unknown
   token is 3, an answer with no code 11, and an answer that couldn't be printed never 0.
 - **Without `--json`** (`plain.rs`) stdout has a table where the verb has `rows` in `verbs.json` (a column takes the

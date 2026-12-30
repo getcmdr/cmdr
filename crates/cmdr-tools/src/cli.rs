@@ -40,6 +40,30 @@ pub(crate) struct Verb {
     brief: Option<&'static str>,
     help: &'static [(&'static str, &'static str)],
     rows: Option<Rows>,
+    waits: Option<Waits>,
+}
+
+/// Which jobs a verb waits for until they're over, and so which of `cmdr`'s flags for that it has. A read or
+/// a change that's done when it answers waits for nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Waits {
+    /// The one it starts: `--no-wait` leaves it going, and Ctrl-C cancels it.
+    ForItsOwn,
+    /// The ones it cancels.
+    ForWhatItStops,
+    /// The one it's asked about, with `--wait`.
+    IfAsked,
+}
+
+impl Waits {
+    /// Its word in `verbs.json`.
+    fn token(self) -> &'static str {
+        match self {
+            Self::ForItsOwn => "forItsOwn",
+            Self::ForWhatItStops => "forWhatItStops",
+            Self::IfAsked => "ifAsked",
+        }
+    }
 }
 
 /// The list in an answer that plain output shows as a table.
@@ -74,6 +98,7 @@ impl Verb {
             brief: None,
             help: &[],
             rows: None,
+            waits: None,
         }
     }
 
@@ -112,6 +137,12 @@ impl Verb {
     /// Words of its own for the help of these fields, where the schema's are for a model.
     pub(crate) const fn explaining(mut self, fields: &'static [(&'static str, &'static str)]) -> Self {
         self.help = fields;
+        self
+    }
+
+    /// Waits for a job until it's over.
+    pub(crate) const fn waiting(mut self, waits: Waits) -> Self {
+        self.waits = Some(waits);
         self
     }
 

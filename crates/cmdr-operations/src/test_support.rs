@@ -182,6 +182,16 @@ impl QueuedOperationFixture {
         &self.holder_id
     }
 
+    /// Has the holder report `bytes` of 1 MiB done, as a copy's progress does, for a reader of its status.
+    pub fn gets_to(&self, engine: &Operations, bytes: u64) {
+        let status = engine.status();
+        if status.snapshot(&self.holder_id, None).is_none() {
+            status.register(&self.holder_id, WriteOperationType::Copy, Vec::new());
+        }
+        let copying = crate::types::WriteOperationPhase::Copying;
+        status.update(&self.holder_id, copying, None, 0, 1, bytes, 1024 * 1024);
+    }
+
     /// The id of the operation sitting `Queued`.
     pub fn queued_id(&self) -> &OperationId {
         &self.queued_id

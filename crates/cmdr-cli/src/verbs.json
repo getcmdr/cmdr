@@ -317,6 +317,7 @@
       "name": "cancel",
       "tool": "queue",
       "does": "changes",
+      "waits": "forWhatItStops",
       "brief": "Cancel jobs. What they've done so far stays.",
       "sets": {
         "action": "cancel"
@@ -1000,6 +1001,7 @@
       "name": "job",
       "tool": "operation_status",
       "does": "reads",
+      "waits": "ifAsked",
       "brief": "Say how a job is going, or how it ended.",
       "args": [
         {
@@ -1016,6 +1018,7 @@
       "name": "mkdir",
       "tool": "create_folder",
       "does": "changes",
+      "waits": "forItsOwn",
       "brief": "Create a folder.",
       "args": [
         {
@@ -1047,6 +1050,7 @@
       "name": "create-file",
       "tool": "create_file",
       "does": "changes",
+      "waits": "forItsOwn",
       "brief": "Create an empty file.",
       "args": [
         {
@@ -1164,6 +1168,7 @@
       "name": "copy",
       "tool": "copy_items",
       "does": "changes",
+      "waits": "forItsOwn",
       "brief": "Copy files and folders into a folder. A person confirms in Cmdr.",
       "args": [
         {
@@ -1220,6 +1225,7 @@
       "tool": "rename_items",
       "does": "changes",
       "takesAway": true,
+      "waits": "forItsOwn",
       "brief": "Give a file or folder another name in the same folder. A person confirms in Cmdr.",
       "args": [
         {
@@ -1257,6 +1263,7 @@
       "name": "compress",
       "tool": "compress_items",
       "does": "changes",
+      "waits": "forItsOwn",
       "brief": "Pack files and folders into a new zip or 7z archive. A person confirms in Cmdr.",
       "args": [
         {
@@ -1313,6 +1320,7 @@
       "tool": "move_items",
       "does": "changes",
       "takesAway": true,
+      "waits": "forItsOwn",
       "brief": "Move files and folders into a folder. A person confirms in Cmdr.",
       "args": [
         {
@@ -1369,6 +1377,7 @@
       "tool": "trash_items",
       "does": "changes",
       "takesAway": true,
+      "waits": "forItsOwn",
       "brief": "Move files and folders to the Trash. A person confirms in Cmdr.",
       "args": [
         {
@@ -1400,6 +1409,7 @@
       "name": "extract",
       "tool": "extract_archive",
       "does": "changes",
+      "waits": "forItsOwn",
       "brief": "Extract an archive into a folder. A person confirms in Cmdr.",
       "args": [
         {

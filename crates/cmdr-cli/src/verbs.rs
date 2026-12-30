@@ -40,6 +40,8 @@ pub(crate) struct Verb {
     pub(crate) brief: String,
     #[serde(rename = "needs")]
     _needs: Option<String>,
+    /// Which jobs it waits for. `None`: it's done when Cmdr answers.
+    pub(crate) waits: Option<Waits>,
     /// Fields it fixes: `pause` is `queue` with `action: "pause"`.
     #[serde(default)]
     pub(crate) sets: BTreeMap<String, Value>,
@@ -71,6 +73,18 @@ pub(crate) struct Column {
 pub(crate) enum Does {
     Reads,
     Changes,
+}
+
+/// Which jobs a verb waits for until they're over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Waits {
+    /// The one it starts, unless `--no-wait` says not to. Ctrl-C cancels it.
+    ForItsOwn,
+    /// The ones it cancels.
+    ForWhatItStops,
+    /// The one it's asked about, with `--wait`.
+    IfAsked,
 }
 
 /// An argument or a flag, and the tool's field it fills.
