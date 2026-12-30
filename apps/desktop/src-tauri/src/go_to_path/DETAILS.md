@@ -88,6 +88,9 @@ included, and its table test is where a change of the numbers shows:
   `MOST_ON_SCREEN` paths. Left out is what going by its path doesn't reach: a server's shares, and rows inside a `.git`
   view, a snapshot, or an archive. ❗ A phone's rows over MTP count from the storage (`/DCIM`), so they go back under the
   pane's drive first, and the dialog's `base_dir` is `getFocusedPaneAddress` for the same reason. A search-results pane has no listing in the backend, so its folders aren't matched.
+- **A server's or a phone's name** stands for its address (`NamedPlace`): shown, and matched as the folder above
+  (`phone burst`), while `mtp://0-5/65537` never matches. The dialog sends the names, since only the frontend's volume
+  list has them all (a nameless phone's word, a server's own name).
 - **One folder is one row**, by the folded path. The exception is two folders on screen that differ only in case, which
   a server can hold: both show.
 - **Connected drives only.** A registered drive whose session dropped is left out, asked in memory.

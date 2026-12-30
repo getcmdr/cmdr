@@ -25,6 +25,7 @@ custom shortcuts key on it.
 - **A row goes by its exact path** (`listed`), the box by its text (`path`). A path's row belongs to the text AND the
   pane's folder: either changing takes the highlight until it's read again.
 - **The current folder is looked into once at a time** (`lookHere`): a hung drive holds each look for 2 s.
+- ❗ **A row on a server or a phone starts with its name** (`place-names.ts`), ❌ never `mtp://…/65537`.
 - **A new list gets new row ids**, or a screen reader stays silent. The × sits beside the listbox, since an option can't
   hold a button.
 - **A `<scheme>://` input never reaches the backend resolver**, which would call a working address invalid. All three

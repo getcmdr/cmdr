@@ -128,22 +128,25 @@ impl DemoGoTo {
             _ => None,
         }
         .map(|(path, kind)| NamedHere { path, kind });
+        let known = Known {
+            home: home.as_deref(),
+            ..Known::default()
+        };
         let on_screen = asked.pane.as_ref().map(|pane| {
             let id = ListingId::from_wire(pane.listing_id.as_str());
             let found = self.listings.with_rows(&id, pane.include_hidden, |rows| {
                 let folders = rows.iter().filter(|entry| entry.is_directory);
                 let named = folders.map(|entry| (entry.name.shown(), &*entry.path));
-                matching_on_screen(&asked.input, named, home.as_deref(), |folder| Some(folder.to_owned()))
+                matching_on_screen(&asked.input, named, &known, |folder| Some(folder.to_owned()))
             });
             found.unwrap_or_default()
         });
         let known = Known {
             here: here.as_deref(),
-            home: home.as_deref(),
             named_here: named_here.as_ref(),
             recents: &recents,
             on_screen: on_screen.as_deref().unwrap_or_default(),
-            ..Known::default()
+            ..known
         };
         let ranked = rank(&asked.input, &known, |_| false);
         FoundPlaces {

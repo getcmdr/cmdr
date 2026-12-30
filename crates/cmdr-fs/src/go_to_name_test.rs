@@ -210,6 +210,7 @@ fn the_groups_come_in_order_and_no_folder_twice() {
         &Known {
             here: Some(&here),
             home: None,
+            places: &[],
             named_here: Some(&named),
             recents: &recents,
             visited: &visits,
@@ -414,7 +415,7 @@ fn on_screen(text: &str, names: &[&str]) -> Vec<String> {
     let rows = folders
         .iter()
         .map(|folder| (folder.shown_name().expect("a name"), &**folder));
-    matching_on_screen(text, rows, None, |folder| Some(folder.to_owned()))
+    matching_on_screen(text, rows, &Known::default(), |folder| Some(folder.to_owned()))
         .iter()
         .map(|folder| folder.shown_name().expect("a name").into_owned())
         .collect()
@@ -454,7 +455,7 @@ fn a_full_folder_keeps_only_as_many_as_can_show_and_asks_only_about_those() {
         .zip(&folders)
         .map(|(name, folder)| (name.as_str().into(), &**folder));
     let asked = std::cell::Cell::new(0);
-    let kept = matching_on_screen("x", rows, None, |folder| {
+    let kept = matching_on_screen("x", rows, &Known::default(), |folder| {
         asked.set(asked.get() + 1);
         (folder.wire() != "/a/x0000").then(|| folder.to_owned())
     });
@@ -546,7 +547,7 @@ fn time_a_letter_over_a_full_folder() {
                 .zip(&folders)
                 .map(|(name, folder)| (name.as_str().into(), &**folder));
             let started = std::time::Instant::now();
-            let kept = matching_on_screen(text, rows, None, |folder| Some(folder.to_owned()));
+            let kept = matching_on_screen(text, rows, &Known::default(), |folder| Some(folder.to_owned()));
             println!("{what}, {text:?}: {} kept in {:?}", kept.len(), started.elapsed());
         }
     }
@@ -626,4 +627,59 @@ fn a_recent_is_a_file_or_a_folder_and_gone_or_here_ones_are_left_out() {
         ]
     );
     assert_eq!(rows("1"), [row("/r/trip.txt", PlaceKind::File, false)]);
+}
+
+#[test]
+fn a_row_on_a_server_or_a_phone_starts_with_its_name_never_its_address() {
+    let place = |root: &str, name: &str| NamedPlace {
+        root: path(root),
+        name: name.into(),
+    };
+    let places = [
+        place("mtp://0-5/65537", "Test phone"),
+        place("sftp://test_user_1@testnas.local:22/", "Testnas"),
+        place("s3://test_key@s3.test:443/", "Test account"),
+        place("s3://test_key@s3.test:443/photos", "photos"),
+        place("/", "Not a place to name"),
+    ];
+    let cases = [
+        ("burst", "mtp://0-5/65537/DCIM/Burst", "[Burst]", "Test phone/DCIM"),
+        ("dcim", "mtp://0-5/65537/DCIM", "[DCIM]", "Test phone"),
+        ("phone", "mtp://0-5/65537", "Test [phone]", ""),
+        // The name counts as a folder above, and the address doesn't.
+        (
+            "phone burst",
+            "mtp://0-5/65537/DCIM/Burst",
+            "[Burst]",
+            "Test [phone]/DCIM",
+        ),
+        ("srv", "sftp://test_user_1@testnas.local:22/srv", "[srv]", "Testnas"),
+        ("testnas", "sftp://test_user_1@testnas.local:22/", "[Testnas]", ""),
+        (
+            "lake",
+            "s3://test_key@s3.test:443/photos/2026/lake",
+            "[lake]",
+            "photos/2026",
+        ),
+        ("other", "s3://test_key@s3.test:443/other", "[other]", "Test account"),
+        ("x", "/a/x", "[x]", "/a"),
+    ];
+    let row = |text: &str, folder: &str| {
+        let known = Known {
+            recents: &[recent(folder)],
+            places: &places,
+            ..Known::default()
+        };
+        rank(text, &known, |_| false).rows.into_iter().next()
+    };
+    for (text, folder, name, parent) in cases {
+        let row = row(text, folder).unwrap_or_else(|| panic!("{text:?} finds {folder}"));
+        assert_eq!(
+            (marked(&row.name), marked(&row.parent)),
+            (name.to_owned(), parent.to_owned()),
+            "{folder}"
+        );
+        assert_eq!(row.path, folder, "it goes to the address");
+    }
+    assert_eq!(row("65537 burst", "mtp://0-5/65537/DCIM/Burst"), None);
 }

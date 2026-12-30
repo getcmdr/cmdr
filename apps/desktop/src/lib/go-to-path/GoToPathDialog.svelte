@@ -32,7 +32,8 @@
     import { getAppLogger } from '#lib/logging/logger.js'
     import { shouldPrefillClipboard } from './go-to-path'
     import { createFolderLookup, SEARCH_ROW, type Pick } from './folder-lookup.svelte'
-    import { cutBeforeLastFolder, isPathText, shownWithTilde } from './place-text'
+    import { cutBeforeLastFolder, isPathText, shownPlace } from './place-text'
+    import { namedPlaces } from './place-names'
     import { foundFace, pathFace, recentFace, type Row } from './list-rows'
     import { previewSchemeInput, readSchemeInput, type GoToPathOutcome } from './scheme-intercept'
     import {
@@ -98,13 +99,14 @@
             return resolution
         },
         find: (text, namedHere, wait) => 
-            findFoldersByName({ input: text, baseDir, namedHere, pane: getPaneRows(), wait }),
+            findFoldersByName({ input: text, baseDir, namedHere, pane: getPaneRows(), places, wait }),
         onPick: (pick) => { openPick(pick) },
     })
 
     const typed = $derived(inputValue.trim())
     const mode = $derived(typed === '' ? 'recents' : isPathText(typed) ? 'path' : 'name')
     const recents = $derived(getRecentPathsList().slice(0, 10))
+    const places = $derived(namedPlaces([baseDir, ...recents.map(({ path }) => path)]))
 
     /** The whole text of a cell, for its tooltip once the row shortens it. */
     const wholeOf = (parts: TextPart[]) => ({ text: parts.map((part) => part.text).join(''), overflowOnly: true })
@@ -112,7 +114,7 @@
     const rows = $derived.by((): Row[] => {
         if (mode === 'recents') {
             return recents.map((recent, index) => ({
-                ...recentFace(recent, index, home),
+                ...recentFace(recent, index, home, places),
                 remove: {
                     label: tString('goToPath.dialog.removeFromList'),
                     run: () => removeRecentPathFromState(recent.id),
@@ -123,7 +125,7 @@
         if (mode === 'path') {
             if (!pathTarget) return []
             const { text } = pathTarget
-            return [{ ...pathFace(pathTarget, baseDir, home), remove: null, go: () => void goTo(text, 'path') }]
+            return [{ ...pathFace(pathTarget, baseDir, home, places), remove: null, go: () => void goTo(text, 'path') }]
         }
         return lookup.rows.map((place, index) => ({
             ...foundFace(place),
@@ -208,10 +210,10 @@
      * where a `..` past a link really leads (the box's text alone would say otherwise). */
     function hintFor(resolution: GoToPathResolution | null): typeof hint {
         if (resolution?.kind === 'nearestAncestor') {
-            return { text: tString('goToPath.dialog.ancestorHint', { dir: shownWithTilde(resolution.ancestorDir, home) }), tone: 'warning' }
+            return { text: tString('goToPath.dialog.ancestorHint', { dir: shownPlace(resolution.ancestorDir, home, places) }), tone: 'warning' }
         }
         if ((resolution?.kind === 'directory' || resolution?.kind === 'file') && resolution.crossedLink) {
-            return { text: tString('goToPath.dialog.throughLinkHint', { dir: shownWithTilde(resolution.path, home) }), tone: 'info' }
+            return { text: tString('goToPath.dialog.throughLinkHint', { dir: shownPlace(resolution.path, home, places) }), tone: 'info' }
         }
         return null
     }

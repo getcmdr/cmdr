@@ -15,7 +15,9 @@ use std::time::{Duration, Instant};
 use cmdr_agent_tools::place::{from_store_path, to_store_path};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathKind};
 use cmdr_fs::deadline::timeout_detached_typed;
-use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Recent, Visited, matching_on_screen, rank};
+use cmdr_fs::go_to_name::{
+    FoundPlace, Known, NamedHere, NamedPlace, PlaceKind, Ranked, Recent, Visited, matching_on_screen, rank,
+};
 use cmdr_fs::volume::{BackendKind, DEFAULT_VOLUME_ID, Volume, VolumeId};
 use cmdr_listing::{ListingId, Listings};
 use cmdr_visits::{VisitStore, VisitStoreError};
@@ -60,6 +62,16 @@ struct Drive {
     lists_shares: bool,
 }
 
+/// A server or a phone, as the frontend's volume list names it: the one place that has every name.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaceName {
+    /// Where its paths start, as an app path.
+    pub root: String,
+    /// What the app calls it.
+    pub name: String,
+}
+
 /// The rows a pane shows: its listing, and its hidden-files setting.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +111,8 @@ pub struct Asked {
     pub named_here: Option<GoToPathResolution>,
     /// The focused pane's rows, once it has some.
     pub pane: Option<PaneRows>,
+    /// The names of the servers and phones.
+    pub places: Vec<PlaceName>,
     /// The dialog's recents, newest first.
     pub recents: Vec<RecentPathEntry>,
 }
@@ -161,16 +175,28 @@ fn rank_over(asked: Asked, drives: &[Drive], listings: &Listings, visited: &[Vis
     };
     let recents: Vec<Recent> = asked.recents.iter().map_while(recent).collect();
     let named_here = asked.named_here.and_then(as_named_here);
-    let pane = asked.pane.as_ref();
-    let on_screen = pane.map(|pane| folders_on_screen(listings, pane, &asked.input, home.as_deref(), drives));
+    let named = |place: PlaceName| {
+        let root = parse(&place.root)?;
+        Some(NamedPlace { root, name: place.name })
+    };
+    let places: Vec<NamedPlace> = asked.places.into_iter().filter_map(named).collect();
     let known = Known {
         here: here.as_deref(),
         home: home.as_deref(),
+        places: &places,
         named_here: named_here.as_ref(),
         recents: &recents,
         visited,
-        on_screen: on_screen.as_deref().unwrap_or_default(),
         now_secs: now_secs(),
+        ..Known::default()
+    };
+    let on_screen = asked
+        .pane
+        .map(|pane| folders_on_screen(listings, &pane, &asked.input, &known, drives))
+        .unwrap_or_default();
+    let known = Known {
+        on_screen: &on_screen,
+        ..known
     };
     // Read once, and only when a visited folder matches.
     let boot_disk = LazyCell::new(Mounts::of_the_boot_disk);
@@ -192,7 +218,7 @@ fn folders_on_screen(
     listings: &Listings,
     pane: &PaneRows,
     text: &str,
-    home: Option<&AppPath>,
+    known: &Known<'_>,
     drives: &[Drive],
 ) -> Vec<AppPathBuf> {
     let Some(drive) = drives.iter().find(|drive| drive.id.as_str() == pane.volume_id) else {
@@ -215,7 +241,7 @@ fn folders_on_screen(
     let found = listings.with_rows(&id, pane.include_hidden, |rows| {
         let folders = rows.iter().filter(|entry| entry.is_directory);
         let named = folders.map(|entry| (entry.name.shown(), &*entry.path));
-        matching_on_screen(text, named, home, goes_to)
+        matching_on_screen(text, named, known, goes_to)
     });
     // The pane has moved on, and its next listing isn't in yet.
     found.unwrap_or_default()

@@ -20,7 +20,7 @@ use serde::Serialize;
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 
-use crate::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use crate::app_path::{AppPath, AppPathBuf, PathArithmetic, PathKind};
 use crate::name_fold::normalize_for_comparison;
 
 const HOUR: u64 = 3_600;
@@ -97,6 +97,15 @@ pub struct NamedHere {
     pub kind: PlaceKind,
 }
 
+/// A server or a phone, by the name a person knows it by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedPlace {
+    /// Where its paths start.
+    pub root: AppPathBuf,
+    /// What the app calls it.
+    pub name: String,
+}
+
 /// Everything a ranking reads besides the text.
 // DEFAULT-OK: nothing known yet, so nothing is offered; no field claims a fact about a disk.
 #[derive(Debug, Clone, Copy, Default)]
@@ -105,6 +114,8 @@ pub struct Known<'a> {
     pub here: Option<&'a AppPath>,
     /// The home folder as an app path: what a shown path starts with `~` for.
     pub home: Option<&'a AppPath>,
+    /// The servers and phones: what a path on one starts with, in place of its address.
+    pub places: &'a [NamedPlace],
     /// What the text names under `here`.
     pub named_here: Option<&'a NamedHere>,
     /// The dialog's recents, newest first: row 1 is the digit `1`.
@@ -207,15 +218,13 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
             continue;
         }
         seen.entry(key.clone()).or_insert(candidate.path);
-        ranked
-            .rows
-            .push(candidate.row(here_key.as_ref() == Some(&key), known.home));
+        ranked.rows.push(candidate.row(here_key.as_ref() == Some(&key), known));
     }
     ranked
 }
 
 /// The best of `folders` (each one's name as a person reads it, and its path) for `text`: what a
-/// host hands [`rank`] as [`Known::on_screen`]. One pass that copies only what it keeps, so a pane
+/// host hands [`rank`] as [`Known::on_screen`], over what else it has `known`. One pass that copies only what it keeps, so a pane
 /// of 100,000 folders costs a keystroke a few milliseconds.
 ///
 /// `goes_to` says where going to a row's folder leads, for a pane whose rows name it another way,
@@ -223,7 +232,7 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
 pub fn matching_on_screen<'a>(
     text: &str,
     folders: impl Iterator<Item = (Cow<'a, str>, &'a AppPath)>,
-    home: Option<&AppPath>,
+    known: &Known<'_>,
     goes_to: impl Fn(&AppPath) -> Option<AppPathBuf>,
 ) -> Vec<AppPathBuf> {
     let query = Query::parse(text);
@@ -241,7 +250,7 @@ pub fn matching_on_screen<'a>(
         if !query.can_match(&name) {
             continue;
         }
-        let above = || goes_to(path).map_or_else(|| Text::new(""), |path| shown_parent(&path, home));
+        let above = || goes_to(path).map_or_else(|| Text::new(""), |path| shown_parent(&path, known));
         let Some(matched) = query.matches(&Text::folded_with(&name, &mut fold_once), above) else {
             continue;
         };
@@ -299,12 +308,12 @@ struct Candidate<'a> {
 }
 
 impl Candidate<'_> {
-    fn row(self, here: bool, home: Option<&AppPath>) -> FoundPlace {
+    fn row(self, here: bool, known: &Known<'_>) -> FoundPlace {
         FoundPlace {
             path: self.path.wire().into_owned(),
             kind: self.kind,
             name: self.name.parts(&self.matched.in_name),
-            parent: shown_parent(self.path, home).parts(&self.matched.in_parent),
+            parent: shown_parent(self.path, known).parts(&self.matched.in_parent),
             digit: self.digit,
             visited: self.visited,
             here,
@@ -315,10 +324,8 @@ impl Candidate<'_> {
 fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate<'a>> {
     let mut found = Vec::new();
     let place = |path: &'a AppPath, tier: Tier| {
-        let name = shown_name(path);
-        let matched = query
-            .matches(&name, || shown_parent(path, known.home))
-            .unwrap_or_default();
+        let name = shown_name(path, known);
+        let matched = query.matches(&name, || shown_parent(path, known)).unwrap_or_default();
         Candidate {
             path,
             kind: PlaceKind::Folder,
@@ -366,8 +373,8 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
     }
 
     for visited in known.visited {
-        let name = shown_name(&visited.path);
-        let Some(matched) = query.matches(&name, || shown_parent(&visited.path, known.home)) else {
+        let name = shown_name(&visited.path, known);
+        let Some(matched) = query.matches(&name, || shown_parent(&visited.path, known)) else {
             continue;
         };
         if known.here.is_some_and(|here| is_same(&visited.path, here)) {
@@ -555,14 +562,46 @@ impl Query {
     }
 }
 
-/// A place's own name, as its row shows it. A root has none, so it goes by its path.
-fn shown_name(path: &AppPath) -> Text {
-    Text::new(&path.shown_name().unwrap_or_else(|| path.shown()))
+/// A place's own name, as its row shows it. A root has none, so it goes by its server's or
+/// phone's name, or else by its path.
+fn shown_name(path: &AppPath, known: &Known<'_>) -> Text {
+    let at_a_root = |place: &&NamedPlace| {
+        path.strip_volume_prefix(&place.root)
+            .is_some_and(|below| below.is_empty())
+    };
+    match place_of(path, known).filter(at_a_root) {
+        Some(place) => Text::new(&place.name),
+        None => Text::new(&path.shown_name().unwrap_or_else(|| path.shown())),
+    }
 }
 
-/// The folder a place is in, as its row shows it.
-fn shown_parent(path: &AppPath, home: Option<&AppPath>) -> Text {
-    Text::new(&path.parent().map(|parent| with_tilde(parent, home)).unwrap_or_default())
+/// The folder a place is in, as its row shows it. Empty at a root.
+fn shown_parent(path: &AppPath, known: &Known<'_>) -> Text {
+    let Some(parent) = path.parent() else {
+        return Text::new("");
+    };
+    match place_of(path, known) {
+        // The root of a phone's storage has a folder above it, but only in its address.
+        Some(place) if place_of(parent, known) != Some(place) => Text::new(""),
+        Some(place) => Text::new(&on_place(parent, place)),
+        None => Text::new(&with_tilde(parent, known.home)),
+    }
+}
+
+/// The server or phone holding `path`: the deepest root wins, a bucket's over its account's.
+fn place_of<'a>(path: &AppPath, known: &Known<'a>) -> Option<&'a NamedPlace> {
+    if path.kind() != PathKind::Scheme {
+        return None;
+    }
+    let holding = known.places.iter().filter(|place| path.is_on_volume(&place.root));
+    holding.max_by_key(|place| place.root.wire().len())
+}
+
+/// `path` on `place` as a person reads it: `Test phone/DCIM`. The dialog's twin is `place-names.ts`.
+fn on_place(path: &AppPath, place: &NamedPlace) -> String {
+    let (shown, root) = (path.shown(), place.root.shown());
+    let below = shown.strip_prefix(root.trim_end_matches('/')).unwrap_or_default();
+    format!("{}{}", place.name, below.trim_end_matches('/'))
 }
 
 /// `path` as a person reads it, a leading home folder as `~`.

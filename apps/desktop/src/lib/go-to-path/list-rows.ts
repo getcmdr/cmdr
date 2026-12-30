@@ -1,7 +1,7 @@
 /** The "Go to folder" list's rows, each built from what it stands for. The dialog adds what a click does. */
 
-import type { FoundPlace, PlaceKind, RecentPathEntry, TextPart } from '#lib/ipc/bindings.js'
-import { nameAndParent, shownWithTilde } from './place-text'
+import type { FoundPlace, PlaceKind, PlaceName, RecentPathEntry, TextPart } from '#lib/ipc/bindings.js'
+import { nameAndParent, shownPlace } from './place-text'
 
 /** What a row shows. */
 export interface RowFace {
@@ -25,10 +25,10 @@ export interface Row extends RowFace {
 const plain = (text: string): TextPart[] => (text === '' ? [] : [{ text, matched: false }])
 
 /** The recent at `index`, newest first, as the empty box lists it. */
-export function recentFace(recent: RecentPathEntry, index: number, home: string): RowFace {
+export function recentFace(recent: RecentPathEntry, index: number, home: string, places: PlaceName[]): RowFace {
   return {
     key: recent.id,
-    name: plain(shownWithTilde(recent.path, home)),
+    name: plain(shownPlace(recent.path, home, places)),
     parent: [],
     whole: true,
     icon: null,
@@ -39,8 +39,13 @@ export function recentFace(recent: RecentPathEntry, index: number, home: string)
 }
 
 /** The one place a typed path leads to. */
-export function pathFace(target: { path: string; kind: PlaceKind }, here: string, home: string): RowFace {
-  const { name, parent } = nameAndParent(target.path, home)
+export function pathFace(
+  target: { path: string; kind: PlaceKind },
+  here: string,
+  home: string,
+  places: PlaceName[],
+): RowFace {
+  const { name, parent } = nameAndParent(target.path, home, places)
   return {
     key: target.path,
     name: plain(name),

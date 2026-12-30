@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutBeforeLastFolder, isPathText, nameAndParent, shownWithTilde } from './place-text'
+import { cutBeforeLastFolder, isPathText, nameAndParent, shownPlace } from './place-text'
 
 describe('isPathText', () => {
   it.each([
@@ -31,11 +31,20 @@ describe('isPathText', () => {
 
 describe('how a place reads', () => {
   const home = '/Users/test_user_1'
+  const places = [
+    { root: 'sftp://test_user_1@testnas.local:22/', name: 'Testnas' },
+    { root: 'mtp://0-5/65537', name: 'Test phone' },
+  ]
+  it('starts one on a server or a phone with its name', () => {
+    expect(shownPlace('mtp://0-5/65537/DCIM/Burst', home, places)).toBe('Test phone/DCIM/Burst')
+    expect(shownPlace('mtp://0-5/65537', home, places)).toBe('Test phone')
+    expect(shownPlace('sftp://test_user_1@testnas.local:22/srv', home, places)).toBe('Testnas/srv')
+  })
   it('shows the home folder as ~, whole names only', () => {
-    expect(shownWithTilde(home, home)).toBe('~')
-    expect(shownWithTilde(`${home}/a/b`, home)).toBe('~/a/b')
-    expect(shownWithTilde('/Users/test_user_10/a', home)).toBe('/Users/test_user_10/a')
-    expect(shownWithTilde('/a', '')).toBe('/a')
+    expect(shownPlace(home, home, [])).toBe('~')
+    expect(shownPlace(`${home}/a/b`, home, [])).toBe('~/a/b')
+    expect(shownPlace('/Users/test_user_10/a', home, [])).toBe('/Users/test_user_10/a')
+    expect(shownPlace('/a', '', [])).toBe('/a')
   })
 
   it.each([
@@ -43,9 +52,13 @@ describe('how a place reads', () => {
     [`${home}/a`, 'a', '~'],
     ['/a', 'a', '/'],
     ['/', '/', ''],
-    ['sftp://test_user_1@testnas.local:22/srv/data', 'data', 'sftp://test_user_1@testnas.local:22/srv'],
+    ['sftp://test_user_1@testnas.local:22/srv/data', 'data', 'Testnas/srv'],
+    ['sftp://test_user_1@testnas.local:22/srv', 'srv', 'Testnas'],
+    ['sftp://test_user_1@testnas.local:22/', 'Testnas', ''],
+    ['mtp://0-5/65537/DCIM', 'DCIM', 'Test phone'],
+    ['mtp://0-5/65537', 'Test phone', ''],
   ])('%s has its name and its folder', (path, name, parent) => {
-    expect(nameAndParent(path, home)).toEqual({ name, parent })
+    expect(nameAndParent(path, home, places)).toEqual({ name, parent })
   })
 
   it('cuts before the last folder, and keeps the marks', () => {

@@ -263,6 +263,7 @@ describe('GoToPathDialog', () => {
         baseDir: '/a/b',
         namedHere: { kind: 'invalid', reason: 'empty' },
         pane: null,
+        places: [],
         wait: false,
       })
       expect(shown(target)).toEqual(['>lantern /a', 'b /a You’re here', 'Search files for “lant”…'])

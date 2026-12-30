@@ -12,6 +12,10 @@ smoke checklist.
   shows.
 - `folder-lookup.svelte.ts`: what happens between a keystroke and the answers to it. § A typed name.
 - `place-text.ts`: `isPathText`, and a path as a row shows it (`~`, name and folder, the cut a narrow row shortens at).
+- `place-names.ts`: the names of servers and phones, for the dialog's own rows and lines and, sent along with each
+  letter, for the backend's. One that isn't in the volume list (an unplugged phone, an unpinned server) goes by what it
+  is or by its host, ❌ never by its address.
+- `list-rows.ts`: what each kind of row shows.
 - `GoToPathAncestorToastContent.svelte`: INFO toast for the nearest-ancestor outcome. Props `requested` and `landed`.
   Code-formats the paths; renders the back hint as a live `nav.back` `ShortcutChip`.
 - `recent-paths-state.svelte.ts`: `$state` mirror of the backend recents store. `loadRecentPaths` / `addRecentPath` /

@@ -6682,8 +6682,9 @@ export const commands = {
         }
       | null,
     pane: PaneRows | null,
+    places: PlaceName[],
     wait: boolean,
-  ) => __TAURI_INVOKE<FoundPlaces>('find_folders_by_name', { input, baseDir, namedHere, pane, wait }),
+  ) => __TAURI_INVOKE<FoundPlaces>('find_folders_by_name', { input, baseDir, namedHere, pane, places, wait }),
   /**
    *  Forgets how often the person opened the folder at `path`: a visited row's ×, and nothing an
    *  agent can reach. False when it couldn't, so the row stays and can be tried again.
@@ -24299,6 +24300,14 @@ export type PauseOutcome =
    *  over, or unknown.
    */
   | 'not_applicable'
+
+// A server or a phone, as the frontend's volume list names it: the one place that has every name.
+export type PlaceName = {
+  // Where its paths start, as an app path.
+  root: string
+  // What the app calls it.
+  name: string
+}
 
 // The rows a pane shows: its listing, and its hidden-files setting.
 export type PaneRows = {

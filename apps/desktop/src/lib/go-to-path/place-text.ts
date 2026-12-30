@@ -1,8 +1,9 @@
 /** How a place's path reads in the "Go to folder" list, and what counts as a path in its box. */
 
-import type { TextPart } from '#lib/ipc/bindings.js'
-import { fromUserInput } from '#lib/path/grammar.js'
+import type { PlaceName, TextPart } from '#lib/ipc/bindings.js'
+import { fromUserInput, pathRelativeTo } from '#lib/path/grammar.js'
 import { displayPath } from '#lib/utils/display-path.js'
+import { placeOf } from './place-names'
 
 /**
  * Whether typed text is a path, which goes where it says, or a folder's name, which gets a list.
@@ -14,8 +15,16 @@ export function isPathText(text: string): boolean {
   return /^(?:[/~]|\.\.?(?:\/|$)|[a-z][a-z0-9+.-]*:\/\/|[a-z]:(?:[\\/]|$)|\\\\)/i.test(typed)
 }
 
-/** `path` as a person reads it, a leading `home` as `~`. The Rust twin is `cmdr_fs::go_to_name`'s. */
-export function shownWithTilde(path: string, home: string): string {
+/**
+ * `path` as a person reads it, a leading `home` as `~`, and one on a server or a phone after its name.
+ * The Rust twin is `cmdr_fs::go_to_name`'s.
+ */
+export function shownPlace(path: string, home: string, places: readonly PlaceName[]): string {
+  const place = placeOf(path, places)
+  if (place) {
+    const below = displayPath(pathRelativeTo(path, place.root) ?? '')
+    return below === '' ? place.name : `${place.name}/${below}`
+  }
   const shown = displayPath(path)
   if (home === '' || home === '/') return shown
   const shownHome = displayPath(home)
@@ -30,14 +39,20 @@ function lastSeparator(text: string): number {
   return Math.max(inside.lastIndexOf('/'), inside.lastIndexOf('\\'))
 }
 
-/** A path's own name and the folder it's in, as a row shows them. A root goes by its path. */
-export function nameAndParent(path: string, home: string): { name: string; parent: string } {
+/** A path's own name and the folder it's in, as a row shows them. A root goes by its name, or else its path. */
+export function nameAndParent(
+  path: string,
+  home: string,
+  places: readonly PlaceName[],
+): { name: string; parent: string } {
+  const place = placeOf(path, places)
+  if (place && pathRelativeTo(path, place.root) === '') return { name: place.name, parent: '' }
   const shown = displayPath(path)
   const cut = lastSeparator(shown)
   const name = shown.slice(cut + 1).replace(/(?<=.)[/\\]$/, '')
   if (shown === '/' || cut === -1) return { name: shown, parent: '' }
   const parent = path.slice(0, path.replace(/\/$/, '').lastIndexOf('/'))
-  return { name, parent: shownWithTilde(parent === '' ? '/' : parent, home) }
+  return { name, parent: shownPlace(parent === '' ? '/' : parent, home, places) }
 }
 
 /**

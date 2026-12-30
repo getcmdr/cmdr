@@ -5,7 +5,7 @@
 //! runs detached under ONE 2 s `Deadline` inside `go_to_path::resolve`: a hung
 //! mount must never freeze IPC.
 
-use crate::go_to_path::by_name::{self, Asked, FoundPlaces, PaneRows};
+use crate::go_to_path::by_name::{self, Asked, FoundPlaces, PaneRows, PlaceName};
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
 use crate::go_to_path::{self, GoToPathResolution, GoToText};
 use crate::listing_host::listings;
@@ -30,7 +30,7 @@ pub async fn resolve_go_to_path(
 
 /// The places a typed folder NAME offers, best first: the recent with that number, what the
 /// text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
-/// it), visited folders, recents, and the folders on screen in `pane`, from memory alone. Answers within about 100 ms, saying `visitsPending` when the
+/// it), visited folders, recents, and the folders on screen in `pane`, from memory alone. A row on one of `places` starts with its name. Answers within about 100 ms, saying `visitsPending` when the
 /// visits weren't readable by then; `wait` asks for them however long they take.
 #[tauri::command]
 #[specta::specta]
@@ -39,6 +39,7 @@ pub async fn find_folders_by_name(
     base_dir: String,
     named_here: Option<GoToPathResolution>,
     pane: Option<PaneRows>,
+    places: Vec<PlaceName>,
     wait: bool,
 ) -> FoundPlaces {
     let recents = RECENT_PATHS.entries(None);
@@ -47,6 +48,7 @@ pub async fn find_folders_by_name(
         base_dir,
         named_here,
         pane,
+        places,
         recents,
     };
     let volumes = get_volume_manager().list_volumes_with_handles();

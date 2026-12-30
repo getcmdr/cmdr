@@ -54,6 +54,7 @@ fn asked(input: &str) -> Asked {
         base_dir: under(BOOT_ROOT, "nowhere"),
         named_here: None,
         pane: None,
+        places: Vec::new(),
         recents: Vec::new(),
     }
 }
@@ -356,4 +357,36 @@ async fn recents_are_found_by_name_and_gone_ones_are_left_out() {
     };
     let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
     assert_eq!(paths(&found), [server.to_owned(), under(&root, "lantern-kept")]);
+}
+
+/// The frontend's roots come without their last `/`, and a phone's rows without its address.
+#[tokio::test]
+async fn rows_on_servers_and_phones_start_with_the_name_the_app_gives_them() {
+    let phone = "mtp://testphone/65537";
+    let listing = pane_on("/DCIM", &["Burst/"]);
+    let named = |root: &str, name: &str| PlaceName {
+        root: root.into(),
+        name: name.into(),
+    };
+    let asked = Asked {
+        pane: Some(PaneRows {
+            listing_id: listing.id().to_string(),
+            volume_id: test_volume_id("phone").to_string(),
+            include_hidden: false,
+        }),
+        places: vec![
+            named(phone, "Test phone"),
+            named("sftp://test_user_1@testnas.local:22", "Testnas"),
+        ],
+        recents: vec![recent("sftp://test_user_1@testnas.local:22/srv/Burst".into())],
+        ..asked("burst")
+    };
+    let drives = vec![drive("phone", phone, true)];
+    let found = find_over(None, drives, listings().clone(), Duration::from_secs(30), asked).await;
+    let parents: Vec<String> = found
+        .rows
+        .iter()
+        .map(|row| row.parent.iter().map(|part| part.text.as_str()).collect())
+        .collect();
+    assert_eq!(parents, ["Testnas/srv", "Test phone/DCIM"]);
 }
