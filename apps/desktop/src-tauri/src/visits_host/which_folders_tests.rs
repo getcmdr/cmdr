@@ -12,8 +12,19 @@ use super::*;
 const PORT: u64 = 336_592_896;
 
 fn kept(id: &VolumeId, root: &str, path: &str) -> Option<String> {
-    let root = AppPathBuf::from_wire(root).expect("a root");
-    kept_path(id, &root, path, Some(PORT))
+    let root = AppPathBuf::from_wire(&on_this_os(root)).expect("a root");
+    kept_path(id, &root, &on_this_os(path), Some(PORT))
+}
+
+/// A path on this computer as this OS has it: on Windows it starts at a drive letter. A server's or
+/// a phone's is the same everywhere.
+fn on_this_os(path: &str) -> String {
+    let on_a_disk = path.starts_with('/');
+    if cfg!(windows) && on_a_disk {
+        format!("C:{path}")
+    } else {
+        path.to_string()
+    }
 }
 
 /// A disk, a share, a cloud drive, and every kind of server count, by the path under their root.
@@ -57,14 +68,14 @@ fn a_scored_drives_visits_are_kept_where_the_scorer_looks() {
         ),
     ] {
         let index_root = volume_root(RootSources {
-            live: Some(root),
+            live: Some(&on_this_os(root)),
             ..RootSources::default()
         })
         .expect("a root");
         for path in [root.to_string(), format!("{}/trips/Lake", root.trim_end_matches('/'))] {
             assert_eq!(
                 kept(&id, root, &path),
-                to_store_path(&path, &index_root),
+                to_store_path(&on_this_os(&path), &index_root),
                 "{id}: {path}"
             );
         }
