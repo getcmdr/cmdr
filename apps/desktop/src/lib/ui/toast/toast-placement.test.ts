@@ -16,6 +16,22 @@ import {
 
 const VIEWPORT = { width: 1200, height: 800 }
 
+/** A dialog in the middle of the window, its overlay under it like `ModalDialog`'s. */
+function mountDialog(rect: { top: number; bottom: number; left: number; right: number }): HTMLElement {
+  const overlay = document.createElement('div')
+  overlay.setAttribute('aria-modal', 'true')
+  const panel = document.createElement('div')
+  rectOf(panel, rect)
+  overlay.appendChild(panel)
+  document.body.appendChild(overlay)
+  return panel
+}
+
+function rectOf(element: HTMLElement, rect: { top: number; bottom: number; left: number; right: number }): void {
+  element.getBoundingClientRect = () =>
+    ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top, x: rect.left, y: rect.top }) as DOMRect
+}
+
 /** A stack 360 wide and 120 tall, 16 px in from the top right corner. */
 const STACK_AT_TOP = { top: 16, bottom: 136, left: 824, right: 1184 }
 
@@ -67,32 +83,32 @@ describe('pickToastEdge', () => {
   const rects = placementRects(STACK_AT_TOP, 'top', VIEWPORT.height)
 
   it('stays at the top while the cursor row is elsewhere (the common case)', () => {
-    expect(pickToastEdge({ current: 'top', rects, keepClear: row(400) })).toBe('top')
+    expect(pickToastEdge({ current: 'top', rects, keepClear: [row(400)] })).toBe('top')
   })
 
   it('stays put with nothing to keep clear', () => {
-    expect(pickToastEdge({ current: 'bottom', rects, keepClear: null })).toBe('bottom')
+    expect(pickToastEdge({ current: 'bottom', rects, keepClear: [] })).toBe('bottom')
   })
 
   it('moves to the bottom while it covers the cursor row', () => {
-    expect(pickToastEdge({ current: 'top', rects, keepClear: row(100) })).toBe('bottom')
+    expect(pickToastEdge({ current: 'top', rects, keepClear: [row(100)] })).toBe('bottom')
   })
 
   it('leaves a row in the left pane alone', () => {
-    expect(pickToastEdge({ current: 'top', rects, keepClear: row(100, 0, 590) })).toBe('top')
+    expect(pickToastEdge({ current: 'top', rects, keepClear: [row(100, 0, 590)] })).toBe('top')
   })
 
   it('stays at the bottom while that’s clear, rather than jumping back as the cursor moves on', () => {
-    expect(pickToastEdge({ current: 'bottom', rects, keepClear: row(400) })).toBe('bottom')
+    expect(pickToastEdge({ current: 'bottom', rects, keepClear: [row(400)] })).toBe('bottom')
   })
 
   it('moves back up when the cursor row reaches the bottom', () => {
-    expect(pickToastEdge({ current: 'bottom', rects, keepClear: row(700) })).toBe('top')
+    expect(pickToastEdge({ current: 'bottom', rects, keepClear: [row(700)] })).toBe('top')
   })
 
   it('stays where it is when both places would cover the row', () => {
     const tall = { top: 0, bottom: 800, left: 600, right: 1180 }
-    expect(pickToastEdge({ current: 'top', rects, keepClear: tall })).toBe('top')
+    expect(pickToastEdge({ current: 'top', rects, keepClear: [tall] })).toBe('top')
   })
 })
 
@@ -104,11 +120,6 @@ describe('watchToastPlacement', () => {
     stop = null
     document.body.innerHTML = ''
   })
-
-  function rectOf(element: HTMLElement, rect: { top: number; bottom: number; left: number; right: number }): void {
-    element.getBoundingClientRect = () =>
-      ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top, x: rect.left, y: rect.top }) as DOMRect
-  }
 
   /** A focused listbox naming its cursor row through `aria-activedescendant`, the file list's model. */
   function mountList(cursorTop: number): { list: HTMLElement; rows: HTMLElement[] } {
@@ -199,6 +210,71 @@ describe('watchToastPlacement', () => {
 
     await eventually(() => {
       expect(insets.at(-1)).toBe(29)
+    })
+  })
+
+  describe('an open dialog', () => {
+    /** The stack with one toast per rect, newest last, as `ToastContainer` renders them. */
+    function mountStack(toasts: Record<string, { top: number; bottom: number }>): HTMLElement {
+      window.innerHeight = VIEWPORT.height
+      const stack = document.createElement('div')
+      const boxes = Object.values(toasts)
+      rectOf(stack, {
+        ...STACK_AT_TOP,
+        top: Math.min(...boxes.map((box) => box.top)),
+        bottom: Math.max(...boxes.map((box) => box.bottom)),
+      })
+      for (const [id, box] of Object.entries(toasts)) {
+        const toast = document.createElement('div')
+        toast.setAttribute('data-toast-id', id)
+        rectOf(toast, { left: 824, right: 1184, ...box })
+        stack.appendChild(toast)
+      }
+      document.body.appendChild(stack)
+      return stack
+    }
+
+    it('sends the stack to the bottom when only that is clear of it', async () => {
+      mountDialog({ top: 60, bottom: 500, left: 300, right: 900 })
+      const onPlacement = vi.fn<Parameters<typeof watchToastPlacement>[1]>()
+      stop = watchToastPlacement(mountStack({ a: { top: 16, bottom: 136 } }), onPlacement).stop
+
+      await eventually(() => {
+        expect(onPlacement.mock.lastCall?.[0]).toMatchObject({ edge: 'bottom', heldBack: new Set() })
+      })
+    })
+
+    it('holds back only the messages that would lie over it, and lets them go when it closes', async () => {
+      const panel = mountDialog({ top: 100, bottom: 780, left: 300, right: 900 })
+      const onPlacement = vi.fn<Parameters<typeof watchToastPlacement>[1]>()
+      const stack = mountStack({ older: { top: 90, bottom: 160 }, newest: { top: 16, bottom: 80 } })
+      const watch = watchToastPlacement(stack, onPlacement)
+      stop = watch.stop
+
+      await eventually(() => {
+        expect(onPlacement.mock.lastCall?.[0]).toMatchObject({ edge: 'top', heldBack: new Set(['older']) })
+      })
+
+      panel.parentElement?.remove()
+      watch.remeasure()
+      await eventually(() => {
+        expect(onPlacement.mock.lastCall?.[0].heldBack).toEqual(new Set())
+      })
+    })
+
+    it('follows the dialog as it’s dragged', async () => {
+      const panel = mountDialog({ top: 0, bottom: 800, left: 300, right: 900 })
+      const onPlacement = vi.fn<Parameters<typeof watchToastPlacement>[1]>()
+      stop = watchToastPlacement(mountStack({ a: { top: 16, bottom: 136 } }), onPlacement).stop
+      await eventually(() => {
+        expect(onPlacement.mock.lastCall?.[0].heldBack.size).toBe(1)
+      })
+
+      rectOf(panel, { top: 0, bottom: 800, left: 100, right: 700 })
+      panel.style.left = '-200px'
+      await eventually(() => {
+        expect(onPlacement.mock.lastCall?.[0].heldBack.size).toBe(0)
+      })
     })
   })
 })

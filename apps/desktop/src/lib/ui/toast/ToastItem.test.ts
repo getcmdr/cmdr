@@ -11,6 +11,7 @@ import { mount, tick, unmount } from 'svelte'
 import ToastItem from './ToastItem.svelte'
 import ToastContainer from './ToastContainer.svelte'
 import ToastIdFixture from './toast-id-fixture.svelte'
+import { heldBackProps } from './toast-held-back-fixture.svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { HOVER_LEAVE_GRACE_MS, addToast, clearAllToasts, getToasts } from './toast-store.svelte'
 
@@ -603,5 +604,40 @@ describe('“Send error report…” on a toast', () => {
     await tick()
 
     expect(target.querySelector('[data-test="toast-report"]')?.textContent).toBe('operationsFailed')
+  })
+})
+
+describe('ToastItem held back by a dialog', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('can’t be seen or pressed, and gets its whole time once the dialog closes', async () => {
+    const onTimeout = vi.fn()
+    const held = heldBackProps({ dismissal: 'transient', timeoutMs: 4000, onTimeout })
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(ToastItem, { target, props: held.props })
+    await tick()
+    const frame = target.querySelector<HTMLElement>('[data-toast-frame]')
+    expect(frame?.hasAttribute('data-held-back')).toBe(true)
+
+    // The pointer leaving as the toast vanished from under it starts no clock.
+    frame?.dispatchEvent(new Event('pointerenter'))
+    frame?.dispatchEvent(new Event('pointerleave'))
+    vi.advanceTimersByTime(60_000)
+    expect(onTimeout).not.toHaveBeenCalled()
+
+    held.release()
+    await tick()
+    expect(frame?.hasAttribute('data-held-back')).toBe(false)
+    vi.advanceTimersByTime(3999)
+    expect(onTimeout).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(onTimeout).toHaveBeenCalledOnce()
   })
 })

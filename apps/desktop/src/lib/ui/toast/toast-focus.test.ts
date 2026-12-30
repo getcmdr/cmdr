@@ -216,6 +216,18 @@ describe('walking the toasts', () => {
     expect(toastStackOwnsKey('⌘C')).toBe(false)
   })
 
+  it('passes over a toast an open dialog holds back', async () => {
+    const { target } = await setup()
+    addToast('Copied 3 files.', { dismissal: 'persistent' })
+    addToast('Moved 2 files to the trash.', { dismissal: 'persistent' })
+    await tick()
+    target.querySelectorAll('[data-toast-frame]')[1].setAttribute('data-held-back', '')
+
+    focusNewestToast()
+
+    expect(focused()).toBe('× Copied 3 files.')
+  })
+
   it('owns no key while focus is outside the stack', async () => {
     await setup()
     addToast('Copied 3 files.', { dismissal: 'persistent' })

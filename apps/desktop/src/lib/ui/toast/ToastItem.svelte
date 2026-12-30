@@ -42,6 +42,8 @@
         report?: ReportIncident | null
         /** A once-ever toast (`Toast.once`): it says so above its action row, or under the body. */
         once?: boolean
+        /** An open dialog is where this toast would be (`toast-placement.ts`): unseen, and its time waits. */
+        heldBack?: boolean
         /** Called when the auto-dismiss timer fires for transient toasts. */
         onTimeout: (id: string) => void
         /** Called when the user clicks the X button or the inline action. */
@@ -65,6 +67,7 @@
         widthPx,
         report = null,
         once = false,
+        heldBack = false,
         onTimeout,
         onUserDismiss,
         onSpeak,
@@ -91,9 +94,13 @@
     // re-raise (a new `postedAt`, which can also change `dismissal` and
     // `timeoutMs`) restarts it. Persistent toasts never get a timer, and a toast
     // re-raised while held waits to be let go, same as one held the whole time.
+    //
+    // A toast held BACK by an open dialog is the exception: nobody could read it, so
+    // its clock stops, and it gets its whole time once it shows (again).
     const mountedAt = Date.now()
     let timer: ReturnType<typeof setTimeout> | undefined
     let naturalDeadline = 0
+    let shownAgainAt = 0
     let hovered = false
     let focusWithin = false
     let toastElement: HTMLDivElement | undefined = $state()
@@ -242,7 +249,7 @@
         const wasHeld = isHeld()
         change()
         const held = isHeld()
-        if (held === wasHeld || dismissal !== 'transient') return
+        if (held === wasHeld || dismissal !== 'transient' || heldBack) return
         if (held) {
             clearTimer()
             pauseRing()
@@ -282,9 +289,15 @@
 
     $effect(() => {
         if (dismissal !== 'transient') return
+        if (heldBack) {
+            untrack(pauseRing)
+            return () => {
+                shownAgainAt = Date.now()
+            }
+        }
         // Reading `postedAt` is also what restarts the clock on a same-id re-raise
         // that leaves dismissal and timeout unchanged.
-        naturalDeadline = Math.max(mountedAt, postedAt) + timeoutMs
+        naturalDeadline = Math.max(mountedAt, postedAt, shownAgainAt) + timeoutMs
         const ms = Math.max(naturalDeadline - Date.now(), 0)
         const from = timeoutMs > 0 ? Math.min(1, ms / timeoutMs) : 0
         untrack(() => {
@@ -312,6 +325,8 @@
     class:error={level === 'error'}
     style={widthPx ? `max-width: ${String(widthPx)}px` : undefined}
     data-toast-frame
+    data-toast-id={id}
+    data-held-back={heldBack ? '' : undefined}
     role="group"
     aria-label={spokenText || undefined}
     onpointerenter={handlePointerEnter}
@@ -420,6 +435,11 @@
         border-radius: var(--radius-toast);
         box-shadow: var(--shadow-toast), var(--shadow-glass-rim);
         font-size: var(--font-size-sm); /* allowed-typography: the toast surface sets its own base size */
+    }
+
+    /* Keeps its room in the stack, so holding it back moves nothing. */
+    .toast[data-held-back] {
+        visibility: hidden;
     }
 
     .toast.info {

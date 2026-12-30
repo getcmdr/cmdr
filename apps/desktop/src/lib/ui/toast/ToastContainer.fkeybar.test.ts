@@ -45,6 +45,7 @@ describe('the function key bar toggling under the toasts', () => {
     component = mount(ToastContainer, { target })
     addToast('Copied 3 files.', { dismissal: 'persistent' })
     await tick()
+    flushSync()
     placement.remeasure.mockClear()
 
     showBar.show = false
