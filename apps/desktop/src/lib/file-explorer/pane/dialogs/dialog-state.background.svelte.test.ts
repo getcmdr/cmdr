@@ -55,6 +55,8 @@ import { copyBetweenVolumes, deleteFiles, listOperations, trashFiles } from '#li
 import { dispatchTransferOperation } from '#lib/file-operations/transfer/transfer-dispatch.js'
 import { addToast, clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 import QueueHandoffToastContent from '#lib/file-operations/queue/QueueHandoffToastContent.svelte'
+import { queueHandoffToastId, showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
+import { OWN_PRESS_MS, startOwnPressWatch } from '#lib/ui/own-press.js'
 import { emit } from '@tauri-apps/api/event'
 import { setForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
 import TrashCompleteToastContent from '#lib/file-operations/delete/TrashCompleteToastContent.svelte'
@@ -149,10 +151,10 @@ const needsPassword: WriteOperationError = {
 }
 
 /** Starts a copy in the background from an open transfer dialog. */
-async function startCopyInBackground() {
+async function startCopyInBackground(operationType: 'copy' | 'move' = 'copy') {
   const state = makeState()
-  state.dialogs.showTransfer(transferDialogProps())
-  state.dialogs.handleTransferConfirm(confirmPayload({ startInBackground: true }))
+  state.dialogs.showTransfer({ ...transferDialogProps(), operationType })
+  state.dialogs.handleTransferConfirm(confirmPayload({ operationType, startInBackground: true }))
   await settle()
   return state
 }
@@ -255,7 +257,10 @@ describe('F2 in the delete dialog', () => {
 })
 
 describe('a background job that finishes', () => {
-  function complete(operationType: 'trash' | 'copy', refused: { itemCount: number; reason: 'notPermitted' } | null) {
+  function complete(
+    operationType: 'trash' | 'copy' | 'move',
+    refused: { itemCount: number; reason: 'notPermitted' } | null,
+  ) {
     listeners.complete?.({
       operationId: 'op-1',
       operationType,
@@ -338,23 +343,44 @@ describe('a background job that finishes', () => {
     expect(getToasts().map((t) => t.content)).toEqual([TrashCompleteToastContent])
   })
 
-  it('keeps the handoff toast for a copy, which finishes without a toast of its own', async () => {
+  it.each(['copy', 'move'] as const)(
+    'lets a clean %s’s result take the handoff toast’s place while it’s up',
+    async (operationType) => {
+      await startCopyInBackground(operationType)
+      expect(getToasts().map((t) => t.content)).toEqual([QueueHandoffToastContent])
+
+      complete(operationType, null)
+      await settle()
+
+      expect(getToasts()).toHaveLength(1)
+      expect(getToasts()[0]).toMatchObject({
+        content: operationType === 'copy' ? 'Copied 2 files.' : 'Moved 2 files.',
+        dismissal: 'transient',
+      })
+    },
+  )
+
+  it('stays quiet for a clean copy whose handoff toast has gone', async () => {
     await startCopyInBackground()
-
-    complete('copy', null)
-    await settle()
-
-    expect(getToasts().map((t) => t.content)).toEqual([QueueHandoffToastContent])
-  })
-
-  it('stays quiet for a copy, as a job sent off with Queue does', async () => {
-    await startCopyInBackground()
+    clearAllToasts()
     vi.mocked(addToast).mockClear()
 
     complete('copy', null)
     await settle()
 
     expect(addToast).not.toHaveBeenCalled()
+    expect(getToasts()).toEqual([])
+  })
+
+  it('leaves another job’s handoff toast alone', async () => {
+    await startCopyInBackground()
+    clearAllToasts()
+    showQueueHandoffToast('Sent to the background.', 'op-other')
+
+    complete('copy', null)
+    await settle()
+
+    expect(getToasts().map((t) => t.id)).toEqual([queueHandoffToastId('op-other')])
   })
 
   // Nobody watched it, so the toast is the only one to say it (#1631 made this the everyday copy).
@@ -550,6 +576,84 @@ describe('an archive password, for a job with no dialog', () => {
     expect(dialogs.showUnlockDialog).toBe(false)
     expect(dialogs.showTransferProgressDialog).toBe(false)
     expect(dialogs.transferProgressProps).toBeNull()
+  })
+
+  describe('whose keys it gets', () => {
+    let stopPresses: () => void
+    const START = 1_000_000
+
+    beforeEach(() => {
+      vi.spyOn(Date, 'now').mockReturnValue(START)
+      stopPresses = startOwnPressWatch()
+      press('Enter')
+    })
+    afterEach(() => {
+      stopPresses()
+      vi.mocked(Date.now).mockRestore()
+    })
+
+    function press(key: string): void {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    }
+
+    async function askForPassword(): Promise<void> {
+      listeners.error?.({ operationId: 'op-1', operationType: 'copy', error: needsPassword, progressAtStop: null })
+      await settle()
+    }
+
+    it('says the person asked for it, right after their own Enter', async () => {
+      const { dialogs } = await startCopyInBackground()
+      vi.mocked(Date.now).mockReturnValue(START + OWN_PRESS_MS)
+      await askForPassword()
+      expect(dialogs.unlockProps?.arrival).toBe('ownPress')
+    })
+
+    it.each([
+      [
+        'it comes later',
+        () => {
+          vi.mocked(Date.now).mockReturnValue(START + OWN_PRESS_MS + 1)
+        },
+      ],
+      [
+        'they typed since',
+        () => {
+          press('j')
+        },
+      ],
+      [
+        'they pressed Enter somewhere else since',
+        () => {
+          press('Enter')
+        },
+      ],
+    ])('says it came by itself when %s', async (_when, meanwhile) => {
+      const { dialogs } = await startCopyInBackground()
+      meanwhile()
+      await askForPassword()
+      expect(dialogs.unlockProps?.arrival).toBe('byItself')
+    })
+
+    it('says it came by itself when an agent started the job, whatever the person last pressed', async () => {
+      const { dialogs } = makeState()
+      dialogs.showTransfer({ ...transferDialogProps(), initiator: 'agent' })
+      dialogs.handleTransferConfirm(confirmPayload({ startInBackground: true }))
+      await settle()
+      await askForPassword()
+      expect(dialogs.unlockProps?.arrival).toBe('byItself')
+    })
+
+    it('leaves a prompt from the progress dialog, or a listing, as it was', () => {
+      const { dialogs } = makeState()
+      dialogs.showUnlockForBrowse({
+        volumeId: 'root',
+        path: '/Users/me/other.zip',
+        container: 'archive',
+        wrongAttempt: false,
+        retry: vi.fn(),
+      })
+      expect(dialogs.unlockProps?.arrival).toBeUndefined()
+    })
   })
 
   it('holds the prompt while a foreground operation has the slot, says so, and asks once it ends', async () => {

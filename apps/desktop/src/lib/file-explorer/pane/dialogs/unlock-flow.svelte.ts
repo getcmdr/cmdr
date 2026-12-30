@@ -48,7 +48,7 @@ import { archiveNameFromPath } from '../volume/archive-paths'
 import { resticRepoRoot } from '../../restic/path-detection'
 import { transferOpLabel } from '../file-operations/transfer-op-label'
 import type { TransferOperationType } from '../../types'
-import type { BrowseUnlockRequest, UnlockContainer, UnlockPromptPropsData } from './dialog-props'
+import type { BrowseUnlockRequest, UnlockArrival, UnlockContainer, UnlockPromptPropsData } from './dialog-props'
 
 const log = getAppLogger('fileExplorer')
 
@@ -81,6 +81,7 @@ function promptFor(info: {
   container: UnlockContainer
   wrongAttempt: boolean
   mode: UnlockPromptPropsData['mode']
+  arrival?: UnlockArrival
   retry?: () => void
 }): UnlockPromptPropsData {
   const name = containerName(info.container, info.path)
@@ -241,6 +242,8 @@ export function createUnlockFlow(deps: UnlockFlowDeps) {
        *  password failure settles it), so it's a correlation handle for whoever
        *  started the copy, never something to resume. */
       operationId: string | null
+      /** See `UnlockPromptPropsData.arrival`. */
+      arrival?: UnlockArrival
     }): void {
       log.info('{op} operation needs a password ({state}): {path}', {
         op: transferOpLabel(info.operationType),
@@ -255,6 +258,7 @@ export function createUnlockFlow(deps: UnlockFlowDeps) {
           container: info.container,
           wrongAttempt: info.wrongAttempt,
           mode: 'transfer',
+          arrival: info.arrival,
         }),
         info.operationId,
       )

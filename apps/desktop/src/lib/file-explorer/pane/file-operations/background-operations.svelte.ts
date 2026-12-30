@@ -42,6 +42,7 @@ import { raiseCancelKeptToast } from '#lib/file-operations/transfer/cancel-rollb
 import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { getOperationSessions } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
 import type { OperationOutcome } from '#lib/file-operations/operation-session/operation-session.svelte.js'
+import { lastOwnPress, type OwnPress } from '#lib/ui/own-press.js'
 import { createTransferPaneEffects, type TransferPaneEffectsDeps } from './transfer-pane-effects'
 import { startExtracts } from './extract-starts'
 import { transferOpLabel } from './transfer-op-label'
@@ -54,12 +55,23 @@ const log = getAppLogger('fileExplorer')
 export type ArchiveNeedsPasswordError = Extract<WriteOperationError, { type: 'archive_needs_password' }>
 
 export interface BackgroundOperationsDeps extends TransferPaneEffectsDeps {
-  /** The backend refused the start before anything ran. */
-  onStartRefused: (props: TransferProgressPropsData, error: WriteOperationError) => void
-  /** A background job stopped to ask for its archive's password. */
-  onNeedsPassword: (props: TransferProgressPropsData, error: ArchiveNeedsPasswordError, operationId: string) => void
+  /** The backend refused the start before anything ran. `press` is the person's own press that
+   *  started it, or `null` when none did (`#lib/ui/own-press.ts`). */
+  onStartRefused: (props: TransferProgressPropsData, error: WriteOperationError, press: OwnPress | null) => void
+  /** A background job stopped to ask for its archive's password. `press` as in `onStartRefused`. */
+  onNeedsPassword: (
+    props: TransferProgressPropsData,
+    error: ArchiveNeedsPasswordError,
+    operationId: string,
+    press: OwnPress | null,
+  ) => void
   /** A background job finished. The owner decides what, if anything, it says. */
   onCompleted: (props: TransferProgressPropsData, payload: TransferCompletePayload, operationId: string) => void
+}
+
+/** The person's press behind a start beginning now: none when a tool started it. */
+function pressBehind(props: TransferProgressPropsData): OwnPress | null {
+  return props.initiator === 'user' ? lastOwnPress() : null
 }
 
 export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
@@ -74,7 +86,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
    * archive-password stop and a completion are passed on, and a file the person can't
    * see anymore is named here; the rest of an ending has its ambient surface.
    */
-  function watch(props: TransferProgressPropsData, operationId: string): void {
+  function watch(props: TransferProgressPropsData, operationId: string, press = pressBehind(props)): void {
     const registry = getOperationSessions()
     if (registry === null) {
       // The window's sessions start at init, before any dialog can confirm, so
@@ -97,7 +109,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
         watched.delete(operationId)
       })
       if (outcome.kind === 'error' && outcome.event.error.type === 'archive_needs_password') {
-        deps.onNeedsPassword(props, outcome.event.error, operationId)
+        deps.onNeedsPassword(props, outcome.event.error, operationId, press)
       } else if (outcome.kind === 'error') {
         raiseMayBeDeletedToast(outcome.event.mayBeDeleted ?? null)
       } else if (outcome.kind === 'cancelled') {
@@ -135,15 +147,17 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
       log.error('Refused to start a permanent delete in the background; it needs its progress dialog')
       return
     }
+    // Before the round trip: what's pressed during it isn't what started this.
+    const press = keepsSelection ? null : pressBehind(props)
     log.info('{op} starting in the background', { op: transferOpLabel(props.operationType) })
     const result = await startTransferOperation(props)
     if (!result.started) {
-      deps.onStartRefused(props, result.error)
+      deps.onStartRefused(props, result.error, press)
       return
     }
     if (!keepsSelection) createTransferPaneEffects(deps, () => props).dropSelectionAtBackgroundStart()
     showQueueHandoffToast(tString('fileOperations.backgroundStart.startedToast'), result.operationId)
-    watch(props, result.operationId)
+    watch(props, result.operationId, press)
   }
 
   return {
@@ -152,9 +166,20 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
      *  each watched like any other background job. */
     startAll(starts: TransferProgressPropsData[]): Promise<void> {
       if (starts.length === 1) return start(starts[0])
-      return startExtracts(starts, { ...deps, watch })
+      const press = pressBehind(starts[0])
+      return startExtracts(starts, {
+        ...deps,
+        watch: (props, operationId) => {
+          watch(props, operationId, press)
+        },
+        onStartRefused: (props, error) => {
+          deps.onStartRefused(props, error, press)
+        },
+      })
     },
-    watch,
+    watch: (props: TransferProgressPropsData, operationId: string): void => {
+      watch(props, operationId)
+    },
     /** Whether `operationId` is a background job this module asks for, so a view
      *  adopted onto it (Show) reports its password stop through the prompt
      *  rather than as a failure. */

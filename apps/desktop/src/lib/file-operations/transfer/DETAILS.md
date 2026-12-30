@@ -2058,7 +2058,10 @@ change, but it holds the slot until the id lands and can flash a frame.
   background again (fresh scan); a cancel settles it without clearing the source selection a second time, since the one
   there now is the person's. A job sent to the background from the progress dialog gets the same watch, which closed the
   same gap there. While Show has the job in the progress dialog, that view stays quiet about the stop
-  (`background.watches(id)` filters its error dialog), and the prompt follows once that view has closed.
+  (`background.watches(id)` filters its error dialog), and the prompt follows once that view has closed. **Whose keys it
+  gets** (`UnlockPromptPropsData.arrival`): a prompt within two seconds of the person's own Enter or click that started
+  the job, with nothing pressed since, focuses its field (`#lib/ui/own-press.ts`); any other one came by itself, so it
+  waits for a click or Tab like every question that does (`#lib/ui/DETAILS.md` § "The started-elsewhere guard").
 - **Errors after the start**: the retained failure, the failure toast
   (`#lib/status-corner/operation-failure-watch.svelte.ts`, which speaks for any failure no foreground slot claims, so a
   background start is covered without a second toast), and the corner chip. The two `write-error`s the backend doesn't
@@ -2071,8 +2074,11 @@ change, but it holds the slot until the id lands and can flash a frame.
   because it's the reversible delete, and that toast is how it's reversed. It replaces the job's handoff toast rather
   than stacking beside it (`../queue/DETAILS.md` § "Backgrounding never opens the window"). A trash that moved nothing
   (every item left while it queued) raises none: there's nothing to undo, and the sources-gone toast says why.
-- **Copy / move / compress success, pane refresh, cancel's selection restore, duplicate rename editor**: deliberately
-  absent, matching a job sent to the background from the progress dialog (the file watcher updates the panes).
+- **A clean ending** (copy, move, compress, attributes) says its counts only while the job's own handoff toast is still
+  up, taking its place, since "Sent to the background" would be stale beside a finished job. Once that toast has gone,
+  nothing new appears: an ordinary ending is worth no toast (David's call).
+- **Pane refresh, cancel's selection restore, duplicate rename editor**: deliberately absent, matching a job sent to the
+  background from the progress dialog (the file watcher updates the panes).
 - **An ending with more than its counts does speak** (originals a move left, files not confirmed on the disk, an archive
   that still holds files no pane shows, metadata the destination couldn't keep): the foreground's own completion toast,
   since nothing else on screen would say it. `../../file-explorer/pane/dialogs/background-ending.ts` is the rule.

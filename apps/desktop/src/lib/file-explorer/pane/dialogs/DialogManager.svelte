@@ -390,6 +390,7 @@
             checking={unlockProps.checking}
             unreachable={unlockProps.unreachable}
             rejections={unlockProps.rejections}
+            arrival={unlockProps.arrival}
             onSubmit={onUnlockSubmit}
             onCancel={onUnlockCancel}
         />

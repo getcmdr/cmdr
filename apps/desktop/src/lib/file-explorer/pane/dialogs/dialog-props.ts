@@ -454,6 +454,9 @@ export interface BrowseUnlockRequest {
   retry: () => void
 }
 
+/** See {@link UnlockPromptPropsData.arrival}. */
+export type UnlockArrival = 'ownPress' | 'byItself'
+
 export interface UnlockPromptPropsData {
   /** What's locked, as the backend's `NeedsPassword` said. */
   container: UnlockContainer
@@ -481,6 +484,12 @@ export interface UnlockPromptPropsData {
   unreachable: boolean
   /** How many passwords the repo refused while this prompt was up. */
   rejections: number
+  /**
+   * How a background job's prompt came up: right after the person's own start (it takes the keyboard),
+   * or later, by itself (it catches no keys). Absent for a prompt nobody could be surprised by, a
+   * listing's or the progress dialog's.
+   */
+  arrival?: UnlockArrival
 }
 
 /**

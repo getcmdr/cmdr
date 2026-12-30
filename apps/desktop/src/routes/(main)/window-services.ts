@@ -87,6 +87,7 @@ import {
   startOperationFailureWatch,
   stopOperationFailureWatch,
 } from '#lib/status-corner/operation-failure-watch.svelte.js'
+import { startOwnPressWatch } from '#lib/ui/own-press.js'
 import { startSuggestedOpsBadge, stopSuggestedOpsBadge } from '#lib/suggested-ops/suggested-ops-badge.svelte.js'
 import { startRemoteEdits, stopRemoteEdits } from '#lib/remote-edit/remote-edit-host.js'
 import type { CommandDispatchers, DialogsOnScreen } from './command-dispatch-context'
@@ -140,6 +141,9 @@ export function startEarlyWindowServices(scope: MountScope): void {
   // Tell the backend whether anyone can see this window, so the idle work that only redraws it
   // (disk space, listing sizes) holds while hidden. Early: the first answer should beat the first poll.
   scope.add(startMainWindowVisibilityReport())
+  // Remember the last key or click, so a password question right after someone's own Enter takes
+  // their keys, and one that comes later doesn't.
+  scope.add(startOwnPressWatch())
   // Grey out the File menu's operation items while a dialog is up or Ask Cmdr has focus.
   // Chrome only; every real refusal is elsewhere.
   scope.add(startMenuOperationGate())
