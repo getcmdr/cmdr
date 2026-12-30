@@ -356,6 +356,8 @@ fn after(error: &WriteOperationError) -> After {
         | E::NoOverwriteGuard { .. }
         | E::LinksNotSupported { .. }
         | E::FilesTooLargeForFilesystem { .. }
+        // A copy within one phone passes through this computer, and there's no room here.
+        | E::NoRoomOnThisComputer { .. }
         // The source is gone.
         | E::SourceNotConnected { .. }
         | E::SourceNoLongerConnected { .. }
