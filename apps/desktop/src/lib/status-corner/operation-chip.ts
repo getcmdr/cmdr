@@ -119,12 +119,14 @@ export function isFollowedElsewhere({ operationType, reverses, status }: Operati
  * is the bug this whole corner exists to fix. It's deliberately narrow: a count
  * and a glyph, no bar, and only while nothing is in flight. `foregroundFailureId`
  * is the failure the error dialog is already showing, which the corner leaves
- * to it.
+ * to it. `olderFailures` are the ones a newer job has since outlived by ending
+ * well (`older-failures.svelte.ts`), which only the queue still shows.
  */
 export function pickChipState(
   rows: OperationRow[],
   foregroundOperationId: string | null,
   foregroundFailureId: string | null,
+  olderFailures: ReadonlySet<string> = new Set(),
 ): ChipState | null {
   const operation = pickChipOperation(rows, foregroundOperationId)
   if (operation) return { kind: 'progress', operation }
@@ -136,6 +138,7 @@ export function pickChipState(
     (row) =>
       row.snapshot.status === 'failed' &&
       row.snapshot.operationId !== foregroundFailureId &&
+      !olderFailures.has(row.snapshot.operationId) &&
       !isInstantOperation(row.snapshot.operationType) &&
       !isFollowedElsewhere(row.snapshot),
   ).length

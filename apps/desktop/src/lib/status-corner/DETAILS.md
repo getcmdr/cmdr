@@ -9,6 +9,7 @@ Depth for `CLAUDE.md`. Up: `apps/desktop/src/CLAUDE.md`.
 - `OperationChip.svelte`: the corner chip (markup, copy, and the settle timer), in either of its two states.
 - `operation-chip.ts`: pure — what the corner has to say (`pickChipState`), which operation it previews, how full its
   bar is, and the destination name its tooltip uses.
+- `older-failures.svelte.ts`: which failures the corner is done with, because a newer job ended well since.
 - `operation-failure-watch.svelte.ts`: the main window's failure notice — which failures get a toast, which are left to
   the dialog already showing them, and what a burst collapses into.
 - `OperationFailedToastContent.svelte` / `OperationFailuresToastContent.svelte`: one failure's notice, and the summary a
@@ -167,6 +168,14 @@ zero trace that anything went wrong, which is the exact bug this corner was buil
 it's amber where the toast and the failed queue row are red: severity follows the THING, and a surface that names
 neither the operation nor the reason only points. Clicking it opens the queue, same as the progress state. The failure
 the foreground error dialog is showing is left to that dialog (`getForegroundFailureId()`).
+
+**Once a newer job ends well, the corner is done with older failures** (`older-failures.svelte.ts`). Live work takes the
+corner from a failure and used to hand it back when it was done, so a copy that finished fine was followed by "Couldn't
+finish" from one ten minutes earlier. "Newer" goes by when each job showed up in the queue: a failure of a job that
+started after the good one stays, since the corner never got to show it. The good ending is `write-complete`, because a
+finished job leaves the snapshot the way a canceled one does; a canceled or failed job, an instant op, and a server-file
+save clear nothing. The queue keeps its row, and the failure toast stays, until dismissed. The memory is this window's,
+so a rebuilt main window shows a retained failure again.
 
 The label reuses `queue.row.status`'s `failed` arm, so the corner and the failed row say the same two words. One string,
 `queue.chip.failed`, serves as both the tooltip and the spoken label.

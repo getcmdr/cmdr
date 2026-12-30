@@ -87,6 +87,7 @@ import {
   startOperationFailureWatch,
   stopOperationFailureWatch,
 } from '#lib/status-corner/operation-failure-watch.svelte.js'
+import { startOlderFailuresWatch, stopOlderFailuresWatch } from '#lib/status-corner/older-failures.svelte.js'
 import { startOwnPressWatch } from '#lib/ui/own-press.js'
 import { startSuggestedOpsBadge, stopSuggestedOpsBadge } from '#lib/suggested-ops/suggested-ops-badge.svelte.js'
 import { startRemoteEdits, stopRemoteEdits } from '#lib/remote-edit/remote-edit-host.js'
@@ -291,6 +292,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     (s) => {
       s.add(stopOperationFailureWatch)
       startOperationFailureWatch()
+    },
+    // Which of those failures a newer job's good ending has made old news for the corner.
+    async (s) => {
+      s.add(stopOlderFailuresWatch)
+      await startOlderFailuresWatch()
     },
     // The main window's answer to a conflict in an operation no progress dialog is showing.
     // After the store too: it pauses and resumes off the rows, and reads them to name which
