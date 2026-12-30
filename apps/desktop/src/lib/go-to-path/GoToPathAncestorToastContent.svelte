@@ -48,7 +48,8 @@
 <style>
     .message {
         color: var(--color-text-primary);
-        word-break: break-all;
+        /* A long path breaks anywhere, the words around it stay whole. */
+        overflow-wrap: anywhere;
     }
 
     .path {
