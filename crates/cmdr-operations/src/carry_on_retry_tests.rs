@@ -14,13 +14,14 @@ use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{Initiator, OperationId};
 
 use crate::host::{BAD_SPOT, OwnWrites};
 use crate::testing::{app_path_buf, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{
-    ConflictResolution, LifecycleStatus, OperationSnapshot, RetryOutcome, WriteCompleteEvent, WriteOperationError,
+    ConflictResolution, LifecycleStatus, OperationSnapshot, RetryOutcome, TransferLeaves, VolumeCopyConfig,
+    WriteCompleteEvent, WriteOperationError,
 };
 use crate::undo_test_support::{Journaled, KeepsRows, Route};
 
@@ -257,6 +258,73 @@ async fn a_retry_of_what_is_all_gone_is_refused() {
         assert!(rig.journaled.partly_done(&id).can_retry, "❗ move: {is_move}");
         assert_eq!(rig.journaled.detail(&id).retried_as, None, "move: {is_move}");
     }
+}
+
+/// ❗ Of a batch with a name chosen for each item, some moved before it stopped. The names of those are
+/// nobody's now, and a start refuses a name that has no item.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_of_a_batch_with_chosen_names_goes_on_once_some_moved() {
+    let journaled = Journaled::with(|engine| engine.barrier_interval(Duration::ZERO));
+    let make = |name: &str| Arc::new(InMemoryVolume::new(name).with_space_info(10_000_000, 10_000_000));
+    let (src, dst) = (make("src"), make("dst"));
+    for file in ["/a.txt", "/b.txt"] {
+        put(&src, file).await;
+    }
+    dst.create_directory(&app_path_buf("/to")).await.expect("a folder");
+    let refused = VolumeError::PermissionDenied {
+        path: "/b.txt".to_owned(),
+        raw_os_error: None,
+    };
+    let faulty = FaultyVolume::wrapping(Arc::clone(&src)).with_max_concurrent_ops(1);
+    let faulty = faulty
+        .failing_call_at(FaultyOp::OpenReadStream, "/b.txt", 1, refused)
+        .arc();
+    let volumes = journaled.engine.volumes();
+    volumes.register(&test_volume_id("src"), faulty as Arc<dyn Volume>);
+    volumes.register(&test_volume_id("dst"), Arc::clone(&dst) as Arc<dyn Volume>);
+    let sources = ["/a.txt", "/b.txt"].map(app_path_buf);
+    let names = [
+        (sources[0].clone(), "one.txt".to_owned()),
+        (sources[1].clone(), "two.txt".to_owned()),
+    ];
+    let config = VolumeCopyConfig {
+        progress_interval_ms: 0,
+        conflict_resolution: ConflictResolution::Skip,
+        leaves: TransferLeaves::per_source(names),
+        ..VolumeCopyConfig::default()
+    };
+    let started = journaled
+        .engine
+        .start_volume_move(
+            journaled.keeping_rows(),
+            test_volume_id("src"),
+            sources.to_vec(),
+            test_volume_id("dst"),
+            "/to".to_owned(),
+            config,
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("it starts");
+    wait_until_async(Duration::from_secs(5), "the move settles", || {
+        !journaled.events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    let id = OperationId::from_wire(started.operation_id);
+    let row = journaled.row_of(&id).expect("its row stays");
+    assert_eq!(row.status, LifecycleStatus::Failed);
+    assert!(
+        stands(&dst, "/to/one.txt").await && !stands(&src, "/a.txt").await,
+        "one moved"
+    );
+    journaled.events.errors.lock_ignore_poison().clear();
+
+    journaled.retry(&id).await;
+
+    assert!(stands(&dst, "/to/two.txt").await, "❗ under its own name");
+    assert!(!stands(&dst, "/to/b.txt").await);
+    assert!(!stands(&src, "/b.txt").await);
 }
 
 /// A disk whose bad spots a test can heal.
