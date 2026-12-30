@@ -406,6 +406,17 @@ function sourceNotRemovedMessage(
  */
 function fieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessage | null {
   if (error.type === 'link_needs_consent') return linkNeedsConsentMessage(error)
+  if (error.type === 'no_room_on_this_computer') {
+    return {
+      title: w('noRoomOnThisComputer.title'),
+      message: w('noRoomOnThisComputer.message', {
+        path: pathHtml(error.path),
+        required: colorizeSize(formatByteSizeTiered(error.required)),
+        available: colorizeSize(formatByteSizeTiered(error.available)),
+      }),
+      suggestion: w('noRoomOnThisComputer.suggestion'),
+    }
+  }
   return namedItemMessage(error) ?? otherFieldDrivenMessage(error)
 }
 
@@ -733,16 +744,6 @@ function friendlyMessageFor(
           available: colorizeSize(formatByteSizeTiered(error.available)),
         }),
         suggestion: w('insufficientSpace.suggestion'),
-      }
-    case 'no_room_on_this_computer':
-      return {
-        title: w('noRoomOnThisComputer.title'),
-        message: w('noRoomOnThisComputer.message', {
-          path: pathHtml(error.path),
-          required: colorizeSize(formatByteSizeTiered(error.required)),
-          available: colorizeSize(formatByteSizeTiered(error.available)),
-        }),
-        suggestion: w('noRoomOnThisComputer.suggestion'),
       }
     case 'invalid_name':
       // The destination refused the NAME, so it never looked the file up and a

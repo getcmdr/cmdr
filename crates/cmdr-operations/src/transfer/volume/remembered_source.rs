@@ -75,10 +75,6 @@ fn recall(answers: &[(MetadataClasses, CarriedMetadata)], wanted: MetadataClasse
 }
 
 impl VolumeReadStream for Recording {
-    fn reads_through(&self) -> Option<cmdr_fs::volume::LaneKey> {
-        self.inner.reads_through()
-    }
-
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         self.inner.next_chunk()
     }
@@ -125,16 +121,16 @@ impl VolumeReadStream for Recording {
         self.inner.source_version()
     }
 
+    fn reads_through(&self) -> Option<cmdr_fs::volume::LaneKey> {
+        self.inner.reads_through()
+    }
+
     fn cancel_and_release(&mut self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         self.inner.cancel_and_release()
     }
 }
 
 impl VolumeReadStream for Answering {
-    fn reads_through(&self) -> Option<cmdr_fs::volume::LaneKey> {
-        self.inner.reads_through()
-    }
-
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         self.inner.next_chunk()
     }
@@ -145,6 +141,10 @@ impl VolumeReadStream for Answering {
 
     fn bytes_read(&self) -> u64 {
         self.inner.bytes_read()
+    }
+
+    fn reads_through(&self) -> Option<cmdr_fs::volume::LaneKey> {
+        self.inner.reads_through()
     }
 
     fn modified_at(&self) -> Option<std::time::SystemTime> {
