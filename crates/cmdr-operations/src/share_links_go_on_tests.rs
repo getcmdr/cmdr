@@ -263,7 +263,6 @@ async fn a_rename_that_turns_into_a_merge_leaves_the_links_target() {
                 app_path_of(&rig.share).wire().into_owned(),
                 VolumeCopyConfig::default(),
                 Initiator::User,
-                None,
             )
             .await;
         if let Ok(started) = &started {

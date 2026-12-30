@@ -234,7 +234,6 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
             dir.join("moved").display().to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await
         .expect("the rename starts");

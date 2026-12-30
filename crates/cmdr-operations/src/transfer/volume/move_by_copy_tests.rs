@@ -212,7 +212,6 @@ async fn a_rename_by_move_of_a_source_sent_with_a_trailing_slash_takes_its_new_n
                 "/a".to_string(),
                 VolumeCopyConfig::default(),
                 Initiator::User,
-                None,
             )
             .await
             .expect("starts");

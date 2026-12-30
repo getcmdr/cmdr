@@ -199,8 +199,6 @@ pub async fn rename_by_move(
             dest_path,
             config.unwrap_or_default(),
             initiator,
-            // No source binding: the user picked it in the pane they are looking at.
-            None,
         )
         .await
 }

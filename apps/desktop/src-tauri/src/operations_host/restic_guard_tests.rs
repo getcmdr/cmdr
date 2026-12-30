@@ -237,7 +237,6 @@ async fn a_bulk_rename_and_a_rename_as_move_in_the_view_refuse() {
             "/share".to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await;
     assert!(refused_as(&out, ReadOnlySide::Source), "{out:?}");
@@ -250,7 +249,6 @@ async fn a_bulk_rename_and_a_rename_as_move_in_the_view_refuse() {
             IN_VIEW.to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await;
     assert!(refused_as(&into, ReadOnlySide::Destination), "{into:?}");

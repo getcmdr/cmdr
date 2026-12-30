@@ -71,7 +71,6 @@ async fn start(volume_id: &VolumeId, from: PathBuf, new_name: &str) -> (Arc<Coll
             parent,
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await
         .expect("the rename starts");

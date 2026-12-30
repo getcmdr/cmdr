@@ -139,7 +139,6 @@ async fn a_rename_as_move_out_of_dot_git_refuses() {
             "/repo/.git/branches/main".to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await;
 
@@ -163,7 +162,6 @@ async fn a_rename_as_move_into_an_archive_refuses() {
             ZIP.to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await;
 

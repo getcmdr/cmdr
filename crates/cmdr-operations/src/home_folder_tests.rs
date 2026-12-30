@@ -555,7 +555,6 @@ async fn a_batch_rename_or_a_rename_by_move_of_the_home_folder_refuses() {
             home.parent().expect("parent").display().to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
-            None,
         )
         .await;
     assert!(

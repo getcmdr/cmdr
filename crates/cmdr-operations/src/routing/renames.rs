@@ -28,10 +28,6 @@ impl crate::Operations {
     /// journaling.
     ///
     /// A name that isn't one plain component is refused before anything starts.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the move's whole request: its sink, volume, renames, destination folder, config, initiator, and source binding"
-    )]
     pub async fn start_rename_by_move(
         &self,
         events: Arc<dyn OperationEventSink>,
@@ -40,7 +36,6 @@ impl crate::Operations {
         dest_path: String,
         config: VolumeCopyConfig,
         initiator: Initiator,
-        expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         self.start_renames_by_move(
             events,
@@ -50,16 +45,18 @@ impl crate::Operations {
             config,
             FolderClash::Merge,
             initiator,
-            expected_sources,
+            // No source binding: the person picked it in the pane they are looking at.
+            None,
         )
         .await
     }
 
-    /// [`Self::start_rename_by_move`], saying what a folder does when a folder already has its
-    /// new name: a batch keeps the two apart (`rename/bulk/by_move.rs`).
+    /// [`Self::start_rename_by_move`] with a reviewed batch's source binding, saying what a
+    /// folder does when a folder already has its new name: a batch keeps the two apart
+    /// (`rename/bulk/by_move.rs`).
     #[allow(
         clippy::too_many_arguments,
-        reason = "`start_rename_by_move`'s arguments plus the folder rule"
+        reason = "`start_rename_by_move`'s arguments plus the folder rule and the source binding"
     )]
     pub(crate) async fn start_renames_by_move(
         &self,
