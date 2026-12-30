@@ -209,7 +209,7 @@ fn an_option_nobody_knows_is_refused_with_the_ones_there_are() {
 /// `--no-wait` that did nothing would read as done.
 #[test]
 fn an_option_that_comes_later_is_refused() {
-    for typed in ["--no-wait", "--wait", "--timeout=5", "--jsonl", "--params", "--help"] {
+    for typed in ["--no-wait", "--wait", "--timeout=5", "--jsonl", "--params"] {
         assert_refused(&["copy", "/a", "/b", typed], "isn't ready yet");
     }
 }

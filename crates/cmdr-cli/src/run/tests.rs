@@ -4,7 +4,8 @@ use super::*;
 
 fn end(verb: &str, reply: Reply, as_json: bool) -> End {
     let verbs = Verbs::read().expect("the embedded file reads");
-    end_of(&verbs, verbs.find(verb).expect("a verb"), reply, as_json)
+    let verb = verbs.find(verb).expect("a verb");
+    end_of(&verbs, verb, &json!({}), reply, as_json)
 }
 
 fn answer(text: &str, exit: Option<u8>) -> Reply {
@@ -45,7 +46,7 @@ fn a_change_that_only_started_says_so_and_isnt_a_zero() {
         false,
     );
     assert_eq!(started.code, 10);
-    assert!(started.err.is_some_and(|err| err.contains("not done yet")));
+    assert!(started.err.iter().any(|err| err.contains("not done yet")));
     assert!(started.out.is_some_and(|out| out.contains("op-1")));
 }
 
@@ -105,10 +106,50 @@ fn without_json_a_refusal_is_a_sentence_on_stderr_and_nothing_on_stdout() {
         end("trash", refusal(-32602, json!({ "refusal": "protected" })), false),
         End {
             out: None,
-            err: Some("No.".to_string()),
+            err: vec!["No.".to_string()],
             code: 3
         }
     );
+}
+
+/// ❗ A refusal names what was typed, in the sentence of `--json` too, and a name in it stays one line.
+#[test]
+fn a_refusal_names_the_verb_and_the_flag_that_were_typed() {
+    let refused = || Reply::Refusal {
+        code: -32602,
+        message: "'onConflict' takes 'skip'; got \"a\nb\u{1b}[2J\". Try copy_items again, or trash_items.".to_string(),
+        data: json!({ "refusal": "invalidParams", "field": "onConflict" }),
+    };
+    let sentence = "`--on-conflict` takes 'skip'; got \"a\nb\u{1b}[2J\". Try cmdr copy again, or cmdr trash.";
+    let as_json = end("copy", refused(), true).out.expect("an object");
+    let said: Value = serde_json::from_str(&as_json).expect("JSON");
+    assert_eq!(said["message"], sentence);
+    assert_eq!(
+        said["field"], "onConflict",
+        "a script reads the facts as Cmdr sent them"
+    );
+    assert_eq!(
+        end("copy", refused(), false).err,
+        [r#"`--on-conflict` takes 'skip'; got "a\nb\u{1b}[2J". Try cmdr copy again, or cmdr trash."#]
+    );
+}
+
+#[test]
+fn plain_output_is_a_table_and_an_empty_one_says_so_on_stderr() {
+    let listed = end(
+        "list",
+        answer(r#"{"children":[{"name":"a"}],"total":1,"returned":1}"#, Some(0)),
+        false,
+    );
+    assert_eq!(listed.out.as_deref(), Some("NAME  SIZE  MODIFIED\na     -     -"));
+    assert_eq!(listed.err, Vec::<String>::new());
+    let empty = end(
+        "list",
+        answer(r#"{"children":[],"total":0,"returned":0}"#, Some(0)),
+        false,
+    );
+    assert_eq!((empty.out, empty.code), (None, 0));
+    assert_eq!(empty.err, ["Nothing to show."]);
 }
 
 #[test]

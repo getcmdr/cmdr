@@ -15,7 +15,7 @@ use super::actions::{
 };
 use super::ask_plans;
 #[cfg(test)]
-use super::cli::{self, Cli, Verb};
+use super::cli::{self, Cli};
 use super::params;
 use super::policy::ToolCtx;
 use super::registry::{Access, Load, Needs, Reach, Tool};
@@ -424,7 +424,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
-        cli: Cli::Verbs(&[Verb::new("search", &["pattern"])]),
+        cli: cli::SEARCH,
         load: Load::Core,
         run: host_params cmdr_agent_tools::read::search
     },
@@ -646,7 +646,7 @@ mcp_tools! {
         subject: SubjectSpec::Volume("volumeId"),
         access: Access::Sensitive,
         reach: Reach::Nothing,
-        cli: Cli::Verbs(&[Verb::new("eject", &["volumeId"])]),
+        cli: cli::EJECT,
         load: Load::Deferred,
         ask: ask_plans::plan_eject,
         run: params_only eject::execute_eject
@@ -689,7 +689,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
-        cli: Cli::Verbs(&[Verb::new("jobs", &[])]),
+        cli: cli::JOBS,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::operations_list
     },
@@ -701,7 +701,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
-        cli: Cli::Verbs(&[Verb::new("job-items", &["operationId"])]),
+        cli: cli::JOB_ITEMS,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::operations_get
     },
@@ -748,7 +748,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("ocr", &["paths"])]),
+        cli: cli::OCR,
         load: Load::Core,
         run: ctx_params image_facts::execute_image_facts
     },
@@ -828,7 +828,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("read", &["paths"])]),
+        cli: cli::READ,
         load: Load::Core,
         run: ctx_params crate::read::inspect::execute_inspect_file
     },
@@ -852,7 +852,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("list", &["path"]).or_here("path")]),
+        cli: cli::LIST,
         load: Load::Core,
         run: host_params cmdr_agent_tools::read::list_dir
     },
@@ -864,7 +864,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("size", &["paths"])]),
+        cli: cli::SIZE,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::read::folder_sizes
     },
@@ -900,7 +900,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("importance", &["path"])]),
+        cli: cli::IMPORTANCE,
         load: Load::Deferred,
         run: ctx_params crate::read::importance::execute_folder_importance
     },
@@ -1020,7 +1020,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
-        cli: Cli::Verbs(&[Verb::new("volumes", &[])]),
+        cli: cli::VOLUMES,
         load: Load::Core,
         run: ctx_params crate::read::volumes::execute_list_volumes
     },
@@ -1032,7 +1032,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Session,
         reach: Reach::Filters,
-        cli: Cli::Verbs(&[Verb::new("connect", &["volumeId"])]),
+        cli: cli::CONNECT,
         load: Load::Deferred,
         run: ctx_params crate::connect::execute_connect_volume
     },
@@ -1072,7 +1072,7 @@ mcp_tools! {
         subject: SubjectSpec::Operation("operationId"),
         access: Access::Read,
         reach: Reach::Filters,
-        cli: Cli::Verbs(&[Verb::new("job", &["operationId"]).hiding(&["waitSeconds"])]),
+        cli: cli::JOB,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::operation_status
     },
@@ -1086,7 +1086,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::LightWrite,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("mkdir", &[]).creating("parent", "name")]),
+        cli: cli::MKDIR,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::write::create_folder
     },
@@ -1098,7 +1098,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::LightWrite,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("create-file", &[]).creating("parent", "name")]),
+        cli: cli::CREATE_FILE,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::write::create_file
     },
@@ -1110,10 +1110,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::LightWrite,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[
-            Verb::new("tag", &["paths"]).setting(&[("action", "set")]),
-            Verb::new("untag", &["paths"]).setting(&[("action", "clear")]).hiding(&["colors"]),
-        ]),
+        cli: cli::TAG,
         load: Load::Deferred,
         needs: Needs::ColorTags,
         run: host_params cmdr_agent_tools::write::tag_items
@@ -1126,7 +1123,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("copy", &["paths", "destination"])]),
+        cli: cli::COPY,
         load: Load::Deferred,
         ask: ask_plans::plan_copy_items,
         run: host_params cmdr_agent_tools::write::copy_items
@@ -1139,7 +1136,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("rename", &["renames/0/path", "renames/0/newName"]).taking_away()]),
+        cli: cli::RENAME,
         load: Load::Deferred,
         ask: ask_plans::plan_rename_items,
         run: host_params cmdr_agent_tools::write::rename_items
@@ -1152,7 +1149,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("compress", &["paths", "destination"])]),
+        cli: cli::COMPRESS,
         load: Load::Deferred,
         ask: ask_plans::plan_compress_items,
         run: host_params cmdr_agent_tools::write::compress_items
@@ -1165,7 +1162,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("move", &["paths", "destination"]).taking_away()]),
+        cli: cli::MOVE,
         load: Load::Deferred,
         ask: ask_plans::plan_move_items,
         run: host_params cmdr_agent_tools::write::move_items
@@ -1178,7 +1175,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("trash", &["paths"]).taking_away()]),
+        cli: cli::TRASH,
         load: Load::Deferred,
         ask: ask_plans::plan_trash_items,
         run: host_params cmdr_agent_tools::write::trash_items
@@ -1191,7 +1188,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("extract", &["path", "destination"])]),
+        cli: cli::EXTRACT,
         load: Load::Deferred,
         ask: ask_plans::plan_extract_archive,
         run: host_params cmdr_agent_tools::write::extract_archive

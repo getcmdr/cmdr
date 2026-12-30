@@ -4,9 +4,9 @@
 //! ❗ What this hands on is what a verb copies, moves, or trashes. A path that can't be handed on exactly
 //! is refused, ❌ never repaired, shortened, or guessed.
 
-use std::ffi::OsStr;
 use std::path::PathBuf;
 
+use crate::plain::shown;
 use crate::platform::{self, Start};
 
 /// The shell's folder, asked only when a path needs it.
@@ -265,18 +265,6 @@ pub(crate) fn has_a_scheme(text: &str) -> bool {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
     })
-}
-
-/// Text for a sentence on a terminal: a control character in a name can't move the cursor or recolor it.
-pub(crate) fn shown(text: impl AsRef<OsStr>) -> String {
-    let mut out = String::new();
-    for c in text.as_ref().to_string_lossy().chars() {
-        match c.is_control() {
-            true => out.extend(c.escape_default()),
-            false => out.push(c),
-        }
-    }
-    out
 }
 
 #[cfg(test)]

@@ -20,6 +20,18 @@ const VALUES_WITHOUT_A_VERB: [(&str, &str, &str); 1] = [
     ("tag_items", "action", "toggle"),
 ];
 
+/// What a sentence for a person says in place of a tool no verb runs. Any other such tool is `Cmdr`.
+pub(super) const WORDS_FOR_TOOLS_WITHOUT_A_VERB: [(&str, &str); 2] = [
+    ("about_item", "Cmdr's window"),
+    ("operations_rollback", "Cmdr's operation log"),
+];
+
+/// What a sentence says in place of a view only MCP has.
+pub(super) const WORDS_FOR_VIEWS: [(&str, &str); 2] = [
+    ("cmdr://state operations", "cmdr jobs"),
+    ("cmdr://state volumes", "cmdr volumes"),
+];
+
 /// Everything wrong with `table`, a sentence each.
 pub(super) fn problems(table: &[Entry]) -> Vec<String> {
     let mut out = Vec::new();
@@ -107,6 +119,12 @@ fn verb_problems(entry: &Entry, verb: &Verb) -> Vec<String> {
         if !named.insert(field) {
             out.push(format!("`{name}` names `{field}` twice"));
         }
+    }
+    for (field, _) in verb.help.iter().filter(|(field, _)| !known.contains(field)) {
+        out.push(format!(
+            "`{name}` explains `{field}`, which `{}`'s schema doesn't have",
+            entry.tool
+        ));
     }
     let lists = fields.iter().filter(|f| f.many && by_position.contains(&f.at.as_str()));
     if lists.count() > 1 {

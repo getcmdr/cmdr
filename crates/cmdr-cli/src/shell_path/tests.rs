@@ -79,7 +79,7 @@ fn a_folder_nobody_can_name_is_refused_only_when_a_path_needs_it() {
 #[test]
 fn a_shells_folder_with_odd_bytes_in_its_name_is_refused() {
     use std::os::unix::ffi::OsStrExt;
-    let shell = Shell::at(PathBuf::from(OsStr::from_bytes(b"/tmp/\xff")));
+    let shell = Shell::at(PathBuf::from(std::ffi::OsStr::from_bytes(b"/tmp/\xff")));
     assert!(shell.whole("a.txt").is_err());
 }
 

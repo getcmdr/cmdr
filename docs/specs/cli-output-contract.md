@@ -60,7 +60,8 @@ cli: Cli::Not("moves a pane"),
 - **Which fields are paths** the file marks (`holds`), from `agent_path.rs` `fields`: `item` is one a change acts on,
   link and all, and `path` any other. In `search`'s `--scope`, each folder is made whole and each `!pattern` stays.
 - **Help**: usage from `args`, the tool's `brief`, and each field's schema description. Descriptions name other tools
-  (`list_volumes`), so the file says the verb instead (`cmdr volumes`), and the same swap runs over `message`.
+  (`list_volumes`), so the file says the verb instead (`cmdr volumes`), and the same swap runs over `message`. A tool
+  with no verb is "Cmdr" there, or a word of its own (`words` in the file).
 
 `crates/cmdr-cli/src/verbs.json` is written from the column and the schemas, for the binary to embed, so parsing and
 help work with Cmdr closed. `crates/cmdr-tools/src/cli/tests.rs` fails for a tool with neither a verb nor a reason, two
@@ -171,7 +172,8 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
 `answer` (what `--json` would print). Skip events you don't know.
 
 **Plain** is made from the same JSON: `rows` in the table names the list and columns to show, everything else prints as
-`field: value`, with `…Human` in place of raw numbers. Control characters in a name are escaped.
+`field: value`, with `…Human` in place of raw numbers. Control characters in a name are escaped, and so are line
+separators and direction marks. An empty table prints nothing on stdout and says so on stderr.
 
 ### Exit codes
 
@@ -284,13 +286,11 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
    `queue` answers.
 2. **The `cli` column, `verbs.json`, and its test (M).** Done: § From the table to a command. The renames it proposes (§
    Renaming the MCP tools) are a piece of their own (M), best done before the first release with verbs.
-3. **Run a verb (M)**: Done: `crates/cmdr-cli/DETAILS.md` § The verbs. Left out: `--params`, and the stderr line about a
-   cut page or a gap in a search's coverage (with card 4). An agent's name is still the program right above `cmdr`,
-   which for a verb is the shell: #1994's rule for that has to land before a release with verbs.
-4. **Plain output and help (S).** Blocked by 3. Two things the column doesn't have yet: the list and columns plain
-   output shows (`rows`), and words of its own for a verb that shares its tool, since `cmdr pause` gets `queue`'s
-   `brief`. Some descriptions still point at `cmdr://state`, which no verb reads. Refusal sentences still name tools and
-   schema fields, not verbs and flags.
+3. **Run a verb (M)**: Done: `crates/cmdr-cli/DETAILS.md` § The verbs. Left out: `--params`. An agent's name is still
+   the program right above `cmdr`, which for a verb is the shell: #1994's rule for that has to land before a release
+   with verbs.
+4. **Plain output and help (S).** Done: `crates/cmdr-cli/DETAILS.md` § The verbs. A verb's table (`showing`) and its own
+   words (`saying`, `explaining`) stand in the column.
 5. **Waiting (M)**: the wait every change has, `--no-wait`, `job --wait`, `--timeout`, `--jsonl`, and `untilProgress`,
    MCP progress included. The tool half is free; the rest needs 3.
 6. **The sandbox: `socketBlocked` and its sentence (S).** Done, and helps `cmdr mcp` today.

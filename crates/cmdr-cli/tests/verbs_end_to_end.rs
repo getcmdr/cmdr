@@ -133,10 +133,8 @@ fn a_verb_asks_its_tool_with_the_exact_paths_and_prints_the_answer() {
             json!({ "name": "folder_sizes", "arguments": { "paths": paths } })
         ]
     );
-    assert_eq!(
-        serde_json::from_str::<Value>(&stdout(&output)).expect("JSON"),
-        json!({ "miss": "notFound" })
-    );
+    // Past `--`, `--json` is a name, so this is what a person reads.
+    assert_eq!(stdout(&output), "miss: notFound\n");
 }
 
 /// `cmdr copy a b && rm a`: the copy has only begun, so the `rm` must not run.
@@ -163,7 +161,6 @@ fn a_wrong_command_line_reaches_nobody() {
         &["copy", "a"],
         &["copy", "a", "b", "--on-conflict=overwrite"],
         &["copy", "a", "b", "--no-wait"],
-        &["copy", "a", "b", "--help"],
         &["mkdir", "a/"],
         &["list", "a", "b"],
     ] {
@@ -176,6 +173,50 @@ fn a_wrong_command_line_reaches_nobody() {
         assert!(said["refusal"].is_null() && said["message"].is_string(), "{said}");
     }
     assert_eq!(cmdr.heard(), Vec::<Value>::new());
+}
+
+#[test]
+fn help_reaches_nobody_and_needs_no_cmdr() {
+    let cmdr = Cmdr::answering(&json!({}), 0);
+    for line in [
+        &["copy", "--help"][..],
+        &["copy", "a", "b", "-h"],
+        &["copy", "--froce", "--help"],
+    ] {
+        let output = cmdr.run(line);
+        assert_eq!(output.status.code(), Some(0), "{line:?}: {}", stderr(&output));
+        assert!(stdout(&output).starts_with("Usage: cmdr copy "), "{line:?}");
+    }
+    assert_eq!(cmdr.heard(), Vec::<Value>::new());
+    // Past `--`, it's a name.
+    cmdr.run(&["trash", "--", "--help"]);
+    assert_eq!(cmdr.heard()[1]["arguments"]["paths"], json!([cmdr.here("--help")]));
+}
+
+/// Example 1 of the contract, and a name that tries to be a row and to clear the screen.
+#[test]
+fn a_list_is_a_table_with_the_rest_of_it_named_on_stderr() {
+    let cmdr = Cmdr::answering(
+        &json!({
+            "children": [
+                { "name": "b\nc.txt  1 B\u{1b}[2J", "size": 1000, "sizeHuman": "1000 B", "modifiedHuman": "2023-11-14" },
+                { "name": "a.txt", "size": 3, "sizeHuman": "3 B", "modifiedHuman": "2023-11-14" },
+            ],
+            "total": 3, "returned": 2, "truncated": true,
+        }),
+        0,
+    );
+    let output = cmdr.run(&["list", "--limit", "2"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        stdout(&output),
+        concat!(
+            "NAME                    SIZE    MODIFIED\n",
+            "b\\nc.txt  1 B\\u{1b}[2J  1000 B  2023-11-14\n",
+            "a.txt                   3 B     2023-11-14\n",
+        )
+    );
+    assert_eq!(stderr(&output), "cmdr: 2 of 3 shown. Go on with --offset 2.\n");
 }
 
 #[test]
@@ -355,7 +396,9 @@ fn the_help_lists_verbs_only_where_they_run() {
     // Nothing else differs, down to the empty lines.
     let shared: Vec<&str> = on
         .split("\n\n")
-        .filter(|part| !part.starts_with("Verbs run") && !part.starts_with("The first word"))
+        .filter(|part| {
+            !part.starts_with("Verbs run") && !part.starts_with("`cmdr <verb>") && !part.starts_with("The first word")
+        })
         .collect();
     assert_eq!(
         shared

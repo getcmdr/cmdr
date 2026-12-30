@@ -107,7 +107,7 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
 - **The words** (`command_line.rs`): every one has to have a place, or the line is refused. The one list takes what the
   arguments after it leave. An empty word is an unset variable, so it's refused everywhere. A flag's value that starts
   with a dash needs `=`, since `--on-conflict --dry-run` is a forgotten value. Flags the contract promises and nothing
-  does yet (`--no-wait`, `--help`, …) are refused too: ignored, they'd change what an exit code means.
+  does yet (`--no-wait`, `--timeout`, …) are refused too: ignored, they'd change what an exit code means.
 - **Paths** (`shell_path.rs`): `getcwd()` goes in front, not `$PWD`, so a path names what `rm` would act on with it.
   Nothing else changes, trailing slashes and `..` included. Refused, since they can't go on exactly: bytes that aren't
   Unicode (the call is JSON), a relative path beside a volume, a drive-relative one on Windows, and a `~` or a scheme
@@ -129,7 +129,23 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   says on stderr that Cmdr may be asking. Ctrl-C ends the process, so the connection, so the question.
 - **The code** (`run.rs`): an answer's comes in its `_meta`, a refusal's from its token through `verbs.json`. An unknown
   token is 3, an answer with no code 11, and an answer that couldn't be printed never 0.
-- **Without `--json`** stdout has the tool's answer as MCP carries it. Plain output is card 4.
+- **Without `--json`** (`plain.rs`) stdout has a table where the verb has `rows` in `verbs.json` (a column takes the
+  first of its fields that a row has, so a folder with no size says why), else a `field: value` line each. `…Human`
+  stands in for the raw number. An empty table is nothing on stdout and a line on stderr.
+- **Names are anyone's text.** `shown` escapes control characters, line separators, and direction marks in everything
+  plain, notes and refusals included, so a name never ends a line, moves the cursor, or turns the text around. `--json`
+  writes the same characters as `\uXXXX`, which reads back the same. A backslash stays as it is: a name with `\n`
+  spelled out looks like one with a newline, and plain output is no format to parse.
+- **stderr says what stdout leaves out** (`notes.rs`), with `--json` too: a cut page and the `--offset` that goes on,
+  and Cmdr's own notes about what a read didn't cover.
+- **Cmdr's sentences name tools and fields**, since they're written for MCP. `said.rs` says the verb that was typed for
+  its own tool, another tool's verb by `words` in `verbs.json` (a tool with no verb is "Cmdr" or a word from
+  `rules.rs`), and a field as its flag or argument. A name inside a path stays. The facts of a `--json` refusal keep
+  Cmdr's own names, and so do the notes of a `--json` answer.
+- **Help** (`help.rs`) is made from `verbs.json`, so it needs no Cmdr, and wins over anything wrong with the line. A
+  verb has words of its own where the schema's are for a model or for several verbs
+  (`crates/cmdr-tools/src/cli/verbs.rs`).
+- `cmdr read` and `cmdr ocr` show a file's text with its newlines escaped, on one line. `--json` has it whole.
 
 ## Bundling and signing
 

@@ -7,11 +7,12 @@ use std::ffi::{OsStr, OsString};
 
 use serde_json::{Map, Value, json};
 
-use crate::shell_path::{Shell, names_a_folder_by_its_dots, shown};
+use crate::plain::shown;
+use crate::shell_path::{Shell, names_a_folder_by_its_dots};
 use crate::verbs::{Field, Holds, Kind, Verb};
 
 /// The flags every verb will have, and doesn't yet.
-const LATER_FLAGS: [&str; 6] = ["help", "jsonl", "no-wait", "params", "timeout", "wait"];
+const LATER_FLAGS: [&str; 5] = ["jsonl", "no-wait", "params", "timeout", "wait"];
 
 /// Whether the words ask for `--json`, readable even when the rest of them makes no sense.
 pub(crate) fn asks_for_json(words: &[OsString]) -> bool {
@@ -19,6 +20,14 @@ pub(crate) fn asks_for_json(words: &[OsString]) -> bool {
         .iter()
         .take_while(|word| *word != "--")
         .any(|word| word == "--json")
+}
+
+/// Whether the words ask for help, which wins over whatever else is wrong with them.
+pub(crate) fn asks_for_help(words: &[OsString]) -> bool {
+    words
+        .iter()
+        .take_while(|word| *word != "--")
+        .any(|word| word == "--help" || word == "-h")
 }
 
 /// The params for `verb`'s tool, or a sentence about what's wrong with `words`.
@@ -111,7 +120,7 @@ fn sort_out<'a>(verb: &'a Verb, words: &'a [OsString]) -> Result<SortedOut<'a>, 
                     verb.flags
                         .iter()
                         .map(|flag| format!("--{}", flag.name))
-                        .chain(["--json".to_string()])
+                        .chain(["--json".to_string(), "--help".to_string()])
                 )
             )
         };

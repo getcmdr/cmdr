@@ -14,9 +14,13 @@ use serde_json::{Map, Value, json};
 
 use crate::command_line;
 use crate::forward::{self, HELLO_LIMIT, NoReply, Reply};
+use crate::help;
 use crate::locate::Place;
+use crate::notes;
+use crate::plain::{self, json_line, shown};
 use crate::reach::{self, Unreachable};
-use crate::shell_path::{Shell, shown};
+use crate::said::said;
+use crate::shell_path::Shell;
 use crate::verbs::{Does, Verb, Verbs};
 
 /// Something broke inside Cmdr.
@@ -41,18 +45,36 @@ const QUIET_FOR: Duration = Duration::from_secs(2);
 #[derive(Debug, PartialEq)]
 struct End {
     out: Option<String>,
-    err: Option<String>,
+    /// A line each.
+    err: Vec<String>,
     code: u8,
 }
 
 pub(crate) fn verb(verbs: &Verbs, verb: &Verb, words: &[OsString]) -> ExitCode {
     let as_json = command_line::asks_for_json(words);
+    if command_line::asks_for_help(words) {
+        let help = help::of(verbs, verb);
+        return finish(&End {
+            out: Some(if as_json {
+                json_line(&json!({ "help": help }))
+            } else {
+                help
+            }),
+            err: Vec::new(),
+            code: 0,
+        });
+    }
     let end = match command_line::params(verb, words, Shell::here()) {
         Ok(params) => ask(verbs, verb, &params, as_json),
         Err(wrong) => refused(as_json, Map::new(), None, &wrong, WRONG_COMMAND_LINE),
     };
-    if let Some(err) = &end.err {
-        let _ = writeln!(std::io::stderr(), "cmdr: {err}");
+    finish(&end)
+}
+
+/// Prints `end`, and ends with its code.
+fn finish(end: &End) -> ExitCode {
+    for line in &end.err {
+        let _ = writeln!(std::io::stderr(), "cmdr: {line}");
     }
     let mut stdout = std::io::stdout().lock();
     let printed = match &end.out {
@@ -106,7 +128,7 @@ fn ask(verbs: &Verbs, verb: &Verb, params: &Value, as_json: bool) -> End {
     });
     drop(answered);
     match reply {
-        Ok(reply) => end_of(verbs, verb, reply, as_json),
+        Ok(reply) => end_of(verbs, verb, params, reply, as_json),
         Err(NoReply::NotAsked) => unreachable(Unreachable::CouldNotConnect),
         Err(NoReply::Silent) => unreachable(Unreachable::NotResponding),
         Err(NoReply::TooOld) => unreachable(Unreachable::TooOld),
@@ -126,19 +148,28 @@ fn still_quiet_after(quiet_for: Duration, waiting: &mpsc::Receiver<()>) -> bool 
 }
 
 /// What Cmdr said, as this command's end.
-fn end_of(verbs: &Verbs, verb: &Verb, reply: Reply, as_json: bool) -> End {
+fn end_of(verbs: &Verbs, verb: &Verb, params: &Value, reply: Reply, as_json: bool) -> End {
     match reply {
         Reply::Answer { text, exit } => {
             // No code, or one no contract has: ❌ never read as done.
             let code = exit.filter(|code| *code <= HIGHEST).unwrap_or(NOBODY_KNOWS);
+            let answer = as_an_object(&text);
+            let mut err = notes::of(verbs, verb, params, &answer);
+            if verb.does == Does::Changes && code == NOT_OVER {
+                err.push("It's started, and not done yet. `cmdr job <operation-id>` says how it's going.".to_string());
+            }
+            // With the counts alone, there are no rows to show.
+            let rows = verb.rows.as_ref().filter(|_| params["countOnly"] != json!(true));
+            let out = match as_json {
+                true => json_line(&answer),
+                false => plain::rendered(rows, &answer),
+            };
+            if out.is_empty() {
+                err.push("Nothing to show.".to_string());
+            }
             End {
-                out: Some(match as_json {
-                    true => one_object(&text),
-                    false => text,
-                }),
-                err: (verb.does == Does::Changes && code == NOT_OVER).then(|| {
-                    "It's started, and not done yet. `cmdr job <operation-id>` says how it's going.".to_string()
-                }),
+                out: Some(out).filter(|out| !out.is_empty()),
+                err,
                 code,
             }
         }
@@ -163,7 +194,7 @@ fn end_of(verbs: &Verbs, verb: &Verb, reply: Reply, as_json: bool) -> End {
                     "The Cmdr that's running has no `cmdr {}`: it's too old for it, or this system doesn't offer it.",
                     verb.name
                 ),
-                _ => message,
+                _ => said(verbs, verb, &message),
             };
             refused(as_json, facts, token.as_deref(), &message, exit)
         }
@@ -175,25 +206,25 @@ fn refused(as_json: bool, mut facts: Map<String, Value>, token: Option<&str>, me
     if !as_json {
         return End {
             out: None,
-            err: Some(shown(message)),
+            err: vec![shown(message)],
             code,
         };
     }
     facts.insert("refusal".into(), json!(token));
     facts.insert("message".into(), json!(message));
     End {
-        out: Some(Value::Object(facts).to_string()),
-        err: None,
+        out: Some(json_line(&Value::Object(facts))),
+        err: Vec::new(),
         code,
     }
 }
 
-/// A tool's answer on one line. Every tool with a verb answers an object; text from one that doesn't is
-/// wrapped, so `--json` keeps its word.
-fn one_object(text: &str) -> String {
+/// A tool's answer. Every tool with a verb answers an object; text from one that doesn't is wrapped, so
+/// `--json` keeps its word.
+fn as_an_object(text: &str) -> Value {
     match serde_json::from_str::<Value>(text) {
-        Ok(answer @ Value::Object(_)) => answer.to_string(),
-        _ => json!({ "message": text }).to_string(),
+        Ok(answer @ Value::Object(_)) => answer,
+        _ => json!({ "message": text }),
     }
 }
 

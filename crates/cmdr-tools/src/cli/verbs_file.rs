@@ -1,9 +1,11 @@
 //! Writes `crates/cmdr-cli/src/verbs.json`: each verb with the arguments and flags its tool's schema gives
 //! it.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value, json};
 
-use super::rules::OWN_WORDS;
+use super::rules::{OWN_WORDS, WORDS_FOR_TOOLS_WITHOUT_A_VERB, WORDS_FOR_VIEWS};
 use super::{Cli, Entry, Verb};
 use crate::exit_code::ExitCode;
 use crate::{agent_path, refusal_tokens};
@@ -89,6 +91,7 @@ pub(super) fn write(table: &[Entry]) -> String {
         "about": "Generated from crates/cmdr-tools/src/table.rs and refusal_tokens.rs. UPDATE_SNAPSHOT=1 over cmdr-tools' `verbs_json_is_up_to_date` writes it.",
         "reserved": reserved,
         "exitCodes": exit_codes(),
+        "words": words.0.iter().map(|(from, to)| (from.clone(), json!(to))).collect::<Map<_, _>>(),
         "verbs": verbs,
     });
     let mut text = serde_json::to_string_pretty(&file).expect("it's plain JSON");
@@ -113,7 +116,7 @@ fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
     if verb.takes_away {
         out.insert("takesAway".into(), json!(true));
     }
-    out.insert("brief".into(), json!(words.in_text(entry.brief)));
+    out.insert("brief".into(), json!(words.in_text(verb.brief.unwrap_or(entry.brief))));
     if let Some(needs) = entry.needs {
         let needs = match needs {
             crate::Needs::ColorTags => "colorTags",
@@ -131,7 +134,12 @@ fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
         out.insert("sets".into(), Value::Object(sets));
     }
 
-    let fields = fields_of(&entry.schema);
+    let mut fields = fields_of(&entry.schema);
+    for field in &mut fields {
+        if let Some((_, help)) = verb.help.iter().find(|(at, _)| *at == field.at) {
+            field.help = Some((*help).to_string());
+        }
+    }
     let field = |at: &str| fields.iter().find(|field| field.at == at).expect("`rules` checked it");
     let mut args = Vec::new();
     if let Some(item) = verb.new_item {
@@ -170,6 +178,12 @@ fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
         .map(|field| field_json(entry, &flag_name(&field.at), field, field.required, words))
         .collect();
     out.insert("flags".into(), json!(flags));
+    if let Some(rows) = verb.rows {
+        let columns: Vec<Value> = (rows.columns.iter())
+            .map(|(title, at)| json!({ "title": title, "at": at }))
+            .collect();
+        out.insert("rows".into(), json!({ "at": rows.at, "columns": columns }));
+    }
     Value::Object(out)
 }
 
@@ -211,40 +225,64 @@ pub(super) fn holds(tool: &str, field: &Field) -> Option<&'static str> {
         })
 }
 
-/// Tool names, each with the verb that runs it.
-struct Words(Vec<(String, &'static str)>);
+/// What to say to a person in place of what only MCP has: a tool's name, `queue cancel`, a `cmdr://` view.
+/// `cmdr` swaps the same ones in Cmdr's sentences, and says the verb that was typed for its own tool.
+struct Words(BTreeMap<String, String>);
 
 impl Words {
     fn of(table: &[Entry]) -> Self {
-        let verb = |entry: &Entry| match entry.cli {
-            Cli::Verbs(verbs) => verbs.first().map(|verb| verb.name),
-            Cli::Reserved(word) => Some(word),
-            Cli::Not(_) => None,
-        };
-        // A one-word name (`search`, `queue`) reads the same in a sentence that doesn't mean the tool.
-        let named = table.iter().filter(|entry| entry.tool.contains('_'));
-        Self(
-            named
-                .filter_map(|entry| Some((entry.tool.clone(), verb(entry)?)))
-                .collect(),
-        )
+        let mut words = BTreeMap::new();
+        for entry in table {
+            let verbs = match entry.cli {
+                Cli::Verbs(verbs) => verbs,
+                _ => &[],
+            };
+            for verb in verbs {
+                for (_, value) in verb.sets {
+                    words.insert(format!("{} {value}", entry.tool), format!("cmdr {}", verb.name));
+                }
+            }
+            // A one-word name (`search`, `queue`) reads the same in a sentence that doesn't mean the tool.
+            if entry.tool.contains('_') {
+                let named = WORDS_FOR_TOOLS_WITHOUT_A_VERB
+                    .iter()
+                    .find(|(tool, _)| *tool == entry.tool);
+                let word = match (verbs.first(), named) {
+                    (Some(verb), _) => format!("cmdr {}", verb.name),
+                    (None, Some((_, word))) => (*word).to_string(),
+                    (None, None) => "Cmdr".to_string(),
+                };
+                words.insert(entry.tool.clone(), word);
+            }
+        }
+        words.extend(WORDS_FOR_VIEWS.map(|(view, word)| (view.to_string(), word.to_string())));
+        Self(words)
     }
 
-    /// `text` with `cmdr <verb>` for each tool it names.
+    /// `text` with a person's word for each of them, the longest first.
     fn in_text(&self, text: &str) -> String {
         let part_of_a_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
         let mut out = String::new();
         let mut rest = text;
-        while !rest.is_empty() {
-            let end = rest.find(|c| !part_of_a_name(c)).unwrap_or(rest.len());
-            let (word, after) = rest.split_at(end);
-            match self.0.iter().find(|(tool, _)| tool == word) {
-                Some((_, verb)) => out.extend(["cmdr ", verb]),
-                None => out.push_str(word),
-            }
-            let gap = after.find(part_of_a_name).unwrap_or(after.len());
-            out.push_str(&after[..gap]);
-            rest = &after[gap..];
+        while let Some(first) = rest.chars().next() {
+            let inside_a_name = out.ends_with(part_of_a_name) && part_of_a_name(first);
+            let found = self.0.iter().rev().find(|(from, _)| {
+                !inside_a_name
+                    && rest
+                        .strip_prefix(from.as_str())
+                        .is_some_and(|after| !after.starts_with(part_of_a_name))
+            });
+            let taken = match found {
+                Some((from, to)) => {
+                    out.push_str(to);
+                    from.len()
+                }
+                None => {
+                    out.push(first);
+                    first.len_utf8()
+                }
+            };
+            rest = &rest[taken..];
         }
         out
     }

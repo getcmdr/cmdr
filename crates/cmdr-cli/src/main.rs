@@ -15,10 +15,14 @@
 
 mod command_line;
 mod forward;
+mod help;
 mod locate;
+mod notes;
+mod plain;
 mod platform;
 mod reach;
 mod run;
+mod said;
 mod shell_path;
 mod unreachable;
 mod verb_switch;

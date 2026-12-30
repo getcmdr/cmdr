@@ -55,10 +55,8 @@ fn no_help_names_a_tool_that_has_a_verb() {
             .flat_map(|key| verb[key].as_array().unwrap());
         texts.extend(said.filter_map(|one| one["help"].as_str()));
     }
+    assert_eq!(texts.iter().find(|text| text.contains("cmdr://")), None);
     for entry in table().iter().filter(|entry| entry.tool.contains('_')) {
-        if matches!(entry.cli, Cli::Not(_)) {
-            continue;
-        }
         let named = texts.iter().find(|text| text.contains(entry.tool.as_str()));
         assert_eq!(named, None, "`{}`", entry.tool);
     }
@@ -251,6 +249,59 @@ fn a_new_field_becomes_a_flag_with_no_edit_to_the_verb() {
             { "name": "max-wait", "field": "maxWait", "type": "integer" },
             { "name": "find-case-sensitive", "field": "find/caseSensitive", "type": "boolean", "help": "As cmdr frob does." },
         ])
+    );
+}
+
+/// Eight verbs run `queue`, and its own brief is about all of them.
+#[test]
+fn verbs_that_share_a_tool_each_say_what_they_do() {
+    let file: Value = serde_json::from_str(&write(&table())).unwrap();
+    let mut said: Vec<(&str, &str)> = (file["verbs"].as_array().unwrap().iter())
+        .map(|verb| (verb["brief"].as_str().unwrap(), verb["name"].as_str().unwrap()))
+        .collect();
+    said.sort_unstable();
+    let twice = said.windows(2).find(|pair| pair[0].0 == pair[1].0);
+    assert_eq!(twice, None);
+}
+
+/// `cmdr` says these to a person in place of the names in Cmdr's sentences.
+#[test]
+fn the_file_has_a_persons_word_for_each_name_only_mcp_knows() {
+    let file: Value = serde_json::from_str(&write(&table())).unwrap();
+    let words = &file["words"];
+    for (from, to) in [
+        ("copy_items", "cmdr copy"),
+        ("queue cancel", "cmdr cancel"),
+        ("queue continue_without_gone", "cmdr skip-missing"),
+        ("cmdr://state operations", "cmdr jobs"),
+        ("operations_rollback", "Cmdr's operation log"),
+        ("resolve_conflict", "Cmdr"),
+    ] {
+        assert_eq!(words[from], json!(to), "{from}");
+    }
+    for entry in table().iter().filter(|entry| entry.tool.contains('_')) {
+        assert!(words[&entry.tool].is_string(), "{}", entry.tool);
+    }
+}
+
+#[test]
+fn a_verb_shows_its_rows_and_its_own_words() {
+    const ROWS: Cli = Cli::Verbs(&[Verb::new("frob", &["paths"])
+        .saying("Frobs, as frob_items does.")
+        .explaining(&[("maxWait", "How long.")])
+        .showing("frobbed", &[("SIZE", &["size", "why"])])]);
+    let file: Value = serde_json::from_str(&write(&[entry("frob_items", ROWS)])).unwrap();
+    let verb = &file["verbs"][0];
+    assert_eq!(verb["brief"], json!("Frobs, as cmdr frob does."));
+    assert_eq!(verb["flags"][1]["help"], json!("How long."));
+    assert_eq!(
+        verb["rows"],
+        json!({ "at": "frobbed", "columns": [{ "title": "SIZE", "at": ["size", "why"] }] })
+    );
+    const GONE: Cli = Cli::Verbs(&[Verb::new("frob", &["paths"]).explaining(&[("gone", "Nothing.")])]);
+    assert_one_problem(
+        &[entry("frob_items", GONE)],
+        "`frob` explains `gone`, which `frob_items`'s schema doesn't have",
     );
 }
 

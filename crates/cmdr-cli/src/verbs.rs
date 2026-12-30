@@ -20,6 +20,8 @@ pub(crate) struct Verbs {
     _reserved: Vec<String>,
     /// The exit code of each refusal token that has one of its own.
     pub(crate) exit_codes: BTreeMap<String, u8>,
+    /// What a sentence says to a person in place of a name only MCP has (`said`).
+    pub(crate) words: BTreeMap<String, String>,
     pub(crate) verbs: Vec<Verb>,
 }
 
@@ -34,8 +36,8 @@ pub(crate) struct Verb {
     /// What it names leaves its place, so a folder named by its dots is refused.
     #[serde(default)]
     pub(crate) takes_away: bool,
-    #[serde(rename = "brief")]
-    _brief: String,
+    /// What it does, in a sentence.
+    pub(crate) brief: String,
     #[serde(rename = "needs")]
     _needs: Option<String>,
     /// Fields it fixes: `pause` is `queue` with `action: "pause"`.
@@ -44,6 +46,24 @@ pub(crate) struct Verb {
     /// What it takes by position, in order. At most one of them is a list.
     pub(crate) args: Vec<Field>,
     pub(crate) flags: Vec<Field>,
+    /// The list in its answer that plain output shows as a table.
+    pub(crate) rows: Option<Rows>,
+}
+
+/// A list in an answer, and its columns.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Rows {
+    pub(crate) at: String,
+    pub(crate) columns: Vec<Column>,
+}
+
+/// A column: the first of the places in `at` that a row has something at.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Column {
+    pub(crate) title: String,
+    pub(crate) at: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -74,8 +94,7 @@ pub(crate) struct Field {
     /// The only values it takes.
     pub(crate) values: Option<Vec<String>>,
     pub(crate) holds: Option<Holds>,
-    #[serde(rename = "help")]
-    _help: Option<String>,
+    pub(crate) help: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

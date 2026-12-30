@@ -6,7 +6,10 @@
 //! keep to. Test builds alone read the column, since `cmdr` ships the written file.
 
 mod rules;
+mod verbs;
 mod verbs_file;
+
+pub(crate) use verbs::*;
 
 #[cfg(test)]
 mod tests;
@@ -34,7 +37,20 @@ pub(crate) struct Verb {
     hides: &'static [&'static str],
     here: Option<&'static str>,
     takes_away: bool,
+    brief: Option<&'static str>,
+    help: &'static [(&'static str, &'static str)],
+    rows: Option<Rows>,
 }
+
+/// The list in an answer that plain output shows as a table.
+#[derive(Debug, Clone, Copy)]
+struct Rows {
+    at: &'static str,
+    columns: &'static [Column],
+}
+
+/// A column's title, and where a row has its value: the first of these that's there.
+type Column = (&'static str, &'static [&'static str]);
 
 /// Two fields one path fills: the folder it names, and its last part.
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +71,9 @@ impl Verb {
             hides: &[],
             here: None,
             takes_away: false,
+            brief: None,
+            help: &[],
+            rows: None,
         }
     }
 
@@ -84,40 +103,30 @@ impl Verb {
         self
     }
 
+    /// Words of its own for the first line of its help, where the tool's brief is about more than this verb.
+    pub(crate) const fn saying(mut self, brief: &'static str) -> Self {
+        self.brief = Some(brief);
+        self
+    }
+
+    /// Words of its own for the help of these fields, where the schema's are for a model.
+    pub(crate) const fn explaining(mut self, fields: &'static [(&'static str, &'static str)]) -> Self {
+        self.help = fields;
+        self
+    }
+
+    /// Shows the answer's list at `at` as a table in plain output.
+    pub(crate) const fn showing(mut self, at: &'static str, columns: &'static [Column]) -> Self {
+        self.rows = Some(Rows { at, columns });
+        self
+    }
+
     /// Leaves out fields that mean nothing to this verb, or that `cmdr` fills in.
     pub(crate) const fn hiding(mut self, fields: &'static [&'static str]) -> Self {
         self.hides = fields;
         self
     }
 }
-
-/// `queue`'s verbs, one for each of its actions. Here to keep the table short.
-pub(crate) const QUEUE: Cli = Cli::Verbs(&[
-    Verb::new("pause", &["operationId"])
-        .setting(&[("action", "pause")])
-        .hiding(&["operationIds"]),
-    Verb::new("resume", &["operationId"])
-        .setting(&[("action", "resume")])
-        .hiding(&["operationIds"]),
-    Verb::new("cancel", &["operationIds"])
-        .setting(&[("action", "cancel")])
-        .hiding(&["operationId"]),
-    Verb::new("start-now", &["operationId"])
-        .setting(&[("action", "start_now")])
-        .hiding(&["operationIds"]),
-    Verb::new("skip-missing", &["operationId"])
-        .setting(&[("action", "continue_without_gone")])
-        .hiding(&["operationIds"]),
-    Verb::new("skip-locked", &["operationId"])
-        .setting(&[("action", "skip_locked")])
-        .hiding(&["operationIds"]),
-    Verb::new("pause-all", &[])
-        .setting(&[("action", "pause_all")])
-        .hiding(&["operationId", "operationIds"]),
-    Verb::new("resume-all", &[])
-        .setting(&[("action", "resume_all")])
-        .hiding(&["operationId", "operationIds"]),
-]);
 
 /// One table entry, as much of it as the command line comes from.
 #[derive(Clone)]

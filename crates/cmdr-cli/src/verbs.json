@@ -44,6 +44,86 @@
     "unknownTool": 7,
     "volumeNotFound": 6
   },
+  "words": {
+    "about_item": "Cmdr's window",
+    "ai_search": "Cmdr",
+    "app_state": "Cmdr",
+    "change_attributes": "Cmdr",
+    "cmdr://state operations": "cmdr jobs",
+    "cmdr://state volumes": "cmdr volumes",
+    "compare_folders": "Cmdr",
+    "compress_items": "cmdr compress",
+    "connect_to_server": "Cmdr",
+    "connect_volume": "cmdr connect",
+    "copy_items": "cmdr copy",
+    "cpu_diagnostics": "Cmdr",
+    "create_file": "cmdr create-file",
+    "create_folder": "cmdr mkdir",
+    "dialog_confirm": "Cmdr",
+    "extract_archive": "cmdr extract",
+    "find_copies": "Cmdr",
+    "folder_importance": "cmdr importance",
+    "folder_sizes": "cmdr size",
+    "get_suggestion_group": "Cmdr",
+    "go_to_latest_download": "Cmdr",
+    "image_facts": "cmdr ocr",
+    "important_folders": "Cmdr",
+    "inspect_file": "cmdr read",
+    "list_dir": "cmdr list",
+    "list_pane_files": "Cmdr",
+    "list_ssh_hosts": "Cmdr",
+    "list_suggestions": "Cmdr",
+    "list_volumes": "cmdr volumes",
+    "memory_diagnostics": "Cmdr",
+    "memory_edit": "Cmdr",
+    "memory_write": "Cmdr",
+    "move_cursor": "Cmdr",
+    "move_items": "cmdr move",
+    "multi_rename": "Cmdr",
+    "nav_back": "Cmdr",
+    "nav_forward": "Cmdr",
+    "nav_to_parent": "Cmdr",
+    "nav_to_path": "Cmdr",
+    "nothing_to_suggest": "Cmdr",
+    "open_search_dialog": "Cmdr",
+    "open_under_cursor": "Cmdr",
+    "operation_status": "cmdr job",
+    "operations_get": "cmdr job-items",
+    "operations_list": "cmdr jobs",
+    "operations_rollback": "Cmdr's operation log",
+    "propose_rename_plan": "Cmdr",
+    "propose_server": "Cmdr",
+    "propose_suggestions": "Cmdr",
+    "propose_sync": "Cmdr",
+    "queue cancel": "cmdr cancel",
+    "queue continue_without_gone": "cmdr skip-missing",
+    "queue pause": "cmdr pause",
+    "queue pause_all": "cmdr pause-all",
+    "queue resume": "cmdr resume",
+    "queue resume_all": "cmdr resume-all",
+    "queue skip_locked": "cmdr skip-locked",
+    "queue start_now": "cmdr start-now",
+    "queue_move_locked": "Cmdr",
+    "read_resource": "Cmdr",
+    "remove_manual_server": "Cmdr",
+    "rename_items": "cmdr rename",
+    "resolve_conflict": "Cmdr",
+    "scroll_to": "Cmdr",
+    "search_photos": "Cmdr",
+    "select_volume": "Cmdr",
+    "set_setting": "Cmdr",
+    "set_view_mode": "Cmdr",
+    "swap_panes": "Cmdr",
+    "switch_pane": "Cmdr",
+    "tag_items": "cmdr tag",
+    "tag_items clear": "cmdr untag",
+    "tag_items set": "cmdr tag",
+    "toggle_hidden": "Cmdr",
+    "tool_details": "Cmdr",
+    "trash_items": "cmdr trash",
+    "upgrade_smb_to_direct": "Cmdr",
+    "use_tool": "Cmdr"
+  },
   "verbs": [
     {
       "name": "search",
@@ -170,13 +250,36 @@
           "type": "boolean",
           "help": "true adds exact bytes and timestamps to rounded sizes and dates."
         }
-      ]
+      ],
+      "rows": {
+        "at": "entries",
+        "columns": [
+          {
+            "title": "PATH",
+            "at": [
+              "path"
+            ]
+          },
+          {
+            "title": "SIZE",
+            "at": [
+              "size"
+            ]
+          },
+          {
+            "title": "MODIFIED",
+            "at": [
+              "modified"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "pause",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Pause a running job.",
       "sets": {
         "action": "pause"
       },
@@ -186,7 +289,7 @@
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+          "help": "The job's id, as cmdr jobs gives it."
         }
       ],
       "flags": []
@@ -195,7 +298,7 @@
       "name": "resume",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Go on with a paused job.",
       "sets": {
         "action": "resume"
       },
@@ -205,7 +308,7 @@
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+          "help": "The job's id, as cmdr jobs gives it."
         }
       ],
       "flags": []
@@ -214,7 +317,7 @@
       "name": "cancel",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Cancel jobs. What they've done so far stays.",
       "sets": {
         "action": "cancel"
       },
@@ -225,7 +328,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "help": "For cancel only: several operations to cancel at once."
+          "help": "The jobs' ids, as cmdr jobs gives them."
         }
       ],
       "flags": []
@@ -234,7 +337,7 @@
       "name": "start-now",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Start a queued job without waiting for its turn.",
       "sets": {
         "action": "start_now"
       },
@@ -244,7 +347,7 @@
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+          "help": "The job's id, as cmdr jobs gives it."
         }
       ],
       "flags": []
@@ -253,7 +356,7 @@
       "name": "skip-missing",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Go on without the items that are gone, for a job that asks about them.",
       "sets": {
         "action": "continue_without_gone"
       },
@@ -263,7 +366,7 @@
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+          "help": "The job's id, as cmdr jobs gives it."
         }
       ],
       "flags": []
@@ -272,7 +375,7 @@
       "name": "skip-locked",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Leave the locked items where they are, for a move that asks about them.",
       "sets": {
         "action": "skip_locked"
       },
@@ -282,7 +385,7 @@
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+          "help": "The job's id, as cmdr jobs gives it."
         }
       ],
       "flags": []
@@ -291,7 +394,7 @@
       "name": "pause-all",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Pause every running job.",
       "sets": {
         "action": "pause_all"
       },
@@ -302,7 +405,7 @@
       "name": "resume-all",
       "tool": "queue",
       "does": "changes",
-      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "brief": "Go on with every paused job.",
       "sets": {
         "action": "resume_all"
       },
@@ -320,7 +423,7 @@
           "field": "volumeId",
           "type": "string",
           "required": true,
-          "help": "Volume ID to detach (for example 'vol-…', 'smb-…', 'mtp-…:1', or 'sftp-…'). See cmdr://state volumes."
+          "help": "Its id, as cmdr volumes gives it."
         }
       ],
       "flags": [
@@ -340,7 +443,7 @@
       "name": "jobs",
       "tool": "operations_list",
       "does": "reads",
-      "brief": "List past file operations, newest first, with filters.",
+      "brief": "List file jobs, newest first, with filters.",
       "args": [],
       "flags": [
         {
@@ -435,7 +538,7 @@
           "name": "offset",
           "field": "offset",
           "type": "integer",
-          "help": "Operations to skip."
+          "help": "How many to skip. A page that's cut says where to go on."
         },
         {
           "name": "exact",
@@ -443,20 +546,67 @@
           "type": "boolean",
           "help": "true adds exact bytes and timestamps to rounded sizes and dates."
         }
-      ]
+      ],
+      "rows": {
+        "at": "operations",
+        "columns": [
+          {
+            "title": "ID",
+            "at": [
+              "operationId"
+            ]
+          },
+          {
+            "title": "KIND",
+            "at": [
+              "kind"
+            ]
+          },
+          {
+            "title": "STATUS",
+            "at": [
+              "executionStatus"
+            ]
+          },
+          {
+            "title": "STARTED",
+            "at": [
+              "startedAt"
+            ]
+          },
+          {
+            "title": "FROM",
+            "at": [
+              "from"
+            ]
+          },
+          {
+            "title": "TO",
+            "at": [
+              "to"
+            ]
+          },
+          {
+            "title": "ITEMS",
+            "at": [
+              "names"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "job-items",
       "tool": "operations_get",
       "does": "reads",
-      "brief": "Read one past operation's header and a page of its items.",
+      "brief": "List what a job did to each item.",
       "args": [
         {
           "name": "operation-id",
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "The operation's id, as given by cmdr jobs, a copy/move/delete response, cmdr://state operations, or the queue tool."
+          "help": "The job's id, as cmdr jobs gives it."
         }
       ],
       "flags": [
@@ -470,9 +620,32 @@
           "name": "offset",
           "field": "offset",
           "type": "integer",
-          "help": "Item rows to skip."
+          "help": "How many to skip. A page that's cut says where to go on."
         }
-      ]
+      ],
+      "rows": {
+        "at": "items",
+        "columns": [
+          {
+            "title": "OUTCOME",
+            "at": [
+              "outcome"
+            ]
+          },
+          {
+            "title": "FROM",
+            "at": [
+              "sourcePath"
+            ]
+          },
+          {
+            "title": "TO",
+            "at": [
+              "destPath"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "ocr",
@@ -487,7 +660,7 @@
           "many": true,
           "required": true,
           "holds": "path",
-          "help": "Absolute image paths, at most 200. A page may hold fewer than asked: check returned, total, and truncated, then ask for the rest."
+          "help": "The images, 200 at most."
         }
       ],
       "flags": [
@@ -512,7 +685,7 @@
           "many": true,
           "required": true,
           "holds": "path",
-          "help": "Absolute file paths (~ ok), at most 200; check returned, total, truncated, and unanswered."
+          "help": "The files to read, 200 at most."
         }
       ],
       "flags": [
@@ -604,14 +777,14 @@
       "name": "list",
       "tool": "list_dir",
       "does": "reads",
-      "brief": "List a folder's children and recursive size from the drive index.",
+      "brief": "List a folder.",
       "args": [
         {
           "name": "path",
           "field": "path",
           "type": "string",
           "holds": "path",
-          "help": "Absolute or ~-relative folder to list. Relay the coverage block and any lower-bound size rather than a total the index can't back.",
+          "help": "The folder to list. Without it, the one you're in.",
           "orHere": true
         }
       ],
@@ -653,7 +826,7 @@
           "name": "offset",
           "field": "offset",
           "type": "integer",
-          "help": "Children to skip; resume with offset + returned."
+          "help": "How many to skip. A page that's cut says where to go on."
         },
         {
           "name": "type",
@@ -671,13 +844,36 @@
           "type": "boolean",
           "help": "true adds exact bytes and timestamps to rounded sizes and dates."
         }
-      ]
+      ],
+      "rows": {
+        "at": "children",
+        "columns": [
+          {
+            "title": "NAME",
+            "at": [
+              "name"
+            ]
+          },
+          {
+            "title": "SIZE",
+            "at": [
+              "size"
+            ]
+          },
+          {
+            "title": "MODIFIED",
+            "at": [
+              "modified"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "size",
       "tool": "folder_sizes",
       "does": "reads",
-      "brief": "Size many files and folders at once from the drive index.",
+      "brief": "Say how big files and folders are, from the drive index.",
       "args": [
         {
           "name": "paths",
@@ -686,7 +882,7 @@
           "many": true,
           "required": true,
           "holds": "path",
-          "help": "Files and folders to size: absolute or ~-relative, 1 to 200. A folder's size is its recursive total from the drive index; Cmdr never walks a folder live to measure it. Relay each row's coverage and any qualified size (≥, ~), never a bare number."
+          "help": "The files and folders to size, 200 at most."
         }
       ],
       "flags": [
@@ -696,7 +892,32 @@
           "type": "string",
           "help": "From cmdr volumes or a result's location; omit for paths on connected volumes."
         }
-      ]
+      ],
+      "rows": {
+        "at": "rows",
+        "columns": [
+          {
+            "title": "PATH",
+            "at": [
+              "location/path"
+            ]
+          },
+          {
+            "title": "KIND",
+            "at": [
+              "kind"
+            ]
+          },
+          {
+            "title": "SIZE",
+            "at": [
+              "size",
+              "sizeUnknown/why",
+              "miss"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "importance",
@@ -710,7 +931,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "Absolute or ~-relative folder to explain."
+          "help": "The folder to explain."
         }
       ],
       "flags": [
@@ -728,7 +949,36 @@
       "does": "reads",
       "brief": "List every volume with its kind, root, index freshness, and connection state.",
       "args": [],
-      "flags": []
+      "flags": [],
+      "rows": {
+        "at": "volumes",
+        "columns": [
+          {
+            "title": "NAME",
+            "at": [
+              "name"
+            ]
+          },
+          {
+            "title": "KIND",
+            "at": [
+              "kind"
+            ]
+          },
+          {
+            "title": "ID",
+            "at": [
+              "id"
+            ]
+          },
+          {
+            "title": "ROOT",
+            "at": [
+              "root"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "connect",
@@ -740,7 +990,8 @@
           "name": "volume-id",
           "field": "volumeId",
           "type": "string",
-          "required": true
+          "required": true,
+          "help": "The server's or share's id, as cmdr volumes gives it."
         }
       ],
       "flags": []
@@ -749,14 +1000,14 @@
       "name": "job",
       "tool": "operation_status",
       "does": "reads",
-      "brief": "Check an operation by id, or wait for it.",
+      "brief": "Say how a job is going, or how it ended.",
       "args": [
         {
           "name": "operation-id",
           "field": "operationId",
           "type": "string",
           "required": true,
-          "help": "The operation's id, as a write tool, cmdr jobs, or cmdr://state operations gives it."
+          "help": "The job's id, as cmdr jobs or the command that started it gives it."
         }
       ],
       "flags": []
@@ -765,7 +1016,7 @@
       "name": "mkdir",
       "tool": "create_folder",
       "does": "changes",
-      "brief": "Create a folder by path.",
+      "brief": "Create a folder.",
       "args": [
         {
           "name": "path",
@@ -774,7 +1025,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "The new folder's name: one name, not a path."
+          "help": "The new folder. Its last part is the name, and the folder above it has to be there."
         }
       ],
       "flags": [
@@ -796,7 +1047,7 @@
       "name": "create-file",
       "tool": "create_file",
       "does": "changes",
-      "brief": "Create an empty file by path.",
+      "brief": "Create an empty file.",
       "args": [
         {
           "name": "path",
@@ -805,7 +1056,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "The new file's name: one name, not a path. The file starts empty."
+          "help": "The new file. Its last part is the name, and the folder it goes in has to be there."
         }
       ],
       "flags": [
@@ -827,7 +1078,7 @@
       "name": "tag",
       "tool": "tag_items",
       "does": "changes",
-      "brief": "Set, flip, or clear Finder color tags by path.",
+      "brief": "Give files exactly these Finder color tags, by path.",
       "needs": "colorTags",
       "sets": {
         "action": "set"
@@ -864,7 +1115,7 @@
             "purple",
             "gray"
           ],
-          "help": "The Finder colors to set or flip (at least one). Leave out for clear."
+          "help": "The Finder colors to set, at least one."
         },
         {
           "name": "dry-run",
@@ -878,7 +1129,7 @@
       "name": "untag",
       "tool": "tag_items",
       "does": "changes",
-      "brief": "Set, flip, or clear Finder color tags by path.",
+      "brief": "Remove every Finder color tag from files, by path.",
       "needs": "colorTags",
       "sets": {
         "action": "clear"
@@ -891,7 +1142,7 @@
           "many": true,
           "required": true,
           "holds": "item",
-          "help": "The files to tag: absolute or ~-relative paths, all on one volume."
+          "help": "The files to clear: absolute or ~-relative paths, all on one volume."
         }
       ],
       "flags": [
@@ -913,7 +1164,7 @@
       "name": "copy",
       "tool": "copy_items",
       "does": "changes",
-      "brief": "Copy items into a folder by path; a person confirms.",
+      "brief": "Copy files and folders into a folder. A person confirms in Cmdr.",
       "args": [
         {
           "name": "paths",
@@ -922,7 +1173,7 @@
           "many": true,
           "required": true,
           "holds": "item",
-          "help": "The items to transfer: absolute or ~-relative paths, all on one volume."
+          "help": "The files and folders to copy, all on one volume."
         },
         {
           "name": "destination",
@@ -930,7 +1181,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "The folder the items land in: an absolute or ~-relative path."
+          "help": "The folder they go in."
         }
       ],
       "flags": [
@@ -969,7 +1220,7 @@
       "tool": "rename_items",
       "does": "changes",
       "takesAway": true,
-      "brief": "Rename items by path; a person confirms.",
+      "brief": "Give a file or folder another name in the same folder. A person confirms in Cmdr.",
       "args": [
         {
           "name": "path",
@@ -977,14 +1228,14 @@
           "type": "string",
           "required": true,
           "holds": "item",
-          "help": "The item to rename: an absolute or ~-relative path."
+          "help": "The file or folder to rename."
         },
         {
           "name": "new-name",
           "field": "renames/0/newName",
           "type": "string",
           "required": true,
-          "help": "Its new name: one plain name in the same folder, not a path."
+          "help": "Its new name: a name, not a path."
         }
       ],
       "flags": [
@@ -1006,7 +1257,7 @@
       "name": "compress",
       "tool": "compress_items",
       "does": "changes",
-      "brief": "Compress items into a zip or 7z by path; a person confirms.",
+      "brief": "Pack files and folders into a new zip or 7z archive. A person confirms in Cmdr.",
       "args": [
         {
           "name": "paths",
@@ -1015,7 +1266,7 @@
           "many": true,
           "required": true,
           "holds": "item",
-          "help": "The items to compress: absolute or ~-relative paths, all on one volume."
+          "help": "The files and folders to pack, all on one volume."
         },
         {
           "name": "destination",
@@ -1023,7 +1274,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "The new archive's own path (ending in .zip or .7z), not a folder. Nothing may be there yet."
+          "help": "The new archive's path, ending in .zip or .7z. Nothing may be there yet."
         }
       ],
       "flags": [
@@ -1062,7 +1313,7 @@
       "tool": "move_items",
       "does": "changes",
       "takesAway": true,
-      "brief": "Move items into a folder by path; a person confirms.",
+      "brief": "Move files and folders into a folder. A person confirms in Cmdr.",
       "args": [
         {
           "name": "paths",
@@ -1071,7 +1322,7 @@
           "many": true,
           "required": true,
           "holds": "item",
-          "help": "The items to transfer: absolute or ~-relative paths, all on one volume."
+          "help": "The files and folders to move, all on one volume."
         },
         {
           "name": "destination",
@@ -1079,7 +1330,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "The folder the items land in: an absolute or ~-relative path."
+          "help": "The folder they go in."
         }
       ],
       "flags": [
@@ -1118,7 +1369,7 @@
       "tool": "trash_items",
       "does": "changes",
       "takesAway": true,
-      "brief": "Trash items by path; a person confirms.",
+      "brief": "Move files and folders to the Trash. A person confirms in Cmdr.",
       "args": [
         {
           "name": "paths",
@@ -1127,7 +1378,7 @@
           "many": true,
           "required": true,
           "holds": "item",
-          "help": "The items to move to the Trash: absolute or ~-relative paths, all on one volume."
+          "help": "The files and folders to trash, all on one volume."
         }
       ],
       "flags": [
@@ -1149,7 +1400,7 @@
       "name": "extract",
       "tool": "extract_archive",
       "does": "changes",
-      "brief": "Extract an archive into a folder by path; a person confirms.",
+      "brief": "Extract an archive into a folder. A person confirms in Cmdr.",
       "args": [
         {
           "name": "path",
@@ -1157,7 +1408,7 @@
           "type": "string",
           "required": true,
           "holds": "item",
-          "help": "The archive (zip, tar, 7z, and the like) or a folder inside one: an absolute or ~-relative path, like `~/Downloads/photos.zip` or `~/Downloads/photos.zip/2026`."
+          "help": "The archive (zip, tar, 7z, and the like), or a folder inside one, like photos.zip/2026."
         },
         {
           "name": "destination",
@@ -1165,7 +1416,7 @@
           "type": "string",
           "required": true,
           "holds": "path",
-          "help": "The folder the entries land in: an absolute or ~-relative path."
+          "help": "The folder the files land in."
         }
       ],
       "flags": [

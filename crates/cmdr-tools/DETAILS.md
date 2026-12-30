@@ -139,9 +139,9 @@ tools with a need.
   caller with a grant, and for nobody else (§ Scopes).
 - `cli`: the tool's `cmdr <verb>`, or why it has none, REQUIRED like `reach` (`src/cli.rs`). A verb names what it takes
   by position, and the schema gives it the rest, so a new field is a new flag with no edit. Only test builds read the
-  column: `src/cli/verbs_file.rs` writes `crates/cmdr-cli/src/verbs.json` from it, and `src/cli/rules.rs` lists what a
-  table can get wrong. `or_here` lets a verb that only reads fall back to the shell's folder. The verbs and why they're
-  called that: `docs/specs/cli-output-contract.md` § The verbs.
+  column: `src/cli/verbs.rs` has the verbs, `src/cli/verbs_file.rs` writes `crates/cmdr-cli/src/verbs.json` from it, and
+  `src/cli/rules.rs` lists what a table can get wrong. `or_here` lets a verb that only reads fall back to the shell's
+  folder. The verbs and why they're called that: `docs/specs/cli-output-contract.md` § The verbs.
 - `load`: how the agent gets the schema. `Core` is declared in full on every call: the tools the everyday flows and the
   system prompt name, capped by a test. `Deferred` is one line in the prompt and the schema on request. `Meta` is a tool
   about tools, for the in-process agent only. § Lazy loading.
