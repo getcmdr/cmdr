@@ -49,7 +49,8 @@ export function nameAndParent(
   if (place && pathRelativeTo(path, place.root) === '') return { name: place.name, parent: '' }
   const shown = displayPath(path)
   const cut = lastSeparator(shown)
-  const name = shown.slice(cut + 1).replace(/(?<=.)[/\\]$/, '')
+  const last = shown.slice(cut + 1)
+  const name = last.length > 1 && /[/\\]$/.test(last) ? last.slice(0, -1) : last
   if (shown === '/' || cut === -1) return { name: shown, parent: '' }
   const parent = path.slice(0, path.replace(/\/$/, '').lastIndexOf('/'))
   return { name, parent: shownPlace(parent === '' ? '/' : parent, home, places) }

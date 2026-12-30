@@ -380,7 +380,8 @@ async fn rows_on_servers_and_phones_start_with_the_name_the_app_gives_them() {
             named("sftp://test_user_1@testnas.local:22", "Testnas"),
         ],
         recents: vec![recent("sftp://test_user_1@testnas.local:22/srv/Burst".into())],
-        ..asked("burst")
+        // Spelled as the folders are: on Linux, `burst` is another name.
+        ..asked("Burst")
     };
     let drives = vec![drive("phone", phone, true)];
     let found = find_over(None, drives, listings().clone(), Duration::from_secs(30), asked).await;
