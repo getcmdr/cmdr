@@ -24,7 +24,7 @@ import { pathCrossesArchiveBoundary } from '../volume/archive-paths'
 import { paneOffersTrash } from './trash-availability'
 import { cloudOnlineOnlyRouting, deleteModeFor, NO_ONLINE_ONLY } from './cloud-trash-routing'
 import { readOnlyArchiveAlert } from './read-only-archive-alert'
-import { checkTransferDestinationGuard, checkTransferSourceGuard } from './transfer-entry'
+import { checkMoveSourceGuard, checkTransferDestinationGuard, checkTransferSourceGuard } from './transfer-entry'
 import { answeringDialogOpen, operationStartIsBlocked, refuseOpening } from './operation-start-gate'
 import { readCursorRow, readPressedRows, type PressedRows } from '../listing/pressed-rows'
 import { duplicateInPlace } from './duplicate-command'
@@ -419,7 +419,12 @@ export function createFileOperationCommands(
     // pane is a snapshot, so the search-results branch here is a belt-and-braces
     // guard for the shortcut path.
     // The one source guard first: a share list's rows are shares, not files to take out.
-    const source = checkTransferSourceGuard(access.getPaneVolumeId(sourcePane), access.getPanePath(sourcePane))
+    // A move takes the originals away, which a read-only place doesn't allow.
+    const from = [access.getPaneVolumeId(sourcePane), access.getPanePath(sourcePane)] as const
+    const source =
+      operationType === 'move'
+        ? checkMoveSourceGuard(from[0], access.getVolumes(), from[1])
+        : checkTransferSourceGuard(...from)
     if (!source.ok) {
       refuseOpening(args.mcpRequestId, { kind: 'source', message: source.alert.message }, () => {
         dialogs.showAlert(source.alert.title, source.alert.message)

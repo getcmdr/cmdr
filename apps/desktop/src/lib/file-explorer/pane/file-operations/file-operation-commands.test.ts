@@ -649,6 +649,52 @@ describe('openTransferDialog', () => {
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['/left/app.dmg/Test', 'Read-only disk image'],
+    ['/left/old.tar/inner', 'Read-only archive'],
+  ])('refuses to move out of %s before any dialog, and still copies from it', async (left, title) => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
+    const access = buildAccess({
+      focusedPane: 'left',
+      volumeIds: { left: 'root', right: 'root' },
+      paths: { left, right: '/right' },
+      volumes: [volume()],
+    })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openTransferDialog('move', { initiator: 'user' })
+    expect(dialogs.showAlert).toHaveBeenCalledWith(title, expect.any(String))
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
+    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses to move out of a mounted read-only disk, and moves out of a zip', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'move' })
+    const access = buildAccess({
+      focusedPane: 'left',
+      volumeIds: { left: 'image', right: 'root' },
+      volumes: [volume({ id: 'image', name: 'Test image', mountIsReadOnly: true }), volume()],
+    })
+    const dialogs = buildDialogs()
+    await create(access, dialogs).openTransferDialog('move', { initiator: 'user' })
+    expect(dialogs.showAlert).toHaveBeenCalledWith(
+      'Read-only device',
+      '“Test image” is read-only. You can copy files from it, but not to it.',
+    )
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+
+    const zip = buildAccess({
+      focusedPane: 'left',
+      volumeIds: { left: 'root', right: 'root' },
+      paths: { left: '/left/a.zip/inner', right: '/right' },
+      volumes: [volume()],
+    })
+    await create(zip, dialogs).openTransferDialog('move', { initiator: 'user' })
+    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
+  })
+
   it('allows a zip destination (opposite pane inside a zip) and opens the transfer dialog', async () => {
     // Both panes are on the writable root drive; the opposite pane's PATH crosses a
     // zip. A zip is a writable destination now, so no refusal fires and the

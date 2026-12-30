@@ -2426,8 +2426,9 @@ pane renders the standard list.
   `transfer-entry.ts::checkTransferDestinationGuard`, and anything taking rows out in the ONE source guard
   `transfer-entry.ts::checkTransferSourceGuard`, called by the F5/F6 opener (`showTransferDialog`, MCP typed `source`),
   ⌘C/⌘X (`clipboard-operations.ts`), and a drag's start (`../drag/drag-drop.ts`), worded per kind (the Servers list says
-  servers, a share list says shares: `notASourceAlert`). MCP `rename` on a share list goes to the pane's rename (which
-  refuses it typed) instead of Edit server (`file-handlers.ts`).
+  servers, a share list says shares: `notASourceAlert`). A move asks `checkMoveSourceGuard`, which also refuses a
+  read-only place (inside a `.dmg` or a tar, a git snapshot, a read-only disk), whose originals can't go. MCP `rename`
+  on a share list goes to the pane's rename (which refuses it typed) instead of Edit server (`file-handlers.ts`).
 - **The footer**: `SelectionInfo` with no disk space (`pane-footer.ts` takes the routed kind): no server answers a space
   query, so the usage bar would sit empty, reading "0% full".
 - **`..`**: the share list's listing says it leads to `smb://` with the cursor on that server's row, found BY PATH

@@ -87,35 +87,6 @@ export function checkTransferDestinationGuard(
   if (!destCaps.canWrite && destCaps.kind === 'search-results') {
     return { ok: false, toast: { message: searchResultsNotAFolderToast(), level: 'warn' } }
   }
-  // A read-only archive (tar / 7z) can't accept a paste/move-in: browse + extract
-  // only. Refuse up front rather than routing to the archive-edit flow that the
-  // backend would reject. A writable zip has `canWrite: true` and falls through.
-  // `destPath` is set here: only a path can make a pane the `archive` kind.
-  if (!destCaps.canWrite && destCaps.kind === 'archive' && destPath !== undefined) {
-    return { ok: false, alert: readOnlyArchiveAlert(destPath) }
-  }
-  // A virtual `.git` snapshot has no directory behind it to land a paste or a
-  // move-in. Refuse up front rather than starting a transfer the portal volume
-  // turns away with its typed read-only rejection.
-  if (destCaps.kind === 'git-portal') {
-    return {
-      ok: false,
-      alert: {
-        title: tString('fileExplorer.readOnly.gitPortalTitle'),
-        message: tString('fileExplorer.readOnly.gitPortalMessage'),
-      },
-    }
-  }
-  // Same for a restic repo's snapshot view: a backup takes no writes.
-  if (destCaps.kind === 'restic') {
-    return {
-      ok: false,
-      alert: {
-        title: tString('fileExplorer.readOnly.resticTitle'),
-        message: tString('fileExplorer.readOnly.resticMessage'),
-      },
-    }
-  }
   // A server's share list holds shares, not a folder. ❗ The `network` kind too: a drop on a
   // share's ROW targets `smb://<server>/<share>`, which routes there, and so does the Servers list.
   if (destCaps.kind === 'share-list' || destCaps.kind === 'network') {
@@ -128,18 +99,47 @@ export function checkTransferDestinationGuard(
     }
   }
 
-  const destVolume = getDestinationVolumeInfo(destVolumeId, volumes)
-  if (destVolume?.mountIsReadOnly) {
+  const alert = readOnlyPlaceAlert(destVolumeId, volumes, destPath)
+  return alert === null ? { ok: true } : { ok: false, alert }
+}
+
+/**
+ * Why nothing can go into this place, nor be taken away from it, or `null` where both can. A move out of
+ * one would have to delete the original there, so it asks this about its SOURCE too.
+ */
+function readOnlyPlaceAlert(
+  volumeId: string,
+  volumes: VolumeInfo[],
+  path: string | undefined,
+): TransferGuardAlert | null {
+  const caps = capabilitiesForPane(volumeId, path)
+  // A read-only archive (tar / 7z / a disk image) is browse + extract only. Refuse up front rather than
+  // routing to the archive-edit flow that the backend would reject. A writable zip has `canWrite: true`
+  // and falls through. `path` is set here: only a path can make a pane the `archive` kind.
+  if (!caps.canWrite && caps.kind === 'archive' && path !== undefined) return readOnlyArchiveAlert(path)
+  // A virtual `.git` snapshot has no directory behind it. Refuse up front rather than starting a transfer
+  // the portal volume turns away with its typed read-only rejection.
+  if (caps.kind === 'git-portal') {
     return {
-      ok: false,
-      alert: {
-        title: tString('fileExplorer.readOnly.deviceTitle'),
-        message: tString('fileExplorer.readOnly.deviceMessage', { name: destVolume.name }),
-      },
+      title: tString('fileExplorer.readOnly.gitPortalTitle'),
+      message: tString('fileExplorer.readOnly.gitPortalMessage'),
     }
   }
-
-  return { ok: true }
+  // Same for a restic repo's snapshot view: a backup takes no writes.
+  if (caps.kind === 'restic') {
+    return {
+      title: tString('fileExplorer.readOnly.resticTitle'),
+      message: tString('fileExplorer.readOnly.resticMessage'),
+    }
+  }
+  const volume = getDestinationVolumeInfo(volumeId, volumes)
+  if (volume?.mountIsReadOnly) {
+    return {
+      title: tString('fileExplorer.readOnly.deviceTitle'),
+      message: tString('fileExplorer.readOnly.deviceMessage', { name: volume.name }),
+    }
+  }
+  return null
 }
 
 /**
@@ -159,6 +159,21 @@ export function checkTransferSourceGuard(
   const caps = capabilitiesForPane(sourceVolumeId, sourcePath)
   if (caps.canBeSource) return { ok: true }
   return { ok: false, alert: notASourceAlert(caps.kind) }
+}
+
+/**
+ * {@link checkTransferSourceGuard} for a MOVE, whose originals go: a read-only place (inside a disk image,
+ * a tar, a git snapshot, a write-protected stick) refuses before the dialog, ❌ not after Enter.
+ */
+export function checkMoveSourceGuard(
+  sourceVolumeId: string,
+  volumes: VolumeInfo[],
+  sourcePath: string | undefined,
+): { ok: true } | { ok: false; alert: TransferGuardAlert } {
+  const source = checkTransferSourceGuard(sourceVolumeId, sourcePath)
+  if (!source.ok) return source
+  const alert = readOnlyPlaceAlert(sourceVolumeId, volumes, sourcePath)
+  return alert === null ? source : { ok: false, alert }
 }
 
 /** Why a pane of `kind` gives nothing to copy, in its own words. */
