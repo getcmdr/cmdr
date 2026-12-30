@@ -8,11 +8,9 @@
 //! - `write_tree_summary`: swaps in a backfill's aggregate and stamps the op `built`,
 //!   in one transaction, only if nothing it read has changed since.
 
-use std::sync::mpsc;
-
 use rusqlite::{Connection, OptionalExtension};
 
-use super::{OperationLogWriter, WriteMessage, writer_gone};
+use super::{OperationLogWriter, WriteMessage};
 use crate::store::{OperationLogStoreError, intern_child_dir};
 use crate::tree::summary::{TreeDirRow, read_op_tree_context};
 use crate::types::{EntryType, OperationId, TreeSummaryState};
@@ -22,13 +20,11 @@ impl OperationLogWriter {
     /// journaled before the tree summary existed), for a backfill. Blocks for the
     /// reply (a barrier: a read after it sees the filled rows).
     pub(crate) fn fill_self_dirs(&self, op_id: &OperationId, seqs: Vec<i64>) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::FillSelfDirs {
+        self.ask(|reply| WriteMessage::FillSelfDirs {
             op_id: op_id.clone(),
             seqs,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)
+            reply,
+        })
     }
 
     /// Swap in a backfill's summary for `op_id`, if the op still exists, isn't built,
@@ -40,14 +36,12 @@ impl OperationLogWriter {
         generation: i64,
         rows: Vec<TreeDirRow>,
     ) -> Result<Option<TreeSummaryWrite>, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::WriteTreeSummary {
+        self.ask(|reply| WriteMessage::WriteTreeSummary {
             op_id: op_id.clone(),
             generation,
             rows,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)
+            reply,
+        })
     }
 }
 

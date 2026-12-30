@@ -3,12 +3,11 @@
 //! files").
 
 use std::collections::HashMap;
-use std::sync::mpsc;
 
 use cmdr_fs::volume::{NodeIdentity, VolumeId};
 use rusqlite::Connection;
 
-use super::{OperationLogWriter, WriteMessage, writer_gone};
+use super::{OperationLogWriter, WriteMessage};
 use crate::store::{CameHome, FileLook, OperationLogStoreError, came_home, find_dir};
 use crate::types::{EntryType, ItemOutcome, OperationId, RowRole};
 
@@ -25,14 +24,12 @@ impl OperationLogWriter {
         left: OriginalsLeft,
         at: i64,
     ) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::RecordOriginalsLeft {
+        self.ask(|reply| WriteMessage::RecordOriginalsLeft {
             op_id: op_id.clone(),
             left,
             at,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 }
 

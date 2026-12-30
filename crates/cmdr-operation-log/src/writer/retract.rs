@@ -16,9 +16,8 @@ use crate::tree::summary::{FACT_COLUMNS, RowFacts, map_facts};
 use crate::types::RowRole;
 
 use super::tree_summary::SummaryBatch;
-use super::{JournalItem, OperationLogWriter, WriteMessage, writer_gone};
+use super::{JournalItem, OperationLogWriter, WriteMessage};
 use crate::types::OperationId;
-use std::sync::mpsc;
 
 /// A source item a staged write's rows are named by: the item itself and everything under it.
 /// What [`OperationLogWriter::retract_sources`] takes back.
@@ -109,13 +108,11 @@ impl OperationLogWriter {
         op_id: &OperationId,
         sources: Vec<SourceItem>,
     ) -> Result<RetractedRows, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::RetractSources {
+        self.ask(|reply| WriteMessage::RetractSources {
             op_id: op_id.clone(),
             sources,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 }
 

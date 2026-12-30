@@ -1,13 +1,9 @@
 //! Rows recorded BEFORE their item's write, and what became of each after it (`DETAILS.md` § "A
 //! metadata write is recorded before it happens").
 
-use std::sync::mpsc;
-
 use rusqlite::Connection;
 
-use super::{
-    JournalItem, OperationLogWriter, SummaryBatch, WriteMessage, insert_one_item, read_row_facts, writer_gone,
-};
+use super::{JournalItem, OperationLogWriter, SummaryBatch, WriteMessage, insert_one_item, read_row_facts};
 use crate::store::{OperationLogStoreError, attributes_codec};
 use crate::tree::summary::RowFacts;
 use crate::types::{ItemOutcome, OperationId};
@@ -30,13 +26,11 @@ impl OperationLogWriter {
         op_id: &OperationId,
         items: Vec<JournalItem>,
     ) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::IntendItems {
+        self.ask(|reply| WriteMessage::IntendItems {
             op_id: op_id.clone(),
             items,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 
     /// Say what became of rows [`Self::intend_items`] committed. Doesn't wait: what's sent after it

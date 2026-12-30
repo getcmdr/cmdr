@@ -3,11 +3,10 @@
 
 use cmdr_fs::volume::VolumeId;
 use std::collections::HashMap;
-use std::sync::mpsc;
 
 use rusqlite::Connection;
 
-use super::{ItemOutcomeUpdate, OperationLogWriter, WriteMessage, apply_set_item_outcomes, writer_gone};
+use super::{ItemOutcomeUpdate, OperationLogWriter, WriteMessage, apply_set_item_outcomes};
 use crate::store::{OperationLogStoreError, find_dir, items_awaiting_reversal};
 use crate::types::{ItemOutcome, OperationId, RowRole, SkipReason};
 
@@ -26,13 +25,11 @@ impl OperationLogWriter {
         op_id: &OperationId,
         items: DecidedItems,
     ) -> Result<bool, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::RecordOwnRollback {
+        self.ask(|reply| WriteMessage::RecordOwnRollback {
             op_id: op_id.clone(),
             items,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 }
 

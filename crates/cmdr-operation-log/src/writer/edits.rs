@@ -6,15 +6,13 @@
 //! together) or brings the one there up to date. So a crash leaves the entry as of the last save
 //! it heard of, ❌ never half of one, and never one that reads as still running.
 
-use std::sync::mpsc;
-
 use cmdr_fs::volume::VolumeId;
 use rusqlite::{Connection, OptionalExtension};
 
 use super::items::insert_one_item;
 use super::op_state::{apply_open, finalize_in};
 use super::tree_summary::{SummaryBatch, read_row_facts};
-use super::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter, WriteMessage, writer_gone};
+use super::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter, WriteMessage};
 use crate::store::{OperationLogStoreError, stamp_holds_an_edit};
 use crate::tree::summary::RowFacts;
 use crate::types::{
@@ -101,25 +99,21 @@ impl OperationLogWriter {
         save: EditSave,
         may_create: bool,
     ) -> Result<EditRecorded, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::RecordEditSave {
+        self.ask(|reply| WriteMessage::RecordEditSave {
             save: Box::new(save),
             may_create,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 
     /// The original kept for edit `op_id` is gone, so it can't be undone any more. Answers whether
     /// that changed the entry: ❌ never one that was rolled back, is being rolled back, or already
     /// says why it can't be. Blocks for the reply.
     pub(crate) fn note_edit_original_gone(&self, op_id: &OperationId) -> Result<bool, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::EditOriginalGone {
+        self.ask(|reply| WriteMessage::EditOriginalGone {
             op_id: op_id.clone(),
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 }
 

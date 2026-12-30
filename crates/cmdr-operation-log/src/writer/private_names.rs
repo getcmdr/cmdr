@@ -7,7 +7,7 @@ use std::sync::mpsc;
 
 use rusqlite::{Connection, OptionalExtension};
 
-use super::{OperationLogWriter, WriteMessage, writer_gone};
+use super::{OperationLogWriter, WriteMessage};
 use crate::store::{OperationLogStoreError, fold_name, items_awaiting_reversal, op_id_at};
 use crate::tree::summary::mark_unbuilt;
 use crate::types::{ItemOutcome, OpKind, OperationId, RollbackState, SkipReason};
@@ -26,9 +26,7 @@ impl OperationLogWriter {
     /// right thing. Nothing happens when no row knows the private name: a crash usually takes
     /// them all. Blocks for the reply (a barrier).
     pub(crate) fn note_back_from_private_name(&self, back: BackFromPrivateName) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::BackFromPrivateName { back, reply: tx })?;
-        rx.recv().map_err(writer_gone)
+        self.ask(|reply| WriteMessage::BackFromPrivateName { back, reply })
     }
 }
 

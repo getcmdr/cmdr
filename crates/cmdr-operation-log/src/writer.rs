@@ -395,12 +395,10 @@ impl OperationLogWriter {
     /// per-`row_role` row counts (the capture completeness input). Blocks for the
     /// reply, so it also acts as a barrier for this op's prior records.
     pub fn finalize_operation(&self, finalize: FinalizeOperation) -> Result<FinalizeOutcome, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::FinalizeOperation {
+        self.ask(|reply| WriteMessage::FinalizeOperation {
             finalize: Box::new(finalize),
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)
+            reply,
+        })
     }
 
     /// Transition an operation's `rollback_state`, clearing any reason it couldn't be
@@ -409,13 +407,11 @@ impl OperationLogWriter {
     /// failure, and to resolve the original op when the inverse finalizes; the flip to
     /// `rolling_back` is `claim_rollback`'s.
     pub fn set_rollback_state(&self, op_id: &OperationId, state: RollbackState) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::SetRollbackState {
+        self.ask(|reply| WriteMessage::SetRollbackState {
             op_id: op_id.clone(),
             state,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)
+            reply,
+        })
     }
 
     /// Flip an op to `rolling_back` only while it still holds `from` (the state the
@@ -427,13 +423,11 @@ impl OperationLogWriter {
         op_id: &OperationId,
         from: RollbackState,
     ) -> Result<bool, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::ClaimRollback {
+        self.ask(|reply| WriteMessage::ClaimRollback {
             op_id: op_id.clone(),
             from,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 
     /// Set the per-item terminal outcomes of an op, by `seq`. The rollback engine marks
@@ -445,13 +439,11 @@ impl OperationLogWriter {
         op_id: &OperationId,
         updates: Vec<ItemOutcomeUpdate>,
     ) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::SetItemOutcomes {
+        self.ask(|reply| WriteMessage::SetItemOutcomes {
             op_id: op_id.clone(),
             updates,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)
+            reply,
+        })
     }
 
     /// End an operation a crash left `queued` or `running` (`interrupted.rs`): `failed`,
@@ -463,13 +455,11 @@ impl OperationLogWriter {
         op_id: &OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
     ) -> Result<bool, OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::EndInterrupted {
+        self.ask(|reply| WriteMessage::EndInterrupted {
             op_id: op_id.clone(),
             eligibility,
-            reply: tx,
-        })?;
-        rx.recv().map_err(writer_gone)?
+            reply,
+        })?
     }
 
     /// Enqueue a retention prune (+ optional bounded vacuum). Fire-and-forget.
@@ -489,6 +479,7 @@ impl OperationLogWriter {
     pub fn flush_blocking(&self) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::Flush(tx))?;
+        // Unlike `ask`, a writer that goes before it answers is no refusal here.
         let _ = rx.recv();
         Ok(())
     }
@@ -506,6 +497,16 @@ impl OperationLogWriter {
         // Already shut is the only refusal, and the answer is the same.
         #[cfg(target_family = "wasm")]
         let _ = self.send(WriteMessage::Shutdown);
+    }
+
+    /// Sends the message `with_reply` builds around its reply channel, and blocks for the
+    /// answer: so it's a barrier for everything sent before it. An `Err` means the writer
+    /// is gone, ❌ not that the write failed: a write that can fail answers a `Result`
+    /// of its own.
+    fn ask<T>(&self, with_reply: impl FnOnce(mpsc::Sender<T>) -> WriteMessage) -> Result<T, OperationLogStoreError> {
+        let (reply, answer) = mpsc::channel();
+        self.send(with_reply(reply))?;
+        answer.recv().map_err(writer_gone)
     }
 
     #[cfg(not(target_family = "wasm"))]

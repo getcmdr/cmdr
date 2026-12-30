@@ -33,9 +33,7 @@ impl OperationLogWriter {
     /// Forgets every job that waited, for the open that read them. Blocks for the reply: one still on
     /// record is told again at the next open.
     pub(crate) fn forget_waiting(&self) -> Result<(), OperationLogStoreError> {
-        let (tx, rx) = mpsc::channel();
-        self.send(WriteMessage::ForgetWaiting(tx))?;
-        rx.recv().map_err(super::writer_gone)?
+        self.ask(WriteMessage::ForgetWaiting)?
     }
 
     /// Cmdr is quitting: whatever is still under way was stopped on purpose, so the next open doesn't
