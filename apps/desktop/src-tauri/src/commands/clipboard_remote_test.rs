@@ -22,31 +22,49 @@ const SETTLE_BUDGET: Duration = Duration::from_secs(5);
 /// The clipboard, its cut state, and the cut ledger are one per process: cells take turns.
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// The clipboard: an entry and the text beside it, the newest write only.
+/// The clipboard: an entry and the text beside it, the newest write only, and how many writes it saw.
 mod store {
     use crate::clipboard::remote::{CarriedFiles, EntryMark};
+    use crate::clipboard::{HeldEntry, WriteCount};
     use cmdr_fs::ignore_poison::IgnorePoison;
     use std::sync::Mutex;
 
-    static HELD: Mutex<Option<(Vec<u8>, String)>> = Mutex::new(None);
+    type EntryAndText = (Vec<u8>, String);
 
-    pub(super) fn write_remote(entry: &[u8], text: String) {
-        *HELD.lock_ignore_poison() = Some((entry.to_vec(), text));
+    static HELD: Mutex<(Option<EntryAndText>, isize)> = Mutex::new((None, 0));
+
+    pub(super) fn write_remote(entry: &[u8], text: String) -> WriteCount {
+        let mut held = HELD.lock_ignore_poison();
+        *held = (Some((entry.to_vec(), text)), held.1 + 1);
+        Some(held.1)
     }
 
     pub(super) fn read_remote() -> Option<Vec<u8>> {
-        HELD.lock_ignore_poison().as_ref().map(|(entry, _)| entry.clone())
+        read_held().map(|held| held.bytes)
+    }
+
+    pub(super) fn read_held() -> Option<HeldEntry> {
+        let held = HELD.lock_ignore_poison();
+        held.0.as_ref().map(|(entry, _)| HeldEntry {
+            bytes: entry.clone(),
+            write_count: Some(held.1),
+        })
     }
 
     pub(super) fn read_text() -> Option<String> {
-        HELD.lock_ignore_poison().as_ref().map(|(_, text)| text.clone())
+        HELD.lock_ignore_poison().0.as_ref().map(|(_, text)| text.clone())
     }
 
     /// As each OS's `end_remote_cut`.
     pub(super) fn end_remote(mark: EntryMark, left: Option<CarriedFiles>) {
         let mut held = HELD.lock_ignore_poison();
-        if held.as_ref().is_some_and(|(entry, _)| EntryMark::of(entry) == mark) {
-            *held = left.map(|files| (files.entry, files.names.join("\n")));
+        if held.0.as_ref().is_some_and(|(entry, _)| EntryMark::of(entry) == mark) {
+            let (before, now) = (held.1, held.1 + 1);
+            let rest = left.as_ref().map(|files| EntryMark::of(&files.entry));
+            *held = (left.map(|files| (files.entry, files.names.join("\n"))), now);
+            if let Some(rest) = rest {
+                crate::clipboard::entry_rewritten(&rest, Some(before), Some(now));
+            }
         }
     }
 }
@@ -83,8 +101,7 @@ fn key() -> EntryKey {
 async fn press(intent: ClipboardIntent, names: &[&str]) -> usize {
     let rows = names.iter().map(|name| row(name)).collect();
     write_remote(key, sftp(true), test_volume_id(SFTP_ID), rows, intent, |files| {
-        store::write_remote(&files.entry, files.names.join("\n"));
-        Ok(())
+        Ok(store::write_remote(&files.entry, files.names.join("\n")))
     })
     .await
     .expect("on the clipboard")
@@ -92,8 +109,8 @@ async fn press(intent: ClipboardIntent, names: &[&str]) -> usize {
 
 /// ⌘V's read of the entry on the clipboard.
 async fn paste_read(facts: VolumeFacts) -> Result<ClipboardReadResult, ClipboardFilesError> {
-    let bytes = store::read_remote().expect("an entry on the clipboard");
-    read_remote_for_paste(key, facts, bytes, store::end_remote).await
+    let held = store::read_held().expect("an entry on the clipboard");
+    read_remote_for_paste(key, facts, held, store::end_remote).await
 }
 
 fn written_by_this_run(read: &ClipboardReadResult) -> bool {
@@ -107,7 +124,7 @@ fn written_by_this_run(read: &ClipboardReadResult) -> bool {
 async fn a_copy_reads_back_with_its_volume_and_replaces_an_earlier_local_cut() {
     let _turn = TURN.lock().await;
     let earlier = crate::test_support::AppTestDir::new("clipboard_remote_earlier");
-    clipboard::set_cut_state(vec![earlier.app_path().to_native().expect("native").join("a")]);
+    clipboard::set_cut_state(vec![earlier.app_path().to_native().expect("native").join("a")], None);
 
     assert_eq!(press(ClipboardIntent::Copy, &["a.jpg", "b"]).await, 2);
 
@@ -177,6 +194,17 @@ async fn another_entry_on_the_clipboard_ends_this_runs() {
         store::write_remote(&ours, String::new());
         assert!(!written_by_this_run(&paste_read(sftp(true)).await.expect("a read")));
     }
+}
+
+#[tokio::test]
+async fn a_cut_another_app_put_back_asks_before_it_moves() {
+    let _turn = TURN.lock().await;
+    press(ClipboardIntent::Cut, &["a.jpg"]).await;
+    let ours = store::read_remote().expect("an entry");
+    // A clipboard manager writes the very same bytes again, whatever was there in between.
+    store::write_remote(&ours, String::new());
+    let read = paste_read(sftp(true)).await.expect("a read");
+    assert!(read.is_cut && !written_by_this_run(&read));
 }
 
 #[tokio::test]
@@ -507,4 +535,93 @@ async fn a_second_paste_of_the_same_cut_uses_up_what_the_first_left() {
 
     clipboard::cut_paste::settle_for_operation(&second, MoveEnding::TookEverything);
     assert_eq!(store::read_remote(), None, "nothing is left to paste");
+}
+
+/// As the app's sink tells it, for an operation other than the paste's own.
+fn took(operation_id: &str, path: &str) {
+    let operation_id = OperationId::from_wire(operation_id);
+    clipboard::cut_paste::note_gone(&operation_id, path);
+    clipboard::cut_paste::settle_for_operation(&operation_id, MoveEnding::TookEverything);
+}
+
+/// F6 or F8 on one of the cut files: ⌘V leaves whatever has its name now where it is.
+#[tokio::test]
+async fn a_remote_file_another_operation_took_is_off_the_cut() {
+    let _turn = TURN.lock().await;
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+    took("op-remote-f6", &row("a.jpg"));
+    let read = paste_read(sftp(true)).await.expect("a read");
+    assert_eq!(read.paths, [row("b.jpg")]);
+    assert!(read.is_cut && written_by_this_run(&read), "the other one still moves");
+
+    took("op-remote-f8", &row("b.jpg"));
+    let read = paste_read(sftp(true)).await.expect("a read");
+    assert!(read.paths.is_empty() && !read.is_cut);
+    assert_eq!(store::read_remote(), None, "nothing is left on the clipboard");
+}
+
+/// Retry moves the rest while the server is still being asked what stayed: the rest that lands on the
+/// clipboard then is less what Retry took.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_takes_its_remote_files_off_the_rest() {
+    let _turn = TURN.lock().await;
+    let (_source, _dest, _) = volumes(InMemoryVolume::new("inbox"), "clip-dest-retry").await;
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+    let cut = store::read_remote().expect("the cut");
+    let read = paste_read(sftp(true)).await.expect("a read");
+    let sources: Vec<_> = read.paths.iter().map(|path| at(path)).collect();
+    let paste = OperationId::from_wire("op-remote-paste");
+    assert!(clipboard::cut_paste::claim_for_operation(&paste, &sources));
+    clipboard::cut_paste::note_gone(&paste, &row("a.jpg"));
+    took("op-remote-retry", &row("b.jpg"));
+    clipboard::cut_paste::settle_for_operation(&paste, MoveEnding::LeftSome);
+
+    let next = next_paste_after(&cut).await;
+    assert!(
+        next.paths.is_empty(),
+        "b.jpg is there, and somebody else's: {:?}",
+        next.paths
+    );
+}
+
+/// The server or phone went away in the middle: whatever it can't say stays cut, and the next paste
+/// asks it, then the person, ❌ never moves it unasked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn items_nobody_could_ask_about_stay_and_ask_at_the_next_paste() {
+    let _turn = TURN.lock().await;
+    for reported in [true, false] {
+        let (source, _dest, _) = volumes(InMemoryVolume::new("inbox"), "clip-dest-unplugged").await;
+        press(ClipboardIntent::Cut, &["a.jpg", "b.jpg", "c.jpg"]).await;
+        let read = paste_read(sftp(true)).await.expect("a read");
+        let sources: Vec<_> = read.paths.iter().map(|path| at(path)).collect();
+        let paste = OperationId::from_wire(if reported { "op-unplugged-1" } else { "op-unplugged-0" });
+        assert!(clipboard::cut_paste::claim_for_operation(&paste, &sources));
+        if reported {
+            clipboard::cut_paste::note_gone(&paste, &row("a.jpg"));
+        }
+        let mark = EntryMark::of(&store::read_remote().expect("the cut"));
+        get_volume_manager().unregister(&test_volume_id(SFTP_ID));
+        clipboard::cut_paste::settle_for_operation(&paste, MoveEnding::LeftSome);
+        crate::test_support::wait_until_async(SETTLE_BUDGET, "the end is settled", || {
+            !clipboard::cut_paste::unsure_of(&mark, &[row("b.jpg")]).is_empty()
+                && (!reported || store::read_remote().is_some_and(|held| EntryMark::of(&held) != mark))
+        })
+        .await;
+
+        // Still silent: they stay, and the paste asks.
+        let silent = paste_read(sftp(true)).await.expect("a read");
+        assert!(silent.is_cut && !written_by_this_run(&silent));
+        assert_eq!(silent.paths.len(), if reported { 2 } else { 3 });
+
+        // Back again, and it knows: `c.jpg` was never there, so it had moved.
+        get_volume_manager().force_register(&test_volume_id(SFTP_ID), Arc::clone(&source) as Arc<dyn Volume>);
+        let back = paste_read(sftp(true)).await.expect("a read");
+        assert!(back.is_cut && !written_by_this_run(&back));
+        let expected = if reported {
+            vec![row("b.jpg")]
+        } else {
+            vec![row("a.jpg"), row("b.jpg")]
+        };
+        assert_eq!(back.paths, expected, "reported: {reported}");
+    }
 }

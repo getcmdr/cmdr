@@ -17,14 +17,15 @@ use objc2::MainThreadMarker;
 use super::store;
 use super::store::ClipboardData;
 
-/// Stores file URLs in the in-process clipboard mock instead of NSPasteboard.
-pub fn write_file_urls_to_clipboard(_mtm: MainThreadMarker, paths: &[PathBuf]) -> Result<(), String> {
+/// Stores file URLs in the in-process clipboard mock instead of NSPasteboard. Answers the count of this
+/// write.
+pub fn write_file_urls_to_clipboard(_mtm: MainThreadMarker, paths: &[PathBuf]) -> Result<isize, String> {
     if paths.is_empty() {
         return Err("No paths to write to clipboard".to_string());
     }
-    store::write_paths(paths);
+    let write_count = store::write_paths(paths);
     log::info!(target: "clipboard", "[mock] wrote {} file URL(s) to in-process clipboard", paths.len());
-    Ok(())
+    Ok(write_count)
 }
 
 /// Returns the most recently written file URLs, or an empty Vec when the store is empty.
@@ -44,9 +45,8 @@ pub fn write_text_to_clipboard(text: String) {
 }
 
 /// Stores an entry of files on a server or a phone, with its text.
-pub fn write_remote_entry_to_clipboard(_mtm: MainThreadMarker, entry: &[u8], text: String) -> Result<(), String> {
-    store::write_remote(entry, text);
-    Ok(())
+pub fn write_remote_entry_to_clipboard(_mtm: MainThreadMarker, entry: &[u8], text: String) -> Result<isize, String> {
+    Ok(store::write_remote(entry, text))
 }
 
 /// Returns the entry of files on a server or a phone, or `None` when the store holds something else.

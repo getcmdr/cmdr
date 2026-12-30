@@ -849,10 +849,10 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
 
   **A paste of those files** is the transfer F5 and F6 start, on the volume id Rust answers with them. ❗ A MOVE starts
   unasked only when `remoteSource.writtenByThisRun` says the clipboard still holds what this running Cmdr put there
-  last. Any other (an earlier run's, or an old one an app put back) opens F6's dialog on the pasted files with
-  `alwaysAsk`, which names them, which "Skip confirmation" doesn't skip, and which arms before a key can confirm it. An
-  Enter pressed while the clipboard was read is dropped. Nobody asked which of the files are folders, so the dialog
-  counts none. `clipboard-operations.copy-out.test.ts` pins both per kind.
+  last. Any other (an earlier run's, one an app put back, or one whose phone left halfway through a move) opens F6's
+  dialog on the pasted files with `alwaysAsk`, which names them, which "Skip confirmation" doesn't skip, and which arms
+  before a key can confirm it. An Enter pressed while the clipboard was read is dropped. Nobody asked which of the files
+  are folders, so the dialog counts none. `clipboard-operations.copy-out.test.ts` pins both per kind.
 
   **The key each hint names is read LIVE off `file.copy` / `file.move`** (`transferShortcut`), ❌ never spelled `F5` in
   the catalog: both are rebindable in Settings > Shortcuts, and a hardcoded name starts lying the moment someone moves

@@ -20,22 +20,25 @@ pub struct ClipboardEntry {
 /// What the clipboard holds, and how many writes it has seen.
 static STORE: LazyLock<Mutex<(Option<ClipboardEntry>, isize)>> = LazyLock::new(|| Mutex::new((None, 0)));
 
-fn replace(entry: Option<ClipboardEntry>) {
+/// Answers the count of this write.
+fn replace(entry: Option<ClipboardEntry>) -> isize {
     let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
     *guard = (entry, guard.1 + 1);
+    guard.1
 }
 
 /// Replaces the store with a fresh entry derived from the given paths.
 /// The text field is the newline-joined stringified paths, matching what
 /// `pasteboard::write_file_urls_to_clipboard` writes to NSPasteboardTypeString.
-pub fn write_paths(paths: &[PathBuf]) {
+/// Answers the count of this write.
+pub fn write_paths(paths: &[PathBuf]) -> isize {
     let text = paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("\n");
     let entry = ClipboardEntry {
         paths: paths.to_vec(),
         text,
         remote: None,
     };
-    replace(Some(entry));
+    replace(Some(entry))
 }
 
 /// Replaces the store with plain text and no files, as a text copy replaces what was on the
@@ -49,13 +52,14 @@ pub fn write_text(text: String) {
     }));
 }
 
-/// Replaces the store with an entry of files on a server or a phone, its text beside it.
-pub fn write_remote(entry: &[u8], text: String) {
+/// Replaces the store with an entry of files on a server or a phone, its text beside it. Answers the
+/// count of this write.
+pub fn write_remote(entry: &[u8], text: String) -> isize {
     replace(Some(ClipboardEntry {
         paths: Vec::new(),
         text,
         remote: Some(entry.to_vec()),
-    }));
+    }))
 }
 
 /// Returns the entry of files on a server or a phone, if the store holds one.

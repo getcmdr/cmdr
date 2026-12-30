@@ -24,6 +24,9 @@ mod mock;
 pub(crate) mod platform;
 mod state;
 
+// Which files of a pending cut Cmdr itself moved or deleted since.
+mod left_places;
+
 // Files on a server or a phone, in a clipboard format of Cmdr's own.
 pub(crate) mod remote;
 
@@ -31,7 +34,12 @@ pub(crate) mod remote;
 pub(crate) mod cut_paste;
 
 pub use state::{clear_cut_state, get_cut_state, set_cut_state};
-pub(crate) use state::{hand_entry_on, set_entry, still_holds_entry, use_up_entry};
+pub(crate) use state::{
+    entry_is_unsure, hand_entry_on, held_cut, left_the_entry, set_entry, still_holds_entry, use_up_entry,
+};
+
+#[cfg(test)]
+pub(crate) use state::{end_handed_over, entry_rewritten, leave_cut};
 
 /// Whether files go on the clipboard to be copied or moved on paste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,15 +51,25 @@ pub(crate) enum ClipboardIntent {
     Cut,
 }
 
+/// Which write to the clipboard something came from or went in with, where the OS counts them: a count
+/// that moved on means somebody wrote since, the same files included. `None` where it can't tell: files
+/// on Windows, whose own cut mark says it, and Linux.
+pub(crate) type WriteCount = Option<isize>;
+
+/// An entry of files on a server or a phone (`remote.rs`), as the clipboard held it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct HeldEntry {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) write_count: WriteCount,
+}
+
 /// The files on the clipboard, as native paths, and whether the CLIPBOARD marks them cut (an
 /// Explorer Ctrl+X). Only Windows has such a mark; macOS and Linux always answer `false`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ClipboardFiles {
     pub(crate) paths: Vec<std::path::PathBuf>,
     pub(crate) marked_cut: bool,
-    /// Which write to the clipboard these came from, where the OS counts them (macOS): a count that
-    /// moved on means somebody wrote since, the same files included.
-    pub(crate) write_count: Option<isize>,
+    pub(crate) write_count: WriteCount,
 }
 
 /// What a paste-as-move left of a cut of local files.

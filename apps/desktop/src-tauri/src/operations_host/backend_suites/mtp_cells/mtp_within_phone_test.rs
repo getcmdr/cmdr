@@ -293,9 +293,11 @@ async fn virtual_mtp_a_cut_keeps_what_its_move_left_on_the_phone() {
         .map(|item| item.source_path.clone())
         .collect();
     let left = |end| RemoteCut::new(phone.id.clone(), cut.clone()).left(end);
-    assert_eq!(left(CutEnd::Stopped { gone }).await, [cut[1].clone()]);
+    assert_eq!(left(CutEnd::Stopped { gone }).await.paths, [cut[1].clone()]);
     // Asked with no report at all, the phone still knows the folder went.
     let gone = std::collections::HashSet::new();
-    assert_eq!(left(CutEnd::Stopped { gone }).await, cut[..2]);
+    let left = left(CutEnd::Stopped { gone }).await;
+    assert_eq!(left.paths, cut[..2]);
+    assert!(left.unsure.is_empty(), "the phone answered for each");
     phone.unplugged().await;
 }

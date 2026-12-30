@@ -3,16 +3,19 @@
 //!
 //! ❗ A paste moves whatever has a cut path, so a path stays only when its item surely does: ❌ never
 //! one the move reported gone (whatever has that name now is somebody else's), and any other only
-//! once its source says it's there. Why, and the one exception: `clipboard/DETAILS.md` § "What a
-//! stopped move leaves".
+//! once its source says it's there. A server or phone that can't say keeps the item, and the next paste
+//! asks. Why, and the local exception: `clipboard/DETAILS.md` § "What a stopped move leaves".
 
 use std::path::PathBuf;
+use std::time::Duration;
 
+use cmdr_fs::deadline::{Raced, race_detached};
 use cmdr_fs::volume::{VolumeError, VolumeId};
 use futures_util::StreamExt;
 
 use crate::clipboard::CutLeft;
 use crate::clipboard::cut_paste::CutEnd;
+use crate::clipboard::remote::EntryMark;
 
 /// How many items a server or phone is asked about at once.
 const ASKED_AT_ONCE: usize = 8;
@@ -26,7 +29,7 @@ enum Found {
     NoAnswer,
 }
 
-/// Which of the cut's items stay on it. `found` holds what the source said about each, `None` for one
+/// Which of a cut's LOCAL items stay on it. `found` holds what the source said about each, `None` for one
 /// the move reported gone, which nobody asks about. `took_some`: whether it reported any.
 fn stays(found: &[Option<Found>], took_some: bool) -> Vec<bool> {
     let something_left = took_some || found.iter().any(|item| matches!(item, None | Some(Found::Gone)));
@@ -42,12 +45,22 @@ fn stays(found: &[Option<Found>], took_some: bool) -> Vec<bool> {
         .collect()
 }
 
-fn keep<T>(items: Vec<T>, stays: &[bool]) -> Vec<T> {
+pub(super) fn keep<T>(items: Vec<T>, stays: &[bool]) -> Vec<T> {
     items
         .into_iter()
         .zip(stays)
         .filter_map(|(item, stays)| stays.then_some(item))
         .collect()
+}
+
+/// What a move left of a cut of files on a server or a phone.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct RemoteLeft {
+    /// The items that stay cut, in the cut's order.
+    pub(crate) paths: Vec<String>,
+    /// The ones of them nobody could ask about. ❗ They may have moved, so ❌ no paste moves them
+    /// before it asked.
+    pub(crate) unsure: Vec<String>,
 }
 
 /// A cut of files on a server or a phone, as a paste read it.
@@ -78,6 +91,27 @@ impl RemoteCut {
         }
     }
 
+    /// Every spelling an operation may report the items by.
+    pub(crate) fn places(&self) -> Vec<String> {
+        self.paths.iter().chain(&self.as_rows).cloned().collect()
+    }
+
+    /// The cut's items, in order.
+    pub(crate) fn paths(&self) -> &[String] {
+        &self.paths
+    }
+
+    /// Without the items Cmdr took another way since it put the entry `mark` names on the clipboard.
+    pub(crate) fn without_left(self, mark: &EntryMark) -> Self {
+        let left = crate::clipboard::left_the_entry(mark, self.paths.iter().zip(&self.as_rows));
+        let stays: Vec<bool> = left.into_iter().map(|left| !left).collect();
+        Self {
+            volume_id: self.volume_id,
+            paths: keep(self.paths, &stays),
+            as_rows: keep(self.as_rows, &stays),
+        }
+    }
+
     /// The items the move took, as the cut spells them.
     pub(crate) fn taken(&self, end: &CutEnd) -> Vec<String> {
         let items = self.paths.iter().zip(&self.as_rows);
@@ -87,11 +121,14 @@ impl RemoteCut {
             .collect()
     }
 
-    /// The items that stay cut, in order: none when it's used up.
-    pub(crate) async fn left(self, end: CutEnd) -> Vec<String> {
-        let CutEnd::Stopped { gone } = &end else {
-            return Vec::new();
-        };
+    /// The items that stay cut: none when it's used up.
+    pub(crate) async fn left(self, end: CutEnd) -> RemoteLeft {
+        if end == CutEnd::UsedUp {
+            return RemoteLeft {
+                paths: Vec::new(),
+                unsure: Vec::new(),
+            };
+        }
         let asks: Vec<_> = self
             .paths
             .iter()
@@ -104,7 +141,39 @@ impl RemoteCut {
         // ❌ No deadline: dropping a phone's answer halfway wedges the phone. A late one finds the
         // clipboard moved on and changes nothing.
         let found: Vec<Option<Found>> = futures_util::stream::iter(asks).buffered(ASKED_AT_ONCE).collect().await;
-        keep(self.paths, &stays(&found, !gone.is_empty()))
+        remote_left(self.paths, &found)
+    }
+}
+
+/// `found` as for [`stays`]. An item without an answer stays, as an unsure one.
+fn remote_left(paths: Vec<String>, found: &[Option<Found>]) -> RemoteLeft {
+    let unsure: Vec<bool> = found.iter().map(|item| *item == Some(Found::NoAnswer)).collect();
+    let stay: Vec<bool> = found
+        .iter()
+        .map(|item| matches!(item, Some(Found::There | Found::NoAnswer)))
+        .collect();
+    RemoteLeft {
+        unsure: keep(paths.clone(), &unsure),
+        paths: keep(paths, &stay),
+    }
+}
+
+/// The ones of `paths` that are surely gone from their volume, asked again for a paste. ❌ None when
+/// the volume takes longer than `budget`: the asking goes on by itself, since dropping it wedges a
+/// phone, and the paste asks the person either way.
+pub(super) async fn gone_by_now(volume_id: VolumeId, paths: Vec<String>, budget: Duration) -> Vec<String> {
+    let asked = async move {
+        let asks = paths.into_iter().map(|path| {
+            let volume_id = volume_id.clone();
+            async move { (ask_volume(&volume_id, &path).await == Found::Gone).then_some(path) }
+        });
+        let asks: Vec<_> = asks.collect();
+        let gone: Vec<Option<String>> = futures_util::stream::iter(asks).buffered(ASKED_AT_ONCE).collect().await;
+        gone.into_iter().flatten().collect()
+    };
+    match race_detached(budget, asked).await {
+        Raced::Answered(Ok(gone)) => gone,
+        Raced::Answered(Err(_)) | Raced::StillRunning(_) => Vec::new(),
     }
 }
 
@@ -172,6 +241,15 @@ mod tests {
     #[test]
     fn a_cut_nothing_left_stays_whole_when_its_source_is_silent() {
         assert_eq!(stays(&[NO_ANSWER, THERE, NO_ANSWER], false), [true, true, true]);
+    }
+
+    /// The phone went away halfway: whatever it can't say stays, and is known as unsure.
+    #[test]
+    fn a_remote_item_without_an_answer_stays_unsure() {
+        let paths = ["there", "reported", "gone", "silent"].map(str::to_string).to_vec();
+        let left = remote_left(paths, &[THERE, None, GONE, NO_ANSWER]);
+        assert_eq!(left.paths, ["there", "silent"]);
+        assert_eq!(left.unsure, ["silent"]);
     }
 
     /// A pulled stick says "not found" for its files too.

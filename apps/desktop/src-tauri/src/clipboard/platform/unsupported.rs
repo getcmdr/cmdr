@@ -31,6 +31,10 @@ pub(crate) fn drop_cut_mark(_paths: Vec<std::path::PathBuf>) -> Result<(), Clipb
     Ok(())
 }
 
+/// As above.
+#[cfg(target_os = "linux")]
+pub(crate) fn take_off_cut(_was: Vec<std::path::PathBuf>, _rest: Vec<std::path::PathBuf>) {}
+
 /// Nothing to make a file of: content isn't read off the clipboard here yet, so the answer is
 /// macOS's for an empty clipboard, which the frontend shows as the quiet "No files on the
 /// clipboard" note. ❌ Never a refusal: a Ctrl+V on a clipboard without files is an expected
