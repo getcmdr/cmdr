@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Ordner, zu denen du gehst, erscheinen hier.",
+  "goToPath.dialog.noRecents": "Ordner, die du von hier aus öffnest, erscheinen in dieser Liste.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Kein Ordner, den Cmdr sich gemerkt hat, passt zu „{query}“, und hier hat nichts diesen Namen.",
+  "goToPath.dialog.noMatch": "Kein Ordner, den diese Liste kennt, passt zu „{query}“.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Weitere Ordner werden gesucht …",
   "@goToPath.dialog.stillLooking": {

@@ -188,7 +188,7 @@ describe('GoToPathDialog', () => {
   it('says what the list is for while there are no recents', async () => {
     const { target, cleanup } = setup()
     await tick()
-    expect(target.querySelector('.empty')?.textContent).toBe('Folders you go to show up here.')
+    expect(target.querySelector('.empty')?.textContent).toBe('Folders you open from here show up in this list.')
     cleanup()
   })
 
@@ -288,7 +288,7 @@ describe('GoToPathDialog', () => {
       const input = type(target, 'xylophone')
       await flush()
       expect(target.querySelector('.empty')?.textContent).toBe(
-        'No folder Cmdr remembers matches “xylophone”, and nothing here has that name.',
+        'None of the folders this list knows match “xylophone”.',
       )
       press(input, 'Enter')
       expect(onSearchFiles).toHaveBeenCalledExactlyOnceWith('xylophone')

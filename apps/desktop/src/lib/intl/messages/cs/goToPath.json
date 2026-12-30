@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Tady se objeví složky, do kterých přejdete.",
+  "goToPath.dialog.noRecents": "Složky, které odsud otevřete, se objeví v tomto seznamu.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Žádná složka, kterou si Cmdr pamatuje, neodpovídá „{query}“ a nic tady nemá takový název.",
+  "goToPath.dialog.noMatch": "Žádná složka, kterou tento seznam zná, neodpovídá „{query}“.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Hledají se další složky…",
   "@goToPath.dialog.stillLooking": {

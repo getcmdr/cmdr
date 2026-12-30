@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Mappar du går till visas här.",
+  "goToPath.dialog.noRecents": "Mappar du öppnar härifrån visas i den här listan.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Ingen mapp som Cmdr minns matchar ”{query}”, och inget här har det namnet.",
+  "goToPath.dialog.noMatch": "Ingen mapp som den här listan känner till matchar ”{query}”.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Söker efter fler mappar…",
   "@goToPath.dialog.stillLooking": {

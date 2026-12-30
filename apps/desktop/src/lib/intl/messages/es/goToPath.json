@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Aquí aparecerán las carpetas a las que vayas.",
+  "goToPath.dialog.noRecents": "Las carpetas que abras desde aquí aparecerán en esta lista.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Ninguna carpeta que Cmdr recuerde coincide con “{query}”, y aquí no hay nada con ese nombre.",
+  "goToPath.dialog.noMatch": "Ninguna carpeta que conozca esta lista coincide con “{query}”.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Buscando más carpetas…",
   "@goToPath.dialog.stillLooking": {

@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Itt jelennek meg a mappák, ahová ugrasz.",
+  "goToPath.dialog.noRecents": "Az innen megnyitott mappák ebben a listában jelennek meg.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Nincs olyan mappa a Cmdr emlékezetében, amelyre ez illik: „{query}”, és itt sincs semmi ezen a néven.",
+  "goToPath.dialog.noMatch": "Ez a lista nem ismer olyan mappát, amelyre ez illik: „{query}”.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "További mappák keresése…",
   "@goToPath.dialog.stillLooking": {

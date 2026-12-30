@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Здесь появятся папки, в которые вы переходите.",
+  "goToPath.dialog.noRecents": "Папки, которые вы откроете отсюда, появятся в этом списке.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Среди папок, которые помнит Cmdr, нет совпадений с «{query}», и здесь ничего с таким именем нет.",
+  "goToPath.dialog.noMatch": "Среди папок, известных этому списку, нет совпадений с «{query}».",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Поиск других папок…",
   "@goToPath.dialog.stillLooking": {

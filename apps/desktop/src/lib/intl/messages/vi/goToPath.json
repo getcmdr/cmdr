@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Các thư mục bạn đi tới sẽ xuất hiện ở đây.",
+  "goToPath.dialog.noRecents": "Các thư mục bạn mở từ đây sẽ xuất hiện trong danh sách này.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Không có thư mục nào Cmdr nhớ khớp với “{query}”, và ở đây cũng không có gì mang tên đó.",
+  "goToPath.dialog.noMatch": "Không có thư mục nào mà danh sách này biết khớp với “{query}”.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Đang tìm thêm thư mục…",
   "@goToPath.dialog.stillLooking": {

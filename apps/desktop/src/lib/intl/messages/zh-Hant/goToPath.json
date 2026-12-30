@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "你前往過的資料夾會顯示在這裡。",
+  "goToPath.dialog.noRecents": "從這裡開啟的資料夾會顯示在這個列表裡。",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Cmdr 記得的資料夾裡沒有符合「{query}」的，這裡也沒有叫這個名稱的項目。",
+  "goToPath.dialog.noMatch": "這個列表知道的資料夾裡，沒有符合「{query}」的。",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "正在尋找更多資料夾⋯",
   "@goToPath.dialog.stillLooking": {

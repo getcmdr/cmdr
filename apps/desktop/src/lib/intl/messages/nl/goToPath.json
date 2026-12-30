@@ -39,13 +39,13 @@
   "@goToPath.dialog.searchFiles": {
     "sourceHash": "302b3d5"
   },
-  "goToPath.dialog.noRecents": "Mappen waar je naartoe gaat, verschijnen hier.",
+  "goToPath.dialog.noRecents": "Mappen die je hiervandaan opent, verschijnen in deze lijst.",
   "@goToPath.dialog.noRecents": {
-    "sourceHash": "e8dd3a4"
+    "sourceHash": "3e83b3f"
   },
-  "goToPath.dialog.noMatch": "Geen map die Cmdr onthouden heeft komt overeen met ‘{query}’, en niets hier heeft die naam.",
+  "goToPath.dialog.noMatch": "Geen map die deze lijst kent, komt overeen met ‘{query}’.",
   "@goToPath.dialog.noMatch": {
-    "sourceHash": "d2bae49"
+    "sourceHash": "367971a"
   },
   "goToPath.dialog.stillLooking": "Zoeken naar meer mappen…",
   "@goToPath.dialog.stillLooking": {

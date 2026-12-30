@@ -65,15 +65,15 @@
     "screenshot": "go-to-path.png",
     "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
   },
-  "goToPath.dialog.noRecents": "Folders you go to show up here.",
+  "goToPath.dialog.noRecents": "Folders you open from here show up in this list.",
   "@goToPath.dialog.noRecents": {
-    "description": "Shown in the empty list of the \"Go to folder\" dialog before the user has gone anywhere with it. Present tense: from now on, the folders they go to are listed here.",
+    "description": "Shown in the empty list of the \"Go to folder\" dialog before the user has gone anywhere with it. \"From here\" means from this dialog: folders opened in the pane itself aren't listed. Present tense: it holds from now on.",
     "screenshot": "go-to-path.png",
     "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
   },
-  "goToPath.dialog.noMatch": "No folder Cmdr remembers matches “{query}”, and nothing here has that name.",
+  "goToPath.dialog.noMatch": "None of the folders this list knows match “{query}”.",
   "@goToPath.dialog.noMatch": {
-    "description": "Shown in the \"Go to folder\" dialog's list when a typed name finds nothing. \"Remembers\" means the folders the user has opened in Cmdr before; \"here\" means the folder the pane shows. It must not claim that no such folder exists on the computer: Cmdr only looked in those two places.",
+    "description": "Shown in the \"Go to folder\" dialog's list when a typed name finds nothing. The list knows only some folders (ones the user opened before, not on every kind of drive, and the pane's own), so it must not claim that no such folder exists, nor that Cmdr looked everywhere it remembers.",
     "placeholders": {
       "query": "what the user typed (e.g. invoice)"
     },
