@@ -79,7 +79,13 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
 
 const startScanPreviewMock = vi.mocked(commands.startScanPreview)
 
-function mountDialog(opts: { newName?: string; onConfirm?: (payload: TransferConfirmPayload) => void } = {}) {
+function mountDialog(
+  opts: {
+    newName?: string
+    doubt?: commands.MoveDoubt
+    onConfirm?: (payload: TransferConfirmPayload) => void
+  } = {},
+) {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mount(TransferDialog, {
@@ -95,6 +101,7 @@ function mountDialog(opts: { newName?: string; onConfirm?: (payload: TransferCon
       sourceVolumeId: 'root',
       destVolumeId: 'root',
       newName: opts.newName,
+      doubt: opts.doubt,
       onConfirm: opts.onConfirm ?? (() => {}),
       onCancel: () => {},
     },
@@ -196,6 +203,22 @@ describe('the link', () => {
       ['Behavior', 'Navigation & file ops'],
       'setting-fileOperations.osJunkFiles',
     )
+  })
+})
+
+describe('a pasted move that asks why', () => {
+  it('offers no “Don’t ask again”, which would read as about that question', async () => {
+    const target = mountDialog({ doubt: 'earlierRun' })
+    await flushMicrotasks()
+    expect(toggle(target)).not.toBeNull()
+    expect(link(target)).toBeNull()
+  })
+
+  it('still names a default the toggle started from', async () => {
+    settingsState.osJunk = 'skip'
+    const target = mountDialog({ doubt: 'earlierRun' })
+    await flushMicrotasks()
+    expect(link(target)?.textContent.trim()).toBe('Skipping by default')
   })
 })
 

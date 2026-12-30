@@ -1103,7 +1103,8 @@ files a transfer leaves out".
 - **It starts from `fileOperations.osJunkFiles`** (`include` / `skip` / `ask`, default `ask`): ticked only on `skip`. It
   was `fileOperations.macOnlyFiles` until #1305; settings migration 11 carries a stored choice across. The link names
   that default ("Including by default", "Skipping by default"), or on `ask` offers "Don't ask again", and opens Settings
-  at the row either way.
+  at the row either way. A pasted move that asks (`doubt`) leaves that offer out: it would read as about the dialog's
+  own question, which comes back by design.
 - **The checkbox is always a one-off override**: ❌ it never writes the setting. Until the person touches it, it follows
   a default they change through the link while the dialog is open.
 - **The preview walks with the same choice**, so the tallies match what the operation writes, and a flip walks again

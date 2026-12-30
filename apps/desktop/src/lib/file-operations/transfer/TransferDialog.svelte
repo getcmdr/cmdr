@@ -308,6 +308,7 @@
     let osJunkPolicy = $state(getSetting(OS_JUNK_FILES_SETTING))
     let skipOsJunkFiles = $state(osJunkToggleStartsOn(getSetting(OS_JUNK_FILES_SETTING)))
     let osJunkToggleTouched = false
+    const osJunkLink = $derived(osJunkLinkKey(osJunkPolicy, doubt !== undefined))
     onMount(() =>
         onSpecificSettingChange(OS_JUNK_FILES_SETTING, (policy) => {
             osJunkPolicy = policy
@@ -1317,9 +1318,9 @@
                             >
                                 {tString('fileOperations.transferDialog.osJunkFiles.toggle')}
                             </Checkbox>
-                            <LinkButton onclick={() => void openOsJunkFilesSetting()}>
-                                {tString(osJunkLinkKey(osJunkPolicy))}
-                            </LinkButton>
+                            {#if osJunkLink}
+                                <LinkButton onclick={() => void openOsJunkFilesSetting()}>{tString(osJunkLink)}</LinkButton>
+                            {/if}
                         </div>
                         {#if activeOperationType === 'compress' && paneLetsItemsGo(sourceVolumeId, sourceFolderPath, volumes)}
                             <div transition:slide={{ duration: isOpen ? revealMs : 0 }}>

@@ -32,8 +32,12 @@ export function defaultOsJunkFiles(policy: OsJunkFilesPolicy): OsJunkFiles {
   return osJunkFilesFor(osJunkToggleStartsOn(policy))
 }
 
-/** The link beside the toggle: an offer to stop asking, or the default it starts from. */
-export function osJunkLinkKey(policy: OsJunkFilesPolicy): MessageKey {
+/**
+ * The link beside the toggle: an offer to stop asking, or the default it starts from. `null` for the
+ * offer in a dialog that opened to ask something else (`asksWhy`, a pasted move in doubt): "Don't ask
+ * again" would read as about that question, which comes back by design.
+ */
+export function osJunkLinkKey(policy: OsJunkFilesPolicy, asksWhy = false): MessageKey | null {
   switch (policy) {
     case 'include':
       return 'fileOperations.transferDialog.osJunkFiles.includingByDefault'
@@ -41,7 +45,7 @@ export function osJunkLinkKey(policy: OsJunkFilesPolicy): MessageKey {
       return 'fileOperations.transferDialog.osJunkFiles.skippingByDefault'
     // `ask`, and anything a hand-edited settings file could hold: the dialog asks.
     default:
-      return 'fileOperations.transferDialog.osJunkFiles.dontAskAgain'
+      return asksWhy ? null : 'fileOperations.transferDialog.osJunkFiles.dontAskAgain'
   }
 }
 
