@@ -62,6 +62,7 @@
             case 'canceled':
                 return 'circle-slash'
             case 'partlyDone':
+                return 'triangle-alert'
             case 'failed':
                 return 'circle-alert'
         }
@@ -101,7 +102,7 @@
                 <span aria-hidden="true">·</span>
                 <span>{formatDateTime(row.endedAt ?? row.startedAt)}</span>
             </span>
-            {#if glyph !== null}<StatusGlyph name={glyph} label={executionStatusLabel(row.executionStatus)} />{/if}
+            {#if glyph !== null}<span class:op-partly={row.executionStatus === 'partlyDone'}><StatusGlyph name={glyph} label={executionStatusLabel(row.executionStatus)} /></span>{/if}
             <span class="op-state" data-state={row.rollbackState}>{rollbackStateLabel(row)}</span>
         </span>
     </span>
@@ -133,6 +134,11 @@
 </div>
 
 <style>
+    .op-partly {
+        display: inline-flex;
+        color: var(--color-warning-text);
+    }
+
     .op-list {
         display: flex;
         flex-direction: column;

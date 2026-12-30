@@ -406,3 +406,10 @@ it (`#lib/file-operations/DETAILS.md` § "Rollback asks first").
 “Roll back” on an `edit` entry asks `#lib/remote-edit/put-back.svelte.ts`'s question in place of the confirmation here:
 it looks at the server first, and can put the original over somebody else's change on a second, informed yes, where the
 plain rollback leaves a changed file alone. The row reads again once it's done.
+
+## Files a copy or move left behind
+
+A job that went through and left files behind says "Partly done", in amber, and "Copied 696 of 700 items". Above its
+item tree, `LeftBehindInLog.svelte` lists what stayed by reason (`OperationDetail.notTransferred`), also for one that
+stopped or was canceled. It isn't in the tree: a rollback reaches only what was transferred, so these have no checkbox.
+❌ No Retry here. The list component and the reasons are `#lib/file-operations/partly-done/`'s.

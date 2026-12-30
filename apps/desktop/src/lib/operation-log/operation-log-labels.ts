@@ -106,12 +106,21 @@ export function operationSummary(op: SummaryFacts): string {
       if (op.itemsSkipped === 0) return summary
       return tString('operationLog.summary.withSkipped', { summary, skippedText: formatInteger(op.itemsSkipped) })
     }
-    // Like one that stopped, so it never reads as all of it: the app stops at a failure, so none ends like this.
     case 'partlyDone':
+      return partlyDoneSummary(op) ?? endedEarlySummary(op, counted)
     case 'canceled':
     case 'failed':
       return endedEarlySummary(op, counted)
   }
+}
+
+/** "Copied 696 of 700 items". `null` for a kind that never ends like this. */
+function partlyDoneSummary(op: SummaryFacts): string | null {
+  if (op.kind !== 'copy' && op.kind !== 'move') return null
+  return tString(op.kind === 'move' ? 'operationLog.summary.movedPartly' : 'operationLog.summary.copiedPartly', {
+    doneText: formatInteger(op.itemsDone),
+    totalText: formatInteger(op.itemCount),
+  })
 }
 
 function endedEarlySummary(op: SummaryFacts, counted: (count: number) => string): string {
@@ -161,8 +170,8 @@ export function executionStatusLabel(status: ExecutionStatus): string {
       return tString('operationLog.status.running')
     case 'done':
       return tString('operationLog.status.finished')
-    // No word of its own while the app stops at a failure, and ❌ never "Finished".
     case 'partlyDone':
+      return tString('operationLog.status.partlyDone')
     case 'failed':
       return tString('operationLog.status.failed')
     case 'canceled':
