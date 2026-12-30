@@ -74,7 +74,7 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
         // Each path at the root its share answers at now (`serving_root.rs`).
-        let root = self.serving_root(&volume_id).await;
+        let root = self.transfer_root(&volume_id, &volume_id).await;
         let typed_sources = root.places(typed_sources);
         let expected_sources = root.bound(expected_sources);
         let dest_path = text_without_trailing_separators(root.place_text(dest_path));
@@ -103,6 +103,7 @@ impl crate::Operations {
             return Err(source_volume_missing(self.host(), &volume_id, &typed_sources).await);
         };
         let dest_app = resolve_dest_path(&volume, &dest_path).map_err(|_| no_such_destination(&dest_path))?;
+        let dest_app = self.landing_beside(&volume_id, &volume_id, dest_app);
         // A rename runs on the drive itself, and a route (inside a `.zip`, or a repo's
         // `.git/<category>/` trees) serves these paths read-only (`routed_writes.rs`).
         if let Some(routed) = first_routed(self.host(), &volume_id, &typed_sources).await {

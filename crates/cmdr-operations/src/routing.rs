@@ -237,6 +237,7 @@ impl crate::Operations {
             return Err(route_cannot_hold_a_binding("copy into a zip"));
         }
         let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
+        let dest_app = self.landing_beside(&source_volume_id, &dest_volume_id, dest_app);
         if into_zip {
             refuse_per_source_leaves_here(&config.leaves, &dest_app)?;
         }
@@ -370,6 +371,7 @@ impl crate::Operations {
             return Err(route_cannot_hold_a_binding("move into a zip"));
         }
         let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
+        let dest_app = self.landing_beside(&source_volume_id, &dest_volume_id, dest_app);
         if out_of_zip || into_zip {
             refuse_per_source_leaves_here(&config.leaves, &dest_app)?;
         }

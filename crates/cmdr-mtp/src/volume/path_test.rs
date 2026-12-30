@@ -71,6 +71,30 @@ fn test_to_mtp_path_mtp_url_with_path() {
     );
 }
 
+/// Both spellings of an item fold onto its row's, name for name: a transfer within one storage
+/// takes its paths there (`cmdr-operations`' `serving_root.rs`), so a pick between twins, an
+/// escaped name, and a name in other capitals each stay what they are.
+#[test]
+fn listing_path_folds_both_spellings_onto_the_rows_own() {
+    use cmdr_fs::app_path::{AppPathBuf, Namer, PathFlavor};
+    let vol = MtpVolume::new(Arc::clone(connection_manager()), "mtp-0-1", 65537, "Test");
+    let read = |text: &str| AppPathBuf::from_native_text(text, Namer::Units, PathFlavor::Posix).expect("an app path");
+    let twin = format!("/DCIM/{}/a.jpg", cmdr_fs::twin_path::pick_segment(7));
+    for row in [
+        "/",
+        "/DCIM",
+        "/dcim/A.jpg",
+        "/DCIM/x\u{10FEFF}",
+        "/DCIM/a\\b.jpg",
+        &twin,
+    ] {
+        let inner = if row == "/" { "" } else { row };
+        assert_eq!(vol.listing_path(&read(row)), read(row), "{row:?}");
+        let url = read(&format!("mtp://mtp-0-1/65537{inner}"));
+        assert_eq!(vol.listing_path(&url), read(row), "{row:?}");
+    }
+}
+
 /// A path whose text no device lists (a live escape: a Linux name that isn't text, joined
 /// onto a phone path) addresses NOTHING, ❌ never its lossy spelling: `caf\u{FFFD}.txt` is
 /// a name a device can really hold, so a lossy delete, listing, or read would reach that

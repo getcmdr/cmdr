@@ -6,6 +6,8 @@ mod mtp_dates_test;
 mod mtp_last_look_test;
 /// Each item under its own name, onto and within a virtual MTP device, then undone.
 mod mtp_named_leaves_test;
+/// A phone's items copied and moved into the folder they're already in.
+mod mtp_same_folder_test;
 /// A phone's file edited in the person's own app, saved back over MTP, cable pulled at every step.
 mod mtp_save_back_test;
 /// Two same-named items in a device folder, copied off: both land.

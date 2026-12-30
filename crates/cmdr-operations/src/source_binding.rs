@@ -240,6 +240,22 @@ impl SourceFingerprint {
         })
     }
 
+    /// The same fingerprint for a source now spelled `placed`: a remote one holds its path in its
+    /// identity, and is read again at the new spelling.
+    fn respelled(self, path: &AppPath, placed: &AppPath) -> Self {
+        match self {
+            Self::Remote {
+                normalized_path: held,
+                content,
+            } if held == normalized_path(path) => Self::Remote {
+                normalized_path: normalized_path(placed),
+                content,
+            },
+            // A fingerprint of some other path never matches, whatever the spelling.
+            other => other,
+        }
+    }
+
     /// Whether the source at `path` is still this fingerprint, asked through
     /// `volume` when the fingerprint is a `Remote` one: the per-item check a
     /// synchronize run makes right before it copies the item. The fingerprint
@@ -361,7 +377,11 @@ impl ExpectedSources {
             by_path: self
                 .by_path
                 .into_iter()
-                .map(|(path, print)| (to(path), print))
+                .map(|(path, print)| {
+                    let placed = to(path.clone());
+                    let print = print.respelled(&path, &placed);
+                    (placed, print)
+                })
                 .collect(),
         }
     }

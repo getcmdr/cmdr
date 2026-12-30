@@ -120,6 +120,15 @@ impl InMemoryVolume {
         self
     }
 
+    /// Gives every entry a phone's two spellings: rows say `/DCIM/x` and
+    /// [`Volume::listing_path`] folds onto that, while the root ([`Self::with_root`],
+    /// `mtp://phone/1`) and what's anchored there say `mtp://phone/1/DCIM/x`. Either names
+    /// the entry.
+    pub fn with_rows_from_slash(mut self) -> Self {
+        self.rows_from_slash = true;
+        self
+    }
+
     /// Makes [`Volume::list_directory`] answer the way a disk does for a folder
     /// this store doesn't hold: `NotFound` for a path it has no entry for, and
     /// `NotADirectory` for a file. The volume root always lists. Off by default:

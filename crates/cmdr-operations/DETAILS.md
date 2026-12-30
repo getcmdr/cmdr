@@ -339,24 +339,26 @@ The full top-level inventory is here:
   both § "Two files under one listed name"). `preflight.rs` is the start's one read of each top-level source (§ "One
   read of each source"), and `start_clock.rs` its stage-by-stage `debug` timing. `serving_root.rs` takes a start's paths
   to the root their share answers at (a Windows share at `Z:/` and at its UNC root is one volume, and the engine
-  compares paths as text), so ❗ a new start asks it first. `source_binding.rs` is the optional set of sources an op may
-  touch (keyed, as `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`),
-  `target_binding.rs` its twin for the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the
-  synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state it runs each driver on).
-  `queued_sources.rs` is the check an op that waited in the queue runs on its sources when admitted, parking on
-  `sources_gone_slot.rs` (a leaf the state owns, like `outage_slot.rs`). Layering, so the three stay out of a cycle:
-  `source_binding` → `queued_sources` → `state` → `sources_gone_slot`, how a check ended the op is the leaf
-  `check_ended.rs`, and the empty batch's completion comes from `Endings` like any other. `locked_sources.rs` is a
-  move's question about Locked items and the plan its answer makes, parking on `locked_sources_slot.rs` the same way (§
-  "Moving Locked items"), and `unopenable_archive.rs` + `unopenable_archive_slot.rs` a compress's about an archive Cmdr
-  couldn't open (`src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open"). `refused_name.rs` is a transfer's
-  question about a name the destination refuses, asked through the conflict slot (§ "A name the destination refuses");
-  its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs` refuses a new
-  destination folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what test cells
-  outside the engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the park-window wait,
-  and the queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's
-  FAT drivers do). Every server backend's cells through this pipeline are a test target of their own,
-  `tests/backend_suites/` (§ "The backend suites"); the few that need the app around the engine are the app's
+  compares paths as text), so ❗ a new start asks it first. A transfer within one volume also takes both ends to the
+  spelling the volume's rows carry (`transfer_root`, `landing_beside`; a phone's `/DCIM` and `mtp://…/DCIM` are one
+  folder, `two_spellings_tests.rs`). `source_binding.rs` is the optional set of sources an op may touch (keyed, as
+  `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs` its twin for
+  the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§ "Synchronize";
+  `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an op that waited
+  in the queue runs on its sources when admitted, parking on `sources_gone_slot.rs` (a leaf the state owns, like
+  `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` → `state` →
+  `sources_gone_slot`, how a check ended the op is the leaf `check_ended.rs`, and the empty batch's completion comes
+  from `Endings` like any other. `locked_sources.rs` is a move's question about Locked items and the plan its answer
+  makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and `unopenable_archive.rs` +
+  `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open (`src/archive_edit/DETAILS.md` § "An
+  archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a name the destination refuses, asked
+  through the conflict slot (§ "A name the destination refuses"); its "Skip all" latch is `refused_names_latch.rs`, a
+  leaf the state owns, and `refused_destination.rs` refuses a new destination folder for its name before it's made.
+  Fixtures: `testing/` (an engine a test owns, and what test cells outside the engine reach beyond its public list),
+  `test_support.rs` (the placeholder conflict, the park-window wait, and the queued-operation fixture), and
+  `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT drivers do). Every server
+  backend's cells through this pipeline are a test target of their own, `tests/backend_suites/` (§ "The backend
+  suites"); the few that need the app around the engine are the app's
   (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
   bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
   the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The

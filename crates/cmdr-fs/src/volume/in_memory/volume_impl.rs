@@ -119,6 +119,13 @@ impl Volume for InMemoryVolume {
         &self.root
     }
 
+    fn listing_path(&self, path: &AppPath) -> AppPathBuf {
+        match self.rows_from_slash {
+            true => self.normalize(path).into_owned(),
+            false => path.to_owned(),
+        }
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

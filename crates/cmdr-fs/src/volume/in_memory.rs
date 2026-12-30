@@ -280,6 +280,8 @@ pub struct InMemoryVolume {
     /// Whether a new entry's name must be one [`Volume::namer`]'s alphabet can spell. Default
     /// `false`; set via [`Self::with_own_alphabet_only`].
     own_alphabet_only: bool,
+    /// Whether rows are spelled from `/` under a root that isn't; set via [`Self::with_rows_from_slash`].
+    rows_from_slash: bool,
     /// What [`Volume::metadata_caps`] reports, and what the double honors: its
     /// streams report only `reports`, a write keeps only `stores`, and
     /// `apply_metadata` keeps only `folder_stores` on a folder. Default
@@ -367,6 +369,7 @@ impl InMemoryVolume {
             connection_state: None,
             backend_kind: BackendKind::Local,
             own_alphabet_only: false,
+            rows_from_slash: false,
             metadata_caps: Self::REFERENCE_CAPS,
             edits: saves::Edits::default(),
             write_refuses: MetadataClasses::NONE,

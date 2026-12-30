@@ -279,6 +279,8 @@ mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
 mod twin_names;
+#[cfg(test)]
+mod two_spellings_tests;
 mod types;
 mod unanswered_rename;
 mod unblocked_removal;

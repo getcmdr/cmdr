@@ -774,6 +774,15 @@ specific to volumes:
   from `/dst/a/b.txt` read as already in place and reported Done without moving (#1491, `named_leaves_volume_tests.rs`).
   It's answered at the TOP of `resolve_volume_conflict`, before the destination probe and before the dir/dir
   short-circuit below, because both are wrong for this shape.
+- **Both paths arrive in one spelling.** The comparison is text, and a phone over MTP has two for one folder: `/DCIM` in
+  its rows, `mtp://{device}/{storage}/DCIM` from its root, where every destination is anchored. So a transfer within one
+  volume takes both to the rows' spelling before an engine sees them (`../../serving_root.rs`: `transfer_root`,
+  `landing_beside`), and the dialog's conflict check does too. ❌ Never teach the comparison to accept two spellings:
+  the dest-inside-source guard and the zip guard compare the same text. Compared as sent, F5 or F6 into an item's own
+  folder asked about a clash with itself, "Keep both" renamed a moved file, and a folder copied into itself nested until
+  the phone refused. A transfer between two volumes keeps its destination's `mtp://`, which is how a refusal is known to
+  be the phone's (`refuser_of_path`). Pinned by `../../two_spellings_tests.rs` and, over a virtual phone,
+  `mtp_same_folder_test.rs`.
 - **One folder behind TWO volumes is the server's to answer** (`same_place.rs`): a share Finder mounted beside Cmdr's
   own connection, or two connections to one server. `Arc::ptr_eq` says "different", so a cut pasted where it already was
   met itself as a clash, and an Overwrite landed the copy over the original and then swept "the original", the only one

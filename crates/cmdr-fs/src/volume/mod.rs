@@ -1570,13 +1570,15 @@ pub trait Volume: Send + Sync {
         None
     }
 
-    /// The one spelling a cached pane listing of `path` is keyed under.
+    /// The spelling this volume's rows carry for `path`, which a cached pane listing is keyed under.
     ///
     /// The app's listing cache stores every listing and answers every lookup (a
     /// backend's change report, the fresh-listing oracle) through this, so two
     /// spellings of one directory reach the same pane. Override it when this
     /// backend's paths arrive spelled more than one way: an MTP storage reports
     /// changes at its `mtp://` URL while its rows carry the inner `/DCIM`.
+    /// A transfer within one volume compares its two ends in this spelling, so an
+    /// override must keep every name as it is: two items never fold onto one path.
     ///
     /// Default: `path` verbatim, for a backend with one spelling. Must be pure and
     /// cheap: it runs on every listing lookup.

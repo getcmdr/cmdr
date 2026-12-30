@@ -22,6 +22,11 @@ impl InMemoryVolume {
     /// A drive (`C:/x`) or `\`-led path is rooted only on a Windows host, as
     /// `Path::is_absolute` read it; on macOS and Linux `C:/x` keys as `/C:/x`.
     pub(super) fn normalize<'p>(&self, path: &'p AppPath) -> Cow<'p, AppPath> {
+        if self.rows_from_slash
+            && let Some(below) = path.strip_prefix(&self.root)
+        {
+            return join_tail(slash(), &below).map_or(Cow::Borrowed(path), Cow::Owned);
+        }
         let text = path.spelling();
         if !text.starts_with('/') && text.split('/').all(|name| name.is_empty() || name == ".") {
             Cow::Borrowed(slash())
