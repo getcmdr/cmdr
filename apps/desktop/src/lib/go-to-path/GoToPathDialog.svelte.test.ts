@@ -363,6 +363,32 @@ describe('GoToPathDialog', () => {
       cleanup()
     })
 
+    it('shows a shortened name or folder whole in a tooltip', async () => {
+      vi.useFakeTimers()
+      findFoldersByNameMock.mockResolvedValue(answer([place('/a/deep/down/lantern')]))
+      const { target, cleanup } = setup()
+      type(target, 'lant')
+      await flush()
+      for (const [selector, whole] of [
+        ['.name', 'lantern'],
+        ['.where', '/a/deep/down'],
+      ]) {
+        const cell = target.querySelector(selector) as HTMLElement
+        // The test DOM lays nothing out, so the overflow has to be stated.
+        Object.defineProperty(cell, 'scrollWidth', { value: 200 })
+        Object.defineProperty(cell, 'clientWidth', { value: 100 })
+        // A key press keeps tooltips away until the pointer moves.
+        cell.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 5, clientY: 5 }))
+        cell.dispatchEvent(new MouseEvent('mouseenter'))
+        vi.advanceTimersByTime(2000)
+        expect(document.querySelector('.cmdr-tooltip.visible')?.textContent).toBe(whole)
+        cell.dispatchEvent(new MouseEvent('mouseleave'))
+        vi.advanceTimersByTime(2000)
+      }
+      vi.useRealTimers()
+      cleanup()
+    })
+
     it('a pointer that rests while the list changes picks nothing, a moving one does', async () => {
       findFoldersByNameMock.mockResolvedValue(answer([place('/a/x'), place('/a/y')]))
       const { target, cleanup } = setup()

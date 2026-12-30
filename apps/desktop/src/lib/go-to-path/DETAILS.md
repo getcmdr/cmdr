@@ -55,6 +55,8 @@ Designed on #2098, approved by David (2026-12-30). The box's text picks the mode
   below. That row opens ⌘F over the whole drive, with the drive's root as its scope: an empty scope means the current
   folder there.
 
+A name or a folder the row shortens shows whole in a tooltip.
+
 A visited row has a quiet clock, which gives way to its × on the highlighted row. The × is a button beside the listbox,
 laid over the row's end by its index: a listbox option may not hold a focusable control. Tab reaches the highlighted
 row's × only.

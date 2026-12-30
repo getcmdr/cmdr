@@ -40,9 +40,12 @@ export function nameAndParent(path: string, home: string): { name: string; paren
   return { name, parent: shownWithTilde(parent === '' ? '/' : parent, home) }
 }
 
-/** `parts` cut before the last folder, so a narrow row can shorten the head and keep the tail whole. */
+/**
+ * `parts` cut before the last folder, so a narrow row can shorten the head and keep the tail whole.
+ * The separator goes along with the tail: `~/Projects/arch…/quarterly`.
+ */
 export function cutBeforeLastFolder(parts: TextPart[]): { head: TextPart[]; tail: TextPart[] } {
-  const cut = lastSeparator(parts.map((part) => part.text).join('')) + 1
+  const cut = Math.max(0, lastSeparator(parts.map((part) => part.text).join('')))
   const head: TextPart[] = []
   const tail: TextPart[] = []
   let at = 0

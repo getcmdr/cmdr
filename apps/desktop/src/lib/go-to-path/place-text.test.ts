@@ -57,10 +57,10 @@ describe('how a place reads', () => {
     expect(cutBeforeLastFolder(parts)).toEqual({
       head: [
         { text: '~/la', matched: false },
-        { text: 'nt/', matched: true },
+        { text: 'nt', matched: true },
       ],
       tail: [
-        { text: 'x', matched: true },
+        { text: '/x', matched: true },
         { text: 'yz', matched: false },
       ],
     })

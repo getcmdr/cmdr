@@ -117,6 +117,9 @@
         go: () => void
     }
 
+    /** The whole text of a cell, for its tooltip once the row shortens it. */
+    const wholeOf = (parts: TextPart[]) => ({ text: parts.map((part) => part.text).join(''), overflowOnly: true })
+
     const plain = (text: string): TextPart[] => (text === '' ? [] : [{ text, matched: false }])
 
     const rows = $derived.by((): Row[] => {
@@ -526,12 +529,12 @@
                                 <span class="glyph"><Icon name={row.icon} size={16} aria-hidden="true" /></span>
                             {/if}
                             {#if row.whole}
-                                <span class="recent" use:tooltip={{ text: row.name[0]?.text ?? '', overflowOnly: true }}
+                                <span class="recent" use:tooltip={wholeOf(row.name)}
                                     >{@render shortened(row.name)}</span
                                 >
                             {:else}
-                                <span class="name">{@render marked(row.name)}</span>
-                                <span class="where type-hint">{@render shortened(row.parent)}</span>
+                                <span class="name" use:tooltip={wholeOf(row.name)}>{@render marked(row.name)}</span>
+                                <span class="where type-hint" use:tooltip={wholeOf(row.parent)}>{@render shortened(row.parent)}</span>
                             {/if}
                             {#if row.here}<span class="tag type-hint">{tString('goToPath.dialog.youAreHere')}</span>{/if}
                             <span class="end">
