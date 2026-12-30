@@ -38,14 +38,18 @@ const onRetry = vi.fn()
 let mounted: ReturnType<typeof mount> | null = null
 let target: HTMLElement
 
-async function render(numbers: TransferTally | null, operationType: 'copy' | 'move' = 'copy'): Promise<void> {
+async function render(
+  numbers: TransferTally | null,
+  operationType: 'copy' | 'move' = 'copy',
+  error: WriteOperationError = full,
+): Promise<void> {
   target = document.createElement('div')
   document.body.appendChild(target)
   mounted = mount(TransferErrorDialog, {
     target,
     props: {
       operationType,
-      error: full,
+      error,
       progressAtStop: {
         filesDone: 0,
         filesTotal: 0,
@@ -182,5 +186,24 @@ describe('a copy that had to stop', () => {
     await settle()
     expect(onClose).not.toHaveBeenCalled()
     expect(hooks.show).not.toHaveBeenCalled()
+  })
+
+  it.each(['destination_not_found', 'destination_not_a_folder'] as const)(
+    'says what is true when the folder went midway (%s), and offers the rest',
+    async (type) => {
+      await render(stopped, 'move', { type, path: '/disk/backup' })
+      expect(target.textContent).toContain('Pick another destination, or')
+      expect(target.textContent).toContain('Put the folder back where it was, then retry.')
+      expect(target.textContent).not.toContain('originals are untouched')
+      expect(target.textContent).not.toContain('nowhere to put')
+      expect(button('Move the rest')).toBeDefined()
+    },
+  )
+
+  it('still says the originals are untouched when the folder was gone before anything went', async () => {
+    const none = tally({ total: 4, done: 0, notTransferred: 0, notReached: 4 })
+    await render(none, 'move', { type: 'destination_not_found', path: '/disk/backup' })
+    expect(target.textContent).toContain('The originals are untouched.')
+    expect(button('Retry')).toBeUndefined()
   })
 })

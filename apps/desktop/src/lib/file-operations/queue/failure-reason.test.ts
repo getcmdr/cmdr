@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest'
 import type { OperationSnapshot, WriteOperationError } from '#lib/ipc/bindings.js'
+import { FOUR, tally } from '../partly-done/test-left-behind'
 import { failureIncidentFor, failureReasonFor } from './failure-reason'
 
 function snapshot(error: WriteOperationError | null, over: Partial<OperationSnapshot> = {}): OperationSnapshot {
@@ -31,6 +32,15 @@ function snapshot(error: WriteOperationError | null, over: Partial<OperationSnap
 describe('failureReasonFor', () => {
   it('says nothing about a row that carries no error', () => {
     expect(failureReasonFor(snapshot(null))).toBeNull()
+  })
+
+  it('doesn’t say the originals are untouched for a move whose folder went midway', () => {
+    const error: WriteOperationError = { type: 'destination_not_found', path: '/Volumes/Backup' }
+    const over = { operationType: 'move', notTransferred: { ...FOUR, tally: tally({ done: 310 }) } } as const
+    expect(failureReasonFor(snapshot(error, { operationType: 'move' }))?.message).toContain('untouched')
+    const midway = failureReasonFor(snapshot(error, over))
+    expect(midway?.message).toMatch(/^It may have been renamed or removed/)
+    expect(midway?.suggestion).toBe('Put the folder back where it was, then retry.')
   })
 
   it('picks the per-operation wording from the operation type', () => {

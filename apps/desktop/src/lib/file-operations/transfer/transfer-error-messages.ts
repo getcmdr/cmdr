@@ -32,7 +32,7 @@ import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences, offTheirNames, replacementSentences } from './kept-aside-sentences'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import { cantDeleteTitle, lockedItemMessage } from './folders-not-writable-message'
-import { deletedSoFar, movedSoFar } from './transfer-error-so-far'
+import { deletedSoFar, folderGoneMidway, movedSoFar } from './transfer-error-so-far'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
 import { pathHtml } from './path-html.js'
@@ -691,7 +691,8 @@ export function getUserFriendlyMessage(
   operationType: TransferOperationType = 'copy',
   progressAtStop: ProgressAtStop | null = null,
 ): FriendlyErrorMessage {
-  const friendly = friendlyMessageFor(error, operationType, progressAtStop)
+  const midway = folderGoneMidway(error, progressAtStop?.tally)
+  const friendly = midway ?? friendlyMessageFor(error, operationType, progressAtStop)
   return {
     title: withoutEscapes(friendly.title),
     message: withoutEscapes(joinSentences([friendly.message, ...movedSoFar(operationType, progressAtStop)])),

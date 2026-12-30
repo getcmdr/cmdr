@@ -3,8 +3,10 @@
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { formatInteger } from '#lib/intl/number-format.js'
+import type { TransferTally } from '#lib/ipc/bindings.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import type { WriteOperationError } from '../write-operation-types'
-import { w } from './transfer-error-catalog'
+import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
 
 /**
  * A permanent delete the OS stopped partway can't be undone, so the dialog says what's already
@@ -38,4 +40,23 @@ export function wasRefusedWhole(
 export function movedSoFar(op: TransferOperationType, progress: ProgressAtStop | null): string[] {
   const count = progress?.itemsMoved ?? 0
   return op === 'move' && count > 0 ? [w('movedSoFar', { count })] : []
+}
+
+/**
+ * A destination folder that went, or that a file took the place of, once some files were in it. ❗ The plain
+ * sentences say nothing was written and the originals are untouched, which a move's numbers then contradict.
+ * `null` for any other failure, and for one that stopped before it brought anything over.
+ */
+export function folderGoneMidway(
+  error: WriteOperationError,
+  tally: TransferTally | null | undefined,
+): FriendlyErrorMessage | null {
+  if (!tally || tally.done + tally.inBothPlaces + tally.notSure === 0) return null
+  const family = { destination_not_found: 'destinationNotFound', destination_not_a_folder: 'destinationNotAFolder' }
+  if (error.type !== 'destination_not_found' && error.type !== 'destination_not_a_folder') return null
+  return {
+    title: w(`${family[error.type]}.title`),
+    message: w(`${family[error.type]}.suggestion`),
+    suggestion: tString('fileOperations.partlyDone.hint.folderGone'),
+  }
 }

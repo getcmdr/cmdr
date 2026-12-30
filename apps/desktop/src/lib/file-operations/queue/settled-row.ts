@@ -1,17 +1,9 @@
 /** What a row says and offers once its operation is over and the queue kept it. */
 
 import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
-import type { WriteOperationError } from '#lib/file-explorer/types.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import { offersRetry } from '../transfer/transfer-error-display-meta'
+import { isCuredOutside, offersRetry } from '../transfer/transfer-error-display-meta'
 import { factsOfRow, partlyDoneTitle } from '../partly-done/partly-done-wording'
-
-/** Reasons whose cure is outside the app: the row is still there once the person put the folder back, so it
- *  offers Retry. ❌ Not the error dialog, which would only meet the same missing folder. */
-const CURED_OUTSIDE: ReadonlySet<WriteOperationError['type']> = new Set([
-  'destination_not_found',
-  'destination_not_a_folder',
-])
 
 /**
  * Whether the row offers Retry. The backend kept how the operation started (`canRetry`); a stopped one's
@@ -21,7 +13,7 @@ const CURED_OUTSIDE: ReadonlySet<WriteOperationError['type']> = new Set([
 export function offersRowRetry({ status, canRetry, error }: OperationSnapshot): boolean {
   if (!canRetry) return false
   if (status === 'partly_done') return true
-  return status === 'failed' && error !== null && (offersRetry(error) || CURED_OUTSIDE.has(error.type))
+  return status === 'failed' && error !== null && (offersRetry(error) || isCuredOutside(error))
 }
 
 /** "Copied 696 of 700 files", in place of "Copying": for a partly done row, and a stopped copy or move

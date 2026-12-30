@@ -18,6 +18,7 @@ import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
 import { operationFailureKinds, type OperationFailedIncident } from '#lib/error-reporter/report-incident.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import { getUserFriendlyMessage, type FriendlyErrorMessage } from '../transfer/transfer-error-messages'
+import { folderGoneMidway } from '../transfer/transfer-error-so-far'
 import { titleForReport } from '../transfer/report-title'
 
 /**
@@ -63,7 +64,8 @@ export function transferTypeOf(snapshot: Pick<OperationSnapshot, 'operationType'
  */
 export function failureReasonFor(snapshot: OperationSnapshot): FriendlyErrorMessage | null {
   if (snapshot.error === null) return null
-  return getUserFriendlyMessage(snapshot.error, REASON_OPERATION_TYPE[snapshot.operationType])
+  const midway = folderGoneMidway(snapshot.error, snapshot.notTransferred?.tally)
+  return midway ?? getUserFriendlyMessage(snapshot.error, REASON_OPERATION_TYPE[snapshot.operationType])
 }
 
 /**

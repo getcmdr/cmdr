@@ -6,9 +6,9 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
 
 - **While it runs**: a line under the bars says how many files stayed so far (`filesLeftBehind` on `write-progress`),
   and the files bar leaves them out. The bytes bar still counts them as passed.
-- **It went through**: the summary. Its numbers are the backend's tally, the row's own. The title is the count ("Copied 696 of 700 files", amber triangle), then size, time,
-  and speed, what was skipped, what stayed and where the rest is, the list, and a link that closes the dialog and opens
-  the operation log on the job. No bars.
+- **It went through**: the summary. Its numbers are the backend's tally, the row's own. The title is the count ("Copied
+  696 of 700 files", amber triangle), then size, time, and speed, what was skipped, what stayed and where the rest is,
+  the list, and a link that closes the dialog and opens the operation log on the job. No bars.
 - **A Retry of it**: the same dialog on the new operation. Its summary speaks of the whole job (`RetryOf`): what still
   didn't go, or that all of it is there now.
 - **It had to stop**: `TransferErrorDialog` with a line per outcome (`tallyLines`), whose numbers add up to the job.
@@ -31,6 +31,8 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
   `crates/cmdr-operations/DETAILS.md` § "The rest of a stopped job".
 - The stop dialog of a job that had got anywhere offers the rest or nothing: while the queue window is starting it, or
   where the row can't start again, there's no Retry. ❌ Not the plain one, which starts the whole from this window.
+- A folder that went midway gets words of its own (`folderGoneMidway`): the plain ones say the originals are untouched,
+  which a move's numbers contradict. Its dialog offers the rest too, since closing it drops the row.
 - A press whose dialog was closed before the start answered runs on in the background: ❌ it closes and opens nothing,
   since another dialog may be up by then.
 

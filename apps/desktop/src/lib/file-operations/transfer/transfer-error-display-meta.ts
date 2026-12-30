@@ -237,3 +237,13 @@ export function offersRetry(error: WriteOperationError): boolean {
   const meta = getErrorDisplayMeta(error)
   return meta.category === 'transient' || meta.retryHint
 }
+
+/**
+ * Reasons whose cure is outside the app: once the person put the folder back, the same job goes through. A queue
+ * row, still there by then, offers Retry, and so does the error dialog of a job that had got anywhere ("Copy the
+ * rest": closing it drops the row). ❌ Not the dialog of one that did nothing: that would only meet the same
+ * missing folder.
+ */
+export function isCuredOutside(error: WriteOperationError): boolean {
+  return error.type === 'destination_not_found' || error.type === 'destination_not_a_folder'
+}
