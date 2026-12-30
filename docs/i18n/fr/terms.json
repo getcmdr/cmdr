@@ -1555,7 +1555,7 @@
     "sources": "macOS Finder (Disponible, disque est plein)"
   },
   "from-to": {
-    "accept": ["À"],
+    "accept": ["À", "vers"],
     "avoid": [
       {
         "form": "Depuis :",

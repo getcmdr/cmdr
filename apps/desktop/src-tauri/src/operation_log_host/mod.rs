@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use tauri::AppHandle;
 use tauri_specta::Event as _;
@@ -88,6 +89,10 @@ pub fn start(app: &AppHandle, log: &OperationLog) {
         Ok(()) => {
             log.spawn_retention(tauri::async_runtime::handle().inner(), retention_limits(app));
             announce_tree_indexes(app, log);
+            // A window that asked before now was told nothing.
+            if let Err(e) = InterruptedJobsFound.emit(app) {
+                log::warn!(target: "operation_log", "couldn't nudge the windows about cut-off jobs: {e}");
+            }
         }
         Err(OpenError::Store(e)) => log::warn!(target: "operation_log", "operation log store not opened: {e}"),
         Err(OpenError::Writer(e)) => log::warn!(target: "operation_log", "operation log writer not spawned: {e}"),
@@ -96,6 +101,25 @@ pub fn start(app: &AppHandle, log: &OperationLog) {
         }
     }
 }
+
+/// How long the exit waits for the log to write down what the quit stopped. A healthy writer takes
+/// milliseconds; one behind another program's lock mustn't hold the quit's 2 s (`quit/DETAILS.md`).
+const QUIT_NOTE: Duration = Duration::from_millis(300);
+
+/// Cmdr is going, on purpose: what it stopped on the way is no news at the next start. Every ordinary way
+/// out ends in `RunEvent::Exit`, which calls this; a crash and a force quit don't.
+pub(crate) fn on_exit() {
+    if let Some(writer) = operation_log().writer() {
+        writer.note_quit(QUIT_NOTE);
+    }
+}
+
+/// `interrupted-jobs-found`: the log is open, so what a crash cut off is known. Carries nothing on
+/// purpose, like `StateRecoveryQueued`, and says nothing of whether there is any: the main window asks
+/// (`take_interrupted_jobs`), and the first ask gets it.
+#[derive(Debug, Clone, serde::Serialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "interrupted-jobs-found")]
+pub struct InterruptedJobsFound;
 
 /// `operation-log-tree-indexes-settled`: the writer's build of the journal's folder
 /// indexes settled (built, or couldn't be), so an item tree that answered

@@ -21,6 +21,7 @@ mod connection;
 mod dirs;
 mod edited_file;
 mod escape_mark;
+pub(crate) mod job_notes;
 mod migrations;
 pub(crate) mod originals;
 mod rename_names;
@@ -734,24 +735,6 @@ pub(crate) fn ops_in_rolling_back(conn: &Connection) -> Result<Vec<OperationRow>
         }
     }
     fill_beside_the_row(conn, &mut out)?;
-    Ok(out)
-}
-
-/// Every operation still `queued` or `running`: at open, before any engine runs, each
-/// one is an operation a crash interrupted (`interrupted.rs`). A scan of `operations`
-/// (no index on the status; the table is small next to its items, and this runs once
-/// per launch, as `ops_in_rolling_back` does).
-pub(crate) fn ops_left_running(conn: &Connection) -> Result<Vec<OperationRow>, OperationLogStoreError> {
-    let sql = format!("SELECT {OPERATION_COLUMNS} FROM operations WHERE execution_status IN (?1, ?2)");
-    let mut out = Vec::new();
-    let mut stmt = conn.prepare_cached(&sql)?;
-    let mut rows = stmt.query(rusqlite::params![
-        ExecutionStatus::Queued.as_token(),
-        ExecutionStatus::Running.as_token()
-    ])?;
-    while let Some(row) = rows.next()? {
-        out.push(map_operation_row(row)?);
-    }
     Ok(out)
 }
 

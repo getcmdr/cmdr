@@ -626,5 +626,33 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr 无法开始回滚。请稍后重试。",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, other {上次有 {countText} 项操作未完成}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "最近一项：",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action}：{what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651"
+  },
+  "operationLog.interrupted.jobTo": "{action}：{what}，目标：{place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "已经传到的内容仍在那里。",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "关闭",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "打开操作日志",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

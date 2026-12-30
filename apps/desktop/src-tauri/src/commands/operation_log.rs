@@ -32,7 +32,7 @@ use cmdr_operation_log::query::{
 use cmdr_operation_log::rollback::{RollbackDispatch, RollbackRefusal};
 use cmdr_operation_log::store::{OperationLogStoreError, OperationRow, open_read_connection, operation_log_db_path};
 use cmdr_operation_log::types::{Initiator, OperationId};
-use cmdr_operations::{OperationEventSink, RenamedItemBack, UndoReport};
+use cmdr_operations::{InterruptedJobs, OperationEventSink, RenamedItemBack, UndoReport};
 
 /// Resolve the `operation-log.db` path and run `read` on a read-only connection,
 /// off the IPC thread. A missing/unopened DB (the journal failed to start) yields
@@ -63,6 +63,15 @@ where
 #[specta::specta]
 pub fn take_renamed_items_back() -> Vec<RenamedItemBack> {
     crate::operations_host::take_renamed_items_back()
+}
+
+/// The jobs a crash or a force quit cut off, for one message. `None` when there are none, and on every
+/// call after the first: each is told once. The main window calls it at start and on
+/// `interrupted-jobs-found`.
+#[tauri::command]
+#[specta::specta]
+pub fn take_interrupted_jobs() -> Option<InterruptedJobs> {
+    operations().ok()?.take_interrupted_jobs()
 }
 
 /// The recent-operations feed (newest first), paged — the alpha UI's "last 50 +

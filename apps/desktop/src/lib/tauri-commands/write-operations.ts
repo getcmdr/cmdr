@@ -275,6 +275,20 @@ export const takeRenamedItemsBack = forwardIpc(() => commands.takeRenamedItemsBa
  */
 export const onRenamedItemsBackQueued = listenVoidEvent(() => events.renamedItemsBackQueued)
 
+/**
+ * The jobs a crash or a force quit cut off, for one message. `null` when there are none, and on every
+ * call after the first.
+ */
+export const takeInterruptedJobs = forwardIpc(() => commands.takeInterruptedJobs)
+
+/**
+ * Subscribe to `interrupted-jobs-found`, the nudge that `takeInterruptedJobs` can answer now. It
+ * carries nothing, and says nothing of whether there are any.
+ *
+ * ⚠️ It reaches EVERY window. Subscribe from the main window only.
+ */
+export const onInterruptedJobsFound = listenVoidEvent(() => events.interruptedJobsFound)
+
 /** Only emitted in Stop conflict resolution mode. */
 export const onWriteConflict = listenEvent(() => events.writeConflict)
 

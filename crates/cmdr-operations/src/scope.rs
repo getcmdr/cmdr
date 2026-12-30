@@ -14,8 +14,9 @@ use cmdr_fs::volume::{VolumeId, root_volume_id_ref};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
+use cmdr_operation_log::types::OperationId;
 use cmdr_operation_log::writer::OpenOperation;
-use cmdr_operation_log::{OpJournal, OperationLog};
+use cmdr_operation_log::{JobNote, OpJournal, OperationLog};
 
 use super::EngineStores;
 use super::host::EngineHost;
@@ -32,6 +33,9 @@ pub(crate) struct OpScope {
     /// operation that never opened one (a queued op cancelled before it ran, a
     /// direct-call test), whose record points then journal nothing.
     journal: OnceLock<OpJournal>,
+    /// What the operation's queue row says, noted in its journal as that opens: set once, when it
+    /// joins the queue. Unset for one the queue never lists.
+    job: OnceLock<JobNote>,
     /// Whether this operation's rows record which node each item landed as,
     /// decided once from the destination's filesystem
     /// ([`Self::records_landed_nodes`]).
@@ -70,6 +74,7 @@ impl OpScope {
             stores,
             operation_log,
             journal: OnceLock::new(),
+            job: OnceLock::new(),
             landed_nodes: OnceLock::new(),
             local_sides: OnceLock::new(),
             #[cfg(test)]
@@ -85,14 +90,31 @@ impl OpScope {
 
     /// A fresh scope on the same engine, with no journal opened yet: what one
     /// part of a compound operation journals through as an operation of its
-    /// own (`state/child.rs`).
+    /// own (`state/child.rs`). It notes the whole's job: a person started one.
     pub(super) fn sibling(&self) -> Self {
-        Self::new(
+        let sibling = Self::new(
             Arc::clone(&self.host),
             Arc::clone(&self.status),
             Arc::clone(&self.stores),
             self.operation_log.clone(),
-        )
+        );
+        if let Some(job) = self.job.get() {
+            sibling.note_job(job.clone());
+        }
+        sibling
+    }
+
+    /// Hear what the operation's queue row says, before its journal opens. A second call keeps the first.
+    pub(super) fn note_job(&self, job: JobNote) {
+        let _ = self.job.set(job);
+    }
+
+    /// Somebody stopped `operation_id`, or quit over it: a crash before it wound down is no news to
+    /// them (`interrupted_jobs.rs`). ❗ By id, not by this scope's journal: a synchronize run opens none.
+    pub(super) fn note_stopped(&self, operation_id: &OperationId) {
+        if let Some(writer) = self.operation_log.writer() {
+            writer.note_stopped(operation_id);
+        }
     }
 
     /// Everything the engine reaches its host through.
@@ -120,12 +142,19 @@ impl OpScope {
     /// A second open keeps the first: an operation has one row.
     pub(super) fn open_journal(&self, open: OpenOperation) {
         let mut opened_now = false;
+        let op_id = open.op_id.clone();
         self.journal.get_or_init(|| {
             opened_now = true;
             self.operation_log.journal_open(open)
         });
         if !opened_now {
             log::warn!(target: "operation_log", "an operation opened its journal twice; keeping the first");
+            return;
+        }
+        if let (Some(job), true) = (self.job.get(), self.journal().is_some_and(OpJournal::is_recording))
+            && let Some(writer) = self.operation_log.writer()
+        {
+            writer.note_job(&op_id, job.clone());
         }
     }
 

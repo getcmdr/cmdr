@@ -6896,6 +6896,25 @@ export const commands = {
    */
   takeRenamedItemsBack: () => __TAURI_INVOKE<RenamedItemBack[]>('take_renamed_items_back'),
   /**
+   *  The jobs a crash or a force quit cut off, for one message. `None` when there are none, and on every
+   *  call after the first: each is told once. The main window calls it at start and on
+   *  `interrupted-jobs-found`.
+   */
+  takeInterruptedJobs: () =>
+    __TAURI_INVOKE<{
+      // How many. A synchronize run is one, however many operations it logged.
+      count: number
+      // The newest one's.
+      operationType: WriteOperationType
+      // The kind of the operation the newest one was undoing, for a rollback.
+      reverses: OpKind | null
+      /**
+       *  The newest one's. Holds the name of a lone item only. A rollback's are the items it was putting
+       *  back or deleting, without a destination.
+       */
+      summary: OperationSummaryText
+    } | null>('take_interrupted_jobs'),
+  /**
    *  Send one user message to a thread and stream the answer. `conversation_id` is `None`
    *  to start a fresh thread; the resolved id comes back here, and every event the turn
    *  produces rides `cmdr_agent::chat::stream` keyed on it.
@@ -9413,6 +9432,7 @@ export const events = {
   indexScanComplete: makeEvent<IndexScanCompleteEvent>('index-scan-complete'),
   indexScanProgress: makeEvent<IndexScanProgressEvent>('index-scan-progress'),
   indexScanStarted: makeEvent<IndexScanStartedEvent>('index-scan-started'),
+  interruptedJobsFound: makeEvent<InterruptedJobsFound>('interrupted-jobs-found'),
   leftoversKept: makeEvent<LeftoversKeptEvent>('leftovers-kept'),
   listingCancelled: makeEvent<ListingCancelledEvent>('listing-cancelled'),
   listingComplete: makeEvent<ListingCompleteEvent>('listing-complete'),
@@ -17946,6 +17966,28 @@ export type Installer =
   // macOS itself: the item sits in its read-only system trees.
   | { type: 'macOs' }
 
+// The jobs a crash or a force quit cut off: how many, and what the newest one's queue row said.
+export type InterruptedJobs = {
+  // How many. A synchronize run is one, however many operations it logged.
+  count: number
+  // The newest one's.
+  operationType: WriteOperationType
+  // The kind of the operation the newest one was undoing, for a rollback.
+  reverses: OpKind | null
+  /**
+   *  The newest one's. Holds the name of a lone item only. A rollback's are the items it was putting
+   *  back or deleting, without a destination.
+   */
+  summary: OperationSummaryText
+}
+
+/**
+ *  `interrupted-jobs-found`: the log is open, so what a crash cut off is known. Carries nothing on
+ *  purpose, like `StateRecoveryQueued`, and says nothing of whether there is any: the main window asks
+ *  (`take_interrupted_jobs`), and the first ask gets it.
+ */
+export type InterruptedJobsFound = null
+
 export type InvalidNameReason =
   | { type: 'empty' }
   | { type: 'disallowedCharacter'; character: string }
@@ -23086,6 +23128,18 @@ export type OperationSnapshot = {
    *  `None` while it waits in the queue, and on a retained failure.
    */
   startedAt: number | null
+}
+
+// Best-effort human-readable source/destination summary for the queue window.
+export type OperationSummaryText = {
+  source: string | null
+  destination: string | null
+  /**
+   *  What the operation acts on, spelled out for the queue row. `None` where
+   *  the starter has no top-level items to name (a rename, a new folder on a
+   *  disk): the row falls back to the two names above.
+   */
+  items: OperationItems | null
 }
 
 // What the dialog asks for.

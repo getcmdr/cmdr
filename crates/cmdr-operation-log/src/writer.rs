@@ -45,6 +45,7 @@ use std::thread;
 
 use rusqlite::Connection;
 
+use super::store::job_notes::JobNote;
 use super::store::{CameHome, Way, came_home};
 use super::store::{OperationLogStoreError, build_tree_item_indexes, open_write_connection};
 use super::tree::status::BackfillRegistry;
@@ -245,6 +246,9 @@ enum WriteMessage {
     RecordOriginals(OriginalsBatch),
     NoteOriginalHeldBy(OriginalHeldBy),
     RecordWays(OperationId, Vec<Way>),
+    NoteJob(OperationId, JobNote),
+    /// Marks the operations of one job as stopped on purpose, or with `None` every one under way.
+    NoteStopped(Option<OperationId>),
     FinalizeOperation {
         finalize: Box<FinalizeOperation>,
         reply: mpsc::Sender<FinalizeOutcome>,
@@ -290,7 +294,7 @@ enum WriteMessage {
     EndInterrupted {
         op_id: OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
-        reply: mpsc::Sender<()>,
+        reply: mpsc::Sender<Result<bool, OperationLogStoreError>>,
     },
     RecordEditSave {
         save: Box<EditSave>,
@@ -459,19 +463,19 @@ impl OperationLogWriter {
     /// End an operation a crash left `queued` or `running` (`interrupted.rs`): `failed`,
     /// ended when it started (the only time the journal knows), and, with
     /// `eligibility`, the rollback state the facts allow. Touches nothing once the op
-    /// has ended. Blocks for the reply (a barrier).
+    /// has ended. Answers whether this ended it. Blocks for the reply (a barrier).
     pub(crate) fn end_interrupted(
         &self,
         op_id: &OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
-    ) -> Result<(), OperationLogStoreError> {
+    ) -> Result<bool, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::EndInterrupted {
             op_id: op_id.clone(),
             eligibility,
             reply: tx,
         })?;
-        rx.recv().map_err(writer_gone)
+        rx.recv().map_err(writer_gone)?
     }
 
     /// Enqueue a retention prune (+ optional bounded vacuum). Fire-and-forget.
@@ -567,6 +571,8 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
         WriteMessage::RecordOriginals(batch) => apply_record_originals(conn, &batch),
         WriteMessage::NoteOriginalHeldBy(note) => apply_note_original_held_by(conn, &note),
         WriteMessage::RecordWays(op_id, noted) => ways::apply(conn, &op_id, &noted),
+        WriteMessage::NoteJob(op_id, job) => job_notes::apply_job(conn, &op_id, &job),
+        WriteMessage::NoteStopped(run) => job_notes::apply_stopped(conn, run.as_ref()),
         WriteMessage::FinalizeOperation { finalize, reply } => {
             settle_again(conn, refused);
             let outcome = apply_finalize(conn, &finalize).unwrap_or_else(|e| {
@@ -627,10 +633,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
             eligibility,
             reply,
         } => {
-            if let Err(e) = apply_end_interrupted(conn, &op_id, eligibility) {
-                log::warn!(target: "operation_log", "end_interrupted({op_id}) failed: {e}");
-            }
-            let _ = reply.send(());
+            let _ = reply.send(apply_end_interrupted(conn, &op_id, eligibility));
         }
         WriteMessage::FillSelfDirs { op_id, seqs, reply } => {
             apply_fill_self_dirs(conn, &op_id, &seqs);
@@ -763,6 +766,7 @@ pub use edits::{EditOriginal, EditRecorded, EditSave};
 use edits::{apply_edit_original_gone, apply_record_edit_save};
 
 /// Where a transfer's folders really were.
+mod job_notes;
 mod ways;
 
 /// Where an item is that was stuck under a batch rename's private name.

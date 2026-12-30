@@ -900,13 +900,20 @@ fn a_drive_or_unc_path_keeps_the_posix_root_on_macos_and_linux() {
 fn the_columns_outside_the_ladder_take_no_schema_version_so_an_older_version_still_opens_the_log() {
     let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
     run_migrations(&conn, MIGRATIONS).expect("the ladder alone");
-    for column in ["items_skipped", "ways", "originals_kept"] {
+    for column in [
+        "items_skipped",
+        "ways",
+        "originals_kept",
+        "job",
+        "job_run",
+        "stopped_on_purpose",
+    ] {
         conn.prepare(&format!("SELECT {column} FROM operations"))
             .expect_err("no step of the ladder adds the column");
     }
     migrate_to_current(&conn).expect("migrate to current");
 
-    conn.prepare("SELECT items_skipped, ways, originals_kept FROM operations")
+    conn.prepare("SELECT items_skipped, ways, originals_kept, job, job_run, stopped_on_purpose FROM operations")
         .expect("the columns are there");
     let version = read_schema_version(&conn).expect("version");
     assert_eq!(version, MIGRATIONS.last().expect("ladder non-empty").version);

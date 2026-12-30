@@ -1046,5 +1046,46 @@
     "description": "Shown on a row of the Operation log when pressing Roll back doesn’t reach Cmdr’s backend at all, so there is no specific reason to give. Friendly and actionable; avoids the words error and failed. The apostrophe is a curly typographic apostrophe (U+2019).",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
+  },
+  "operationLog.interrupted.title": "{count, plural, one {An operation didn’t finish last time} other {{countText} operations didn’t finish last time}}",
+  "@operationLog.interrupted.title": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Its headline. The operation itself is named on the line below. Honest and calm: it says only that the work didn’t finish. \"Last time\" is the last time Cmdr ran. Avoid the words \"error\" and \"failed\". Sentence case, no full stop.",
+    "placeholders": {
+      "count": "how many operations were cut off; picks the plural form",
+      "countText": "the same number, formatted, like \"3\""
+    }
+  },
+  "operationLog.interrupted.newest": "The newest one:",
+  "@operationLog.interrupted.newest": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Shown only when several operations were cut off, right before the name of the one that started last, as in \"The newest one: Copying: trip.mov, to Backup/Movies\". \"One\" is an operation. Keep the colon."
+  },
+  "operationLog.interrupted.job": "{action}: {what}",
+  "@operationLog.interrupted.job": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Names the operation when it has no destination, as in \"Deleting: trip.mov\" or \"Putting files back: 3 items\".",
+    "placeholders": {
+      "action": "what it was doing, already translated, like \"Copying\" or \"Moving to trash\"",
+      "what": "what it did it to: a file or folder name, or a count like \"3 items\""
+    }
+  },
+  "operationLog.interrupted.jobTo": "{action}: {what}, to {place}",
+  "@operationLog.interrupted.jobTo": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Names the operation when it has a destination, as in \"Copying: trip.mov, to Backup/Movies\". The place is a path that can't take a case ending, so word the \"to\" part so that any path can follow it.",
+    "placeholders": {
+      "action": "what it was doing, already translated, like \"Copying\" or \"Moving\"",
+      "what": "what it did it to: a file or folder name, or a count like \"3 items\"",
+      "place": "the folder it went to, as a path, like \"~/Movies\" or \"Backup/Movies\""
+    }
+  },
+  "operationLog.interrupted.arrivedStays": "Whatever had already arrived is still there.",
+  "@operationLog.interrupted.arrivedStays": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. The line under the operation, only for a copy, a move, or a synchronize run: the files that had landed at the destination before the cut stay there. It must not promise anything about a half-copied file. A full sentence."
+  },
+  "operationLog.interrupted.dismiss": "Dismiss",
+  "@operationLog.interrupted.dismiss": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Button that closes the notice, which never comes back for these operations. VERB, short control label."
+  },
+  "operationLog.interrupted.open": "Open operation log",
+  "@operationLog.interrupted.open": {
+    "description": "Part of the one notice (toast) in the corner of Cmdr's main window at the start after Cmdr crashed, was force-quit, or lost power while file operations (a copy, a move, a delete, ...) were running. Button that opens the Operation log dialog, the history of file operations. Use the same name for the log as operationLog.dialog.title. VERB phrase, short control label."
   }
 }

@@ -122,7 +122,8 @@ Windows and Linux have no such question: a sign-out there ends Cmdr without aski
   (`DRAIN_POLL`), so an operation that answers promptly isn't waited out — pinned by
   `tests::a_cooperative_cancel_that_lands_skips_the_rest_of_the_drain`.
 
-The 2 s budget is `DRAIN` plus a tier-2 abort (token flips, no I/O), a ledger flush (no syscall today), and the exit.
+The 2 s budget is `DRAIN` plus a tier-2 abort (token flips, no I/O), a ledger flush (no syscall today), and the exit,
+which waits 300 ms at most for the operation log (`operation_log_host::on_exit`; a healthy one takes milliseconds).
 
 ## The teardown's order, and why each step
 

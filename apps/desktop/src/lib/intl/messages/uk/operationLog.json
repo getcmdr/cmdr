@@ -627,5 +627,34 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr не вдалося запустити відкат. Спробуйте ще раз за мить.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, =1 {Минулого разу операція не завершилася} one {Минулого разу не завершилася {countText} операція} few {Минулого разу не завершилися {countText} операції} many {Минулого разу не завершилося {countText} операцій} other {Минулого разу не завершилося {countText} операції}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "Найновіша:",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action}: {what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651",
+    "sameAsSourceJustification": "Only placeholders and a colon, which this language writes the same way."
+  },
+  "operationLog.interrupted.jobTo": "{action}: {what}, куди: {place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "Усе, що вже потрапило на місце, там і залишилося.",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "Закрити",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "Відкрити журнал операцій",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

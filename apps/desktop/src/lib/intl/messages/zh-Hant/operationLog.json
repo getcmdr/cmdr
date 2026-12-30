@@ -626,5 +626,33 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr 無法開始復原。請稍後再試一次。",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, other {上次有 {countText} 項操作未完成}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "最近一項：",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action}：{what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651"
+  },
+  "operationLog.interrupted.jobTo": "{action}：{what}，目標：{place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "已經傳到的內容仍在那裡。",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "關閉",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "開啟操作記錄",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

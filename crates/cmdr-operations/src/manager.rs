@@ -288,6 +288,7 @@ impl OperationManager {
         deferred: DeferredStart,
     ) {
         let operation_id = descriptor.operation_id.clone();
+        state.scope().note_job(super::interrupted_jobs::note_of(&descriptor));
 
         // A "… all" answer mid-run changes the policy the snapshot reports; this
         // is who it tells.
@@ -409,6 +410,7 @@ impl OperationManager {
     ) -> T {
         let operation_id = descriptor.operation_id.clone();
         let op_type = descriptor.operation_type;
+        state.scope().note_job(super::interrupted_jobs::note_of(&descriptor));
         let volume_ids = descriptor.volume_ids.clone();
 
         // Register a Running record directly — no lane reservation, no admission

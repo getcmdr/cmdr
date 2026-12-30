@@ -617,6 +617,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::operation_log::rollback_operation,
                     crate::commands::operation_log::undo_operations,
                     crate::commands::operation_log::take_renamed_items_back,
+                    crate::commands::operation_log::take_interrupted_jobs,
                     crate::commands::agent::ask_cmdr_send_message,
                     // The activity window's merged page (crates/cmdr-agent/src/activity/).
                     crate::commands::agent::get_activity_page,
@@ -1364,6 +1365,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // An item a batch rename had left hidden has a name again; the main window drains
             // the queue (operations_host/renamed_items_back.rs).
             crate::operations_host::RenamedItemsBackQueued,
+            // The operation log opened, so what a crash cut off can be asked for (operation_log_host/mod.rs).
+            crate::operation_log_host::InterruptedJobsFound,
             // A tree-summary backfill's progress and end (commands/operation_log.rs).
             wire::OperationLogTreeBackfill,
             // The journal's folder-index build settled, so a waiting item tree reads again

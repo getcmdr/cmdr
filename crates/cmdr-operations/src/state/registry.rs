@@ -119,6 +119,7 @@ impl WriteOperationRegistry {
             // and is left alone.
             if state.stop_for_teardown().is_ok() {
                 log::info!("cancel_all_write_operations: stopping op={id}");
+                state.scope().note_stopped(&id);
                 state.backend_cancel.cancel();
                 // Drop the conflict resolution sender to unblock any waiting receiver
                 state.conflict_slot.abandon();

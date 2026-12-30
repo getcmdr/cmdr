@@ -132,10 +132,15 @@ pub(crate) const HOLDS_AN_EDIT: u32 = 13;
 /// - `items_skipped`: how many items the operation left out (#2549).
 /// - `ways`: where the folders a transfer ran between really were (`ways.rs`, #2596).
 /// - `originals_kept`: how many of a move's items it only copied so far (`writer/originals_left.rs`, #2552).
-const BESIDE_THE_LADDER: [(&str, &str); 3] = [
+/// - `job`, `job_run`, `stopped_on_purpose`: what it was doing and whether somebody stopped it, for the
+///   message after a crash (`job_notes.rs`, #2670).
+const BESIDE_THE_LADDER: [(&str, &str); 6] = [
     ("items_skipped", "INTEGER"),
     ("ways", "TEXT"),
     ("originals_kept", "INTEGER"),
+    ("job", "TEXT"),
+    ("job_run", "TEXT"),
+    ("stopped_on_purpose", "INTEGER"),
 ];
 
 /// Bring a journal up to what this build reads and writes: the ladder, then the columns outside it.

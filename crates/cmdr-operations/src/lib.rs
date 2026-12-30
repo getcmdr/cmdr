@@ -140,6 +140,7 @@ pub mod host;
 mod human_wait;
 mod in_flight_temps;
 mod instant_outage;
+mod interrupted_jobs;
 mod journal;
 mod journal_landed;
 mod journal_search;
@@ -410,6 +411,9 @@ pub use routing::resolve_dest_path;
 
 // Asked before an agent's write: is it fully rollbackable (`reversibility.rs`)?
 pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, ReversibilityUnknown};
+
+// What the last run never finished (`interrupted_jobs.rs`).
+pub use interrupted_jobs::InterruptedJobs;
 
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{

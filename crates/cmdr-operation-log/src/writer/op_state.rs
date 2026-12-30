@@ -132,14 +132,14 @@ pub(super) fn apply_claim_rollback(
 /// rollback state `eligibility` names (`None` keeps what it stored). A tag or attributes edit
 /// also gets its `items_done` from its rows, one per item it surely changed; an undo's count is
 /// left alone (`store/brought_back.rs` reads it). Only while it's still `queued` or `running`, so
-/// a finalize that landed first wins.
+/// a finalize that landed first wins. Answers whether this ended it.
 pub(super) fn apply_end_interrupted(
     conn: &Connection,
     op_id: &OperationId,
     eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
-) -> Result<(), OperationLogStoreError> {
+) -> Result<bool, OperationLogStoreError> {
     let (state, reason) = eligibility.unzip();
-    conn.execute(
+    let ended = conn.execute(
         "UPDATE operations SET
             execution_status = ?2,
             ended_at = started_at,
@@ -168,5 +168,5 @@ pub(super) fn apply_end_interrupted(
             ItemOutcome::Done.as_token(),
         ],
     )?;
-    Ok(())
+    Ok(ended == 1)
 }

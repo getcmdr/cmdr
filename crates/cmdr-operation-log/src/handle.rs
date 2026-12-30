@@ -16,7 +16,7 @@ use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::log_private::LogPrivate;
 
 use super::capture::{FinalizeInputs, IntendedRows, OperationJournal, OwnRollback, WriterJournal};
-use super::interrupted::end_interrupted_on_open;
+use super::interrupted::{InterruptedOperation, end_interrupted_on_open};
 use super::recording::Recording;
 use super::retention::{self, RetentionLimitsSource};
 use super::rollback::reconcile_rolling_back_on_open;
@@ -44,6 +44,8 @@ struct Inner {
     /// The items that left a private name before the log opened
     /// ([`OperationLog::note_back_from_private_name`]); `None` once [`OperationLog::open`] ran.
     back_before_open: Mutex<Option<Vec<BackFromPrivateName>>>,
+    /// What [`OperationLog::open`] found cut off, until [`OperationLog::take_interrupted`] takes it.
+    interrupted: Mutex<Vec<InterruptedOperation>>,
 }
 
 #[derive(Clone)]
@@ -78,6 +80,7 @@ impl OperationLog {
                 open_claimed: AtomicBool::new(false),
                 backfills: Arc::default(),
                 back_before_open: Mutex::new(Some(Vec::new())),
+                interrupted: Mutex::default(),
             }),
         }
     }
@@ -113,7 +116,7 @@ impl OperationLog {
         // Every op a crash left queued or running gets its end. After the reconcile,
         // which reads a stale inverse's rows; before publishing, so nothing journaled
         // this launch can look stale.
-        end_interrupted_on_open(&writer);
+        *self.inner.interrupted.lock_ignore_poison() = end_interrupted_on_open(&writer);
         // What the leftover sweep did before now, for the same reason: no undo may read the
         // rows first.
         for item in back {
@@ -157,6 +160,12 @@ impl OperationLog {
         if let Some(writer) = self.writer() {
             note_back(&writer, back);
         }
+    }
+
+    /// The operations [`Self::open`] ended because the last run never did, but for the ones somebody had
+    /// stopped. Once: a second call answers none, and a later open finds them ended.
+    pub fn take_interrupted(&self) -> Vec<InterruptedOperation> {
+        std::mem::take(&mut *self.inner.interrupted.lock_ignore_poison())
     }
 
     /// The writer, once [`Self::open`] succeeded: for rollback, which journals its

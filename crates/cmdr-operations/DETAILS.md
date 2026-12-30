@@ -1916,12 +1916,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 152 root promises, 82 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 153 root promises, 83 `Operations` methods, one public module (`host`), and
 28 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (152), by who needs them:
+Root promises (153), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -2004,15 +2004,18 @@ Root promises (152), by who needs them:
 - **Renaming a Finder tag across files** (2): `TagRenameConfig` and `TagRenameReach` (`src/tag_rename/CLAUDE.md`).
 - **Comparing a clash's files** (4): `CompareVolumes` (`WriteConflictEvent::compare_volumes`), `ConflictCompareVerdict`,
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
+- **What a crash cut off** (1): `InterruptedJobs`, the one message at the next start (§ "Telling the person what a crash
+  cut off").
 - **`host`** (1): the public module below.
 
-`Operations` methods (82), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (83), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
 - **Building and lifecycle**: `builder`, `host` (the MCP rollback takes its sink factory), `operation_log` (the startup
   pin proves the engine journals into the app's log), `claim_ledger`, and the quit gate's `cancel_all_write_operations`,
-  `abort_all_write_operations`, and `flush_in_flight_temps`.
+  `abort_all_write_operations`, and `flush_in_flight_temps`. `take_interrupted_jobs` is the start's one read of what the
+  last run never finished.
 - **Starting an operation**: `delete_files_start`, `trash_files_start`, `start_volume_copy`, `start_volume_move`,
   `start_volume_compress`, `start_extract`, `start_rename_by_move`, `start_renames`, `start_sync`,
   `start_change_attributes`, `start_tag_rename` with `tag_rename_count` (its dialog's count), `save_back`,
@@ -5266,6 +5269,24 @@ engine-wide fact (`EngineEvents::leftovers_kept`); the sweep belongs to no opera
 Mac-internal one gets the `warn` alone — the copy names a drive, and the boot disk never goes away, so it meets the rule
 again next launch. `in_flight_sweep_tests.rs` pins both halves, each cell's sweep on a host of its own (`FakeVolumes`
 holding the drive, `RecordingEngineEvents` hearing the notice).
+
+## Telling the person what a crash cut off
+
+`interrupted_jobs.rs`. One message at the next start says which job a crash or a force quit cut off (#2670). The jobs
+come from the operation log's own cleanup at open (`crates/cmdr-operation-log/DETAILS.md` § "Telling the person what a
+crash cut off"), ❌ never from this sweep's records: a leftover names no operation, and most cut-off jobs leave none.
+
+- **What it's named by**: the manager notes the queue row's `OperationSummaryText` on the operation's `OpScope` as it
+  registers, and `OpScope::open_journal` writes it beside the row. ❗ Its JSON is durable (`JobSaid`); one that doesn't
+  read, or was never noted, falls back to the row's kind and item count.
+- **A synchronize run is one job**: its parts' scopes (`OpScope::sibling`) carry the run's note, and
+  `take_interrupted_jobs` counts by run.
+- **Stopped on purpose says nothing**: `cancel_write_operation` and the quit's `cancel_all` mark the job by id.
+- **A job that never left the queue isn't told**: it has no row, and it changed nothing.
+- **It never waits for the sweep, and the message says nothing of half copies**: the sweep may still be running, or hold
+  its records for a drive that isn't there.
+
+Pinned by `interrupted_jobs_tests.rs`.
 
 ## Who claims the ledger
 

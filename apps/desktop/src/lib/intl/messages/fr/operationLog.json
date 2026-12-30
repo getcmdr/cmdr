@@ -628,5 +628,33 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr n’a pas pu lancer le retour en arrière. Réessayez dans un instant.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, one {Une opération ne s’est pas terminée la dernière fois} many {{countText} opérations ne se sont pas terminées la dernière fois} other {{countText} opérations ne se sont pas terminées la dernière fois}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "La plus récente :",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action} : {what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651"
+  },
+  "operationLog.interrupted.jobTo": "{action} : {what}, vers {place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "Ce qui était déjà arrivé y est toujours.",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "Ignorer",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "Ouvrir l’historique des opérations",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

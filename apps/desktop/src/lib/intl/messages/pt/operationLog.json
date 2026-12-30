@@ -628,5 +628,34 @@
   "operationLog.rollback.refusalUnexpected": "O Cmdr não conseguiu iniciar a reversão. Tente novamente em instantes.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, one {Uma operação não foi concluída da última vez} many {{countText} operações não foram concluídas da última vez} other {{countText} operações não foram concluídas da última vez}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "A mais recente:",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action}: {what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651",
+    "sameAsSourceJustification": "Only placeholders and a colon, which this language writes the same way."
+  },
+  "operationLog.interrupted.jobTo": "{action}: {what}, para {place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "O que já tinha chegado continua lá.",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "Dispensar",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "Abrir registro de operações",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

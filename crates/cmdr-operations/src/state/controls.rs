@@ -57,6 +57,7 @@ impl Operations {
 
         // allowed-log-private: `target` is the state the stop asked for
         log::info!("cancel_write_operation: op={operation_id} {current:?} -> {target:?}, signalling backends");
+        state.scope().note_stopped(operation_id);
         // Any transition out of `Running` should also stop in-flight backend
         // I/O (per-handle MTP loops, etc.) — not just the loop above it.
         state.backend_cancel.cancel();

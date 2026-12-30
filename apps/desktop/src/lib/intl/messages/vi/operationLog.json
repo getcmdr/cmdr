@@ -627,5 +627,34 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr không khởi động được việc hoàn tác. Hãy thử lại sau giây lát.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, other {Lần trước có {countText} thao tác chưa hoàn tất}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "Mới nhất:",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action}: {what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651",
+    "sameAsSourceJustification": "Only placeholders and a colon, which this language writes the same way."
+  },
+  "operationLog.interrupted.jobTo": "{action}: {what}, đến {place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "Những gì đã đến nơi vẫn còn ở đó.",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "Bỏ qua",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "Mở nhật ký thao tác",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

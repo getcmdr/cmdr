@@ -5,13 +5,13 @@ use crate::types::OperationId;
 use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 
-use crate::OperationLog;
-use crate::store::{OperationRow, open_read_connection, operation_log_db_path, read_operation};
+use crate::store::{OperationRow, open_read_connection, open_write_connection, operation_log_db_path, read_operation};
 use crate::types::{
     ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState,
     RowRole, SearchCoverage, SearchCoverageReason, test_op_id,
 };
 use crate::writer::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter, PruneRequest};
+use crate::{JobNote, OperationLog};
 
 const STARTED: i64 = 1_000;
 
@@ -375,4 +375,114 @@ fn an_interrupted_op_ages_out_from_when_it_started() {
             "at {now}"
         );
     }
+}
+
+// ── What the person is told (#2670) ─────────────────────────────────────────
+
+fn noted(run: &str, text: &str) -> JobNote {
+    JobNote {
+        run: test_op_id(run),
+        text: text.to_string(),
+    }
+}
+
+fn told(log: &OperationLog) -> Vec<(String, Option<JobNote>)> {
+    let cut_off = log.take_interrupted().into_iter();
+    let mut told: Vec<_> = cut_off.map(|op| (op.operation.op_id, op.job)).collect();
+    told.sort_by(|a, b| a.0.cmp(&b.0));
+    told
+}
+
+#[test]
+fn what_a_crash_cut_off_is_handed_out_once_and_never_at_a_later_open() {
+    let crashed = Crashed::new();
+    crashed.left("copy", OpKind::Copy, ExecutionStatus::Running, None, false);
+    crashed
+        .writer
+        .note_job(&test_op_id("copy"), noted("copy", "a.txt to /dst"));
+    crashed.left("old", OpKind::Move, ExecutionStatus::Running, None, false);
+
+    let (log, path, _dir) = crashed.relaunch();
+    let expected = [
+        ("copy".to_string(), Some(noted("copy", "a.txt to /dst"))),
+        ("old".to_string(), None),
+    ];
+    assert_eq!(told(&log), expected);
+    assert_eq!(told(&log), [], "a second ask");
+
+    // The next run crashes too, before anybody took a thing.
+    log.writer().expect("published").shutdown();
+    let next = OperationLog::detached();
+    next.open(&path, &|_| None).expect("open");
+    assert_eq!(told(&next), []);
+}
+
+#[test]
+fn what_somebody_stopped_or_quit_over_is_not_handed_out() {
+    let crashed = Crashed::new();
+    for op_id in ["cancelled", "part-1", "part-2", "cut-off"] {
+        crashed.left(op_id, OpKind::Copy, ExecutionStatus::Running, None, false);
+    }
+    for part in ["part-1", "part-2"] {
+        crashed
+            .writer
+            .note_job(&test_op_id(part), noted("sync", "Left to Right"));
+    }
+    crashed.writer.note_stopped(&test_op_id("cancelled"));
+    crashed.writer.note_stopped(&test_op_id("sync"));
+    let (log, path, _dir) = crashed.relaunch();
+    assert_eq!(told(&log), [("cut-off".to_string(), None)]);
+    assert_eq!(read(&path, "cancelled").execution_status, ExecutionStatus::Failed);
+
+    let quit = Crashed::new();
+    quit.left("copy", OpKind::Copy, ExecutionStatus::Running, None, false);
+    quit.writer.note_quit(std::time::Duration::from_secs(5));
+    let (log, _path, _dir) = quit.relaunch();
+    assert_eq!(told(&log), []);
+}
+
+/// The mark is the operation's own, so a quit doesn't silence a crash of a later run.
+#[test]
+fn a_crash_after_an_ordinary_quit_is_handed_out() {
+    let crashed = Crashed::new();
+    crashed.writer.note_quit(std::time::Duration::from_secs(5));
+    crashed.left("later", OpKind::Copy, ExecutionStatus::Running, None, false);
+    let (log, _path, _dir) = crashed.relaunch();
+    assert_eq!(told(&log), [("later".to_string(), None)]);
+}
+
+#[test]
+fn a_cut_off_rollback_says_what_it_was_undoing() {
+    let crashed = Crashed::new();
+    crashed.left("orig", OpKind::Move, ExecutionStatus::Done, None, false);
+    crashed
+        .writer
+        .note_job(&test_op_id("orig"), noted("orig", "a.txt to /dst"));
+    crashed.left("undo", OpKind::Move, ExecutionStatus::Running, Some("orig"), false);
+    let (log, _path, _dir) = crashed.relaunch();
+    let cut_off = log.take_interrupted();
+    assert_eq!(cut_off.len(), 1);
+    assert_eq!(cut_off[0].reverses, Some(OpKind::Move));
+    assert_eq!(cut_off[0].job, Some(noted("undo", "a.txt to /dst")));
+}
+
+/// One the database didn't end stays for the next open, which would tell it again.
+#[test]
+fn one_that_could_not_be_ended_is_not_handed_out_yet() {
+    let crashed = Crashed::new();
+    crashed.left("copy", OpKind::Copy, ExecutionStatus::Running, None, false);
+    crashed.writer.flush_blocking().expect("flush");
+    let conn = open_write_connection(&crashed.path).expect("connection");
+    conn.execute_batch(
+        "CREATE TRIGGER refuses BEFORE UPDATE OF ended_at ON operations BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+    )
+    .expect("trigger");
+    let (log, path, _dir) = crashed.relaunch();
+    assert_eq!(told(&log), []);
+
+    log.writer().expect("published").shutdown();
+    conn.execute_batch("DROP TRIGGER refuses;").expect("drop");
+    let next = OperationLog::detached();
+    next.open(&path, &|_| None).expect("open");
+    assert_eq!(told(&next), [("copy".to_string(), None)]);
 }

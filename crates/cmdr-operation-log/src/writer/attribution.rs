@@ -56,7 +56,7 @@ impl OperationLogWriter {
 
     /// [`Self::send`] unless that would wait: `Ok(false)`, and the message is gone.
     #[cfg(not(target_family = "wasm"))]
-    fn send_if_room(&self, msg: WriteMessage) -> Result<bool, OperationLogStoreError> {
+    pub(super) fn send_if_room(&self, msg: WriteMessage) -> Result<bool, OperationLogStoreError> {
         match self.sender.try_send(msg) {
             Ok(()) => Ok(true),
             Err(mpsc::TrySendError::Full(_)) => Ok(false),
@@ -66,7 +66,7 @@ impl OperationLogWriter {
 
     /// The browser build applies it now: nothing queues.
     #[cfg(target_family = "wasm")]
-    fn send_if_room(&self, msg: WriteMessage) -> Result<bool, OperationLogStoreError> {
+    pub(super) fn send_if_room(&self, msg: WriteMessage) -> Result<bool, OperationLogStoreError> {
         self.send(msg).map(|()| true)
     }
 }

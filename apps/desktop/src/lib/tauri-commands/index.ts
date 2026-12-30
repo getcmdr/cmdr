@@ -454,6 +454,8 @@ export {
   onLeftoversKept,
   onRenamedItemsBackQueued,
   takeRenamedItemsBack,
+  onInterruptedJobsFound,
+  takeInterruptedJobs,
 } from './write-operations'
 export type { Event, UnlistenFn } from './write-operations'
 

@@ -110,13 +110,14 @@ backfilling is the decision, not a shortcut: a v1 row's skip has no recorded rea
 a fabricated fact in the user's own history. NULL reads as "reason not recorded" everywhere (`Option<SkipReason>` on the
 read side), which is what actually happened.
 
-**Three columns are outside the ladder**: `operations.items_skipped`, `operations.ways`, and `operations.originals_kept`
-(`migrations.rs::BESIDE_THE_LADDER`, Decision/Why). A version number makes every older build refuse the whole log after
-going back (0.66.0 is on v12), and a column nobody has to understand is no reason for that. Each is added at open where
-it's missing, with no version: 0.66.0 names its columns, so it skips these, and leaves them NULL ("not known") on rows
-it writes. How many items were skipped can't come from the rows instead: an item the operation left out has none.
-(Verified on a log this build wrote, read and written by the code at tag `v0.66.0`, 2026-12-26.) ❗ Only a nullable
-column that no earlier version has to understand may go this way.
+**Six columns are outside the ladder**: `operations.items_skipped`, `operations.ways`, `operations.originals_kept`,
+`operations.job`, `operations.job_run`, and `operations.stopped_on_purpose` (`migrations.rs::BESIDE_THE_LADDER`,
+Decision/Why). A version number makes every older build refuse the whole log after going back (0.66.0 is on v12), and a
+column nobody has to understand is no reason for that. Each is added at open where it's missing, with no version: 0.66.0
+names its columns, so it skips these, and leaves them NULL ("not known") on rows it writes. How many items were skipped
+can't come from the rows instead: an item the operation left out has none. (Verified on a log this build wrote, read and
+written by the code at tag `v0.66.0`, 2026-12-26.) ❗ Only a nullable column that no earlier version has to understand
+may go this way.
 
 **v13 says the journal holds an `edit`, and is no step** (`migrations.rs::HOLDS_AN_EDIT`, Decision/Why). An older build
 fails its whole History on an operation kind or a not-rollbackable reason it doesn't know, so it has to refuse such a
@@ -2079,6 +2080,28 @@ first, aging from the start),
 gate and the executor, `cmdr-operations`'
 `planner_tests/lifecycle_tests.rs::a_copy_a_crash_interrupted_rolls_back_what_it_recorded`.
 
+### Telling the person what a crash cut off
+
+`end_interrupted_on_open` answers the operations it ended (`InterruptedOperation`), and the handle keeps them until
+`OperationLog::take_interrupted` takes them, once. The write engine turns them into the message at the next start
+(`crates/cmdr-operations/src/interrupted_jobs.rs`).
+
+- **Only what this open ended, ❗ and the database confirmed.** `end_interrupted` answers whether its statement changed
+  the row. One it couldn't end is found again at the next open, so it's told then, ❌ not both times.
+- **Never twice, whatever happens to the message.** The row is `failed` on disk before anybody is told, so a second
+  crash with the message still up, or before the window came, finds nothing. The price: a crash before the window asked
+  loses the message; the log still says "Didn't finish".
+- **`operations.job`** is the engine's own text of what the operation does, noted right after the row opens
+  (`src/store/job_notes.rs`): a crash inside one big file leaves no item row to name it by. The log never reads the
+  text. `job_run` is the id of the job a person started, which a synchronize run's operations share.
+- **`operations.stopped_on_purpose`** is set by a Cancel (`note_stopped`, by job) and by the exit
+  (`OperationLogWriter::note_quit`, every one under way), and such an operation isn't handed out. A quit can end the
+  process before a stuck operation wound down, and its row then looks like a crash's. On the row, ❌ not one flag for
+  the log: a flag left behind would silence a later crash.
+- `note_stopped` never waits, since a person's click stands behind it. `note_quit` waits for its caller's limit.
+
+Pinned by `src/interrupted/tests.rs` (§ "What the person is told").
+
 ### The retention race it closes
 
 The paged cursor spans successive short-lived read connections, not one WAL snapshot, so a concurrent `Prune` could
@@ -2547,7 +2570,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 11 `OperationLog` methods, seven public modules, and 112
+`index-crate-isolation` holds the surface to 13 root promises, 12 `OperationLog` methods, seven public modules, and 112
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -2568,17 +2591,19 @@ wait comes off), raised by three for the credit a host gives an operation (`type
 item a batch rename left hidden (`note_back_from_private_name` with `writer::BackFromPrivateName`, and
 `rollback::HiddenItem`; § "An item that was stuck under a private name"), and raised by two methods and three items for
 an editing session's entry (`record_edit_save` with `writer::EditSave`, `EditOriginal`, and `EditRecorded`, and
-`note_edit_original_gone`; § "An edit is one entry per session"): no journal stays open for one
-(`scripts/check/checks/index-crate-isolation-ceilings.go`). `capture::IntendedRows`, a chunk of rows on its way from
-intended to settled, came in without a raise: `compute_eligibility`, which nothing outside ever called, went
-crate-private for it. A helper only this crate's tests call stays `#[cfg(test)]` (`OperationLogStore::conn` and
-`schema_version`, `query::coverage_is_complete`), so the count promises nothing to no caller. By module:
+`note_edit_original_gone`; § "An edit is one entry per session"): no journal stays open for one, and raised by two
+promises and a method for the message after a crash (`take_interrupted` with `InterruptedOperation` and `JobNote`; §
+"Telling the person what a crash cut off") (`scripts/check/checks/index-crate-isolation-ceilings.go`).
+`capture::IntendedRows`, a chunk of rows on its way from intended to settled, came in without a raise:
+`compute_eligibility`, which nothing outside ever called, went crate-private for it. A helper only this crate's tests
+call stays `#[cfg(test)]` (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count
+promises nothing to no caller. By module:
 
-- **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
-  handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, `would_journal`
-  (whether an operation opened now would be recorded, for a host that lets only undoable work run unasked),
-  `tree_backfills`, `note_back_from_private_name`, `record_edit_save`, and `note_edit_original_gone`; an `OpJournal`
-  records, notes, and finalizes its one operation.
+- **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `InterruptedOperation`, `JobNote`,
+  `new_operation_id`, and the seven modules below. The handle's methods are `detached`, `open`, `set_recording`,
+  `writer`, `spawn_retention`, `journal_open`, `would_journal` (whether an operation opened now would be recorded, for a
+  host that lets only undoable work run unasked), `tree_backfills`, `take_interrupted`, `note_back_from_private_name`,
+  `record_edit_save`, and `note_edit_original_gone`; an `OpJournal` records, notes, and finalizes its one operation.
 - **`store`**: the DB path, `fold_name`, the error type, the row types, the migration ladder, and the low-level reads
   the IPC commands, the MCP tools, the dump tool, and the planner's app-side cells use.
 - **`query`**: the paged history read and indexed name search behind the IPC commands and MCP tools, the item tree's

@@ -56,6 +56,8 @@ mod tree;
 mod tree_backfill;
 
 pub use handle::{OpJournal, OpenError, OperationLog};
+pub use interrupted::InterruptedOperation;
+pub use store::job_notes::JobNote;
 
 use std::time::UNIX_EPOCH;
 

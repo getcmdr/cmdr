@@ -307,6 +307,12 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
 
             stop_background_services();
 
+            // What the quit cut off was stopped on purpose, so the next start says nothing of it.
+            // After a wipe there's no log to write.
+            if !data_wipe::has_wiped() {
+                crate::operation_log_host::on_exit();
+            }
+
             // An update hand-off `on_exit` runs below notes itself while the log still writes.
             quit::relaunch::before_flush(app);
 

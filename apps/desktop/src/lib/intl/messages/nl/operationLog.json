@@ -630,5 +630,34 @@
   "operationLog.rollback.refusalUnexpected": "Cmdr kon het terugdraaien niet starten. Probeer het zo meteen opnieuw.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "bef54f1"
+  },
+  "operationLog.interrupted.title": "{count, plural, one {Een bewerking is de vorige keer niet voltooid} other {{countText} bewerkingen zijn de vorige keer niet voltooid}}",
+  "@operationLog.interrupted.title": {
+    "sourceHash": "527fae0"
+  },
+  "operationLog.interrupted.newest": "De nieuwste:",
+  "@operationLog.interrupted.newest": {
+    "sourceHash": "23b0c41"
+  },
+  "operationLog.interrupted.job": "{action}: {what}",
+  "@operationLog.interrupted.job": {
+    "sourceHash": "55e0651",
+    "sameAsSourceJustification": "Only placeholders and a colon, which this language writes the same way."
+  },
+  "operationLog.interrupted.jobTo": "{action}: {what}, naar {place}",
+  "@operationLog.interrupted.jobTo": {
+    "sourceHash": "44eaa9f"
+  },
+  "operationLog.interrupted.arrivedStays": "Wat al was aangekomen, staat er nog.",
+  "@operationLog.interrupted.arrivedStays": {
+    "sourceHash": "e98fc3c"
+  },
+  "operationLog.interrupted.dismiss": "Sluit",
+  "@operationLog.interrupted.dismiss": {
+    "sourceHash": "48845bf"
+  },
+  "operationLog.interrupted.open": "Open bewerkingenlogboek",
+  "@operationLog.interrupted.open": {
+    "sourceHash": "952dbfa"
   }
 }

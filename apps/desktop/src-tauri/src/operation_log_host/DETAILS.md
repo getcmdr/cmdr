@@ -18,6 +18,10 @@ work here: editing, planning, reorganizing, or advising.
    log's tree, which answers `indexesBuilding` until then, reads again on the event instead of polling. The callback
    runs on the writer thread, so it only emits.
 
+4. It then emits `interrupted-jobs-found`, whether or not there are any: a window that asked `take_interrupted_jobs`
+   before the open was told nothing. `on_exit`, from `RunEvent::Exit`, is the other end: it marks what the quit cut off
+   as stopped on purpose, waiting `QUIT_NOTE` at most, so an ordinary quit says nothing at the next start.
+
 - **Decision: `start` takes the handle `install` returned.** Why: a re-read through `operation_log()` could, in a
   mis-ordered startup, open a detached placeholder while the engine journals into the installed one. Passing it makes
   "the handle that opens is the handle everyone reads" true by construction.

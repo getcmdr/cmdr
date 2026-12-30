@@ -91,6 +91,11 @@ Umbrella-level files:
 - `renamed-items-back.ts`: says once per item that it has a name again after a batch rename that was cut off had left it
   hidden. Drains the backend's queue at start and on each nudge, since most turn up before the window does, and stays
   until dismissed. BE: `crates/cmdr-operations/DETAILS.md` § "An item parked under a private name".
+- `interrupted-jobs.ts` + `InterruptedJobsToastContent.svelte`: the one message at the start after a crash or a force
+  quit, naming the job it cut off, or their count and the newest one, with a way to the Operation log. It names the job
+  with the queue row's own words (`queue/row-items.ts`, `reversal-wording.ts`), and says that what arrived stays only
+  for a copy, a move, or a synchronize run. ❌ Never that a half copy is gone. BE: `crates/cmdr-operations/DETAILS.md` §
+  "Telling the person what a crash cut off".
 
 ## S3 cost line
 
