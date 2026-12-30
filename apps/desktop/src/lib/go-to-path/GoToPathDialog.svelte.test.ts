@@ -8,7 +8,11 @@ const {
   readClipboardTextMock,
   resolveGoToPathMock,
   readSchemeInputMock,
+  findFoldersByNameMock,
+  forgetFolderVisitsMock,
 } = vi.hoisted(() => ({
+  findFoldersByNameMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  forgetFolderVisitsMock: vi.fn(() => Promise.resolve(true)),
   readSchemeInputMock: vi.fn<() => Promise<unknown>>(() => Promise.resolve(null)),
   getRecentPathsListMock: vi.fn<() => { id: string; path: string; timestamp: number }[]>(() => []),
   loadRecentPathsMock: vi.fn(() => Promise.resolve()),
@@ -24,6 +28,9 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   readClipboardText: readClipboardTextMock,
   resolveGoToPath: resolveGoToPathMock,
+  findFoldersByName: findFoldersByNameMock,
+  forgetFolderVisits: forgetFolderVisitsMock,
+  getHomeFolder: vi.fn(() => Promise.resolve('/Users/test_user_1')),
   // `./go-to-path` now pulls in the explorer store (focused-pane reads), whose
   // default tab manager reads this constant.
   DEFAULT_VOLUME_ID: 'root',
@@ -47,7 +54,7 @@ vi.mock('./recent-paths-state.svelte', () => ({
 }))
 
 import GoToPathDialog from './GoToPathDialog.svelte'
-import type { GoToPathResolution } from '#lib/ipc/bindings.js'
+import type { FoundPlace, GoToPathResolution } from '#lib/ipc/bindings.js'
 
 type DialogProps = ComponentProps<typeof GoToPathDialog>
 type GoFn = (input: string) => Promise<GoToPathResolution | undefined>
@@ -65,22 +72,60 @@ function goMock(resolution: GoToPathResolution): ReturnType<typeof vi.fn<GoFn>> 
   return vi.fn<GoFn>(() => Promise.resolve(resolution))
 }
 
-function setup(overrides: { baseDir?: string; onGo?: ReturnType<typeof vi.fn<GoFn>>; onCancel?: () => void } = {}) {
+function setup(
+  overrides: {
+    baseDir?: string
+    onGo?: ReturnType<typeof vi.fn<GoFn>>
+    onCancel?: () => void
+    onSearchFiles?: (text: string) => void
+  } = {},
+) {
   const onGo = overrides.onGo ?? goMock({ kind: 'directory', path: '/x', crossedLink: false })
   const onCancel = overrides.onCancel ?? vi.fn()
   const target = document.createElement('div')
   document.body.appendChild(target)
-  const props: DialogProps = { baseDir: overrides.baseDir ?? '/home/me', onGo, onCancel }
+  const onSearchFiles = overrides.onSearchFiles ?? vi.fn()
+  const props: DialogProps = { baseDir: overrides.baseDir ?? '/home/me', onGo, onCancel, onSearchFiles }
   mount(GoToPathDialog, { target, props })
   return {
     target,
     onGo,
     onCancel,
+    onSearchFiles,
     cleanup: () => {
       target.remove()
     },
   }
 }
+
+const place = (path: string, extra: Partial<FoundPlace> = {}): FoundPlace => ({
+  path,
+  kind: 'folder',
+  name: [{ text: path.slice(path.lastIndexOf('/') + 1), matched: false }],
+  parent: [{ text: path.slice(0, path.lastIndexOf('/')), matched: false }],
+  digit: null,
+  visited: false,
+  here: false,
+  ...extra,
+})
+
+const answer = (rows: FoundPlace[], more = false) => ({ rows, more, visitsPending: false })
+
+function type(target: HTMLElement, text: string): HTMLInputElement {
+  const input = target.querySelector('input') as HTMLInputElement
+  input.value = text
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  return input
+}
+
+const press = (el: Element, key: string) =>
+  el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+
+/** The rows' texts, the highlighted one with a `>`. */
+const shown = (target: HTMLElement) =>
+  [...target.querySelectorAll('[role="option"]')].map(
+    (row) => (row.getAttribute('aria-selected') === 'true' ? '>' : '') + row.textContent.replaceAll(/\s+/g, ' ').trim(),
+  )
 
 /** Waits for the debounced preview to land; `landed` asserts on what it put on screen. */
 async function waitForPreview(landed: () => void): Promise<void> {
@@ -92,6 +137,8 @@ describe('GoToPathDialog', () => {
     getRecentPathsListMock.mockReset().mockReturnValue([])
     loadRecentPathsMock.mockReset().mockResolvedValue(undefined)
     removeRecentPathMock.mockReset().mockResolvedValue(undefined)
+    findFoldersByNameMock.mockReset().mockResolvedValue(answer([]))
+    forgetFolderVisitsMock.mockClear()
     readClipboardTextMock.mockReset().mockResolvedValue(null)
     readSchemeInputMock.mockReset().mockResolvedValue(null)
     resolveGoToPathMock.mockReset().mockResolvedValue({ status: 'ok', data: { kind: 'invalid', reason: 'empty' } })
@@ -117,7 +164,7 @@ describe('GoToPathDialog', () => {
     )
     const { target, cleanup } = setup()
     await tick()
-    const rows = target.querySelectorAll('.recent-row')
+    const rows = target.querySelectorAll('[role="option"]')
     expect(rows).toHaveLength(10) // cap 10
     const chips = [...target.querySelectorAll('.digit-chip')].map((c) => c.textContent)
     expect(chips).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'])
@@ -129,7 +176,7 @@ describe('GoToPathDialog', () => {
     const onGo = goMock({ kind: 'directory', path: '/recent/one', crossedLink: false })
     const { target, onCancel, cleanup } = setup({ onGo })
     await tick()
-    const row = target.querySelector('.recent-main') as HTMLButtonElement
+    const row = target.querySelector('[role="option"]') as HTMLElement
     row.click()
     await tick()
     await tick()
@@ -138,34 +185,235 @@ describe('GoToPathDialog', () => {
     cleanup()
   })
 
-  it('pressing a digit while the box is empty jumps to that recent', async () => {
-    getRecentPathsListMock.mockReturnValue([
-      { id: 'a', path: '/first', timestamp: 1 },
-      { id: 'b', path: '/second', timestamp: 2 },
-    ])
-    const onGo = goMock({ kind: 'directory', path: '/second', crossedLink: false })
-    const { target, cleanup } = setup({ onGo })
+  it('says what the list is for while there are no recents', async () => {
+    const { target, cleanup } = setup()
     await tick()
-    const input = target.querySelector('input') as HTMLInputElement
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))
-    await tick()
-    await tick()
-    expect(onGo).toHaveBeenCalledWith('/second')
+    expect(target.querySelector('.empty')?.textContent).toBe('Folders you go to show up here.')
     cleanup()
   })
 
-  it('a digit with text in the box is ordinary input (no jump)', async () => {
-    getRecentPathsListMock.mockReturnValue([{ id: 'a', path: '/first', timestamp: 1 }])
+  it('an empty box highlights nothing, and ↓ picks a recent that Enter opens', async () => {
+    getRecentPathsListMock.mockReturnValue([
+      { id: 'a', path: '/first', timestamp: 1 },
+      { id: 'b', path: '/Users/test_user_1/second', timestamp: 2 },
+    ])
     const onGo = goMock({ kind: 'directory', path: '/x', crossedLink: false })
+    const { target, cleanup } = setup({ onGo })
+    await flush()
+    const input = target.querySelector('input') as HTMLInputElement
+    expect(shown(target)).toEqual(['1 /first', '2 ~/second'])
+    press(input, 'Enter')
+    expect(onGo).not.toHaveBeenCalled()
+
+    press(input, 'ArrowDown')
+    press(input, 'ArrowDown')
+    await tick()
+    expect(shown(target)).toEqual(['1 /first', '>2 ~/second'])
+    press(input, 'ArrowDown')
+    press(input, 'ArrowUp')
+    press(input, 'Enter')
+    await flush()
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('/Users/test_user_1/second')
+    cleanup()
+  })
+
+  /** A digit is text now: `2024` is a folder's name. The backend puts the recent first. */
+  it('a digit goes into the box instead of jumping', async () => {
+    getRecentPathsListMock.mockReturnValue([{ id: 'a', path: '/first', timestamp: 1 }])
+    findFoldersByNameMock.mockResolvedValue(answer([place('/r/first', { digit: 1 }), place('/v/1', { visited: true })]))
+    const onGo = goMock({ kind: 'directory', path: '/r/first', crossedLink: false })
     const { target, cleanup } = setup({ onGo })
     await tick()
     const input = target.querySelector('input') as HTMLInputElement
-    input.value = '/tmp'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    await tick()
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }))
-    await tick()
+    expect(press(input, '1')).toBe(true)
     expect(onGo).not.toHaveBeenCalled()
+
+    type(target, '1')
+    await flush()
+    expect(shown(target)[0]).toBe('>1 first /r')
+    press(input, 'Enter')
+    await flush()
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('/r/first')
+    cleanup()
+  })
+
+  describe('with a folder name typed', () => {
+    const lantern = place('/a/lantern', {
+      visited: true,
+      name: [
+        { text: 'lant', matched: true },
+        { text: 'ern', matched: false },
+      ],
+    })
+
+    it("asks for the pane's folder, marks the match, and names the search row last", async () => {
+      findFoldersByNameMock.mockResolvedValue(answer([lantern, place('/a/b', { here: true })]))
+      const { target, cleanup } = setup({ baseDir: '/a/b' })
+      type(target, ' lant ')
+      await flush()
+      expect(findFoldersByNameMock).toHaveBeenCalledExactlyOnceWith(
+        'lant',
+        '/a/b',
+        { kind: 'invalid', reason: 'empty' },
+        false,
+      )
+      expect(shown(target)).toEqual(['>lantern /a', 'b /a You’re here', 'Search files for “lant”…'])
+      expect(target.querySelector('.name b')?.textContent).toBe('lant')
+      cleanup()
+    })
+
+    it('keeps the box as the focused element and names the highlighted row in it', async () => {
+      findFoldersByNameMock.mockResolvedValue(answer([lantern, place('/a/b')]))
+      const { target, cleanup } = setup()
+      const input = type(target, 'lant')
+      await flush()
+      const active = () =>
+        target.querySelector(`#${input.getAttribute('aria-activedescendant') ?? 'none'}`)?.textContent
+      expect(active()).toContain('lantern')
+      const before = input.getAttribute('aria-activedescendant')
+      press(input, 'ArrowDown')
+      await tick()
+      expect(active()).toContain('b')
+      expect(document.activeElement).toBe(input)
+
+      // The same place in a new list has to be news to a screen reader.
+      type(target, 'lante')
+      await flush()
+      expect(input.getAttribute('aria-activedescendant')).not.toBe(before)
+      cleanup()
+    })
+
+    it('with no match says where it looked, and Enter searches files', async () => {
+      const { target, onSearchFiles, onGo, cleanup } = setup()
+      const input = type(target, 'xylophone')
+      await flush()
+      expect(target.querySelector('.empty')?.textContent).toBe(
+        'No folder Cmdr remembers matches “xylophone”, and nothing here has that name.',
+      )
+      press(input, 'Enter')
+      expect(onSearchFiles).toHaveBeenCalledExactlyOnceWith('xylophone')
+      expect(onGo).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('says nothing about a match while the visits are still coming', async () => {
+      findFoldersByNameMock
+        .mockResolvedValueOnce({ ...answer([]), visitsPending: true })
+        .mockReturnValueOnce(new Promise(() => {}))
+      const { target, onSearchFiles, cleanup } = setup()
+      const input = type(target, 'lant')
+      await flush()
+      const line = () => target.querySelector('#go-to-path-hint')?.textContent.trim()
+      expect(target.querySelector('.empty')).toBeNull()
+      expect(line()).toBe('Looking for more folders…')
+      press(input, 'Enter')
+      await tick()
+      expect(line()).toBe('Going there as soon as the folder names are in…')
+      expect(onSearchFiles).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('has an × on the picked visited row alone, a clock on the others', async () => {
+      findFoldersByNameMock.mockResolvedValue(
+        answer([lantern, place('/a/lantern-2', { visited: true }), place('/a/x')]),
+      )
+      const { target, onGo, cleanup } = setup()
+      const input = type(target, 'lant')
+      await flush()
+      const buttons = () => [...target.querySelectorAll<HTMLButtonElement>('.remove-button')]
+      const clocks = () =>
+        [...target.querySelectorAll('[role="option"]')].map((row) => row.querySelector('.end svg') !== null)
+      expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual(['Forget visits to this folder'])
+      expect(buttons()[0].tabIndex).toBe(0)
+      expect(clocks()).toEqual([false, true, false, false])
+      press(input, 'ArrowDown')
+      await tick()
+      expect(clocks()).toEqual([true, false, false, false])
+
+      findFoldersByNameMock.mockResolvedValue(answer([lantern]))
+      buttons()[0].click()
+      await flush()
+      expect(forgetFolderVisitsMock).toHaveBeenCalledExactlyOnceWith('/a/lantern-2')
+      expect(shown(target)).toEqual(['>lantern /a', 'Search files for “lant”…'])
+      expect(document.activeElement).toBe(input)
+      expect(onGo).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('a pointer that rests while the list changes picks nothing, a moving one does', async () => {
+      findFoldersByNameMock.mockResolvedValue(answer([place('/a/x'), place('/a/y')]))
+      const { target, cleanup } = setup()
+      type(target, 'a')
+      await flush()
+      const second = target.querySelectorAll('[role="option"]')[1]
+      const moveTo = (x: number) =>
+        second.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: 5 }))
+      moveTo(10)
+      moveTo(10)
+      await tick()
+      expect(shown(target)[0]).toBe('>x /a')
+      moveTo(11)
+      await tick()
+      expect(shown(target)[1]).toBe('>y /a')
+      cleanup()
+    })
+
+    it('tells a screen reader how much there is, once the list rests', async () => {
+      const said = () => document.querySelector('[data-live-announcer]')?.textContent
+      findFoldersByNameMock.mockResolvedValue(answer([place('/a/x'), place('/a/y')]))
+      const { target, cleanup } = setup()
+      type(target, 'a')
+      await vi.waitFor(
+        () => {
+          expect(said()).toBe('2 results')
+        },
+        { timeout: 4000 },
+      )
+      findFoldersByNameMock.mockResolvedValue(answer([place('/a/x')], true))
+      type(target, 'ab')
+      await vi.waitFor(
+        () => {
+          expect(said()).toBe('More than 1 result')
+        },
+        { timeout: 4000 },
+      )
+      cleanup()
+    })
+  })
+
+  it('a path shows the one place it leads to, and Enter goes by the text', async () => {
+    resolveGoToPathMock.mockResolvedValue({
+      status: 'ok',
+      data: { kind: 'directory', path: '/Users/test_user_1/Documents', crossedLink: false },
+    })
+    const onGo = goMock({ kind: 'directory', path: '/Users/test_user_1/Documents', crossedLink: false })
+    const { target, cleanup } = setup({ onGo })
+    await flush()
+    const input = type(target, '~/Documents')
+    await waitForPreview(() => {
+      expect(shown(target)).toEqual(['>Documents ~'])
+    })
+    expect(findFoldersByNameMock).not.toHaveBeenCalled()
+
+    // More typed: the row is for older text until the next answer, so nothing is highlighted.
+    type(target, '~/Documents/x')
+    await tick()
+    expect(shown(target)).toEqual(['Documents ~'])
+    press(input, 'Enter')
+    await flush()
+    expect(onGo).toHaveBeenCalledExactlyOnceWith('~/Documents/x')
+    cleanup()
+  })
+
+  it('⌘G again puts the focus back into the box', async () => {
+    const { target, cleanup } = setup()
+    await flush()
+    const input = target.querySelector('input') as HTMLInputElement
+    const cancel = [...target.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancel')
+    cancel?.focus()
+    // Vitest runs as Linux, where the command is Ctrl+G.
+    cancel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', ctrlKey: true, bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(input)
     cleanup()
   })
 
@@ -182,16 +430,17 @@ describe('GoToPathDialog', () => {
     cleanup()
   })
 
-  it('the remove button is keyboard-reachable and operable', async () => {
+  it("the picked row's remove button is keyboard-reachable and operable", async () => {
     getRecentPathsListMock.mockReturnValue([{ id: 'a', path: '/first', timestamp: 1 }])
     const onGo = goMock({ kind: 'directory', path: '/x', crossedLink: false })
     const { target, cleanup } = setup({ onGo })
     await tick()
     const removeButton = target.querySelector('.remove-button') as HTMLButtonElement
-    // A real `<button>` in the natural tab order: no negative tabindex removing
-    // it. Keyboard-only users can focus and operate it (Enter/Space dispatch a
-    // native click on a button), so it must not be excluded from tabbing.
-    expect(removeButton.getAttribute('tabindex')).toBeNull()
+    // Tab reaches the × of the row ↑ and ↓ picked, and skips the others'.
+    expect(removeButton.tabIndex).toBe(-1)
+    press(target.querySelector('input') as HTMLInputElement, 'ArrowDown')
+    await tick()
+    expect(removeButton.tabIndex).toBe(0)
     expect(removeButton.getAttribute('aria-label')).toBe('Remove from list')
     // Enter/Space on a focused native button fire a `click`; simulate that path.
     removeButton.focus()
@@ -249,7 +498,7 @@ describe('GoToPathDialog', () => {
     const { target, onCancel, cleanup } = setup({ onGo })
     await tick()
     const input = target.querySelector('input') as HTMLInputElement
-    input.value = '???'
+    input.value = '/???'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await tick()
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -349,7 +598,7 @@ describe('GoToPathDialog', () => {
     input.value = '/x/y'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await waitForPreview(() => {
-      expect(target.querySelector('#go-to-path-hint')).toBeNull()
+      expect(target.querySelector('#go-to-path-hint')?.textContent.trim()).toBe('')
     })
     cleanup()
   })

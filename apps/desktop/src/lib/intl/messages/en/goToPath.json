@@ -4,15 +4,15 @@
     "description": "Title of the \"Go to folder\" dialog (opened with Command-G), which jumps a pane to a typed filesystem location. Matches Finder's Go to Folder dialog on purpose; use your language's standard wording for it, the one the OS's own file manager shows. Where the file manager words its menu item and its dialog title differently, use the menu item’s wording, so the dialog and Cmdr’s own menu item match.",
     "screenshot": "go-to-path.png"
   },
-  "goToPath.dialog.inputAriaLabel": "Path to go to",
+  "goToPath.dialog.inputAriaLabel": "Folder name or path to go to",
   "@goToPath.dialog.inputAriaLabel": {
-    "description": "Accessibility label (read by screen readers) for the path input in the \"Go to folder\" dialog.",
+    "description": "Accessibility label (read by screen readers) for the box in the \"Go to folder\" dialog. It takes either part of a folder's name or a path.",
     "screenshot": "go-to-path.png",
     "visibility": "screenReader"
   },
-  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Type or paste a path, for example C:\\Users} other {Type or paste a path, for example ~/Documents}}",
+  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Type a folder name or a path, for example C:\\Users} other {Type a folder name or a path, for example ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
-    "description": "Placeholder in the \"Go to folder\" dialog's input. \"~/Documents\" is an example filesystem path; keep it literally as a sample.",
+    "description": "Placeholder in the \"Go to folder\" dialog's box, which takes part of a folder's name or a whole path. \"~/Documents\" is an example filesystem path; keep it literally as a sample.",
     "screenshot": "go-to-path.png"
   },
   "goToPath.dialog.recentsAriaLabel": "Recent paths",
@@ -28,6 +28,89 @@
     "screenshot": "go-to-path.png",
     "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed.",
     "visibility": "tooltip"
+  },
+  "goToPath.dialog.listAriaLabel": "Folders",
+  "@goToPath.dialog.listAriaLabel": {
+    "description": "Accessibility label (read by screen readers) for the list of folders matching the name typed in the \"Go to folder\" dialog.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "screenReader"
+  },
+  "goToPath.dialog.moreAriaLabel": "More ways to look",
+  "@goToPath.dialog.moreAriaLabel": {
+    "description": "Accessibility label (read by screen readers) for the short list pinned under the matching folders in the \"Go to folder\" dialog. It holds the row that searches files instead (goToPath.dialog.searchFiles).",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "screenReader"
+  },
+  "goToPath.dialog.forgetVisits": "Forget visits to this folder",
+  "@goToPath.dialog.forgetVisits": {
+    "description": "Tooltip and accessibility label for the × on a folder the user has opened before, in the \"Go to folder\" dialog. Cmdr counts how often each folder is opened and lists the most visited ones first; this deletes the count for this one folder. The folder itself isn't touched.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "tooltip"
+  },
+  "goToPath.dialog.youAreHere": "You’re here",
+  "@goToPath.dialog.youAreHere": {
+    "description": "Quiet tag at the end of a row in the \"Go to folder\" dialog's list: this is the folder the pane already shows. Very short; it shares a line with a folder name and its path.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.searchFiles": "Search files for “{query}”…",
+  "@goToPath.dialog.searchFiles": {
+    "description": "Last row of the \"Go to folder\" dialog's list, always there while a name is typed. It closes the dialog and opens the file search with the text filled in. The ellipsis (…) signals that it opens another dialog; keep it.",
+    "placeholders": {
+      "query": "what the user typed (e.g. invoice)"
+    },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.noRecents": "Folders you go to show up here.",
+  "@goToPath.dialog.noRecents": {
+    "description": "Shown in the empty list of the \"Go to folder\" dialog before the user has gone anywhere with it. Present tense: from now on, the folders they go to are listed here.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.noMatch": "No folder Cmdr remembers matches “{query}”, and nothing here has that name.",
+  "@goToPath.dialog.noMatch": {
+    "description": "Shown in the \"Go to folder\" dialog's list when a typed name finds nothing. \"Remembers\" means the folders the user has opened in Cmdr before; \"here\" means the folder the pane shows. It must not claim that no such folder exists on the computer: Cmdr only looked in those two places.",
+    "placeholders": {
+      "query": "what the user typed (e.g. invoice)"
+    },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.stillLooking": "Looking for more folders…",
+  "@goToPath.dialog.stillLooking": {
+    "description": "Line under the list in the \"Go to folder\" dialog, beside a spinner, while more matching folders may still come in below the ones shown.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.goingSoon": "Going there as soon as the folder names are in…",
+  "@goToPath.dialog.goingSoon": {
+    "description": "Line under the list in the \"Go to folder\" dialog, beside a spinner, after the user pressed Enter before any folder was listed. Cmdr opens the first one as soon as the list arrives.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.resultCount": "{count, plural, one {# result} other {# results}}",
+  "@goToPath.dialog.resultCount": {
+    "description": "What a screen reader says once the \"Go to folder\" dialog's list has settled: how many places it holds. Mostly folders, sometimes a file.",
+    "placeholders": {
+      "count": "how many places are listed, always at least 1"
+    },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "screenReader"
+  },
+  "goToPath.dialog.resultCountMore": "{count, plural, one {More than # result} other {More than # results}}",
+  "@goToPath.dialog.resultCountMore": {
+    "description": "Like goToPath.dialog.resultCount, when more places matched than the list shows.",
+    "placeholders": {
+      "count": "how many places are listed (60)"
+    },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "screenReader"
   },
   "goToPath.dialog.cancel": "Cancel",
   "@goToPath.dialog.cancel": {

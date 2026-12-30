@@ -3,12 +3,32 @@
  * populated-recents state, and the visible inline nearest-ancestor warning.
  */
 
-import { describe, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount, tick } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
-const { getRecentPathsListMock, resolveGoToPathMock } = vi.hoisted(() => ({
+const { getRecentPathsListMock, resolveGoToPathMock, findFoldersByNameMock } = vi.hoisted(() => ({
   getRecentPathsListMock: vi.fn(() => [] as { id: string; path: string; timestamp: number }[]),
+  findFoldersByNameMock: vi.fn(() =>
+    Promise.resolve({
+      rows: [
+        {
+          path: '/Users/test/lantern',
+          kind: 'folder',
+          name: [
+            { text: 'lant', matched: true },
+            { text: 'ern', matched: false },
+          ],
+          parent: [{ text: '~', matched: false }],
+          digit: null,
+          visited: true,
+          here: false,
+        },
+      ],
+      more: false,
+      visitsPending: false,
+    }),
+  ),
   resolveGoToPathMock: vi.fn(() => Promise.resolve({ status: 'ok', data: { kind: 'invalid', reason: 'empty' } })),
 }))
 
@@ -16,6 +36,10 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   readClipboardText: vi.fn(() => Promise.resolve(null)),
+  getHomeFolder: vi.fn(() => Promise.resolve('/Users/test')),
+  resolveGoToPath: resolveGoToPathMock,
+  findFoldersByName: findFoldersByNameMock,
+  forgetFolderVisits: vi.fn(() => Promise.resolve(true)),
 }))
 
 vi.mock('#lib/ipc/bindings.js', () => ({
@@ -24,7 +48,6 @@ vi.mock('#lib/ipc/bindings.js', () => ({
 
 vi.mock('./go-to-path', () => ({
   goToPath: vi.fn(() => Promise.resolve(undefined)),
-  digitToRecentIndex: () => null,
   shouldPrefillClipboard: () => false,
 }))
 
@@ -41,7 +64,12 @@ function mountDialog() {
   document.body.appendChild(target)
   mount(GoToPathDialog, {
     target,
-    props: { baseDir: '/Users/test', onGo: () => Promise.resolve(undefined), onCancel: () => {} },
+    props: {
+      baseDir: '/Users/test',
+      onGo: () => Promise.resolve(undefined),
+      onCancel: () => {},
+      onSearchFiles: () => {},
+    },
   })
   return target
 }
@@ -61,6 +89,19 @@ describe('GoToPathDialog a11y', () => {
     ])
     const target = mountDialog()
     await tick()
+    await expectNoA11yViolations(target)
+  })
+
+  it('with a name typed: rows, a visited one picked with its ×, and the pinned row', async () => {
+    getRecentPathsListMock.mockReturnValue([])
+    const target = mountDialog()
+    await tick()
+    const input = target.querySelector('input') as HTMLInputElement
+    input.value = 'lant'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => {
+      expect(target.querySelector('.remove-button')).not.toBeNull()
+    })
     await expectNoA11yViolations(target)
   })
 })

@@ -66,6 +66,12 @@ async fn a_file_names_its_folder_and_itself_relative_to_the_pane() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_pane_on_the_tilde_is_a_pane_on_the_home_folder() {
+    let demo = demo();
+    assert_eq!(go(&demo, "Downloads", "~").await["path"], "/Users/you/Downloads");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_link_to_a_folder_classifies_as_the_folder_on_the_link_path() {
     let demo = demo();
     assert_eq!(

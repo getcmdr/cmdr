@@ -92,17 +92,23 @@ impl DemoGoTo {
     /// The desktop's resolution over the volume. A pane folder that's no app path reads
     /// a relative input as nothing to go to, as the desktop does.
     async fn resolve(&self, input: &str, base_dir: &str) -> GoToPathResolution {
-        let base = AppPathBuf::parse(base_dir, PathFlavor::Posix).ok();
+        let base = self.pane_folder(base_dir);
         resolve_go_to(input, base.as_deref(), &self.paths).await
     }
 }
 
 impl DemoGoTo {
+    /// The folder a pane's path names. The page's left pane starts on `~` as such.
+    fn pane_folder(&self, base_dir: &str) -> Option<AppPathBuf> {
+        let expanded = cmdr_fs::tilde::expand_tilde_with(base_dir, self.paths.home.as_deref(), PathFlavor::Posix);
+        AppPathBuf::parse(&expanded, PathFlavor::Posix).ok()
+    }
+
     /// The desktop's ranking (`cmdr_fs::go_to_name`) without visits: the recent with that
     /// number, what the text names in the pane's folder, and that folder itself.
     fn find_by_name(&self, asked: &FindArgs) -> FoundPlaces {
         let parse = |text: &str| AppPathBuf::parse(text, PathFlavor::Posix).ok();
-        let here = parse(&asked.base_dir);
+        let here = self.pane_folder(&asked.base_dir);
         let home = self.paths.home.as_deref().and_then(parse);
         let recents: Vec<AppPathBuf> = self
             .recents

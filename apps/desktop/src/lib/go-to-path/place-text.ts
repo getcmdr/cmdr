@@ -1,0 +1,57 @@
+/** How a place's path reads in the "Go to folder" list, and what counts as a path in its box. */
+
+import type { TextPart } from '#lib/ipc/bindings.js'
+import { fromUserInput } from '#lib/path/grammar.js'
+import { displayPath } from '#lib/utils/display-path.js'
+
+/**
+ * Whether typed text is a path, which goes where it says, or a folder's name, which gets a list.
+ * A leading `/` or `~`, `./` and `../`, a lone `.` or `..`, any `<scheme>://`, and a Windows drive
+ * or `\\server` on every OS. So `.config` and `src/lib` are names.
+ */
+export function isPathText(text: string): boolean {
+  const typed = fromUserInput(text.trim())
+  return /^(?:[/~]|\.\.?(?:\/|$)|[a-z][a-z0-9+.-]*:\/\/|[a-z]:(?:[\\/]|$)|\\\\)/i.test(typed)
+}
+
+/** `path` as a person reads it, a leading `home` as `~`. The Rust twin is `cmdr_fs::go_to_name`'s. */
+export function shownWithTilde(path: string, home: string): string {
+  const shown = displayPath(path)
+  if (home === '' || home === '/') return shown
+  const shownHome = displayPath(home)
+  if (shown === shownHome) return '~'
+  const rest = shown.slice(shownHome.length)
+  return shown.startsWith(shownHome) && /^[/\\]/.test(rest) ? `~${rest}` : shown
+}
+
+/** The last separator that isn't at the very end, or -1. */
+function lastSeparator(text: string): number {
+  const inside = text.slice(0, -1)
+  return Math.max(inside.lastIndexOf('/'), inside.lastIndexOf('\\'))
+}
+
+/** A path's own name and the folder it's in, as a row shows them. A root goes by its path. */
+export function nameAndParent(path: string, home: string): { name: string; parent: string } {
+  const shown = displayPath(path)
+  const cut = lastSeparator(shown)
+  const name = shown.slice(cut + 1).replace(/(?<=.)[/\\]$/, '')
+  if (shown === '/' || cut === -1) return { name: shown, parent: '' }
+  const parent = path.slice(0, path.replace(/\/$/, '').lastIndexOf('/'))
+  return { name, parent: shownWithTilde(parent === '' ? '/' : parent, home) }
+}
+
+/** `parts` cut before the last folder, so a narrow row can shorten the head and keep the tail whole. */
+export function cutBeforeLastFolder(parts: TextPart[]): { head: TextPart[]; tail: TextPart[] } {
+  const cut = lastSeparator(parts.map((part) => part.text).join('')) + 1
+  const head: TextPart[] = []
+  const tail: TextPart[] = []
+  let at = 0
+  for (const { text, matched } of parts) {
+    const inHead = text.slice(0, Math.max(0, cut - at))
+    const inTail = text.slice(inHead.length)
+    if (inHead !== '') head.push({ text: inHead, matched })
+    if (inTail !== '') tail.push({ text: inTail, matched })
+    at += text.length
+  }
+  return { head, tail }
+}

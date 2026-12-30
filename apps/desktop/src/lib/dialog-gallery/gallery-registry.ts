@@ -507,7 +507,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     hostWindow: 'main',
     status: 'ready',
     usesFixtureDir: true,
-    note: 'Live against the fixture directory: type Photos/exported and the box resolves it for real, type Photos/exported/nope.txt and the nearest-ancestor hint appears. The recent-paths list is your real one, and removing a row removes it for real. “Go to path” closes the preview instead of jumping — the gallery has no navigation behind it — and the clipboard prefill is the real one, so it depends on what you last copied.',
+    note: 'Live against the fixture directory: type Photos and the list offers it, type ./Photos/exported/nope.txt and the nearest-ancestor hint appears. The recents and the visited folders are your real ones, and an × removes or forgets for real. “Go” and “Search files for…” close the preview instead of jumping (the gallery has no navigation behind it), and the clipboard prefill is the real one, so it depends on what you last copied.',
     states: [{ id: 'fixture-dir', label: 'Open' }],
   },
   {

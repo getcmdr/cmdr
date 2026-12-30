@@ -116,6 +116,20 @@ async fn a_name_the_current_folder_does_not_hold_is_no_row() {
     assert!(!found.visits_pending);
 }
 
+/// A pane on its first start stands on `~` as such.
+#[tokio::test]
+async fn a_pane_on_the_tilde_is_in_the_home_folder() {
+    let home = cmdr_fs::tilde::home_folder().expect("a home folder");
+    let name = home.rsplit('/').next().expect("a name");
+    let asked = Asked {
+        base_dir: "~".into(),
+        ..asked(name)
+    };
+    let found = find_over(None, Vec::new(), Duration::from_secs(30), asked).await;
+    assert_eq!(paths(&found), [home.as_str()]);
+    assert!(found.rows[0].here);
+}
+
 /// A search-results pane's `sr-1` isn't a folder with that name.
 #[tokio::test]
 async fn a_search_results_pane_is_no_folder_to_be_in() {

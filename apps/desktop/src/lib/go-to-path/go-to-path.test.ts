@@ -75,7 +75,7 @@ vi.mock('./GoToPathAncestorToastContent.svelte', () => ({
   default: { __toastContent: 'GoToPathAncestorToastContent' },
 }))
 
-import { goToPath, digitToRecentIndex, shouldPrefillClipboard } from './go-to-path'
+import { goToPath, shouldPrefillClipboard } from './go-to-path'
 import GoToPathAncestorToastContent from './GoToPathAncestorToastContent.svelte'
 import type { GoToPathResolution } from '#lib/ipc/bindings.js'
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
@@ -309,36 +309,6 @@ describe('goToPath handler', () => {
     const resolution = await goToPath(makeExplorerStub(), '/tmp')
     expect(resolution).toBeUndefined()
     expect(navigateToDirMock).not.toHaveBeenCalled()
-  })
-})
-
-describe('digitToRecentIndex', () => {
-  it("maps '1'..'9' to 0..8 and '0' to 9 when the box is empty", () => {
-    expect(digitToRecentIndex('', '1', 10)).toBe(0)
-    expect(digitToRecentIndex('', '9', 10)).toBe(8)
-    expect(digitToRecentIndex('', '0', 10)).toBe(9)
-    expect(digitToRecentIndex('', '5', 10)).toBe(4)
-  })
-
-  it('returns null when the index is out of range', () => {
-    expect(digitToRecentIndex('', '3', 2)).toBeNull()
-    expect(digitToRecentIndex('', '0', 9)).toBeNull()
-    expect(digitToRecentIndex('', '1', 0)).toBeNull()
-  })
-
-  it('returns null when the box is non-empty (digits are ordinary input)', () => {
-    expect(digitToRecentIndex('/tmp', '1', 10)).toBeNull()
-    expect(digitToRecentIndex('a', '0', 10)).toBeNull()
-  })
-
-  it('returns null for non-digit keys', () => {
-    expect(digitToRecentIndex('', 'a', 10)).toBeNull()
-    expect(digitToRecentIndex('', 'Enter', 10)).toBeNull()
-    expect(digitToRecentIndex('', '/', 10)).toBeNull()
-  })
-
-  it('returns null when a modifier is held', () => {
-    expect(digitToRecentIndex('', '1', 10, true)).toBeNull()
   })
 })
 

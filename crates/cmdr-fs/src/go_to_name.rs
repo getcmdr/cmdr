@@ -243,17 +243,21 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
     let here = known.here.map(key);
     let named_here = known.named_here.filter(|named| Some(key(&named.path)) != here);
     let named_key = named_here.map(|named| key(&named.path));
-    let visited_keys: HashSet<String> = known
-        .visited
-        .iter()
-        .map(|visited| key(&visited.path))
-        .filter(|key| here.as_ref() == Some(key) || named_key.as_ref() == Some(key))
-        .collect();
+    let visit_to = |key: Option<&String>| {
+        known
+            .visited
+            .iter()
+            .find(|visited| Some(&self::key(&visited.path)) == key)
+    };
     if let Some(named) = named_here {
+        let visit = visit_to(named_key.as_ref());
+        // Typed text keeps its own case, so a disk that ignores case answers `downloads` for
+        // `Downloads`: a visit knows how the folder is really spelled.
+        let path = visit.map_or(&named.path, |visited| &visited.path);
         found.push(Candidate {
             kind: named.kind,
-            visited: named_key.is_some_and(|key| visited_keys.contains(&key)),
-            ..place(&named.path, Tier::Relative)
+            visited: visit.is_some(),
+            ..place(path, Tier::Relative)
         });
     }
 
@@ -286,7 +290,7 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
         let row = place(path, Tier::Here);
         if row.quality != Quality::None {
             found.push(Candidate {
-                visited: here.is_some_and(|key| visited_keys.contains(&key)),
+                visited: visit_to(here.as_ref()).is_some(),
                 ..row
             });
         }

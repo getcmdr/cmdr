@@ -273,3 +273,13 @@ fn resolution_serializes_with_camelcase_kind_and_fields() {
     assert!(json.contains("\"kind\":\"nearestAncestor\""), "got {json}");
     assert!(json.contains("\"ancestorDir\""), "got {json}");
 }
+
+/// A pane on its first start stands on `~` as such: what it holds is the home folder's.
+#[tokio::test]
+async fn a_pane_on_the_tilde_is_a_pane_on_the_home_folder() {
+    let home = AppPathBuf::from_wire(&cmdr_fs::tilde::home_folder().expect("a home folder")).expect("an app path");
+    assert_eq!(
+        resolve_over("./.", "~", &disk()).await,
+        folder(home.wire().into_owned())
+    );
+}

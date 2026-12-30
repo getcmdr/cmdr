@@ -245,6 +245,29 @@ fn a_digit_picks_the_recent_with_its_number_and_zero_the_tenth() {
     assert!(first("12", &recents).is_empty(), "two digits are a name");
 }
 
+/// Where the disk ignores case, what's typed isn't how the folder is spelled. A visit is.
+#[test]
+fn a_visited_folder_typed_in_another_case_shows_its_own_spelling() {
+    let named = NamedHere {
+        path: path("/a/downloads"),
+        kind: PlaceKind::Folder,
+    };
+    let visits = [visited("/a/Downloads", 3, 60)];
+    let known = Known {
+        named_here: Some(&named),
+        visited: &visits,
+        now_secs: NOW,
+        ..Known::default()
+    };
+    let one_folder = normalize_for_comparison("/a/D") == normalize_for_comparison("/a/d");
+    let expected: &[&str] = if one_folder {
+        &["/a/Downloads"]
+    } else {
+        &["/a/downloads", "/a/Downloads"]
+    };
+    assert_eq!(paths(&rank("downloads", &known, |_| false)), expected);
+}
+
 /// `src/..` names the folder the person is in: that's no place to go first.
 #[test]
 fn text_that_names_the_current_folder_is_no_row_of_its_own() {

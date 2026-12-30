@@ -190,31 +190,6 @@ async function recordRecent(path: string): Promise<void> {
 }
 
 /**
- * Maps a digit key to a recents index, but ONLY when the textbox is empty.
- *
- * The empty-box guard is unambiguous because no valid path starts with a digit
- * (paths start with `/`, `~`, or `.`), so once any character is in the box,
- * digits are ordinary input. `'1'..'9'` map to 0..8, `'0'` maps to 9 (the
- * tenth recent). A digit with no corresponding recent, a non-digit key, a
- * non-empty box, or a modifier held returns `null` (no jump).
- */
-export function digitToRecentIndex(
-  inputValue: string,
-  key: string,
-  recentsCount: number,
-  modifierHeld = false,
-): number | null {
-  if (inputValue !== '') return null
-  if (modifierHeld) return null
-  if (key.length !== 1 || key < '0' || key > '9') return null
-
-  // '1'..'9' → 0..8, '0' → 9.
-  const index = key === '0' ? 9 : Number(key) - 1
-  if (index >= recentsCount) return null
-  return index
-}
-
-/**
  * Whether to prefill the dialog's textbox from the clipboard: only when the
  * clipboard string resolves to something that actually exists on disk (an
  * existing directory or file). A nearest-ancestor or invalid resolution means

@@ -15,7 +15,7 @@
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import CommandPalette from '#lib/command-palette/CommandPalette.svelte'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
-    import { resetSearchAfterCrash } from '#lib/search/search-state.svelte.js'
+    import { applySearchPrefill, clearSearchState, resetSearchAfterCrash } from '#lib/search/search-state.svelte.js'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
     import MultiRenameDialog from '#lib/multi-rename/MultiRenameDialog.svelte'
     import SyncDialog from '#lib/sync/SyncDialog.svelte'
@@ -551,6 +551,18 @@
     }
 
     /**
+     * "Search files for…" in the Go-to-path dialog: a fresh file search for `text` over the whole
+     * drive. ❗ With the drive's root as its scope: an empty one means the current folder.
+     */
+    function handleGoToPathSearchFiles(text: string) {
+        showGoToPathDialog = false
+        const scope = getFocusedPaneSearchScope().volumeRoot
+        clearSearchState()
+        applySearchPrefill({ query: text, mode: 'filename', scope, autoRun: true })
+        showSearchDialog = true
+    }
+
+    /**
      * Opens or closes the Selection dialog. On open, snapshot the focused pane's
      * entries + cursor so the dialog has a stable list to match against per the
      * plan's G15 contract.
@@ -876,6 +888,7 @@
                     baseDir={getFocusedPanePath()}
                     onGo={handleGoToPath}
                     onCancel={handleGoToPathDialogClose}
+                    onSearchFiles={handleGoToPathSearchFiles}
                 />
             {/if}
         </DialogBoundary>

@@ -66,8 +66,14 @@ pub async fn resolve(input: &str, base_dir: &str) -> GoToPathResolution {
     resolve_over(input, base_dir, &registry()).await
 }
 
+/// The folder a pane's path names, `None` when it's no app path. A pane on its first start
+/// stands on `~` as such.
+fn pane_folder(base_dir: &str) -> Option<AppPathBuf> {
+    AppPathBuf::from_wire(&cmdr_fs::tilde::expand_tilde(base_dir)).ok()
+}
+
 async fn resolve_over(input: &str, base_dir: &str, host: &AppHost) -> GoToPathResolution {
-    let base = AppPathBuf::from_wire(base_dir).ok();
+    let base = pane_folder(base_dir);
     let typed = host.resolve_typed(input.trim(), base.as_deref(), TypedBy::Person).await;
     cmdr_fs::go_to_path::answer(typed, host).await
 }

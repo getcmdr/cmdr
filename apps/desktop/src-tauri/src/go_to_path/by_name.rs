@@ -117,7 +117,7 @@ async fn find_over(
 fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
     let parse = |text: &str| AppPathBuf::from_wire(text).ok();
     // A list of search results is no folder to go to.
-    let here = parse(&asked.base_dir)
+    let here = super::pane_folder(&asked.base_dir)
         .filter(|path| path.kind() != PathKind::Scheme || drives.iter().any(|drive| path.is_on_volume(&drive.root)));
     let home = cmdr_fs::tilde::home_folder().as_deref().and_then(parse);
     // One that's no app path ends the list: skipping it would shift every number after it.
