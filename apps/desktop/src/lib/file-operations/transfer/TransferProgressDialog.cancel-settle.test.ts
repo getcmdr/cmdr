@@ -169,6 +169,7 @@ function journalDetail(executionStatus: ExecutionStatus): Awaited<ReturnType<typ
     items: [],
     totalItems: 3,
     notTransferred: null,
+    retriedAs: null,
   }
 }
 

@@ -338,15 +338,15 @@ impl Operations {
     /// [`OperationManager::retain_failure`] and [`OperationManager::retain_partly_done`].
     pub fn retain_unfinished(
         &self,
-        operation_id: &str,
+        operation_id: &OperationId,
         operation_type: super::types::WriteOperationType,
         error: Option<&super::types::WriteOperationError>,
         not_transferred: Option<&super::types::NotTransferred>,
     ) {
-        let (manager, operation_id) = (self.manager(), OperationId::from_wire(operation_id));
+        let manager = self.manager();
         match (error, not_transferred) {
-            (Some(error), list) => manager.retain_failure(&operation_id, operation_type, error, list),
-            (None, Some(list)) => manager.retain_partly_done(&operation_id, operation_type, list),
+            (Some(error), list) => manager.retain_failure(operation_id, operation_type, error, list),
+            (None, Some(list)) => manager.retain_partly_done(operation_id, operation_type, list),
             (None, None) => {}
         }
     }

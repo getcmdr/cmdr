@@ -243,7 +243,7 @@ impl SinkDecorator for KeepsFailures {
     }
     fn emit_error(&self, event: WriteErrorEvent) {
         self.engine.retain_unfinished(
-            &event.operation_id,
+            &OperationId::from_wire(event.operation_id.as_str()),
             event.operation_type,
             Some(&event.error),
             event.not_transferred.as_ref(),

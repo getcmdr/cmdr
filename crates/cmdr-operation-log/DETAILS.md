@@ -317,7 +317,7 @@ the transaction that writes the status.
 - **The rows go with their operation** (`ON DELETE CASCADE`), whichever build deletes it.
 - **A reason this build doesn't know reads as `Other`**: a newer build may add one without a number of its own.
 - `query::get_operation` answers it as `OperationDetail::not_transferred`; the list's rows don't have it.
-- **`operations.retried_as` is the operation a Retry started in this one's place** (`OperationLog::note_retried`,
+- **`operations.retried_as` is the operation a Retry started in this one's place** (`OperationLogWriter::note_retried`,
   `src/writer/retried.rs`), whether this one failed or was partly done. NULL where nobody retried it.
 
 ## The writer (`writer.rs`)

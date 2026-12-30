@@ -971,7 +971,7 @@ async fn a_kept_row_answers_with_its_list() {
     }))
     .expect("the engine's list");
     engine.retain_unfinished(
-        &event.operation_id,
+        &OperationId::from_wire(event.operation_id.as_str()),
         event.operation_type,
         Some(&event.error),
         event.not_transferred.as_ref(),

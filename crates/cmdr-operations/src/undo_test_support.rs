@@ -18,7 +18,30 @@ use crate::event_sinks::CollectorEventSink;
 use crate::host::{OperationEventSink, OwnWrites, SinkDecorator};
 use crate::rollback::UndoReport;
 use crate::testing::{TestOperationLog, TestOperations};
-use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationPhase, WriteProgressEvent};
+use crate::types::{
+    ConflictResolution, VolumeCopyConfig, WriteCompleteEvent, WriteErrorEvent, WriteOperationPhase, WriteProgressEvent,
+};
+
+/// Keeps the row of an operation that failed or left files behind, as the app's sink does.
+pub(crate) struct KeepsRows(pub(crate) Arc<CollectorEventSink>, pub(crate) crate::Operations);
+
+impl SinkDecorator for KeepsRows {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.0
+    }
+    fn emit_complete(&self, event: WriteCompleteEvent) {
+        let id = OperationId::from_wire(event.operation_id.as_str());
+        let list = event.not_transferred.as_ref();
+        self.1.retain_unfinished(&id, event.operation_type, None, list);
+        self.0.emit_complete(event);
+    }
+    fn emit_error(&self, event: WriteErrorEvent) {
+        let id = OperationId::from_wire(event.operation_id.as_str());
+        let (error, list) = (Some(&event.error), event.not_transferred.as_ref());
+        self.1.retain_unfinished(&id, event.operation_type, error, list);
+        self.0.emit_error(event);
+    }
+}
 
 /// How a transfer runs: its verb, and the ids of the volumes it reads and writes.
 #[derive(Debug, Clone, Copy)]

@@ -137,9 +137,9 @@ impl OperationManager {
         let started = retry.start_again(engine).await;
         match started {
             Ok(result) => {
-                engine
-                    .operation_log()
-                    .note_retried(operation_id, &OperationId::from_wire(result.operation_id.as_str()));
+                if let Some(writer) = engine.operation_log().writer() {
+                    writer.note_retried(operation_id, &OperationId::from_wire(result.operation_id.as_str()));
+                }
                 self.dismiss_failure(operation_id);
                 Ok(RetryOutcome::Started {
                     operation_id: result.operation_id,
