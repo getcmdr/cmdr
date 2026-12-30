@@ -45,7 +45,7 @@ request with JSON-RPC `-32603`, a sentence, and `data.refusal` (`noDataDir`, `ad
 refusal has. Most clients show a bare exit as "the server crashed"; an answer to `initialize` reaches the agent and its
 person.
 
-`cmdrTooOld` is a verb's alone (§ The verbs).
+`cmdrTooOld` and `cmdrNotResponding` are a verb's alone (§ The verbs).
 
 **A sandboxed shell** gets one of two answers. `socketBlocked` names the full address to allow (the socket's path, or
 the pipe's name, which nobody could guess from its hash). `cmdrNotFound` covers `open` being blocked as well as finding
@@ -121,8 +121,12 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   experimental capability `answer_code::CAPABILITY`. Without it the app is older than its command (updated, not
   restarted), couldn't say whether a change was done, and is never asked: `cmdrTooOld`. A connection that breaks before
   the call went out is `couldNotConnect` (7), after it `outcomeUnknown` (11).
-- **No limit on the wait**: a person may take the app's five minutes. A change with no answer after two seconds says on
-  stderr that Cmdr may be asking. Ctrl-C ends the process, so the connection, so the question.
+- **`initialize` gets 10 seconds** (`HELLO_LIMIT`), all told: no person and no disk is behind it, so past that Cmdr
+  hangs, and the verb ends with `cmdrNotResponding` (7). A thread of its own reads the connection into a channel, whose
+  wait can end on time, so there's no limit to set per system. On Windows the two threads share one overlapped pipe (§
+  The byte pump).
+- **No limit on the call itself**: a person may take the app's five minutes. A change with no answer after two seconds
+  says on stderr that Cmdr may be asking. Ctrl-C ends the process, so the connection, so the question.
 - **The code** (`run.rs`): an answer's comes in its `_meta`, a refusal's from its token through `verbs.json`. An unknown
   token is 3, an answer with no code 11, and an answer that couldn't be printed never 0.
 - **Without `--json`** stdout has the tool's answer as MCP carries it. Plain output is card 4.

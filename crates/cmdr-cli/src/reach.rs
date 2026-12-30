@@ -35,6 +35,9 @@ pub(crate) enum Unreachable {
     /// Something answers at the address, but it isn't this user's Cmdr, or the connection broke
     /// on the way in.
     CouldNotConnect,
+    /// Cmdr took the connection and never answered `initialize` (`forward::HELLO_LIMIT`). A verb's alone:
+    /// whoever runs `cmdr mcp` has a limit of its own.
+    NotResponding,
     /// The OS refused this process Cmdr's address: a sandbox around the shell, most likely.
     SocketBlocked,
     /// The Cmdr that answered doesn't say how a verb ended (`cmdr_cli::answer_code`), so no verb runs
@@ -53,6 +56,7 @@ impl Unreachable {
             Unreachable::NotAccepting => "notAcceptingAgents",
             Unreachable::CantStartHere => "cmdrNotRunning",
             Unreachable::CouldNotConnect => "couldNotConnect",
+            Unreachable::NotResponding => "cmdrNotResponding",
             Unreachable::SocketBlocked => "socketBlocked",
             Unreachable::TooOld => "cmdrTooOld",
         }
@@ -80,6 +84,9 @@ impl Unreachable {
             }
             Unreachable::CouldNotConnect => {
                 "Couldn't connect to Cmdr: something else answered at its address, or the connection broke. Quit and reopen Cmdr, then try again."
+            }
+            Unreachable::NotResponding => {
+                "Cmdr is running but doesn't answer, so nothing happened. If its window doesn't react either, quit and reopen Cmdr, then try again."
             }
             Unreachable::TooOld => {
                 "The Cmdr that's running is older than this command, so nothing happened. Quit and reopen Cmdr, or update it, then try again."
@@ -148,6 +155,7 @@ mod tests {
             Unreachable::NotAccepting,
             Unreachable::CantStartHere,
             Unreachable::CouldNotConnect,
+            Unreachable::NotResponding,
             Unreachable::SocketBlocked,
             Unreachable::TooOld,
         ];

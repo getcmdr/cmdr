@@ -13,7 +13,7 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 
 use crate::command_line;
-use crate::forward::{self, NoReply, Reply};
+use crate::forward::{self, HELLO_LIMIT, NoReply, Reply};
 use crate::locate::Place;
 use crate::reach::{self, Unreachable};
 use crate::shell_path::{Shell, shown};
@@ -86,9 +86,13 @@ fn ask(verbs: &Verbs, verb: &Verb, params: &Value, as_json: bool) -> End {
         Ok(connection) => connection,
         Err(why) => return unreachable(why),
     };
+    let Ok(from_cmdr) = connection.try_clone() else {
+        return unreachable(Unreachable::CouldNotConnect);
+    };
+    let said = forward::listen(from_cmdr);
     // Dropped with the answer in, which ends the wait below.
     let (answered, waiting) = mpsc::channel::<()>();
-    let reply = forward::call(connection, &verb.tool, params, || {
+    let reply = forward::call(&said, connection, HELLO_LIMIT, &verb.tool, params, || {
         if verb.does == Does::Changes {
             std::thread::spawn(move || {
                 if still_quiet_after(QUIET_FOR, &waiting) {
@@ -104,6 +108,7 @@ fn ask(verbs: &Verbs, verb: &Verb, params: &Value, as_json: bool) -> End {
     match reply {
         Ok(reply) => end_of(verbs, verb, reply, as_json),
         Err(NoReply::NotAsked) => unreachable(Unreachable::CouldNotConnect),
+        Err(NoReply::Silent) => unreachable(Unreachable::NotResponding),
         Err(NoReply::TooOld) => unreachable(Unreachable::TooOld),
         Err(NoReply::Unknown) => refused(
             as_json,

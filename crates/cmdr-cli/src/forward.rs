@@ -2,12 +2,17 @@
 //! `tools/call`. The same door as `cmdr mcp`, so the app's own gate, questions, and grants decide.
 
 use std::io::{BufRead, BufReader, Read, Write};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 use cmdr_cli::answer_code::{CAPABILITY, META_KEY};
 use serde_json::{Value, json};
 
 /// The MCP version `cmdr` speaks.
 const PROTOCOL: &str = "2025-06-18";
+
+/// How long Cmdr gets to answer `initialize`, which waits for no person and no disk. Past it Cmdr hangs.
+pub(crate) const HELLO_LIMIT: Duration = Duration::from_secs(10);
 
 const HELLO_ID: u64 = 1;
 const CALL_ID: u64 = 2;
@@ -26,21 +31,49 @@ pub(crate) enum Reply {
 pub(crate) enum NoReply {
     /// The connection broke before the call went out, so nothing happened.
     NotAsked,
+    /// Cmdr took the connection and never answered `initialize`, so it wasn't asked for anything.
+    Silent,
     /// This Cmdr can't say how a verb ended, so it wasn't asked.
     TooOld,
     /// The call went out and no answer came, so nobody knows whether it ran.
     Unknown,
 }
 
-/// Runs `tool` with `params` over `connection`, and waits for its answer however long a person takes with
-/// a question in Cmdr. `asked` runs as the call goes out.
+/// What Cmdr says on `connection`, a message each, until the connection ends. A thread of its own reads it,
+/// since a wait on a channel can end on time and a read of a socket or a pipe can't.
+pub(crate) fn listen(connection: impl Read + Send + 'static) -> Receiver<Value> {
+    let (say, said) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut connection = BufReader::new(connection);
+        loop {
+            let mut line = Vec::new();
+            // A last line with no newline was cut off.
+            let read = connection.read_until(b'\n', &mut line);
+            if read.unwrap_or(0) == 0 || line.last() != Some(&b'\n') {
+                return;
+            }
+            let Ok(message) = serde_json::from_slice::<Value>(&line) else {
+                continue;
+            };
+            if say.send(message).is_err() {
+                return;
+            }
+        }
+    });
+    said
+}
+
+/// Runs `tool` with `params`: `said` is what Cmdr says ([`listen`]), and `to_cmdr` is where to write. Cmdr
+/// gets `hello_limit` to answer `initialize`. ❗ The call itself has no limit, however long a person takes
+/// with a question in Cmdr. `asked` runs as it goes out.
 pub(crate) fn call(
-    connection: impl Read + Write,
+    said: &Receiver<Value>,
+    mut to_cmdr: impl Write,
+    hello_limit: Duration,
     tool: &str,
     params: &Value,
     asked: impl FnOnce(),
 ) -> Result<Reply, NoReply> {
-    let mut connection = BufReader::new(connection);
     let hello = json!({
         "jsonrpc": "2.0", "id": HELLO_ID, "method": "initialize",
         "params": {
@@ -49,14 +82,17 @@ pub(crate) fn call(
             "clientInfo": { "name": "cmdr", "version": env!("CARGO_PKG_VERSION") },
         },
     });
-    send(&mut connection, &hello).map_err(|_| NoReply::NotAsked)?;
-    let welcome = answer_to(&mut connection, HELLO_ID).ok_or(NoReply::NotAsked)?;
+    send(&mut to_cmdr, &hello).map_err(|_| NoReply::NotAsked)?;
+    let welcome = answer_to(said, HELLO_ID, Some(hello_limit)).map_err(|why| match why {
+        RecvTimeoutError::Timeout => NoReply::Silent,
+        RecvTimeoutError::Disconnected => NoReply::NotAsked,
+    })?;
     let info = welcome.get("result").ok_or(NoReply::NotAsked)?;
     if info["capabilities"]["experimental"].get(CAPABILITY).is_none() {
         return Err(NoReply::TooOld);
     }
     send(
-        &mut connection,
+        &mut to_cmdr,
         &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
     )
     .map_err(|_| NoReply::NotAsked)?;
@@ -67,8 +103,8 @@ pub(crate) fn call(
     });
     asked();
     // Past here part of it may have arrived, so a broken connection says nothing about what ran.
-    send(&mut connection, &ask).map_err(|_| NoReply::Unknown)?;
-    let mut answer = answer_to(&mut connection, CALL_ID).ok_or(NoReply::Unknown)?;
+    send(&mut to_cmdr, &ask).map_err(|_| NoReply::Unknown)?;
+    let mut answer = answer_to(said, CALL_ID, None).map_err(|_| NoReply::Unknown)?;
     if let Some(error) = answer.get_mut("error") {
         return Ok(Reply::Refusal {
             code: error["code"].as_i64().unwrap_or_default(),
@@ -87,28 +123,24 @@ pub(crate) fn call(
 }
 
 /// MCP's stdio framing: one message a line. In one write, so it never leaves in halves.
-fn send(connection: &mut BufReader<impl Read + Write>, message: &Value) -> std::io::Result<()> {
+fn send(to_cmdr: &mut impl Write, message: &Value) -> std::io::Result<()> {
     let line = format!("{message}\n");
-    let connection = connection.get_mut();
-    connection.write_all(line.as_bytes())?;
-    connection.flush()
+    to_cmdr.write_all(line.as_bytes())?;
+    to_cmdr.flush()
 }
 
-/// The answer to request `id`, past any notification or request of Cmdr's own. `None` when the connection
-/// ends first.
-fn answer_to(connection: &mut BufReader<impl Read>, id: u64) -> Option<Value> {
+/// The answer to request `id`, past any notification or request of Cmdr's own. The limit is for all of it,
+/// so a Cmdr that keeps saying other things doesn't stretch it.
+fn answer_to(said: &Receiver<Value>, id: u64, limit: Option<Duration>) -> Result<Value, RecvTimeoutError> {
+    let until = limit.map(|limit| Instant::now() + limit);
     loop {
-        let mut line = Vec::new();
-        // A last line with no newline was cut off.
-        if connection.read_until(b'\n', &mut line).ok()? == 0 || line.last() != Some(&b'\n') {
-            return None;
-        }
-        let Ok(message) = serde_json::from_slice::<Value>(&line) else {
-            continue;
+        let message = match until {
+            Some(until) => said.recv_timeout(until.saturating_duration_since(Instant::now()))?,
+            None => said.recv().map_err(|_| RecvTimeoutError::Disconnected)?,
         };
         let is_an_answer = message.get("result").is_some() || message.get("error").is_some();
         if is_an_answer && message["id"].as_u64() == Some(id) {
-            return Some(message);
+            return Ok(message);
         }
     }
 }
@@ -120,7 +152,7 @@ mod tests {
 
     /// A Cmdr that has its lines ready, and keeps what it was sent. With no lines left the connection ends.
     struct Scripted {
-        says: Cursor<Vec<u8>>,
+        says: Vec<u8>,
         heard: Vec<u8>,
         /// How many messages it takes before the connection breaks.
         takes: usize,
@@ -129,7 +161,7 @@ mod tests {
     impl Scripted {
         fn new(says: &[String]) -> Self {
             Self {
-                says: Cursor::new(says.concat().into_bytes()),
+                says: says.concat().into_bytes(),
                 heard: Vec::new(),
                 takes: usize::MAX,
             }
@@ -140,12 +172,6 @@ mod tests {
                 .lines()
                 .map(|line| serde_json::from_str::<Value>(line).expect("JSON")["method"].to_string())
                 .collect()
-        }
-    }
-
-    impl Read for &mut Scripted {
-        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-            self.says.read(buffer)
         }
     }
 
@@ -175,7 +201,46 @@ mod tests {
     }
 
     fn trash(cmdr: &mut Scripted) -> Result<Reply, NoReply> {
-        call(cmdr, "trash_items", &json!({ "paths": ["/x"] }), || {})
+        let said = listen(Cursor::new(std::mem::take(&mut cmdr.says)));
+        let params = json!({ "paths": ["/x"] });
+        call(&said, cmdr, Duration::from_secs(60), "trash_items", &params, || {})
+    }
+
+    /// Cmdr's listener is up and nothing behind it answers. What else it says doesn't buy it time.
+    #[test]
+    fn a_cmdr_that_never_answers_the_hello_is_given_up_on_and_asked_for_nothing() {
+        let (say, said) = mpsc::channel();
+        say.send(json!({ "jsonrpc": "2.0", "method": "notifications/message" }))
+            .expect("the other end is here");
+        let mut cmdr = Scripted::new(&[]);
+        let reply = call(&said, &mut cmdr, Duration::ZERO, "trash_items", &json!({}), || {
+            panic!("it's never asked");
+        });
+        assert_eq!(reply, Err(NoReply::Silent));
+        assert_eq!(cmdr.methods(), [r#""initialize""#]);
+        // Up to here the connection was open.
+        drop(say);
+    }
+
+    /// ❗ A person may take five minutes with a question, so an answer to the call is waited for past any
+    /// limit the hello has.
+    #[test]
+    fn the_limit_ends_with_the_hello() {
+        let (say, said) = mpsc::channel();
+        let welcome = serde_json::from_str(&welcome()).expect("JSON");
+        say.send(welcome).expect("the other end is here");
+        let mut cmdr = Scripted::new(&[]);
+        let limit = Duration::from_millis(500);
+        let begun = Instant::now();
+        let reply = call(&said, &mut cmdr, limit, "trash_items", &json!({}), || {
+            std::thread::spawn(move || {
+                // allowed-test-sleep: the answer has to come after the hello's limit
+                std::thread::sleep(limit);
+                let _ = say.send(json!({ "id": CALL_ID, "result": { "content": [{ "text": "{}" }] } }));
+            });
+        });
+        assert!(matches!(reply, Ok(Reply::Answer { .. })), "{reply:?}");
+        assert!(begun.elapsed() >= limit);
     }
 
     #[test]

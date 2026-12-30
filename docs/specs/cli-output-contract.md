@@ -188,8 +188,9 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
 - **6**: it isn't there, or can't be read. `miss` (`size` and `read`: on every row), a job in `state: "unknown"`,
   `sourceUnavailable`, `parentNotFound`, `volumeNotFound`, `unknownOperation`, `notControllable`, and a `cancel` that
   found none of its jobs.
-- **7**: Cmdr can't be reached, or is too old. The nine `Unreachable` tokens (`cmdrTooOld`: it can't say how a verb
-  ended, so it isn't asked), `unknownTool`, and new `toolRenamed`.
+- **7**: Cmdr can't be reached, or is too old. The ten `Unreachable` tokens (`cmdrTooOld`: it can't say how a verb
+  ended, so it isn't asked; `cmdrNotResponding`: it took the connection and said nothing for 10 seconds), `unknownTool`,
+  and new `toolRenamed`.
 - **8**: **queued for a person, and nothing has changed.** `state: "queued"` with a `proposalId`.
 - **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
   skipped, too), or that a rollback has undone since, all or in part; a partial rollback or tag.

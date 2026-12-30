@@ -9,7 +9,7 @@ use std::io::{self, Read, Write};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use cmdr_cli::address::pipe_name;
@@ -35,14 +35,33 @@ const MAX_PIPE_NAME: usize = 256;
 const BUSY_WAIT: Duration = Duration::from_secs(1);
 
 pub(crate) struct Connection {
-    pipe: NamedPipeClient,
+    pipe: Arc<NamedPipeClient>,
 }
 
-/// One at a time, each waited out on the runtime: a verb asks, then reads, so nothing waits on both.
+impl Connection {
+    /// The same pipe again. Overlapped I/O lets one thread wait in a read while another writes.
+    pub(crate) fn try_clone(&self) -> io::Result<Self> {
+        Ok(Self {
+            pipe: Arc::clone(&self.pipe),
+        })
+    }
+}
+
+/// Waited out on the runtime, on whichever thread asks: several may, and one of them drives it for all.
 impl Read for Connection {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
-        match runtime.block_on(self.pipe.read(buffer)) {
+        let read = runtime.block_on(async {
+            loop {
+                self.pipe.readable().await?;
+                match self.pipe.try_read(buffer) {
+                    // It said it's ready and wasn't.
+                    Err(err) if err.kind() == io::ErrorKind::WouldBlock => {}
+                    read => return read,
+                }
+            }
+        });
+        match read {
             // A pipe's end is an error here, where a socket's is a read of nothing.
             Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(0),
             read => read,
@@ -53,12 +72,20 @@ impl Read for Connection {
 impl Write for Connection {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
-        runtime.block_on(self.pipe.write(bytes))
+        runtime.block_on(async {
+            loop {
+                self.pipe.writable().await?;
+                match self.pipe.try_write(bytes) {
+                    Err(err) if err.kind() == io::ErrorKind::WouldBlock => {}
+                    written => return written,
+                }
+            }
+        })
     }
 
+    /// A pipe holds nothing back.
     fn flush(&mut self) -> io::Result<()> {
-        let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
-        runtime.block_on(self.pipe.flush())
+        Ok(())
     }
 }
 
@@ -132,7 +159,7 @@ pub(crate) fn connect(data_dir: &Path) -> Result<Connection, ConnectError> {
         Err(err) => return Err(why_not(&err)),
     };
     match served_by_this_user(pipe.as_raw_handle()) {
-        true => Ok(Connection { pipe }),
+        true => Ok(Connection { pipe: Arc::new(pipe) }),
         false => Err(ConnectError::NotOurs),
     }
 }
@@ -156,8 +183,9 @@ pub(crate) fn address(data_dir: &Path) -> String {
 /// per MCP's stdio shutdown) ends the process.
 pub(crate) fn run(connection: Connection) -> io::Result<()> {
     let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
+    let pipe = Arc::into_inner(connection.pipe).ok_or_else(|| io::Error::other("the pipe is in use"))?;
     runtime.block_on(async move {
-        let (mut from_cmdr, mut to_cmdr) = tokio::io::split(connection.pipe);
+        let (mut from_cmdr, mut to_cmdr) = tokio::io::split(pipe);
         let up = async move {
             let copied = tokio::io::copy(&mut tokio::io::stdin(), &mut to_cmdr).await;
             copied.map(|_| ())
@@ -304,6 +332,33 @@ mod tests {
     fn no_pipe_reads_as_nobody_listening() {
         let dir = tempfile::tempdir().expect("tempdir");
         assert_eq!(connect(dir.path()).err(), Some(ConnectError::NotListening));
+    }
+
+    /// A Cmdr that hangs: the read waits on its own thread, and a write gets through beside it.
+    #[test]
+    fn a_read_that_waits_holds_up_no_write() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let runtime = runtime().expect("a runtime");
+        let entered = runtime.enter();
+        let mut server = ServerOptions::new().create(pipe_name(dir.path())).expect("a pipe");
+        let mut connection = connect(dir.path()).expect("connects");
+        drop(entered);
+        let mut reads = connection.try_clone().expect("the same pipe");
+        let reader = std::thread::spawn(move || {
+            let mut buffer = [0; 8];
+            reads.read(&mut buffer).map(|read| buffer[..read].to_vec())
+        });
+        connection.write_all(b"hello").expect("writes");
+        let mut heard = [0; 5];
+        runtime
+            .block_on(async {
+                server.connect().await?;
+                server.read_exact(&mut heard).await?;
+                server.write_all(b"welcome").await
+            })
+            .expect("the server hears it and answers");
+        assert_eq!(&heard, b"hello");
+        assert_eq!(reader.join().expect("the reader ends").expect("reads"), b"welcome");
     }
 
     /// A pipe that hands nothing out denies a client that asks to read, with the code a sandbox's

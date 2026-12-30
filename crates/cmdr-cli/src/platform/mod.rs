@@ -68,9 +68,11 @@ const _: fn(&str) -> String = escaped_for_a_scope;
 /// `cmdr-search`).
 pub(crate) use imp::escaped_for_a_scope;
 
-fn _talks<C: io::Read + io::Write>() {}
+fn _talks<C: io::Read + io::Write + Send + 'static>() {}
 const _: fn() = _talks::<Connection>;
-/// An open connection to the agent socket. Reading and writing it take turns: a verb asks, then reads.
+const _: fn(&Connection) -> io::Result<Connection> = Connection::try_clone;
+/// An open connection to the agent socket. A clone is the same connection, so one thread can read while
+/// another writes.
 pub(crate) use imp::Connection;
 
 const _: fn(&Path) -> Result<Connection, ConnectError> = connect;
