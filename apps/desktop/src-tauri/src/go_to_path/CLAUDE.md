@@ -46,7 +46,7 @@ Decision rationale and v1 limitations: `DETAILS.md`.
 - **Visits and gone folders are bounded** (`VISITS_BUDGET`, `GONE_BUDGET`): late visits are `visitsPending`, ❌ never
   "no match".
 - **A listed row is `GoToText::Listed`**: exactly that path, trailing space kept.
-- **Recents keys on the resolved target, not the raw input.** Entry `{ id, timestamp, path }` where `path` is the dir,
+- **Recents keys on the resolved target, not the raw input.** Entry `{ id, timestamp, path, is_file }` where `path` is the dir,
   file path, or nearest ancestor we actually jumped to; the dedupe key IS that string, so a re-jump moves the row to the
   top. Cap is the const `MAX_RECENTS = 10` (not a setting), passed per call: the dialog shows up to 10 via digit keys
   1-9, 0. The file, quarantine, and locking are `crate::recents` (`apps/desktop/src-tauri/src/recents/CLAUDE.md`).

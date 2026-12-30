@@ -6625,7 +6625,7 @@ export const commands = {
   /**
    *  The places a typed folder NAME offers, best first: the recent with that number, what the
    *  text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
-   *  it), visited folders, and the folders on screen in `pane`, from memory alone. Answers within
+   *  it), visited folders, recents, and the folders on screen in `pane`, from memory alone. Answers within
    *  about 100 ms, saying `visitsPending` when the visits weren't readable by then; `wait` asks for
    *  them however long they take.
    */
@@ -25405,6 +25405,8 @@ export type RecentPathEntry = {
   timestamp: number
   // The resolved target we actually jumped to (dir, file, or ancestor).
   path: string
+  // Whether it's a file. An entry an older Cmdr wrote doesn't say, and reads as a folder.
+  isFile: boolean
 }
 
 /**

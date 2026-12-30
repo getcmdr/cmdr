@@ -1,7 +1,7 @@
 //! "Go to folder" by name: what the app hands the ranking (`cmdr_fs::go_to_name`), and what a
 //! row's × does. The order itself is decided there.
 //!
-//! ❗ **A keystroke must never wake a drive.** Whether a visited folder is still there is looked
+//! ❗ **A keystroke must never wake a drive.** Whether a visited folder or a recent is still there is looked
 //! up on the boot disk alone (`about::place`'s walk); on any other drive or share it stays in the list,
 //! and going there says what's true.
 //!
@@ -15,13 +15,14 @@ use std::time::{Duration, Instant};
 use cmdr_agent_tools::place::{from_store_path, to_store_path};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathKind};
 use cmdr_fs::deadline::timeout_detached_typed;
-use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Visited, matching_on_screen, rank};
+use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Recent, Visited, matching_on_screen, rank};
 use cmdr_fs::volume::{BackendKind, DEFAULT_VOLUME_ID, Volume, VolumeId};
 use cmdr_listing::{ListingId, Listings};
 use cmdr_visits::{VisitStore, VisitStoreError};
 use serde::{Deserialize, Serialize};
 
 use super::GoToPathResolution;
+use super::history::RecentPathEntry;
 use crate::about::place::{Mounts, is_gone};
 use crate::volume_registry::app_path_routes_over_its_parent;
 
@@ -97,7 +98,7 @@ pub struct Asked {
     /// The focused pane's rows, once it has some.
     pub pane: Option<PaneRows>,
     /// The dialog's recents, newest first.
-    pub recents: Vec<String>,
+    pub recents: Vec<RecentPathEntry>,
 }
 
 /// What `asked` offers, over the app's visit store, its registered `volumes`, and its panes' `listings`. `wait` asks
@@ -152,7 +153,11 @@ fn rank_over(asked: Asked, drives: &[Drive], listings: &Listings, visited: &[Vis
         .filter(|path| path.kind() != PathKind::Scheme || drives.iter().any(|drive| path.is_on_volume(&drive.root)));
     let home = cmdr_fs::tilde::home_folder().as_deref().and_then(parse);
     // One that's no app path ends the list: skipping it would shift every number after it.
-    let recents: Vec<AppPathBuf> = asked.recents.iter().map_while(|path| parse(path)).collect();
+    let recent = |entry: &RecentPathEntry| {
+        let is_file = entry.is_file;
+        parse(&entry.path).map(|path| Recent { path, is_file })
+    };
+    let recents: Vec<Recent> = asked.recents.iter().map_while(recent).collect();
     let named_here = asked.named_here.and_then(as_named_here);
     let pane = asked.pane.as_ref();
     let on_screen = pane.map(|pane| folders_on_screen(listings, pane, &asked.input, home.as_deref(), drives));

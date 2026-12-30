@@ -31,6 +31,9 @@ pub struct RecentPathEntry {
     pub timestamp: i64,
     /// The resolved target we actually jumped to (dir, file, or ancestor).
     pub path: String,
+    /// Whether it's a file. An entry an older Cmdr wrote doesn't say, and reads as a folder.
+    #[serde(default)]
+    pub is_file: bool,
 }
 
 impl RecentEntry for RecentPathEntry {
@@ -91,6 +94,7 @@ mod tests {
             id: uuid::Uuid::new_v4().to_string(),
             timestamp: 1_700_000_000_000,
             path: path.to_string(),
+            is_file: false,
         }
     }
 
@@ -189,6 +193,7 @@ mod tests {
         assert_eq!(entries.len(), 1, "the legacy file should have loaded, not quarantined");
         assert_eq!(entries[0].id, "abc-123");
         assert_eq!(entries[0].path, "/Users/test/Documents");
+        assert!(!entries[0].is_file);
     }
 
     #[test]
@@ -197,6 +202,7 @@ mod tests {
             id: "abc-123".to_string(),
             timestamp: 1_700_000_000_000,
             path: "/Users/test/Documents".to_string(),
+            is_file: true,
         };
         let json = serde_json::to_string_pretty(&e).unwrap();
         assert!(json.contains("\"timestamp\""));

@@ -72,14 +72,16 @@ included, and its table test is where a change of the numbers shows:
 
 1. The recent whose number was typed.
 2. What the text names in the current folder: `resolve`'s answer (as `GoToText::Name`), passed in by the dialog.
-3. Visited folders that match from a word's start, by count times how recent (`FADES`).
-4. Visited folders that match only mid-word.
+3. Visited folders that match from a word's start, by count times how recent (`FADES`), then the recents that do.
+4. Visited folders that match only mid-word, then the recents that do.
 5. Folders on screen in the focused pane that match, the best match first (`Quality`).
 6. The folder the person is in, tagged.
 
 - **Known, and kept for David's week of trying it**: one visit in the last hour beats eight from over a week ago.
 - **Visits only count on drives Cmdr scores** (`commands/importance.rs`), so a folder on a server or a phone is only in
-  the recents. So the dialog's no-match text speaks of what its list knows, never of what Cmdr remembers or what exists.
+  the recents, which match by their own name too (the best match first, then the newest), and in the pane.
+- **A recent knows whether it's a file** (`RecentPathEntry::is_file`, written by the jump), so its row has the right icon
+  without a look at its drive. So the dialog's no-match text speaks of what its list knows, never of what Cmdr remembers or what exists.
 - **Folders on screen** come from the pane's own listing (`folders_on_screen`, `Listings::with_rows` by the listing id
   the dialog sends with each letter): its hidden-files setting and quick filter hold, and no drive is asked, so they're
   found on servers and phones too. `matching_on_screen` runs under the listing cache's read lock, so it copies only
@@ -88,7 +90,7 @@ included, and its table test is where a change of the numbers shows:
 - **One folder is one row**, by the folded path. The exception is two folders on screen that differ only in case, which
   a server can hold: both show.
 - **Connected drives only.** A registered drive whose session dropped is left out, asked in memory.
-- **A folder that's gone** is left out where the boot disk can tell: `about::place`'s walk (name by name from the root,
+- **A folder that's gone**, visited or a recent, is left out where the boot disk can tell: `about::place`'s walk (name by name from the root,
   each placed in the mount table before it's looked at, links read where they live), over a table where only the boot
   disk counts as near (`Mounts::of_the_boot_disk`), so a sleeping USB disk isn't spun up either. A path under another
   registered drive's root isn't asked about at all. The walk runs with cloud downloads off, so a folder whose cloud

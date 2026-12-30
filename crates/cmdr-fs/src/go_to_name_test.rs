@@ -17,6 +17,13 @@ fn visited(text: &str, count: u32, age: u64) -> Visited {
     }
 }
 
+fn recent(text: &str) -> Recent {
+    Recent {
+        path: path(text),
+        is_file: false,
+    }
+}
+
 /// The paths `text` offers from inside `/Users/test_user_1/here`.
 fn order(text: &str, visits: &[(&str, u32, u64)]) -> Vec<String> {
     let visited: Vec<Visited> = visits.iter().map(|(p, count, age)| visited(p, *count, *age)).collect();
@@ -186,7 +193,7 @@ fn the_order_of_visited_folders() {
 #[test]
 fn the_groups_come_in_order_and_no_folder_twice() {
     let here = path("/a/2 here");
-    let recents = [path("/r/first"), path("/r/second")];
+    let recents = [recent("/r/first"), recent("/r/second")];
     let named = NamedHere {
         path: path("/a/2 here/2"),
         kind: PlaceKind::File,
@@ -232,19 +239,19 @@ fn the_groups_come_in_order_and_no_folder_twice() {
 
 #[test]
 fn a_digit_picks_the_recent_with_its_number_and_zero_the_tenth() {
-    let recents: Vec<AppPathBuf> = (1..=10).map(|n| path(&format!("/r/recent-{n}"))).collect();
-    let first = |text: &str, recents: &[AppPathBuf]| {
+    let recents: Vec<Recent> = (1..=10).map(|n| recent(&format!("/r/recent-{n}"))).collect();
+    let first = |text: &str, recents: &[Recent]| {
         let known = Known {
             recents,
             ..Known::default()
         };
-        paths(&rank(text, &known, |_| false))
+        paths(&rank(text, &known, |_| false)).into_iter().next()
     };
-    assert_eq!(first("1", &recents), ["/r/recent-1"]);
-    assert_eq!(first("9", &recents), ["/r/recent-9"]);
-    assert_eq!(first("0", &recents), ["/r/recent-10"]);
-    assert!(first("3", &recents[..2]).is_empty(), "no recent has that number");
-    assert!(first("12", &recents).is_empty(), "two digits are a name");
+    assert_eq!(first("1", &recents).as_deref(), Some("/r/recent-1"));
+    assert_eq!(first("9", &recents).as_deref(), Some("/r/recent-9"));
+    assert_eq!(first("0", &recents).as_deref(), Some("/r/recent-10"));
+    assert!(first("3", &recents[..2]).is_none(), "no recent has that number");
+    assert!(first("12", &recents).is_none(), "two digits are a name");
 }
 
 /// Where the disk ignores case, what's typed isn't how the folder is spelled. A visit is.
@@ -315,7 +322,7 @@ fn only_visited_rows_are_asked_whether_they_are_gone() {
         path: path("/a/1/1"),
         kind: PlaceKind::Folder,
     };
-    let recents = [path("/r/one")];
+    let recents = [recent("/r/one")];
     let known = Known {
         here: Some(&here),
         named_here: Some(&named),
@@ -543,4 +550,80 @@ fn time_a_letter_over_a_full_folder() {
             println!("{what}, {text:?}: {} kept in {:?}", kept.len(), started.elapsed());
         }
     }
+}
+
+/// Visits aren't counted on servers and phones, so there a recent is all the list knows.
+#[test]
+fn recents_match_by_name_below_the_visited_folders_that_match_as_well() {
+    let recents = [
+        recent("/r/lantern"),
+        recent("/r/tern-old"),
+        recent("/r/tern"),
+        recent("/r/harbor"),
+        recent("/v/tern-visited"),
+        recent("/r/tern-new"),
+    ];
+    let known = Known {
+        recents: &recents,
+        visited: &[visited("/v/tern-visited", 1, 30 * DAY), visited("/v/pattern", 99, 60)],
+        on_screen: &[path("/a/ternary"), path("/r/tern")],
+        now_secs: NOW,
+        ..Known::default()
+    };
+    let ranked = rank("tern", &known, |_| false);
+    assert_eq!(
+        paths(&ranked),
+        [
+            "/v/tern-visited",
+            "/r/tern",
+            "/r/tern-old",
+            "/r/tern-new",
+            "/v/pattern",
+            "/r/lantern",
+            "/a/ternary",
+        ]
+    );
+    assert_eq!(
+        ranked.rows.iter().filter(|row| row.visited).count(),
+        2,
+        "a recent alone has no visits to forget"
+    );
+}
+
+#[test]
+fn a_recent_is_a_file_or_a_folder_and_gone_or_here_ones_are_left_out() {
+    let here = path("/r/trip here");
+    let recents = [
+        Recent {
+            path: path("/r/trip.txt"),
+            is_file: true,
+        },
+        recent("/r/trip gone"),
+        recent("/r/trip here"),
+        recent("/r/trip"),
+    ];
+    let known = Known {
+        here: Some(&here),
+        recents: &recents,
+        ..Known::default()
+    };
+    let gone = |path: &AppPath| path.wire() == "/r/trip gone";
+    let rows = |text: &str| -> Vec<_> {
+        let ranked = rank(text, &known, gone);
+        ranked
+            .rows
+            .into_iter()
+            .map(|row| (row.path, row.kind, row.here))
+            .collect()
+    };
+    let row = |path: &str, kind, here| (path.to_owned(), kind, here);
+    assert_eq!(
+        rows("trip"),
+        [
+            row("/r/trip", PlaceKind::Folder, false),
+            row("/r/trip.txt", PlaceKind::File, false),
+            row("/r/trip here", PlaceKind::Folder, true),
+        ]
+    );
+    assert_eq!(rows("1"), [row("/r/trip.txt", PlaceKind::File, false)]);
 }

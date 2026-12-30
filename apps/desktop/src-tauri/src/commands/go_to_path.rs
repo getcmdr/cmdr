@@ -30,7 +30,7 @@ pub async fn resolve_go_to_path(
 
 /// The places a typed folder NAME offers, best first: the recent with that number, what the
 /// text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
-/// it), visited folders, and the folders on screen in `pane`, from memory alone. Answers within about 100 ms, saying `visitsPending` when the
+/// it), visited folders, recents, and the folders on screen in `pane`, from memory alone. Answers within about 100 ms, saying `visitsPending` when the
 /// visits weren't readable by then; `wait` asks for them however long they take.
 #[tauri::command]
 #[specta::specta]
@@ -41,7 +41,7 @@ pub async fn find_folders_by_name(
     pane: Option<PaneRows>,
     wait: bool,
 ) -> FoundPlaces {
-    let recents = RECENT_PATHS.entries(None).into_iter().map(|entry| entry.path).collect();
+    let recents = RECENT_PATHS.entries(None);
     let asked = Asked {
         input,
         base_dir,

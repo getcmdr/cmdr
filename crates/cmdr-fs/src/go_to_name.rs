@@ -34,16 +34,16 @@ const FADES: [(u64, f64); 3] = [(HOUR, 4.0), (DAY, 2.0), (7 * DAY, 0.5)];
 const FADED: f64 = 0.25;
 
 /// The groups the list is made of, in the order they show. Inside one, visited folders go by
-/// their faded count.
+/// their faded count, and recents nobody counted visits to come after them, the best match first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Tier {
     /// The recent whose number was typed.
     Digit,
     /// What the text names in the current folder.
     Relative,
-    /// Visited, and matching from the start of a word.
+    /// Visited or a recent, and matching from the start of a word.
     Visited,
-    /// Visited, and matching only mid-word.
+    /// Visited or a recent, and matching only mid-word.
     VisitedMidWord,
     /// In the focused pane, and matching.
     OnScreen,
@@ -69,6 +69,25 @@ pub struct Visited {
     pub last_secs: u64,
 }
 
+/// One place the person went to from the dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Recent {
+    /// The folder or file.
+    pub path: AppPathBuf,
+    /// Whether it's a file.
+    pub is_file: bool,
+}
+
+impl Recent {
+    fn kind(&self) -> PlaceKind {
+        if self.is_file {
+            PlaceKind::File
+        } else {
+            PlaceKind::Folder
+        }
+    }
+}
+
 /// What the text names in the current folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedHere {
@@ -89,7 +108,7 @@ pub struct Known<'a> {
     /// What the text names under `here`.
     pub named_here: Option<&'a NamedHere>,
     /// The dialog's recents, newest first: row 1 is the digit `1`.
-    pub recents: &'a [AppPathBuf],
+    pub recents: &'a [Recent],
     /// The visited folders on drives that are connected now.
     pub visited: &'a [Visited],
     /// The folders in the focused pane the text matches ([`matching_on_screen`]).
@@ -150,7 +169,7 @@ pub struct Ranked {
 
 /// The places `text` offers, best first.
 ///
-/// `is_gone` says a visited folder isn't there any more, and leaves it out. It's asked in
+/// `is_gone` says a visited folder or a recent isn't there any more, and leaves it out. It's asked in
 /// ranking order and only for rows that would show, so a host can afford to look.
 pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> bool) -> Ranked {
     let query = Query::parse(text);
@@ -163,6 +182,7 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
             .cmp(&b.tier)
             .then(b.score.total_cmp(&a.score))
             .then(a.quality.cmp(&b.quality))
+            .then(a.recent.cmp(&b.recent))
             .then_with(|| a.path.wire().cmp(&b.path.wire()))
     });
 
@@ -178,12 +198,12 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
         if seen.get(&key).is_some_and(|shown| !two_of_the_panes(shown)) {
             continue;
         }
-        let only_visited = matches!(candidate.tier, Tier::Visited | Tier::VisitedMidWord);
+        let from_memory = matches!(candidate.tier, Tier::Visited | Tier::VisitedMidWord);
         if ranked.rows.len() == MAX_ROWS {
             ranked.more = true;
             break;
         }
-        if only_visited && is_gone(candidate.path) {
+        if from_memory && is_gone(candidate.path) {
             continue;
         }
         seen.entry(key.clone()).or_insert(candidate.path);
@@ -274,6 +294,8 @@ struct Candidate<'a> {
     matched: Matched,
     digit: Option<u8>,
     visited: bool,
+    /// Its place among the recents, newest first: 0 for a row that's here for another reason.
+    recent: usize,
 }
 
 impl Candidate<'_> {
@@ -307,13 +329,15 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
             matched,
             digit: None,
             visited: false,
+            recent: 0,
         }
     };
 
     if let Some((digit, recent)) = recent_by_digit(text, known.recents) {
         found.push(Candidate {
             digit: Some(digit),
-            ..place(recent, Tier::Digit)
+            kind: recent.kind(),
+            ..place(&recent.path, Tier::Digit)
         });
     }
 
@@ -363,6 +387,24 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
             matched,
             digit: None,
             visited: true,
+            recent: 0,
+        });
+    }
+
+    for (at, recent) in known.recents.iter().enumerate() {
+        let row = place(&recent.path, Tier::Visited);
+        if row.quality == Quality::None || known.here.is_some_and(|here| is_same(&recent.path, here)) {
+            continue;
+        }
+        found.push(Candidate {
+            kind: recent.kind(),
+            tier: if row.matched.starts_a_word {
+                Tier::Visited
+            } else {
+                Tier::VisitedMidWord
+            },
+            recent: at,
+            ..row
         });
     }
 
@@ -381,14 +423,14 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
 }
 
 /// The recent a lone digit stands for: `1` to `9`, then `0` for the tenth.
-fn recent_by_digit<'a>(text: &str, recents: &'a [AppPathBuf]) -> Option<(u8, &'a AppPath)> {
+fn recent_by_digit<'a>(text: &str, recents: &'a [Recent]) -> Option<(u8, &'a Recent)> {
     let mut chars = text.trim().chars();
     let (Some(typed), None) = (chars.next(), chars.next()) else {
         return None;
     };
     let digit = u8::try_from(typed.to_digit(10)?).ok()?;
     let index = if digit == 0 { 9 } else { usize::from(digit) - 1 };
-    recents.get(index).map(|path| (digit, &**path))
+    recents.get(index).map(|recent| (digit, recent))
 }
 
 /// How well a name matches: a tiebreak between folders visited alike.

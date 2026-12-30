@@ -132,7 +132,7 @@ async function jump(explorer: ExplorerAPI, input: string, readAs: GoToText): Pro
       if (!(await navigateToFileInPane(explorer, pane, location, resolution.fileName))) {
         return { outcome: resolution, result: 'refused' }
       }
-      await recordRecent(resolution.path)
+      await recordRecent(resolution.path, true)
       return { outcome: resolution, result: 'selected_file' }
     }
     case 'nearestAncestor': {
@@ -189,11 +189,12 @@ async function goToSchemeInput(explorer: ExplorerAPI, intent: SchemeIntent): Pro
  * the dialog's in-memory list stays in sync (the mirror writes the backend and
  * re-reads the authoritative order). Best-effort.
  */
-async function recordRecent(path: string): Promise<void> {
+async function recordRecent(path: string, isFile = false): Promise<void> {
   const entry: RecentPathEntry = {
     id: crypto.randomUUID(),
     timestamp: Date.now(),
     path,
+    isFile,
   }
   await addRecentPath(entry)
 }

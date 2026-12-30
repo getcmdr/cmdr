@@ -134,7 +134,10 @@ fn a_recent_path_entry_crosses_with_the_apps_keys() {
     let keys = crate::events_test::ts_keys("RecentPathEntry");
     assert_eq!(
         keys,
-        ["id", "path", "timestamp"].into_iter().map(String::from).collect()
+        ["id", "isFile", "path", "timestamp"]
+            .into_iter()
+            .map(String::from)
+            .collect()
     );
 }
 

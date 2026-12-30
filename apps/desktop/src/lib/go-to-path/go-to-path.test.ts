@@ -207,7 +207,7 @@ describe('goToPath handler', () => {
     expect(resolveLocationOrToastMock).toHaveBeenCalledWith('/tmp/here')
     expect(navigateToDirMock).toHaveBeenCalledWith(expect.anything(), 'left', { volumeId: 'root', path: '/tmp/here' })
     expect(navigateToFileMock).not.toHaveBeenCalled()
-    expect(addRecentPathStateMock).toHaveBeenCalledWith(expect.objectContaining({ path: '/tmp/here' }))
+    expect(addRecentPathStateMock).toHaveBeenCalledWith(expect.objectContaining({ path: '/tmp/here', isFile: false }))
   })
 
   it('file → resolves the parent volume + navigateToFileInPane + records the backend-authoritative path', async () => {
@@ -221,7 +221,7 @@ describe('goToPath handler', () => {
       'a.txt',
     )
     expect(navigateToDirMock).not.toHaveBeenCalled()
-    expect(addRecentPathStateMock).toHaveBeenCalledWith(expect.objectContaining({ path: '/tmp/a.txt' }))
+    expect(addRecentPathStateMock).toHaveBeenCalledWith(expect.objectContaining({ path: '/tmp/a.txt', isFile: true }))
   })
 
   it('nearestAncestor → navigates to the ancestor + records the ancestor', async () => {

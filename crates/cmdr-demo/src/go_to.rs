@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
-use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, matching_on_screen, rank};
+use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Recent, matching_on_screen, rank};
 use cmdr_fs::go_to_path::{FoundKind, GoToHost, GoToPathResolution, resolve as resolve_go_to};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
@@ -107,18 +107,20 @@ impl DemoGoTo {
         AppPathBuf::parse(&expanded, PathFlavor::Posix).ok()
     }
 
-    /// The desktop's ranking (`cmdr_fs::go_to_name`) without visits: the recent with that
-    /// number, what the text names in the pane's folder, the folders the pane shows, and the
+    /// The desktop's ranking (`cmdr_fs::go_to_name`) without visits: the recents, what the text names in the pane's folder, the folders the pane shows, and the
     /// pane's own.
     fn find_by_name(&self, asked: &FindArgs) -> FoundPlaces {
         let parse = |text: &str| AppPathBuf::parse(text, PathFlavor::Posix).ok();
         let here = self.pane_folder(&asked.base_dir);
         let home = self.paths.home.as_deref().and_then(parse);
-        let recents: Vec<AppPathBuf> = self
+        let recents: Vec<Recent> = self
             .recents
             .lock_ignore_poison()
             .iter()
-            .map_while(|recent| parse(&recent.path))
+            .map_while(|recent| {
+                let is_file = recent.is_file;
+                parse(&recent.path).map(|path| Recent { path, is_file })
+            })
             .collect();
         let named_here = match &asked.named_here {
             Some(GoToPathResolution::Directory { path, .. }) => parse(path).map(|path| (path, PlaceKind::Folder)),
@@ -178,6 +180,8 @@ pub(crate) struct RecentPathEntry {
     pub(crate) timestamp: i64,
     /// The resolved target the dialog jumped to.
     pub(crate) path: String,
+    #[serde(default)]
+    pub(crate) is_file: bool,
 }
 
 impl RecentItem for RecentPathEntry {

@@ -48,7 +48,7 @@ function backendRemove(id: string): void {
 }
 
 function makeEntry(path: string, id = path, timestamp = 1): RecentPathEntry {
-  return { id, path, timestamp }
+  return { id, path, timestamp, isFile: false }
 }
 
 describe('recent-paths-state mirror', () => {

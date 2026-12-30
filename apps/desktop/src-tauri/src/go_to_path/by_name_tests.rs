@@ -58,6 +58,15 @@ fn asked(input: &str) -> Asked {
     }
 }
 
+fn recent(path: String) -> RecentPathEntry {
+    RecentPathEntry {
+        id: path.clone(),
+        timestamp: 1,
+        path,
+        is_file: false,
+    }
+}
+
 fn paths(found: &FoundPlaces) -> Vec<&str> {
     found.rows.iter().map(|row| row.path.as_str()).collect()
 }
@@ -91,7 +100,9 @@ async fn connected_drives_offer_their_visited_folders_as_app_paths() {
 async fn an_answer_that_could_not_wait_for_the_visits_says_so() {
     let dir = tempfile::tempdir().expect("temp dir");
     let store = store_with(dir.path(), &[("share", "/7", 3)]);
-    let recents = (1..=7).map(|n| under(BOOT_ROOT, &format!("recent-{n}"))).collect();
+    let recents = (1..=7)
+        .map(|n| recent(under(BOOT_ROOT, &format!("recent-{n}"))))
+        .collect();
     let named = under(BOOT_ROOT, "nowhere/7");
     let asked = Asked {
         recents,
@@ -320,4 +331,26 @@ async fn a_pane_whose_rows_are_gone_offers_none() {
     };
     let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
     assert_eq!(paths(&found), [""; 0]);
+}
+
+/// A server's recent is found by name, connected or not: opening it connects. One that's gone
+/// from the boot disk isn't offered.
+#[tokio::test]
+async fn recents_are_found_by_name_and_gone_ones_are_left_out() {
+    let scratch = TestDir::on_system_drive("go-to-recent");
+    fs::create_dir_all(scratch.join("lantern-kept")).expect("folder");
+    let root = native_app_path(&scratch).wire().into_owned();
+    let server = "sftp://test_user_1@testnas.local:22/srv/lantern";
+    let asked = Asked {
+        recents: [
+            server.to_owned(),
+            under(&root, "lantern-gone"),
+            under(&root, "lantern-kept"),
+        ]
+        .map(recent)
+        .into(),
+        ..asked("lantern")
+    };
+    let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
+    assert_eq!(paths(&found), [server.to_owned(), under(&root, "lantern-kept")]);
 }
