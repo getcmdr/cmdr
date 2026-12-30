@@ -1,8 +1,8 @@
 # Dropbox sync status on Linux
 
-Not started. On Linux the pane draws no cloud badges at all: `get_sync_status` has a non-macOS arm that returns an empty
-map (`apps/desktop/src-tauri/src/commands/sync_status.rs`), and `file_system::sync_status` is gated
-`#[cfg(target_os = "macos")]` in `file_system/mod.rs`.
+Not started. On Linux the pane draws no cloud badges at all: `get_sync_status` has a Linux arm that returns an empty map
+(`apps/desktop/src-tauri/src/commands/sync_status.rs`), and `sync_status` in `crates/cmdr-file-tools/src/lib.rs` is only
+its wire type there.
 
 This doc holds the protocol research, which is the part that took the work, plus what the current module shape means for
 anyone building the Linux arm. ❗ The step-by-step file plan this doc once carried described a single
@@ -52,9 +52,8 @@ before designing the Linux arm; the questions below are the ones that shape it.
 - **The public API is `statuses_within(paths, deadline) -> (HashMap<String, SyncStatus>, bool)`**, plus
   `status_within_blocking`, `invalidate_dir`, and `invalidate_path`. A Linux arm has to answer the same shape, deadline
   and all, or the caller changes too.
-- **`SyncStatus` lives in `sync_status/mod.rs`**, next to the private `SyncKnowledge` the cache stores. Making the enum
-  cross-platform means lifting it out of a macOS-gated module, and `SyncKnowledge` has to come along or be split,
-  because the cache is keyed on it.
+- **`SyncStatus` compiles on every OS** (`crates/cmdr-file-tools/src/sync_status/wire.rs`), but the private
+  `SyncKnowledge` the cache stores is in the macOS and Windows module, and the cache is keyed on it.
 - **Reuse `cache.rs` and `service.rs`; skip `pool.rs`.** The cache (per-directory, TTL'd per knowledge kind) and the
   service (one batch in flight, superseded rather than stacked) exist because a pane re-asks for every visible path
   several times a second, which is just as true on Linux. The 8 MB-stack thread pool exists because a macOS framework
@@ -65,10 +64,8 @@ before designing the Linux arm; the questions below are the ones that shape it.
   there. Linux has no such marker, so the arm needs its own cheap ancestor gate (the Dropbox folder root, read once)
   before it pays a socket round-trip per path. ⚠️ Without that gate every listing in every directory talks to the
   daemon.
-- **The IPC types differ per platform today.** The macOS command returns `TimedOut<HashMap<String, SyncStatus>>` and the
-  fallback returns `TimedOut<HashMap<String, String>>`. Widening the `#[cfg]` collapses them to one type, which changes
-  `bindings.ts`; see `CONTRIBUTING.md` § Linux testing for why `pnpm check bindings-fresh` can't be trusted to tell you
-  so from a Linux host.
+- **The IPC type is already the same on every OS**: `get_sync_status` returns `TimedOut<HashMap<String, SyncStatus>>`,
+  and Linux answers an empty map, so filling it in changes nothing in `bindings.ts`.
 
 ## Testing
 

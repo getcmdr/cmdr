@@ -66,7 +66,8 @@ wire type's fields carry no doc line, since it would land in `bindings.ts`.
 - `tags.rs`: Finder tags, the pure half. `tags_io.rs`: their I/O, through the volume. `tags_journal.rs`: a tag write's
   operation-log entry, for undo. `terminal/`: "open terminal here" (macOS and Windows). `text_editor/`: which app F4
   opens a file in (wire types; each OS's list and launch in `text_editor/platform/`).
-- `framework_pool.rs`: the bounded pool for calls that can hang (§ "Threading"). `sync_status/`: the cloud badges.
+- `framework_pool.rs`: the bounded pool for calls that can hang (§ "Threading"). `sync_status/`: the cloud badges (on
+  Linux only their type, `wire.rs`).
 - `open_mock.rs`: what the E2E build records instead of launching (`apps/desktop/src-tauri/DETAILS.md` § "The E2E
   build's launch mock").
 
@@ -599,11 +600,12 @@ volume-kind lookup, so it lives in `apps/desktop/src/lib/file-explorer/pane/volu
 
 ## Open terminal here (`terminal/`)
 
-Layout: `terminal/mod.rs` is the shared core (the wire types, the generic `KnownTerminal<R>` / `TerminalChoice<R>`, the
-fallback rule `resolve_choice`, and the volume refusal); `terminal/platform/` is a seam with a macOS and a Windows arm,
-with pinned signatures; `terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse,
-`launch_plan`), compiled into every OS's test build so its tests run on a Mac. No Linux arm: the module and its three
-commands are gated on macOS and Windows, and the `open_terminal_here` capability hides every surface on Linux.
+Layout: `src/terminal/wire.rs` holds the wire types, and is the whole module on Linux; `terminal/mod.rs` is the shared
+core (the generic `KnownTerminal<R>` / `TerminalChoice<R>`, the fallback rule `resolve_choice`, and the volume refusal);
+`terminal/platform/` is a seam with a macOS and a Windows arm, with pinned signatures;
+`terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse, `launch_plan`), compiled into every
+OS's test build so its tests run on a Mac. No Linux arm: the rest of the module and its three commands are gated on
+macOS and Windows, and the `open_terminal_here` capability hides every surface on Linux.
 
 Both arms answer `TerminalAppList.default_id`, the app the default launches here, so the frontend never names an OS's
 terminal (`apps/desktop/src/lib/open-terminal/DETAILS.md`).

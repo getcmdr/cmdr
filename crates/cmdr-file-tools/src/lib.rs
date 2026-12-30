@@ -46,7 +46,9 @@ pub mod send_to;
 pub mod share;
 // How the open rules' and "Send to"'s lists read and write their files.
 pub mod state_files;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+// The cloud badges: macOS and Windows ask; Linux has none yet, so there the module is its wire
+// type alone, which `get_sync_status` answers with on every OS.
+#[cfg_attr(target_os = "linux", path = "sync_status/wire.rs")]
 pub mod sync_status;
 // The tag editor's reads, staged writes, and suggestions (the ⌃T popover).
 pub mod tag_editor;
@@ -58,8 +60,9 @@ pub mod tags_io;
 pub mod tags_io;
 #[cfg(target_os = "macos")]
 mod tags_journal;
-// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet, so there
+// the module is its wire types alone, which every OS exports to `bindings.ts`.
+#[cfg_attr(target_os = "linux", path = "terminal/wire.rs")]
 pub mod terminal;
 #[cfg(test)]
 mod test_support;

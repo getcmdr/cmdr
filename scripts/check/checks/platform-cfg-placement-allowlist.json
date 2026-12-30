@@ -53,7 +53,7 @@
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/commands/sync_status.rs": {
-      "outsideSeam": 4
+      "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/commands/window_ordering.rs": {
       "negated": 2,
