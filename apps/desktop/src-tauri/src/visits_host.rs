@@ -57,6 +57,7 @@ pub(crate) fn on_policy_applied(policy: &ManagedPolicy) {
         && let Some(visits) = visits()
     {
         visits.set_counting(false);
+        log::info!(target: "visits", "the organization's policy stopped counting opened folders");
     }
 }
 

@@ -264,15 +264,17 @@ this order, and every stop is over when it returns:
 1. `security_log::on_policy_applied`: the entry, key names only, never values. The one effect a launch has.
 2. `cmdr_network::smb_encryption::on_policy_applied`: re-decides whether new SMB sessions must encrypt.
 3. `mcp::stop_for_policy`: closes the agent socket under `DisableAgentAccess`.
-4. `managed_policy::tell_windows`: the `managed-policy-changed` event.
-5. `ai::managed::apply_policy_change`: cancels in-flight AI calls on any narrowing (the turns and the card through
+4. `visits_host::on_policy_applied`: stops counting opened folders under `DisableFolderVisits`. After the agent, since it
+   waits for a write under way, which a slow disk can hold up.
+5. `managed_policy::tell_windows`: the `managed-policy-changed` event.
+6. `ai::managed::apply_policy_change`: cancels in-flight AI calls on any narrowing (the turns and the card through
    `ai_effects.rs`, which `lib.rs` connects before `init`), and stops `llama-server` plus a model
    download when `DisableAI` arrives (`ai/DETAILS.md` § Managed policy).
-6. `themes::on_policy_applied`: re-reads the theme, on another thread.
-7. `mcp::restore_after_policy`: brings the socket back once the policy lifts, on another thread.
+7. `themes::on_policy_applied`: re-reads the theme, on another thread.
+8. `mcp::restore_after_policy`: brings the socket back once the policy lifts, on another thread.
 
 A change noticed before `init` waits in `effects.rs`, and `init` runs it as `PolicyApplied::ChangeBeforeLaunch`, before
-the launch entry: 1 to 6, so none skips a stop. 7 is left out, since `setup()` starts the socket itself, by the policy in
+the launch entry: 1 to 7, so none skips a stop. 8 is left out, since `setup()` starts the socket itself, by the policy in
 force then, once the panes and grants an agent's request reads are there. Waiting is safe because nothing a policy can
 forbid runs that early: reports, volumes, the heartbeat, updates, the socket, and AI all start later in `setup()`
 (`policy_effects.rs`'s test holds that order), and each asks `current()`, which answers the new policy from the moment

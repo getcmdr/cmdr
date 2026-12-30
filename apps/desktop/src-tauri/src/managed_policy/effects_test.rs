@@ -8,8 +8,8 @@ use tauri::Listener;
 use tauri::test::MockRuntime;
 
 use super::testing::{
-    DISABLE_AGENT_ACCESS, DISABLE_AI, HANDED_OFF, REQUIRE_SMB_ENCRYPTION, apply_change_with_app_for_test, forcing,
-    launch_for_test, override_for_test,
+    DISABLE_AGENT_ACCESS, DISABLE_AI, DISABLE_FOLDER_VISITS, HANDED_OFF, REQUIRE_SMB_ENCRYPTION,
+    apply_change_with_app_for_test, forcing, launch_for_test, override_for_test,
 };
 use super::{ManagedPolicy, ManagedPolicyChanged, current};
 use crate::mcp::{is_agent_socket_listening, set_agent_socket};
@@ -63,6 +63,7 @@ fn effects_of(run: impl FnOnce()) -> Vec<String> {
                 "managed_policy" if line.message.starts_with("Managed policy at launch") => "log: launch",
                 "network::smb_encryption" => "smb encryption",
                 "mcp::socket" => "socket stopped",
+                "visits" => "counting folders stopped",
                 "cmdr_lib::ai::managed" => "ai stopped",
                 TIMELINE | HANDED_OFF => return Some(line.message),
                 _ => return None,
@@ -73,7 +74,12 @@ fn effects_of(run: impl FnOnce()) -> Vec<String> {
 }
 
 fn everything() -> ManagedPolicy {
-    forcing(&[DISABLE_AGENT_ACCESS, REQUIRE_SMB_ENCRYPTION, DISABLE_AI])
+    forcing(&[
+        DISABLE_AGENT_ACCESS,
+        REQUIRE_SMB_ENCRYPTION,
+        DISABLE_AI,
+        DISABLE_FOLDER_VISITS,
+    ])
 }
 
 #[tokio::test]
@@ -81,6 +87,8 @@ async fn a_narrowing_runs_every_effect_in_order_and_stops_before_it_returns() {
     let fixture = fixture();
     let app = fixture.app.handle();
     set_agent_socket(app, true).await.expect("listens");
+    let visits = Arc::new(cmdr_visits::VisitStore::new(fixture._data.path()));
+    crate::visits_host::install(Arc::clone(&visits));
 
     let effects = effects_of(|| apply_change_with_app_for_test(app, ManagedPolicy::default(), everything()));
 
@@ -90,12 +98,15 @@ async fn a_narrowing_runs_every_effect_in_order_and_stops_before_it_returns() {
             "log: change",
             "security log: change",
             "smb encryption",
+            // Counting may wait for a write to a slow disk, so the agent goes first.
             "socket stopped",
+            "counting folders stopped",
             "windows told, socket down",
             "ai stopped",
             "themes",
         ]
     );
+    assert!(!visits.is_counting());
     assert!(!is_agent_socket_listening());
     assert!(cmdr_smb::SmbEncryption::is_required());
 }
