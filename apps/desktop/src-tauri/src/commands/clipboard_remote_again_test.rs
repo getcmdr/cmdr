@@ -77,3 +77,26 @@ async fn a_servers_cut_pasted_again_asks_only_when_the_cut_is_a_new_one() {
         }
     }
 }
+
+/// ❗ Two pastes of one entry can run at once. Only the first goes on from the one before, or both would take
+/// the same originals.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_one_paste_goes_on_from_the_last_one() {
+    let _turn = TURN.lock().await;
+    let (_source, _dest, _) = volumes(InMemoryVolume::new("inbox"), "clip-dest-again-both").await;
+    press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+    let mark = EntryMark::of(&store::read_remote().expect("the cut"));
+    let first = OperationId::from_wire("op-again-first");
+    clipboard::note_last_paste(&mark, &first);
+    let mut goes_on_from = Vec::new();
+    for id in ["op-again-second", "op-again-third"] {
+        let read = paste_read(sftp(true)).await.expect("a read");
+        let sources: Vec<_> = read.paths.iter().map(|path| at(path)).collect();
+        goes_on_from.push(clipboard::cut_paste::last_paste(&sources));
+        assert!(clipboard::cut_paste::claim_for_operation(
+            &OperationId::from_wire(id),
+            &sources
+        ));
+    }
+    assert_eq!(goes_on_from, [Some(first), None]);
+}

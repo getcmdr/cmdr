@@ -256,7 +256,7 @@ fn a_move_that_spells_the_cut_another_way_still_takes_it_over() {
 
     ledger.note_gone(&operation_id, composed);
     let (_, end) = ledger.settle(&operation_id, MoveEnding::LeftSome).expect("claimed");
-    let CutEnd::Stopped { gone, .. } = &end else {
+    let CutEnd::Stopped { gone } = &end else {
         panic!("{end:?}");
     };
     assert_eq!(gone.len(), 1);

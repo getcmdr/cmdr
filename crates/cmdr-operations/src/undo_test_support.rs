@@ -31,8 +31,9 @@ impl SinkDecorator for KeepsRows {
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
         let id = OperationId::from_wire(event.operation_id.as_str());
-        let list = event.not_transferred.as_ref();
-        self.1.retain_unfinished(&id, event.operation_type, None, list);
+        if let list @ Some(_) = event.not_transferred.as_ref() {
+            self.1.retain_unfinished(&id, event.operation_type, None, list);
+        }
         self.0.emit_complete(event);
     }
     fn emit_error(&self, event: WriteErrorEvent) {

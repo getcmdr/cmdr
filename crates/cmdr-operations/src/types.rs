@@ -32,7 +32,6 @@ mod conflict_compare;
 mod errors;
 mod events;
 mod extract;
-mod first_try;
 mod kept_aside;
 mod kept_leftovers;
 mod known_size;
@@ -40,6 +39,7 @@ mod landed_before;
 mod left_out;
 mod leftovers;
 mod link_doubt;
+mod name_portability;
 mod not_transferred;
 mod out_of_reach;
 mod questions;
@@ -60,8 +60,6 @@ pub use conflict_compare::*;
 pub use errors::*;
 pub use events::*;
 pub use extract::{ArchiveExamination, ExtractLanding};
-pub use first_try::FirstTry;
-pub(crate) use first_try::{Ends, Served, Tried};
 pub(crate) use kept_aside::*;
 pub use kept_leftovers::*;
 pub use known_size::KnownSize;
@@ -69,6 +67,7 @@ pub(crate) use landed_before::{Brought, LandedBefore};
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason, Unpackable};
 pub(crate) use leftovers::*;
 pub use link_doubt::LinkDoubt;
+pub(crate) use name_portability::NamePortabilityTally;
 pub(crate) use not_transferred::*;
 pub(crate) use out_of_reach::*;
 pub use questions::*;
@@ -608,42 +607,6 @@ fn default_max_conflicts_to_show() -> usize {
     100
 }
 
-/// The names a transfer's scan found that Windows can't use as they are, per
-/// class, whatever the destination: the dialog asks the destination's
-/// `NameRules` which classes it warns about, and says so before anything is
-/// copied. Counts every entry; keeps only a few examples, so a million names
-/// cost a counter each, ❌ never a list.
-// DEFAULT-OK: the zero value is a tally that hasn't met a name yet, which is
-// what a walk starts from; a finished walk's tally is only ever read whole.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub struct NamePortabilityTally {
-    /// Names with a character Windows can't use (`" * : < > ? \ |`, a control character).
-    pub windows_characters: NameClassTally,
-    /// Device names Windows reserves (`CON`, `nul.txt`).
-    pub reserved_names: NameClassTally,
-    /// Names ending in a space or a period.
-    pub ends_with_space_or_period: NameClassTally,
-}
-
-/// One class of [`NamePortabilityTally`]: how many entries, and the first few names.
-// DEFAULT-OK: the zero value is "none of this class counted yet", the walk's start.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub struct NameClassTally {
-    pub count: u64,
-    /// At most `NAME_TALLY_EXAMPLES` names, in the order the walk met them.
-    pub examples: Vec<String>,
-}
-
 // ============================================================================
 // Volume copy types
 // ============================================================================
@@ -735,10 +698,6 @@ pub struct VolumeCopyConfig {
     /// What the operation this repeats landed (`types/landed_before.rs`). ❌ Never on the wire.
     #[serde(skip)]
     pub landed_before: LandedBefore,
-    /// Move only: an earlier try at this very job, which this start goes on from if it still can
-    /// (`first_try.rs`). ❌ Never on the wire.
-    #[serde(skip)]
-    pub goes_on_from: Option<FirstTry>,
 }
 
 impl VolumeCopyConfig {
@@ -779,7 +738,6 @@ impl Default for VolumeCopyConfig {
             answers: None,
             already_gone: Vec::new(),
             landed_before: LandedBefore::default(),
-            goes_on_from: None,
         }
     }
 }
@@ -808,7 +766,6 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             answers: config.answers.clone(),
             already_gone: config.already_gone.clone(),
             landed_before: config.landed_before.clone(),
-            goes_on_from: None,
         }
     }
 }

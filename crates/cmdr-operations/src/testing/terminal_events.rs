@@ -12,7 +12,7 @@ pub enum HeardEvent {
     /// One source is done.
     SourceItemDone(WriteSourceItemDoneEvent),
     /// It went through.
-    Complete(WriteCompleteEvent),
+    Complete(Box<WriteCompleteEvent>),
     /// It was canceled.
     Cancelled(WriteCancelledEvent),
     /// It failed.
@@ -36,7 +36,7 @@ impl SinkDecorator for WithEffects {
         self.inner.emit_source_item_done(event);
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
-        (self.effects)(HeardEvent::Complete(event.clone()));
+        (self.effects)(HeardEvent::Complete(Box::new(event.clone())));
         self.inner.emit_complete(event);
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {

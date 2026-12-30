@@ -3,7 +3,7 @@
 //! both files stay.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use cmdr_fs::app_path::AppPathBuf;
@@ -12,13 +12,14 @@ use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
+use super::{Ends, REMEMBERED, Served, StoppedMove, StoppedMoves};
 use crate::carry_on_retry_tests::{put, stands};
 use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::host::SinkDecorator;
 use crate::testing::{app_path_buf, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{
-    ConflictResolution, FirstTry, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
+    ConflictResolution, LandedBefore, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
     WriteOperationError,
 };
 use crate::undo_test_support::Journaled;
@@ -26,27 +27,28 @@ use crate::undo_test_support::Journaled;
 const BUDGET: Duration = Duration::from_secs(5);
 const BEFORE: u64 = 1_735_689_600;
 
-/// Asks what a move brought where the app's sink does: at its terminal event.
-struct Remembers {
+/// Tells the engine of a stop where the app's sink does: at the terminal event.
+struct TellsOfStops {
     inner: Arc<CollectorEventSink>,
     engine: crate::Operations,
-    first: Mutex<Option<FirstTry>>,
     /// What to say stopped it, in place of a Cancel.
     stopped_by: Option<WriteOperationError>,
 }
 
-impl SinkDecorator for Remembers {
+impl SinkDecorator for TellsOfStops {
     fn inner(&self) -> &dyn OperationEventSink {
         &*self.inner
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {
         let id = OperationId::from_wire(event.operation_id.as_str());
-        *self.first.lock_ignore_poison() = self.engine.first_try(&id, self.stopped_by.as_ref());
+        let error = self.stopped_by.as_ref();
+        self.engine.retain_unfinished(&id, event.operation_type, error, None);
         self.inner.emit_cancelled(event);
     }
     fn emit_error(&self, event: WriteErrorEvent) {
         let id = OperationId::from_wire(event.operation_id.as_str());
-        *self.first.lock_ignore_poison() = self.engine.first_try(&id, Some(&event.error));
+        self.engine
+            .retain_unfinished(&id, event.operation_type, Some(&event.error), None);
         self.inner.emit_error(event);
     }
 }
@@ -87,7 +89,7 @@ struct Pasted {
     asked: Vec<String>,
     /// `None` when it was canceled at its first question.
     done: Option<WriteCompleteEvent>,
-    first: Option<FirstTry>,
+    id: OperationId,
 }
 
 impl Rig {
@@ -187,18 +189,18 @@ impl Rig {
     }
 
     /// The first paste, canceled when it asks about `b`: `a` is in both places by then.
-    async fn canceled(&self) -> Option<FirstTry> {
+    async fn canceled(&self) -> Option<OperationId> {
         self.stopped_by(None).await
     }
 
-    async fn stopped_by(&self, why: Option<WriteOperationError>) -> Option<FirstTry> {
+    async fn stopped_by(&self, why: Option<WriteOperationError>) -> Option<OperationId> {
         let on_ask = why.map_or(OnAsk::Cancels, OnAsk::StopsBecauseOf);
         let pasted = self.paste_with("to", None, on_ask).await;
         assert_eq!(pasted.asked, ["b.txt"], "{:?}", self.between);
         assert!(self.a_is_in_both().await, "{:?}", self.between);
         // Nothing is in the way of the next one but what the first one brought.
         self.remove("to/b.txt").await;
-        pasted.first
+        Some(pasted.id)
     }
 
     async fn a_is_in_both(&self) -> bool {
@@ -206,11 +208,11 @@ impl Rig {
     }
 
     /// ⌘V of what's still in `cut`, into `folder`. It's canceled at its first question.
-    async fn paste(&self, folder: &str, first: Option<FirstTry>) -> Pasted {
+    async fn paste(&self, folder: &str, first: Option<OperationId>) -> Pasted {
         self.paste_with(folder, first, OnAsk::Cancels).await
     }
 
-    async fn paste_with(&self, folder: &str, first: Option<FirstTry>, on_ask: OnAsk) -> Pasted {
+    async fn paste_with(&self, folder: &str, first: Option<OperationId>, on_ask: OnAsk) -> Pasted {
         let mut sources = Vec::new();
         for path in ["cut/a.txt", "cut/b.txt", "cut/c.txt"] {
             if self.read(path).await.is_some() {
@@ -221,10 +223,9 @@ impl Rig {
             sources = vec![self.app("cut")];
         }
         let events = Arc::new(CollectorEventSink::new());
-        let sink = Arc::new(Remembers {
+        let sink = Arc::new(TellsOfStops {
             inner: Arc::clone(&events),
             engine: self.journaled.engine.clone(),
-            first: Mutex::default(),
             stopped_by: match &on_ask {
                 OnAsk::StopsBecauseOf(why) => Some(why.clone()),
                 OnAsk::Cancels | OnAsk::Skips => None,
@@ -234,11 +235,11 @@ impl Rig {
             Between::Disks => ("root", "root"),
             Between::Servers => ("src", "dst"),
         };
-        let config = VolumeCopyConfig {
+        let mut config = VolumeCopyConfig {
             conflict_resolution: ConflictResolution::Stop,
-            goes_on_from: first,
             ..VolumeCopyConfig::default()
         };
+        config.landed_before.go_on_from(first);
         let started = self
             .journaled
             .engine
@@ -259,8 +260,8 @@ impl Rig {
             is_over() || !events.conflicts.lock_ignore_poison().is_empty()
         })
         .await;
+        let id = OperationId::from_wire(started.operation_id.as_str());
         if !is_over() {
-            let id = OperationId::from_wire(started.operation_id.as_str());
             let engine = &self.journaled.engine;
             if matches!(on_ask, OnAsk::Skips) {
                 let conflict_id = events.conflicts.lock_ignore_poison()[0].conflict_id;
@@ -272,16 +273,15 @@ impl Rig {
         }
         let conflicts = events.conflicts.lock_ignore_poison();
         let name = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
-        let pasted = Pasted {
+        Pasted {
             asked: conflicts.iter().map(|clash| name(&clash.destination_path)).collect(),
             done: events.complete.lock_ignore_poison().first().cloned(),
-            first: sink.first.lock_ignore_poison().clone(),
-        };
-        pasted
+            id,
+        }
     }
 
     /// The next paste asks about `a`, and leaves both files as they were.
-    async fn assert_asks(&self, folder: &str, first: Option<FirstTry>, cell: &str) {
+    async fn assert_asks(&self, folder: &str, first: Option<OperationId>, cell: &str) {
         let before = (
             self.read("cut/a.txt").await,
             self.read(&format!("{folder}/a.txt")).await,
@@ -302,7 +302,6 @@ async fn a_second_paste_asks_nothing_and_every_file_ends_up_in_one_place() {
     for between in BOTH {
         let rig = Rig::new(between).await;
         let first = rig.canceled().await;
-        assert!(first.is_some(), "❗ {between:?}: it knows what it brought");
 
         let pasted = rig.paste("to", first).await;
 
@@ -341,7 +340,7 @@ async fn a_folder_whose_paste_an_error_stopped_goes_on_the_same_way() {
     assert!(cut.is_some() && landed.is_some(), "a is in both: {cut:?}, {landed:?}");
     rig.remove("to/cut/b.txt").await;
 
-    let pasted = rig.paste("to", stopped.first).await;
+    let pasted = rig.paste("to", Some(stopped.id)).await;
 
     assert!(pasted.asked.is_empty(), "❗ asked about {:?}", pasted.asked);
     for name in ["a.txt", "b.txt", "c.txt"] {
@@ -362,7 +361,7 @@ async fn a_third_paste_knows_what_the_first_one_brought() {
         assert_eq!(second.asked, ["c.txt"], "{between:?}");
         rig.remove("to/c.txt").await;
 
-        let third = rig.paste("to", second.first).await;
+        let third = rig.paste("to", Some(second.id)).await;
 
         assert!(third.asked.is_empty(), "❗ {between:?}: {:?}", third.asked);
         assert_eq!(rig.read("cut/a.txt").await, None, "❗ {between:?}");
@@ -427,6 +426,54 @@ async fn a_paste_into_another_folder_is_a_new_job() {
     }
 }
 
+/// A file that landed as `a (1).txt` is known by where it came from alone, so the places have to be the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_record_is_for_a_job_between_the_very_same_places() {
+    let rig = Rig::new(Between::Servers).await;
+    let first = rig.canceled().await;
+    let ends = |source: &str, destination: &str, folder: &str| Ends {
+        source: test_volume_id(source),
+        destination: test_volume_id(destination),
+        folder: folder.to_owned(),
+    };
+    let is_known = |ends: Ends| {
+        let mut config = VolumeCopyConfig::default();
+        config.landed_before.go_on_from(first.clone());
+        let config = rig.journaled.engine.going_on(config, &ends);
+        config.landed_before.all.is_some()
+    };
+
+    assert!(is_known(ends("src", "dst", "/to")));
+    for other in [
+        ends("src", "dst", "/other"),
+        ends("src", "dst", "/TO"),
+        ends("dst", "dst", "/to"),
+        ends("src", "src", "/to"),
+    ] {
+        assert!(!is_known(other.clone()), "❗ {other:?}");
+    }
+}
+
+/// Only the last few are kept.
+#[test]
+fn the_oldest_stopped_move_is_forgotten() {
+    let mut moves = StoppedMoves::default();
+    let id = |n: usize| OperationId::from_wire(format!("op-{n}"));
+    for n in 0..=REMEMBERED {
+        let stopped = StoppedMove {
+            ends: Ends {
+                source: test_volume_id("src"),
+                destination: test_volume_id("dst"),
+                folder: "/to".to_owned(),
+            },
+            served: Served::default(),
+            landed: LandedBefore::default(),
+        };
+        moves.remember(&id(n), stopped);
+    }
+    assert!(moves.of(&id(0)).is_none() && moves.of(&id(1)).is_some() && moves.of(&id(REMEMBERED)).is_some());
+}
+
 /// A pulled drive can have lost bytes under a name, a size, and a date that look right.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_pulled_drive_or_an_unconfirmed_write_leaves_no_record() {
@@ -441,7 +488,8 @@ async fn a_pulled_drive_or_an_unconfirmed_write_leaves_no_record() {
         ] {
             let cell = format!("{between:?}, {why:?}");
             let rig = Rig::new(between).await;
-            assert!(rig.stopped_by(Some(why)).await.is_none(), "❗ {cell}");
+            let first = rig.stopped_by(Some(why)).await;
+            rig.assert_asks("to", first, &cell).await;
         }
     }
 }

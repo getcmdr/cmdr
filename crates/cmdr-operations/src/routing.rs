@@ -29,12 +29,13 @@ use super::leaf_validation::{Changeset, refuse_per_source_leaves_here};
 use super::serving_root::PlacedTransfer;
 use super::share_links::{WayIn, way_into};
 use super::source_binding::ExpectedSources;
+use super::stopped_moves::{Ends, Served};
 use super::target_names::TargetNames;
 use super::transfer::volume::{PathRole, SourcesAtTurn, failed_path_text, label_of, unregistered_volume_error};
 use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
-    CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, Served, VolumeCopyConfig,
-    WriteOperationError, WriteOperationStartResult,
+    CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
+    WriteOperationStartResult,
 };
 use super::wire_paths::{distinct_sources, start_key};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
@@ -567,7 +568,12 @@ impl crate::Operations {
                 expected_sources,
             )
             .await;
-        let config = self.going_on(config, &source_volume_id, &dest_volume_id, &dest_path);
+        let ends = Ends {
+            source: source_volume_id.clone(),
+            destination: dest_volume_id.clone(),
+            folder: dest_path.clone(),
+        };
+        let config = self.going_on(config, &ends);
         let recipe = RetryRecipe {
             start: RetryStart::Move,
             events: Arc::clone(&events),

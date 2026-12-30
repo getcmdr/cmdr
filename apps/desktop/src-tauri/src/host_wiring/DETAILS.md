@@ -87,7 +87,8 @@ The four terminal emits carry app side effects in a pinned order (`terminal_effe
 - `write-complete`: completion analytics (`analytics.rs`), then the MCP terminal ring, then the emit.
 - `write-complete` of a job that left files behind (`not_transferred`) keeps its row too
   (`Operations::retain_unfinished`), right before the emit.
-- `write-cancelled`: the ring, then the emit.
+- `write-cancelled`: the ring, what a move brought where no rollback took anything back
+  (`Operations::retain_unfinished` with neither an error nor a list, for the next paste of the same cut), then the emit.
 - `write-error`: the ring, the failure `warn!` (target `write_operations`, the one place the technical reason is
   written down; `crates/cmdr-operations/DETAILS.md` has the WARN-not-error decision), the engine's
   `Operations::retain_unfinished`, then the emit.

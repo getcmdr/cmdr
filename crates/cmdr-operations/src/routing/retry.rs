@@ -59,9 +59,10 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
 use super::super::stayed::{Stayed, WhatStayed};
 use super::super::types::{
-    Ends, ExtractLanding, FirstTry, Headed, LandedBefore, Served, TransferLeaves, VolumeCopyConfig,
-    WriteOperationError, WriteOperationStartResult,
+    ExtractLanding, Headed, LandedBefore, TransferLeaves, VolumeCopyConfig, WriteOperationError,
+    WriteOperationStartResult,
 };
+use crate::stopped_moves::{Ends, Served, StoppedMove};
 use crate::transfer::volume::{TopLevel, lands_at};
 use crate::wire_paths::app_below;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
@@ -96,7 +97,7 @@ pub(crate) struct RetryRecipe {
     pub initiator: Initiator,
     /// Where each of `source_paths` is headed, on a start [narrowed to what stayed](Self::narrowed_to).
     pub stayed: Option<Vec<Headed>>,
-    /// The volumes that serve it, for [`FirstTry`]. Filled in by [`attach`].
+    /// The volumes that serve it. Filled in by [`attach`].
     pub served: Served,
 }
 
@@ -265,6 +266,7 @@ impl RetryRecipe {
                     is_another_run: true,
                     never_replaced: stayed.landed.at_or_in(&wanted),
                     all: None,
+                    by: None,
                 },
                 ..self.config.clone()
             },
@@ -389,6 +391,7 @@ impl RetryRecipe {
             is_another_run: true,
             never_replaced,
             all: stayed.landed_whole.then(|| stayed.landed.all_so_far()),
+            by: None,
         }
     }
 }
@@ -407,8 +410,12 @@ impl StartAgain for RetryRecipe {
         Some(Arc::new(Self { config, ..self.clone() }))
     }
 
-    fn first_try(&self, stayed: &WhatStayed) -> Option<FirstTry> {
-        FirstTry::new(self.ends(), self.served.clone(), self.landed_before(stayed))
+    fn stopped_with(&self, stayed: &WhatStayed) -> Option<StoppedMove> {
+        Some(StoppedMove {
+            ends: self.ends(),
+            served: self.served.clone(),
+            landed: self.landed_before(stayed),
+        })
     }
 
     fn start_again<'a>(

@@ -87,6 +87,7 @@ use super::host::EngineHost;
 use super::scan_cache::{self, ScanPreviews};
 use super::state::{WriteOperationRegistry, WriteOperationState};
 use super::status_cache::StatusCache;
+use super::stopped_moves::StoppedMoves;
 pub(crate) use super::types::RollbackSupport;
 use super::types::{LifecycleStatus, ProgressAxis};
 
@@ -165,6 +166,8 @@ struct ManagerInner {
     /// removal-on-terminal discipline is untouched. DETAILS § "Retained
     /// failures".
     failures: VecDeque<RetainedFailure>,
+    /// What the last stopped moves brought, for the same job asked for again. Out-of-band like `failures`.
+    stopped_moves: StoppedMoves,
     /// Snapshots taken, ever: each one's number, which is how `emit_changed`
     /// tells an older snapshot from a newer one.
     snapshots: u64,
@@ -260,6 +263,7 @@ impl OperationManager {
                 order: Vec::new(),
                 lane_use: HashMap::new(),
                 failures: VecDeque::new(),
+                stopped_moves: StoppedMoves::default(),
                 snapshots: 0,
             }),
             host,

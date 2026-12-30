@@ -136,7 +136,6 @@ mod eta;
 mod event_sinks;
 mod extract;
 mod finished_trees;
-mod first_try;
 #[cfg(not(target_family = "wasm"))]
 mod free_space;
 mod handle;
@@ -296,6 +295,7 @@ use start_clock::StartClock;
 mod state;
 mod status_cache;
 mod stayed;
+mod stopped_moves;
 mod stream_losses;
 mod summary;
 mod sync_primitives;
@@ -434,7 +434,7 @@ pub use interrupted_jobs::InterruptedJob;
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{
     ArchiveExamination, AskedAboutArchive, ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict,
-    ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, ExtractLanding, FirstTry,
+    ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, ExtractLanding,
     HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
     MayBeDeletedItems, OperationStatus, ReadOnlySide, RenamedItemBack, RetryOutcome, ScanPreviewCancelledEvent,
     ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal,

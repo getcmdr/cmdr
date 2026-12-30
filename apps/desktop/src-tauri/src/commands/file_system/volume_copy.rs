@@ -148,8 +148,9 @@ pub(crate) async fn move_between_volumes_on(
     log::debug!("move command: paths read in {:.1?}", received.elapsed());
     let mut config = config.unwrap_or_default();
     if config.pastes_cut {
-        // The same cut again after a stop: it goes on from there, as "Move the rest" does.
-        config.goes_on_from = crate::clipboard::cut_paste::goes_on_from(&sources);
+        // The same cut again after a stop goes on from there, as "Move the rest" does.
+        let last = crate::clipboard::cut_paste::last_paste(&sources);
+        config.landed_before.go_on_from(last);
     }
     let started = engine
         .start_volume_move(

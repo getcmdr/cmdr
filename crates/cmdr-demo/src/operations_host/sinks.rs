@@ -28,12 +28,15 @@ impl OperationEventSink for DemoOperationSink {
         emit(&*self.sink, wire::WRITE_PROGRESS, &event);
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
-        self.engine.retain_unfinished(
-            &OperationId::from_wire(event.operation_id.as_str()),
-            event.operation_type,
-            None,
-            event.not_transferred.as_ref(),
-        );
+        // ❗ Without a list it would count as canceled.
+        if let left_behind @ Some(_) = event.not_transferred.as_ref() {
+            self.engine.retain_unfinished(
+                &OperationId::from_wire(event.operation_id.as_str()),
+                event.operation_type,
+                None,
+                left_behind,
+            );
+        }
         emit(&*self.sink, wire::WRITE_COMPLETE, &event);
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {

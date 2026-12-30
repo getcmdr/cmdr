@@ -69,7 +69,7 @@ impl Rig {
         let events = Arc::new(CollectorEventSink::new());
         let started = move_between_volumes_on(
             Ok(app_engine()),
-            self.sink(&events),
+            self.hears(&events),
             cmdr_fs::volume::root_volume_id_ref().clone(),
             read.paths.clone(),
             self.id.clone(),
@@ -101,7 +101,7 @@ impl Rig {
         (asked, !events.complete.lock_ignore_poison().is_empty())
     }
 
-    fn sink(&self, events: &Arc<CollectorEventSink>) -> Arc<dyn OperationEventSink> {
+    fn hears(&self, events: &Arc<CollectorEventSink>) -> Arc<dyn OperationEventSink> {
         let (board, cut) = (self.board.clone(), self.cut.clone());
         let cuts_again = self.cuts_again_at_the_stop;
         Arc::new(WithEffects {
@@ -148,7 +148,7 @@ fn apps_effects(event: HeardEvent) {
     };
     match event {
         HeardEvent::SourceItemDone(event) => terminal_effects::source_done(&event),
-        HeardEvent::Complete(event) => terminal_effects::complete(&fx, event, |_| ()),
+        HeardEvent::Complete(event) => terminal_effects::complete(&fx, *event, |_| ()),
         HeardEvent::Cancelled(event) => terminal_effects::cancelled(&fx, event, |_| ()),
         HeardEvent::Error(event) => terminal_effects::error(&fx, event, |_| ()),
     }
@@ -251,7 +251,7 @@ async fn a_paste_that_stopped_without_a_record_leaves_none() {
         .collect();
     let ends = rig.board.ends.load(Ordering::SeqCst);
     let second = OperationId::from_wire("op-paste-again-pulled");
-    assert!(clipboard::cut_paste::goes_on_from(&sources).is_some());
+    assert!(clipboard::cut_paste::last_paste(&sources).is_some());
     assert!(clipboard::cut_paste::claim_for_operation(&second, &sources));
     clipboard::cut_paste::settle_for_operation(&second, MoveEnding::LeftSome);
     wait_until_async(SETTLE_BUDGET, "its end reaches the clipboard", || {

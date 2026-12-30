@@ -15,9 +15,10 @@ use crate::routing::{
     ResolvedDestination, RetryRecipe, RetryStart, attach_retry, destination_takes_no_writes, landing_parent,
     refuse_a_filter_here, source_volume_missing,
 };
+use crate::stopped_moves::Served;
 use crate::transfer::volume::{SourcesAtTurn, failed_path_text};
 use crate::types::{
-    ExtractLanding, ItemKinds, Served, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
+    ExtractLanding, ItemKinds, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
 };
 use crate::wire_paths::text_without_trailing_separators;
 

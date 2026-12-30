@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
+use cmdr_operation_log::types::OperationId;
 
 /// What earlier runs of a job landed, for the run that goes on from there.
 // DEFAULT-OK: a first run has nothing before it.
@@ -18,6 +19,18 @@ pub struct LandedBefore {
     pub(crate) never_replaced: Vec<AppPathBuf>,
     /// All of it, for the rest of a stopped job. `None` when nobody can vouch for it.
     pub(crate) all: Option<Arc<Brought>>,
+    /// The run to go on from, by name, until the start asks the engine for the rest of this
+    /// (`../stopped_moves.rs`).
+    pub(crate) by: Option<OperationId>,
+}
+
+impl LandedBefore {
+    /// Move only: this start is the same job as `operation_id`, which was stopped or canceled, asked for
+    /// again. It goes on from there if the engine still knows what that one brought, and between the same
+    /// places; else it's a job like any first one.
+    pub fn go_on_from(&mut self, operation_id: Option<OperationId>) {
+        self.by = operation_id;
+    }
 }
 
 /// Which file earlier runs landed where. A queue row holds this for as long as it's kept, so it's hashes. ❗ By

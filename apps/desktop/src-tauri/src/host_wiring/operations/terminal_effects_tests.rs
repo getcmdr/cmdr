@@ -32,14 +32,11 @@ enum Fired {
     Warned,
     Retained,
     RetainedPartlyDone,
+    RetainedCanceled,
     /// The volume it lost is noted, so its panes don't tell too.
     VolumeGoneNoted,
     SpaceHint,
     DropReleased,
-    /// What a stopped operation brought is noted for the cut, with whether an error stopped it.
-    TryNoted {
-        by_an_error: bool,
-    },
     /// The clipboard cut's settle, with how the move ended.
     CutSettled(MoveEnding),
     Emitted,
@@ -75,6 +72,9 @@ impl TerminalEffects for Recorder {
     fn retain_failure(&self, _event: &WriteErrorEvent) {
         self.push(Fired::Retained);
     }
+    fn retain_canceled(&self, _event: &WriteCancelledEvent) {
+        self.push(Fired::RetainedCanceled);
+    }
     fn retain_partly_done(&self, _event: &WriteCompleteEvent) {
         self.push(Fired::RetainedPartlyDone);
     }
@@ -86,11 +86,6 @@ impl TerminalEffects for Recorder {
     }
     fn release_drop_folder(&self, _operation_id: &OperationId) {
         self.push(Fired::DropReleased);
-    }
-    fn note_first_try(&self, _operation_id: &OperationId, error: Option<&WriteOperationError>) {
-        self.push(Fired::TryNoted {
-            by_an_error: error.is_some(),
-        });
     }
     fn settle_clipboard_cut(&self, _operation_id: &OperationId, ending: MoveEnding) {
         self.push(Fired::CutSettled(ending));
@@ -287,7 +282,7 @@ fn cancel_fires_the_ring_and_the_drop_release_then_the_emit() {
         vec![
             Fired::Terminal(SettledEnding::Cancelled),
             Fired::DropReleased,
-            Fired::TryNoted { by_an_error: false },
+            Fired::RetainedCanceled,
             Fired::CutSettled(MoveEnding::LeftSome),
             Fired::Emitted
         ]
@@ -307,8 +302,8 @@ fn only_a_full_rollback_settles_the_cut_as_put_back() {
         event.rollback.outcome = outcome;
         terminal_effects::cancelled(&fx, event, |_| fx.push(Fired::Emitted));
         assert!(fx.fired().contains(&Fired::CutSettled(ending)), "{outcome:?}");
-        let noted = Fired::TryNoted { by_an_error: false };
-        assert!(!fx.fired().contains(&noted), "❗ {outcome:?}: the next paste asks");
+        let retained = fx.fired().contains(&Fired::RetainedCanceled);
+        assert!(!retained, "❗ {outcome:?}: the next paste asks");
     }
 }
 
@@ -331,7 +326,6 @@ fn error_fires_the_ring_the_warning_and_the_retained_failure_before_the_emit_and
         fx.fired(),
         vec![
             Fired::Terminal(SettledEnding::Failed),
-            Fired::TryNoted { by_an_error: true },
             Fired::CutSettled(MoveEnding::LeftSome),
             Fired::Warned,
             Fired::VolumeGoneNoted,

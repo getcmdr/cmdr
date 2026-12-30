@@ -7,6 +7,7 @@ use super::super::types::{
 use super::retry::{RetainedFailure, starts_again};
 use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
 use crate::brought_before::landed_whole;
+use crate::stopped_moves::StoppedMove;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
@@ -60,6 +61,38 @@ impl OperationManager {
         not_transferred: &NotTransferred,
     ) {
         self.retain(operation_id, operation_type, None, Some(not_transferred));
+    }
+
+    /// Remembers what a move that `error` stopped, or a Cancel without one, brought over. ❗ Asked at its
+    /// terminal event, while its state is there, and ❌ not once a rollback took anything back. Nothing when
+    /// nobody can vouch for it: a drive was pulled out, or a write wasn't confirmed.
+    pub(crate) fn remember_stopped_move(
+        &self,
+        operation_id: &OperationId,
+        operation_type: WriteOperationType,
+        error: Option<&WriteOperationError>,
+    ) {
+        if operation_type != WriteOperationType::Move || !error.is_none_or(landed_whole) {
+            return;
+        }
+        let state = self.registry.get(operation_id);
+        let sure = state.filter(|state| !state.is_in_doubt_about_what_landed());
+        let start = {
+            let inner = self.inner.lock_ignore_poison();
+            inner.records.get(operation_id).and_then(|record| record.retry.clone())
+        };
+        let (Some(stayed), Some(start)) = (sure.and_then(|state| state.what_stayed()), start) else {
+            return;
+        };
+        if let Some(stopped) = start.stopped_with(&stayed) {
+            let mut inner = self.inner.lock_ignore_poison();
+            inner.stopped_moves.remember(operation_id, stopped);
+        }
+    }
+
+    /// What the stopped move `operation_id` brought, if that's still known.
+    pub(crate) fn stopped_move(&self, operation_id: &OperationId) -> Option<StoppedMove> {
+        self.inner.lock_ignore_poison().stopped_moves.of(operation_id)
     }
 
     /// Keeps the row: `Failed` with an `error`, `PartlyDone` without one.

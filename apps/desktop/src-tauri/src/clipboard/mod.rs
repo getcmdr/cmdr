@@ -38,8 +38,7 @@ pub(crate) mod cut_paste;
 pub use state::{MoveDoubt, clear_cut_state, get_cut_state, set_cut_state};
 pub(crate) use state::{
     ReadAgain, changes, cut_waits, doubt_about_entry, entry_is_asked_about, entry_is_known, entry_is_unsure,
-    first_try_of_entry, hand_entry_on, held_cut, left_the_entry, note_first_try_of_cut, note_first_try_of_entry,
-    set_entry, use_up_entry,
+    hand_entry_on, held_cut, last_paste_of_entry, left_the_entry, note_last_paste, set_entry, use_up_entry,
 };
 
 #[cfg(test)]
