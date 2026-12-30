@@ -96,6 +96,13 @@ let listenersInstalled = false
 export const REVERSED_FOCUS_ORDER_ATTRIBUTE = 'data-focus-order'
 const REVERSED_ROW_SELECTOR = `[${REVERSED_FOCUS_ORDER_ATTRIBUTE}="reverse"]`
 
+/**
+ * Marks a control that has its own use for a Tab right now (a box that completes what's typed): the
+ * trap leaves a plain Tab there to it. ❗ Set it only while Tab does something, and let ⇧Tab be, or
+ * nobody gets out by keyboard. When it turns out that Tab had nothing to do, {@link focusNextStop}.
+ */
+export const OWN_TAB_ATTRIBUTE = 'data-own-tab'
+
 function getTabbables(node: HTMLElement): HTMLElement[] {
   return inReadingOrder(tabbablesInDomOrder(node), node)
 }
@@ -260,6 +267,17 @@ function stepThroughReversedRow({ node, target, tabbables, goingForward, entersI
   stops[next].focus()
 }
 
+/**
+ * Moves the focus from `from` to where a Tab goes from there, inside the trap around it: for a
+ * control that took a Tab ({@link OWN_TAB_ATTRIBUTE}) and then had nothing to do with it.
+ */
+export function focusNextStop(from: HTMLElement): void {
+  const top = topTrap()
+  if (!top?.node.contains(from)) return
+  const stops = getTabbables(top.node).filter((el) => el === from || isTabStop(el))
+  if (stops.length > 0) stops[(stops.indexOf(from) + 1) % stops.length].focus()
+}
+
 function wrapTab(e: KeyboardEvent, node: HTMLElement, target: HTMLElement, entersInDomOrder: boolean): void {
   const tabbables = getTabbables(node)
   if (tabbables.length === 0) {
@@ -268,6 +286,7 @@ function wrapTab(e: KeyboardEvent, node: HTMLElement, target: HTMLElement, enter
   }
   const index = tabbables.indexOf(target)
   const goingForward = !e.shiftKey
+  if (goingForward && target.hasAttribute(OWN_TAB_ATTRIBUTE)) return
   if (node.querySelector(REVERSED_ROW_SELECTOR) !== null) {
     // A reversed row makes the reading order differ from the DOM's, so the browser's own
     // mid-list step would walk that row backwards: every Tab moves here.

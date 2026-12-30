@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { trapFocus, _resetForTests } from './focus-trap'
+import {
+  focusNextStop,
+  OWN_TAB_ATTRIBUTE,
+  REVERSED_FOCUS_ORDER_ATTRIBUTE,
+  trapFocus,
+  _resetForTests,
+} from './focus-trap'
 
 /**
  * The action is a plain function over DOM nodes, so these tests build containers by
@@ -351,5 +357,39 @@ describe('trapFocus: stacking', () => {
     focusWithEvent(outside)
     await flushMicrotasks()
     expect(document.activeElement).toBe(popoverButtons[0])
+  })
+})
+
+describe('a control with its own Tab', () => {
+  it.each([false, true])('keeps a plain Tab and never ⇧Tab (reversed footer: %s)', (reversed) => {
+    const { container, buttons } = buildDialog(3)
+    if (reversed) {
+      const row = document.createElement('div')
+      row.setAttribute(REVERSED_FOCUS_ORDER_ATTRIBUTE, 'reverse')
+      row.append(buttons[1], buttons[2])
+      container.append(row)
+    }
+    const trap = trapFocus(container)
+    buttons[0].setAttribute(OWN_TAB_ATTRIBUTE, '')
+    buttons[0].focus()
+
+    expect(pressTab(buttons[0]).defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(buttons[0])
+    pressTab(buttons[0], true)
+    expect(document.activeElement).toBe(reversed ? buttons[1] : buttons[2])
+
+    // Handed back, the Tab goes where it would have gone.
+    buttons[0].focus()
+    focusNextStop(buttons[0])
+    expect(document.activeElement).toBe(reversed ? buttons[2] : buttons[1])
+    trap.destroy?.()
+  })
+
+  it('goes around from the last one', () => {
+    const { container, buttons } = buildDialog(2)
+    const trap = trapFocus(container)
+    focusNextStop(buttons[1])
+    expect(document.activeElement).toBe(buttons[0])
+    trap.destroy?.()
   })
 })

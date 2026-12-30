@@ -73,6 +73,10 @@
       "lines": 1104,
       "reason": "One closure over shared mutable teardown flags (`operationId`, `backgrounded`, `destroyed`, `closed`, `cancelRequestedBeforeId`, `doneReported`, and the two wind-down timers) that birth, the four outcome effects, the done state's close, and the command handlers all read and write, plus about 100 lines of pass-through getters over `bound.current` that are the dialog's read surface; splitting `beginOperation` out would mean threading eight callbacks back in, and the done state shares the single-shot `closed` latch with every other way out. The plain-`let` staleness hazard and the settle contract that hold the halves together are argued in the module header and in `transfer/CLAUDE.md`. Change attributes (#2055) added its log label and the completion's skip tally."
     },
+    "apps/desktop/src/lib/go-to-path/GoToPathDialog.svelte": {
+      "lines": 860,
+      "reason": "One box over one list. The logic lives outside (`folder-lookup.svelte.ts`, `path-completion.svelte.ts` (Tab, #2673), `list-rows.ts`, `place-text.ts`, `place-names.ts`, the scheme intercept). What is left is wiring the four things the list can show to one highlight, one Enter, and one line below, the markup, and about 215 lines of scoped style. A row component would take every value of its row as a prop and part the row's styles from the well that sizes it."
+    },
     "apps/desktop/src/lib/query-ui/QueryDialog.svelte": {
       "lines": 823,
       "reason": "The wiring seam itself: script 524 / markup 229 / style 81, where the script is event handlers plus the documented lifecycle contracts and the markup is prop threading into `QueryBar`, `ModeChips`, `FilterChips` (about 32 props), `QueryResults` (about 30), and `RecentItemsPopover`. The logic already lives in the four tested siblings `query-runner.svelte.ts`, `recent-popover.svelte.ts`, `query-shortcuts.ts`, and `result-actions.ts`, the split `query-ui/CLAUDE.md` § Module map states; what remains is the one place those pieces meet, plus the three state-ownership contracts spelled out in the file header."

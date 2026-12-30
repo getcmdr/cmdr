@@ -40,6 +40,19 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   resolveGoToPath: resolveGoToPathMock,
   findFoldersByName: findFoldersByNameMock,
   forgetFolderVisits: vi.fn(() => Promise.resolve(true)),
+  stopPathCompletion: vi.fn(() => Promise.resolve()),
+  completeTypedPath: vi.fn(() =>
+    Promise.resolve({
+      kind: 'several',
+      text: '~/Do',
+      folders: ['Documents', 'Downloads'].map((name) => ({
+        path: `/Users/test/${name}`,
+        name: [{ text: name, matched: false }],
+        text: `~/${name}/`,
+      })),
+      total: 2,
+    }),
+  ),
 }))
 
 vi.mock('#lib/ipc/bindings.js', () => ({
@@ -91,6 +104,28 @@ describe('GoToPathDialog a11y', () => {
     ])
     const target = mountDialog()
     await tick()
+    await expectNoA11yViolations(target)
+  })
+
+  it('with folders to choose from after a Tab, one of them picked', async () => {
+    getRecentPathsListMock.mockReturnValue([])
+    const target = mountDialog()
+    await tick()
+    const input = target.querySelector('input') as HTMLInputElement
+    input.focus()
+    input.value = '~/d'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick()
+    const press = (key: string) =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    press('Tab')
+    await vi.waitFor(() => {
+      expect(target.querySelectorAll('[role="option"]')).toHaveLength(2)
+    })
+    press('ArrowDown')
+    await tick()
+    const picked = target.querySelector('[role="option"][aria-selected="true"]')
+    expect(input.getAttribute('aria-activedescendant')).toBe(picked?.id)
     await expectNoA11yViolations(target)
   })
 

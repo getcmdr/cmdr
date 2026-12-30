@@ -10,7 +10,11 @@ const {
   readSchemeInputMock,
   findFoldersByNameMock,
   forgetFolderVisitsMock,
+  completeTypedPathMock,
+  stopPathCompletionMock,
 } = vi.hoisted(() => ({
+  completeTypedPathMock: vi.fn<(asked: { input: string; ask: string; question: string }) => Promise<unknown>>(),
+  stopPathCompletionMock: vi.fn(() => Promise.resolve()),
   findFoldersByNameMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   forgetFolderVisitsMock: vi.fn(() => Promise.resolve(true)),
   readSchemeInputMock: vi.fn<() => Promise<unknown>>(() => Promise.resolve(null)),
@@ -30,6 +34,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   resolveGoToPath: resolveGoToPathMock,
   findFoldersByName: findFoldersByNameMock,
   forgetFolderVisits: forgetFolderVisitsMock,
+  completeTypedPath: completeTypedPathMock,
+  stopPathCompletion: stopPathCompletionMock,
   getHomeFolder: vi.fn(() => Promise.resolve('/Users/test_user_1')),
   // `./go-to-path` now pulls in the explorer store (focused-pane reads), whose
   // default tab manager reads this constant.
@@ -148,6 +154,8 @@ describe('GoToPathDialog', () => {
     removeRecentPathMock.mockReset().mockResolvedValue(undefined)
     findFoldersByNameMock.mockReset().mockResolvedValue(answer([]))
     forgetFolderVisitsMock.mockClear()
+    completeTypedPathMock.mockReset().mockResolvedValue({ kind: 'nothing' })
+    stopPathCompletionMock.mockClear()
     readClipboardTextMock.mockReset().mockResolvedValue(null)
     readSchemeInputMock.mockReset().mockResolvedValue(null)
     resolveGoToPathMock.mockReset().mockResolvedValue({ status: 'ok', data: { kind: 'invalid', reason: 'empty' } })
@@ -808,5 +816,183 @@ describe('GoToPathDialog', () => {
       expect(shown(target)).toEqual(['>src /two'])
     })
     target.remove()
+  })
+
+  describe('Tab with a path typed', () => {
+    const box = (target: HTMLElement) => target.querySelector('input') as HTMLInputElement
+    const folder = (name: string) => ({
+      path: `/Users/test_user_1/${name}`,
+      name: [
+        { text: name.slice(0, 2), matched: true },
+        { text: name.slice(2), matched: false },
+      ],
+      text: `~/${name}/`,
+    })
+    const several = (text: string, names: string[], total = names.length) => ({
+      kind: 'several',
+      text,
+      folders: names.map(folder),
+      total,
+    })
+    const answers = (byText: Record<string, unknown>) =>
+      completeTypedPathMock.mockImplementation(({ input }) => Promise.resolve(byText[input] ?? { kind: 'nothing' }))
+
+    /** Presses Tab in the box. `true` when the box kept it for itself. */
+    async function tab(target: HTMLElement): Promise<boolean> {
+      const kept = !press(box(target), 'Tab')
+      await flush()
+      return kept
+    }
+
+    async function open(text: string, overrides: Parameters<typeof setup>[0] = {}) {
+      const dialog = setup(overrides)
+      await flush()
+      box(dialog.target).focus()
+      type(dialog.target, text)
+      await flush()
+      return dialog
+    }
+
+    it('fills in the one folder that fits, and the next Tab goes deeper', async () => {
+      answers({
+        '~/doc': { kind: 'filled', text: '~/Documents/' },
+        '~/Documents/': { kind: 'filled', text: '~/Documents/2026/' },
+      })
+      const { target, cleanup } = await open('~/doc')
+      expect(await tab(target)).toBe(true)
+      expect(box(target).value).toBe('~/Documents/')
+      expect(box(target).selectionStart).toBe('~/Documents/'.length)
+      expect(document.activeElement).toBe(box(target))
+      await vi.waitFor(() => {
+        expect(target.textContent).toContain('~/Documents/ filled in')
+      })
+      await tab(target)
+      expect(box(target).value).toBe('~/Documents/2026/')
+      cleanup()
+    })
+
+    it('lists several without picking one, so Enter goes by the text', async () => {
+      answers({ '~/d': several('~/Do', ['Documents', 'Downloads']) })
+      const { target, onGo, cleanup } = await open('~/d')
+      await tab(target)
+      expect(box(target).value).toBe('~/Do')
+      expect(shown(target)).toEqual(['Documents ~', 'Downloads ~'])
+      press(box(target), 'Enter')
+      await flush()
+      expect(onGo).toHaveBeenCalledExactlyOnceWith('~/Do', 'path')
+      cleanup()
+    })
+
+    it('↓ picks a folder: Enter goes there, Tab fills it in', async () => {
+      answers({ '~/d': several('~/Do', ['Documents', 'Downloads']) })
+      const { target, onGo, cleanup } = await open('~/d', { onGo: goMock({ kind: 'invalid', reason: 'stays open' }) })
+      await tab(target)
+      press(box(target), 'ArrowDown')
+      press(box(target), 'ArrowDown')
+      await flush()
+      expect(shown(target)).toEqual(['Documents ~', '>Downloads ~'])
+      press(box(target), 'Enter')
+      await flush()
+      expect(onGo).toHaveBeenCalledExactlyOnceWith('/Users/test_user_1/Downloads', 'listed')
+      expect(await tab(target)).toBe(true)
+      expect(box(target).value).toBe('~/Downloads/')
+      expect(shown(target)).toEqual([])
+      cleanup()
+    })
+
+    it('a click on a listed folder goes there', async () => {
+      answers({ '~/d': several('~/Do', ['Documents', 'Downloads']) })
+      const { target, onGo, cleanup } = await open('~/d')
+      await tab(target)
+      ;(target.querySelectorAll('[role="option"]')[1] as HTMLElement).click()
+      await flush()
+      expect(onGo).toHaveBeenCalledExactlyOnceWith('/Users/test_user_1/Downloads', 'listed')
+      cleanup()
+    })
+
+    it('typing on narrows the list, and a text none of them fits takes it away', async () => {
+      answers({ '~/d': several('~/Do', ['Documents', 'Downloads']), '~/Dow': several('~/Dow', ['Downloads']) })
+      const { target, cleanup } = await open('~/d')
+      await tab(target)
+      type(target, '~/Dow')
+      await flush()
+      expect(completeTypedPathMock).toHaveBeenLastCalledWith(expect.objectContaining({ input: '~/Dow', ask: 'narrow' }))
+      expect(shown(target)).toEqual(['Downloads ~'])
+      type(target, '~/Dowx')
+      await flush()
+      expect(shown(target)).toEqual([])
+      cleanup()
+    })
+
+    it('says how many there are when the list is longer than it shows', async () => {
+      answers({ '~/d': several('~/Do', ['Documents', 'Downloads'], 1234) })
+      const { target, cleanup } = await open('~/d')
+      await tab(target)
+      expect(target.querySelector('#go-to-path-hint')?.textContent).toContain(
+        '2 of 1,234 folders. Type on to narrow them down.',
+      )
+      cleanup()
+    })
+
+    it('completes a name with a folder in front of it, and its list goes back to the names', async () => {
+      answers({ 'src/l': several('src/l', ['lib', 'locales']) })
+      findFoldersByNameMock.mockResolvedValue(answer([place('/Users/test_user_1/src/lib')]))
+      const { target, cleanup } = await open('src/l')
+      await tab(target)
+      expect(shown(target)).toEqual(['lib ~', 'locales ~'])
+      type(target, 'src/lx')
+      await flush()
+      expect(findFoldersByNameMock).toHaveBeenLastCalledWith(expect.objectContaining({ input: 'src/lx' }))
+      expect(shown(target)[0]).toContain('>lib')
+      cleanup()
+    })
+
+    it('leaves the box when nothing fits', async () => {
+      const { target, cleanup } = await open('~/x')
+      expect(await tab(target)).toBe(true)
+      expect(document.activeElement?.textContent).toContain('Cancel')
+      expect(box(target).value).toBe('~/x')
+      cleanup()
+    })
+
+    it.each(['', 'docs', '.config', 'sftp://testnas.local/a'])('is no Tab of the box’s with %j in it', async (text) => {
+      const { target, cleanup } = await open(text)
+      expect(await tab(target)).toBe(false)
+      expect(completeTypedPathMock).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('⇧Tab is never the box’s', async () => {
+      const { target, cleanup } = await open('~/d')
+      box(target).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
+      await flush()
+      expect(completeTypedPathMock).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('says so when the drive doesn’t answer, and the next Tab leaves', async () => {
+      answers({ '~/d': { kind: 'noAnswer' } })
+      const { target, cleanup } = await open('~/d')
+      await tab(target)
+      expect(document.activeElement).toBe(box(target))
+      expect(target.querySelector('#go-to-path-hint')?.textContent).toContain('This folder didn’t answer in time.')
+      expect(await tab(target)).toBe(false)
+      cleanup()
+    })
+
+    it('a slow answer never touches what was typed meanwhile', async () => {
+      let late: (value: unknown) => void = () => {}
+      completeTypedPathMock.mockReturnValueOnce(new Promise((done) => (late = done)))
+      const { target, cleanup } = await open('~/d')
+      await tab(target)
+      type(target, '~/mu')
+      await flush()
+      expect(stopPathCompletionMock).toHaveBeenCalledOnce()
+      late({ kind: 'filled', text: '~/Documents/' })
+      await flush()
+      expect(box(target).value).toBe('~/mu')
+      expect(document.activeElement).toBe(box(target))
+      cleanup()
+    })
   })
 })

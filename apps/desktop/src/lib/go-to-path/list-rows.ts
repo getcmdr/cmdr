@@ -1,6 +1,6 @@
 /** The "Go to folder" list's rows, each built from what it stands for. The dialog adds what a click does. */
 
-import type { FoundPlace, PlaceKind, PlaceName, RecentPathEntry, TextPart } from '#lib/ipc/bindings.js'
+import type { CompletedFolder, FoundPlace, PlaceKind, PlaceName, RecentPathEntry, TextPart } from '#lib/ipc/bindings.js'
 import { nameAndParent, shownPlace } from './place-text'
 
 /** What a row shows. */
@@ -56,6 +56,11 @@ export function pathFace(
     visited: false,
     here: target.path === (here === '~' ? home : here),
   }
+}
+
+/** One of the folders Tab found for a typed path. */
+export function completedFace(folder: CompletedFolder, here: string, home: string, places: PlaceName[]): RowFace {
+  return { ...pathFace({ path: folder.path, kind: 'folder' }, here, home, places), name: folder.name }
 }
 
 /** A place a typed name offers, as the backend ranked it. */

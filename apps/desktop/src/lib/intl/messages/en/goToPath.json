@@ -112,6 +112,45 @@
     "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
     "visibility": "screenReader"
   },
+  "goToPath.dialog.lookingInFolder": "Looking in this folder…",
+  "@goToPath.dialog.lookingInFolder": {
+    "description": "Line under the list in the \"Go to folder\" dialog, beside a spinner, after the user pressed Tab to complete a typed path. Cmdr is reading the folder the path is in so far, which can take a moment on a server or a phone. The ellipsis (…) signals that it's under way.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.folderNoAnswer": "This folder didn’t answer in time. Press Tab again to leave this box.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "description": "Line under the list in the \"Go to folder\" dialog after the user pressed Tab to complete a typed path, and the drive with that folder said nothing for 2 seconds. Pressing Tab once more moves the keyboard focus out of the text box, to the dialog's buttons. \"Tab\" is the key; use the name your language's keyboards and system use for it.",
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} of {countText} folder. Type on to narrow them down.} other {{shown} of {countText} folders. Type on to narrow them down.}}",
+  "@goToPath.dialog.firstFolders": {
+    "description": "Line under the list in the \"Go to folder\" dialog when more folders start with the typed path than the list shows (ten at most). Typing more letters leaves fewer of them.",
+    "placeholders": {
+      "shown": "how many folders are listed, always 10",
+      "count": "how many folders match, always more than 10; it only picks the plural form",
+      "countText": "how many folders match, already formatted for the locale (e.g. 1,234), always more than 10"
+    },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
+  },
+  "goToPath.dialog.filledIn": "{path} filled in",
+  "@goToPath.dialog.filledIn": {
+    "description": "What a screen reader says after the user pressed Tab in the \"Go to folder\" dialog and the one folder that fits was typed for them. Short: it's heard after each Tab.",
+    "placeholders": { "path": "the whole path now in the box (e.g. ~/Documents/)" },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "screenReader"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# folder matches} other {# folders match}}",
+  "@goToPath.dialog.folderCount": {
+    "description": "What a screen reader says once the \"Go to folder\" dialog lists the folders that start with a typed path, after Tab and again as more letters leave fewer of them.",
+    "placeholders": { "count": "how many folders match, 1 to 10" },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list.",
+    "visibility": "screenReader"
+  },
   "goToPath.dialog.cancel": "Cancel",
   "@goToPath.dialog.cancel": {
     "description": "Button that closes the \"Go to folder\" dialog without navigating. A short button label.",

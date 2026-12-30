@@ -13,6 +13,7 @@
 //! timeout, so a hung mount refuses instead of blocking. Decisions: `DETAILS.md`.
 
 pub mod by_name;
+pub mod complete;
 pub mod history;
 
 use std::sync::Arc;
@@ -29,6 +30,8 @@ use crate::volume_registry::get_volume_manager;
 /// The contract the dialog branches on, shared with the browser demo's engine:
 /// `cmdr_fs::go_to_path`, where the classification lives.
 pub use cmdr_fs::go_to_path::GoToPathResolution;
+/// What Tab answers, from the same place: `cmdr_fs::path_completion`.
+pub use cmdr_fs::path_completion::{CompletionAsk, PathCompletion};
 
 /// The volume registry as the typed-path resolver asks it, with a fresh [`RESOLVE_DEADLINE`].
 pub(crate) fn registry() -> AppHost {

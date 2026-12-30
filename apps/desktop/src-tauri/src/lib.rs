@@ -899,6 +899,7 @@ pub fn run() {
 
             // The UI state mirror that tools and `cmdr://` resources read.
             app.manage(cmdr_ui_state::PaneStateStore::new());
+            app.manage(go_to_path::complete::Completions::default());
             app.manage(cmdr_ui_state::SoftDialogTracker::new());
             app.manage(cmdr_tools::ask::ToolAskRegistry::default());
             app.manage(cmdr_ui_state::ArchivePasswordPromptStore::new());

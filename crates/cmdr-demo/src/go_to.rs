@@ -7,10 +7,13 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, PathFlavor};
 use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Recent, matching_on_screen, rank};
 use cmdr_fs::go_to_path::{FoundKind, GoToHost, GoToPathResolution, resolve as resolve_go_to};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::name_fold::Folding;
+use cmdr_fs::path_completion::{Candidate, CompletionAsk, PathCompletion, TypedStart};
+use cmdr_fs::typed_path::{TypedBy, resolve_typed_with};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_listing::{ListingId, Listings};
 use cmdr_recents::RecentItem;
@@ -24,6 +27,8 @@ use crate::typed_paths::DemoTypedPaths;
 pub const GO_TO_COMMANDS: &[&str] = &[
     "resolve_go_to_path",
     "find_folders_by_name",
+    "complete_typed_path",
+    "stop_path_completion",
     "forget_folder_visits",
     "get_recent_paths",
     "add_recent_path",
@@ -69,6 +74,12 @@ impl DemoGoTo {
                 let a: FindArgs = parse(command, args)?;
                 ok(self.find_by_name(&a))
             }
+            "complete_typed_path" => {
+                let a: CompleteArgs = parse(command, args)?;
+                ok(self.complete(&a).await)
+            }
+            // The volume is in memory: by now there's no read left to stop, and nothing is kept.
+            "stop_path_completion" => Ok(Value::Null),
             // The page counts no visits, so no row ever offers this.
             "forget_folder_visits" => Ok(Value::Bool(true)),
             "get_recent_paths" => ok(&*self.recents.lock_ignore_poison()),
@@ -97,6 +108,41 @@ impl DemoGoTo {
     async fn resolve(&self, input: &str, base_dir: &str) -> GoToPathResolution {
         let base = self.pane_folder(base_dir);
         resolve_go_to(input, base.as_deref(), &self.paths).await
+    }
+
+    /// The desktop's Tab over the volume, which tells `Docs` from `docs`.
+    async fn complete(&self, asked: &CompleteArgs) -> PathCompletion {
+        let Some(typed) = TypedStart::of(&asked.input, PathFlavor::Posix) else {
+            return PathCompletion::Nothing;
+        };
+        if let Some(answer) = typed.place(asked.ask) {
+            return answer;
+        }
+        let base = self.pane_folder(&asked.base_dir);
+        let folder = resolve_typed_with(typed.folder(), base.as_deref(), TypedBy::Person, &self.paths).await;
+        let Ok(folder) = folder.map(|typed| typed.path) else {
+            return PathCompletion::Nothing;
+        };
+        // Through a link, as the desktop's disk lists one.
+        let Some(target) = self.paths.volume.canonical_app_path(&folder) else {
+            return PathCompletion::Nothing;
+        };
+        let Ok(entries) = self.paths.volume.list_directory(&target, None).await else {
+            return PathCompletion::Nothing;
+        };
+        let is_folder = async |path: &AppPath| matches!(self.paths.found(path).await, Ok(Some(FoundKind::Directory)));
+        let mut folders = Vec::new();
+        for entry in &entries {
+            let Some(path) = entry.path.file_name().and_then(|name| folder.join(name).ok()) else {
+                continue;
+            };
+            if entry.is_directory || (entry.is_symlink && is_folder(&path).await) {
+                let name = entry.name.shown().into_owned();
+                folders.push(Candidate { name, path });
+            }
+        }
+        let collator = self.listings.collator();
+        typed.complete(asked.ask, &folders, Folding::Exact, |a, b| collator.compare(a, b))
     }
 }
 
@@ -207,6 +253,14 @@ struct ResolveArgs {
     input: String,
     /// The pane's folder, as an app path.
     base_dir: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompleteArgs {
+    input: String,
+    base_dir: String,
+    ask: CompletionAsk,
 }
 
 #[derive(Deserialize)]

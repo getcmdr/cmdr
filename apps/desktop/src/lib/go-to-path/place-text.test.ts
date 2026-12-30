@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutBeforeLastFolder, isPathText, nameAndParent, shownPlace } from './place-text'
+import { canCompletePath, cutBeforeLastFolder, folderPart, isPathText, nameAndParent, shownPlace } from './place-text'
 
 describe('isPathText', () => {
   it.each([
@@ -27,6 +27,27 @@ describe('isPathText', () => {
       expect(isPathText(text)).toBe(false)
     },
   )
+})
+
+describe('what Tab completes', () => {
+  it.each(['/', '/us', '~', '~/x', '~backup', '.', '..', './a', '../..', 'src/l', ' ~/x'])('%j', (text) => {
+    expect(canCompletePath(text, 'posix')).toBe(true)
+  })
+  it.each(['', ' ', 'docs', '.config', '...', '2024', 'sftp://testnas.local/a', 'S3://b/c', 'C:', 'a\\b'])(
+    'not %j',
+    (text) => {
+      expect(canCompletePath(text, 'posix')).toBe(false)
+    },
+  )
+  it.each(['C:', 'c:\\Us', 'C:/Us', '\\\\testnas\\s', 'src\\l'])('%j on Windows', (text) => {
+    expect(canCompletePath(text, 'windows')).toBe(true)
+  })
+  it('reads the folder off the text, at its last separator', () => {
+    expect(folderPart('~/a/bc', 'posix')).toBe('~/a/')
+    expect(folderPart('bc', 'posix')).toBe('')
+    expect(folderPart('C:\\a\\b', 'windows')).toBe('C:\\a\\')
+    expect(folderPart('~/a\\b', 'posix')).toBe('~/')
+  })
 })
 
 describe('how a place reads', () => {

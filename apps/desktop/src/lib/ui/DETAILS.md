@@ -630,7 +630,9 @@ Tab-Tab bug: Esc, ⌘⇧P, and Tab all dead, mouse-only recovery). The action do
    order: a `[data-focus-order="reverse"]` row (`ModalDialog`'s footer where the affirmative button goes first) lists
    its children last to first. With such a row inside, the trap moves EVERY Tab itself (the browser's mid-list step
    would walk the row backwards), skipping what `checkVisibility()` says isn't rendered and all but one radio per group,
-   as the browser would.
+   as the browser would. A control with a use of its own for Tab carries `data-own-tab` while it has one ("Go to folder"
+   completing a path): the trap leaves a plain Tab there to it, never ⇧Tab. When nothing came of it, the control hands
+   it back with `focusNextStop`.
 2. **Leak guard**: a document-level capture `focusin` listener pulls focus back if it lands outside the container anyway
    (a programmatic `.focus()` from background code). The pull-back is deferred by one microtask so a closing dialog's
    own focus-restore (`onDestroy` → `restoreFocus(...)`) wins — the action's destroy unregisters the trap before the

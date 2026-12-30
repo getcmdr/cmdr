@@ -6,6 +6,7 @@
  *   2. Non-existent path → the pane lands on the nearest existing ancestor and
  *      an INFO toast appears.
  *   3. A folder's name → the list offers it, and Enter opens the first row.
+ *   4. Tab in a half-typed path → the folder's name is filled in, and Enter opens it.
  *
  * The clipboard-prefill, digit, and visited-folder flows are covered by unit tests
  * (`lib/go-to-path/*.test.ts`) and the manual smoke list — clipboard perms make
@@ -113,5 +114,28 @@ test.describe('Go to path (⌘G)', () => {
     await expect
       .poll(async () => getFocusedPaneActiveTabPath(), { timeout: waitBudget(3000) })
       .toBe(`${getFixtureRoot()}/left/sub-dir`)
+  })
+
+  test('Tab fills in the folder a half-typed path leads to, and Enter opens it', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    await ensureMcpClient(tauriPage)
+    const left = `${getFixtureRoot()}/left`
+
+    await openGoToPathDialog(tauriPage)
+    await typeIntoGoToPath(tauriPage, `${left}/sub-`)
+    await pressKey(tauriPage, 'Tab')
+    await expect
+      .poll(
+        async () =>
+          tauriPage.evaluate<string>(`document.querySelector(${JSON.stringify(GO_TO_PATH_INPUT)})?.value ?? ''`),
+        { timeout: waitBudget(3000) },
+      )
+      .toBe(`${left}/sub-dir/`)
+    await pressKey(tauriPage, 'Enter')
+
+    await expect
+      .poll(async () => (await tauriPage.count(GO_TO_PATH_DIALOG)) === 0, { timeout: waitBudget(3000) })
+      .toBeTruthy()
+    await expect.poll(async () => getFocusedPaneActiveTabPath(), { timeout: waitBudget(3000) }).toBe(`${left}/sub-dir`)
   })
 })

@@ -66,6 +66,33 @@ async fn a_file_names_its_folder_and_itself_relative_to_the_pane() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn tab_completes_a_typed_path_to_the_folders_there() {
+    let demo = demo();
+    let tab = async |input: &str, base: &str, ask: &str| {
+        let args = json!({ "input": input, "baseDir": base, "ask": ask, "question": "1" });
+        call(&demo, "complete_typed_path", args).await
+    };
+    assert_eq!(
+        tab("~/D", "/", "fill").await,
+        json!({ "kind": "filled", "text": "~/Downloads/" })
+    );
+    // A link to a folder is one, and a file isn't.
+    assert_eq!(tab("./S", "~", "fill").await["text"], "./Shortcut/");
+    assert_eq!(tab("~/n", "/", "fill").await, json!({ "kind": "nothing" }));
+    let listed = tab("/Users/you/", "/", "fill").await;
+    assert_eq!((&listed["kind"], &listed["total"]), (&json!("several"), &json!(2)));
+    assert_eq!(
+        listed["folders"][1],
+        json!({ "path": "/Users/you/Shortcut", "name": [{ "text": "Shortcut", "matched": false }], "text": "/Users/you/Shortcut/" })
+    );
+    assert_eq!(tab("~/Sh", "/", "narrow").await["total"], 1);
+    assert_eq!(
+        call(&demo, "stop_path_completion", json!({ "question": "1" })).await,
+        Value::Null
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_pane_on_the_tilde_is_a_pane_on_the_home_folder() {
     let demo = demo();
     assert_eq!(go(&demo, "Downloads", "~").await["path"], "/Users/you/Downloads");

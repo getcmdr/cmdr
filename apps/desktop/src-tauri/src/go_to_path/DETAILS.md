@@ -127,6 +127,34 @@ included, and its table test is where a change of the numbers shows:
   folder shows the text as typed, as a typed path always did.
 - **A pane on `~`** (its first start) is a pane on the home folder, for names and relative paths alike (`pane_folder`).
 
+## Tab completes a path
+
+`complete.rs` answers what the last name of a typed path completes to (#2673, designed by David). The rules are
+`cmdr_fs::path_completion`, pure and shared with the browser demo, and its table test is where a change of them shows:
+
+- **Everything before the last separator stays as typed** (`~`, `..`, a `\` on Windows). Only the last name takes the
+  spelling the drive holds, so `~/doc` becomes `~/Documents/`.
+- **One folder** is filled in with a separator behind it; **several** fill in what they share, and the first ten in the
+  panes' order are listed, with the count of all.
+- **Folders only**, links to folders included. A name with a dot in front counts once the dot is typed. Finder's hidden
+  folders (`~/Library`) always count: who types a path wants them.
+- **`~`, `.`, `..`, and a Windows drive alone** only get their separator, without a look at the drive.
+- **Case follows the drive** (`LocationInfo::case_sensitive`). The Unicode form of a letter never counts, also where a
+  drive keeps both: nobody can tell which one they typed.
+- **A folder whose name can't be typed** (bytes that are no text, a line break, a phone's second folder of one name) is
+  listed, and Enter opens it, but it's never filled in: that text would name another place.
+
+What the read adds:
+
+- **One question at a time** (`Completions`): a newer one, or `stop_path_completion` when the text changes or the dialog
+  closes, cancels the listing (`list_directory_with_cancel` between round trips on SMB and MTP) and answers at once.
+- **`NoAnswer` isn't `Nothing`.** The dialog moves the focus on after "nothing", but says so after "no answer", which is
+  a missed deadline alone. A server nobody is connected to is `Nothing`: Tab never dials.
+- **Letters narrow from memory.** While a list is up, `Held::listed` keeps the folder's names, since SMB and MTP would
+  list the whole folder again for each letter. Every Tab reads anew, so a folder made since shows up.
+- **Not inside an archive**, a `.git` view, or a snapshot: the registry's routes are skipped, as for a `..`, and the
+  disk below says the archive is no folder. Enter still goes there.
+
 ## v1 limitations
 
 - **Case-insensitive dedupe.** The dedupe key is a raw resolved-path string, so on case-insensitive APFS

@@ -586,6 +586,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::go_to_path::resolve_go_to_path,
                     crate::commands::go_to_path::find_folders_by_name,
                     crate::commands::go_to_path::forget_folder_visits,
+                    crate::commands::go_to_path::complete_typed_path,
+                    crate::commands::go_to_path::stop_path_completion,
                     crate::commands::go_to_path::get_recent_paths,
                     crate::commands::go_to_path::add_recent_path,
                     crate::commands::go_to_path::remove_recent_path,

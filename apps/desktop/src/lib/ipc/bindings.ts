@@ -6809,6 +6809,19 @@ export const commands = {
    *  agent can reach. False when it couldn't, so the row stays and can be tried again.
    */
   forgetFolderVisits: (path: string) => __TAURI_INVOKE<boolean>('forget_folder_visits', { path }),
+  /**
+   *  Tab in the dialog's box: what the last name of the typed path completes to, from the folders
+   *  really there (`fill`), or which of the listed ones a later letter leaves (`narrow`). Always
+   *  answers within the resolver's 2 s. A newer question ends the one before it, and `question` names
+   *  this one for [`stop_path_completion`].
+   */
+  completeTypedPath: (input: string, baseDir: string, ask: CompletionAsk, question: string) =>
+    typedError<PathCompletion, DeadlineError>(__TAURI_INVOKE('complete_typed_path', { input, baseDir, ask, question })),
+  /**
+   *  Stops the read behind `question` and forgets the folders it listed: the text changed, the list is
+   *  gone, or the dialog closed. One a newer question replaced is a no-op.
+   */
+  stopPathCompletion: (question: string) => __TAURI_INVOKE<void>('stop_path_completion', { question }),
   // Reads the persisted recent-path entries (newest first).
   getRecentPaths: () => __TAURI_INVOKE<RecentPathEntry[]>('get_recent_paths'),
   /**
@@ -13463,6 +13476,23 @@ export type CompareVolumes = {
   source: string
   destination: string
 }
+
+// One folder the typed text can become.
+export type CompletedFolder = {
+  // The folder, as an app path.
+  path: string
+  // Its name, the typed part marked.
+  name: TextPart[]
+  // The box's text once this one is filled in. `None` when typing its name can't reach it.
+  text: string | null
+}
+
+// What the dialog wants to know about its text.
+export type CompletionAsk =
+  // Tab: complete it, from what's in the folder now.
+  | 'fill'
+  // A letter typed while the list is up: which of the folders are left. The text stays as typed.
+  | 'narrow'
 
 // How a fresh archive is encrypted. Absent means not encrypted.
 export type CompressEncryption = {
@@ -24336,6 +24366,34 @@ export type PastedClipboardFile = {
  *  stub can name it in its signature.
  */
 export type PastedKind = 'text' | 'image' | 'pdf'
+
+/**
+ *  What a typed path completes to.
+ *
+ *  `rename_all_fields = "camelCase"` is REQUIRED: without it, struct-variant fields ship
+ *  snake_case through tauri-specta and read `undefined` on the TS side (`ipc-enum-camelcase`).
+ */
+export type PathCompletion =
+  // No folder starts with it, or there's no such place.
+  | { kind: 'nothing' }
+  // One folder does.
+  | {
+      kind: 'filled'
+      // The box's new text, ending in a separator, so the next Tab goes deeper.
+      text: string
+    }
+  // Several do, or one whose name can't be typed.
+  | {
+      kind: 'several'
+      // The box's new text: what the names share, filled in.
+      text: string
+      // The first of them, at most [`MAX_FOLDERS`].
+      folders: CompletedFolder[]
+      // How many there are.
+      total: number
+    }
+  // The drive didn't answer in time, or nobody waited for it.
+  | { kind: 'noAnswer' }
 
 /**
  *  The host's own limits, each in its unit, for a path typed before any

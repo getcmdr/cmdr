@@ -11,6 +11,7 @@ smoke checklist.
   and not from files copied or cut in Cmdr: `readClipboardTextToGoTo`), the list, and the line below it. § What the list
   shows.
 - `folder-lookup.svelte.ts`: what happens between a keystroke and the answers to it. § A typed name.
+- `path-completion.svelte.ts`: what happens between a Tab in a typed path and its answer. § Tab completes a path.
 - `place-text.ts`: `isPathText`, and a path as a row shows it (`~`, name and folder, the cut a narrow row shortens at).
 - `place-names.ts`: the names of servers and phones, for the dialog's own rows and lines and, sent along with each
   letter, for the backend's. One that isn't in the volume list (an unplugged phone, an unpinned server) goes by what it
@@ -88,6 +89,23 @@ ranked rows (`findFoldersByName`), which takes the first answer along.
 - **After a ×** the text is asked again instead of taking the row out: the folder can stay for another reason. The next
   row's × lands under the pointer then, so the second click of a double-click is ignored.
 
+## Tab completes a path
+
+What fits a typed path, and how it's read, is the backend's (`apps/desktop/src-tauri/src/go_to_path/DETAILS.md` § "Tab
+completes a path"). `path-completion.svelte.ts` holds the rest:
+
+- **Whose Tab it is.** The box carries `data-own-tab` while `takesTab` says that Tab can fill something in, and the
+  dialog's focus trap leaves a plain Tab to it then (`../ui/DETAILS.md` § Focus trapping). Any text with a separator
+  counts (`canCompletePath`), so `src/lib` too, which the list reads as a name.
+- **It never holds anyone in the box.** Nothing fits: the focus goes where that Tab would have gone, once the answer is
+  in. A second Tab during the wait leaves at once and stops the read. No answer within the deadline: a line says so, the
+  focus stays, and the next Tab leaves. A list with nothing more to fill in: the next Tab leaves.
+- **Several folders** take the list's place, none highlighted, so Enter still goes by the text. ↑ and ↓ pick one: Enter
+  or a click goes there, Tab fills it in. Letters narrow them, and the usual list is back when none is left or the text
+  is in another folder.
+- **The warning that a path doesn't exist** is left out while folders are listed: a half-typed path isn't a mistake.
+- **An answer belongs to its text**: typing on stops the read, and a late answer is dropped.
+
 ## Pure helpers (unit-tested)
 
 - `shouldPrefillClipboard(resolution)`: `directory` / `file` → `true`, else `false`.
@@ -143,8 +161,10 @@ Run through this after any change to the dialog, the handler, or the recents mir
 7. Type `2`, press `Enter` → the second recent opens. Type part of a visited folder's name → it's listed with a clock,
    the first row is highlighted, and `Enter` opens it. Type nonsense → "Search files for…" is highlighted and opens ⌘F.
 8. Click a recent row → jumps immediately. Click a row's × → removes the entry (or forgets the visits) without jumping.
-9. Rebind `nav.back` in Settings > Keyboard shortcuts, trigger the ancestor toast again → the toast shows the new combo,
-   an already-visible one too. Remove every `nav.back` binding → the toast drops its "Press … to go back." line.
+9. Type `~/do`, press `Tab` → the folders that start with it are listed. `↓`, `Tab` → that one is filled in, with a `/`.
+   Type `~/zzz`, `Tab` → the focus goes to the buttons. `⇧Tab` always leaves the box.
+10. Rebind `nav.back` in Settings > Keyboard shortcuts, trigger the ancestor toast again → the toast shows the new
+    combo, an already-visible one too. Remove every `nav.back` binding → the toast drops its "Press … to go back." line.
 
 ## The scheme intercept
 

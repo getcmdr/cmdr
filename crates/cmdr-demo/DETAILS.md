@@ -289,6 +289,9 @@ store (`InMemoryVolume::subtree_totals`, counting the way `cmdr-index`'s aggrega
 - **By name** (`find_folders_by_name`): the desktop's ranking (`cmdr_fs::go_to_name`) over the recents by number and
   name, the pane's folder, and the folders it shows. The page counts no visits, so there are no visited rows and
   `forget_folder_visits` has nothing to do.
+- **Tab** (`complete_typed_path`): the desktop's rules (`cmdr_fs::path_completion`) over the volume, which tells names
+  apart by case. It answers from memory, so `stop_path_completion` has nothing to stop, and `narrow` reads the folder
+  again.
 - **Recent paths** (`get_recent_paths`, `add_recent_path`, `remove_recent_path`, `clear_recent_paths`) last the session,
   by `cmdr-recents`' rules over the resolved path, capped at 10 (the desktop's `MAX_RECENTS`).
 - **The Selection dialog's recent selections** (`selection_recents.rs`) likewise: in memory for the visit, by

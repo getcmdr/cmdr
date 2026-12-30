@@ -1316,6 +1316,8 @@ export type {
 export {
   resolveGoToPath,
   findFoldersByName,
+  completeTypedPath,
+  stopPathCompletion,
   forgetFolderVisits,
   getRecentPaths,
   addRecentPath,

@@ -93,6 +93,7 @@ pub mod numbered_names;
 #[cfg(cmdr_host)]
 pub mod open_file_limit;
 pub mod os_error;
+pub mod path_completion;
 pub mod path_hash;
 pub mod path_locations;
 pub mod physical_walk;

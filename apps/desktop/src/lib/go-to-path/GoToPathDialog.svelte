@@ -7,6 +7,8 @@
      *   `folder-lookup.svelte.ts` holds what's highlighted and what Enter opens.
      * - **A path**: the one place it leads to, and a line under the list when that isn't what the
      *   text says. Enter goes by the text, as the row does.
+     * - **Folders to choose from**, once Tab found several for a typed path (`path-completion.svelte.ts`).
+     *   None is highlighted until ↑ or ↓ picks one, so Enter goes by the text until then.
      *
      * The list keeps its height, so the dialog never jumps while someone types.
      */
@@ -17,30 +19,35 @@
     import Icon from '#lib/ui/Icon.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
+    import { focusNextStop, OWN_TAB_ATTRIBUTE } from '#lib/ui/focus-trap.js'
     import { isPlainEnter } from '#lib/ui/dialog-keys.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import { createDebounce, withTimeout } from '#lib/utils/timing.js'
     import {
+        completeTypedPath,
         findFoldersByName,
         forgetFolderVisits,
         getHomeFolder,
         readClipboardTextToGoTo,
         resolveGoToPath,
+        stopPathCompletion,
     } from '#lib/tauri-commands/index.js'
     import type { GoToPathResolution, GoToText, PaneRows, PlaceKind, TextPart } from '#lib/ipc/bindings.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { shouldPrefillClipboard } from './go-to-path'
     import { createFolderLookup, SEARCH_ROW, type Pick } from './folder-lookup.svelte'
+    import { createPathCompletion } from './path-completion.svelte'
     import { cutBeforeLastFolder, isPathText, shownPlace } from './place-text'
     import { namedPlaces } from './place-names'
-    import { foundFace, pathFace, recentFace, type Row } from './list-rows'
+    import { completedFace, foundFace, pathFace, recentFace, type Row } from './list-rows'
     import { previewSchemeInput, readSchemeInput, type GoToPathOutcome } from './scheme-intercept'
     import {
         getRecentPathsList,
         loadRecentPaths,
         removeRecentPath as removeRecentPathFromState,
     } from './recent-paths-state.svelte'
+    import { formatInteger } from '#lib/intl/number-format.js'
     import { tString } from '#lib/intl/messages.svelte.js'
 
     interface Props {
@@ -106,8 +113,19 @@
         onPick: (pick) => { openPick(pick) },
     })
 
+    const completion = createPathCompletion({
+        ask: ({ text, how, question }) => completeTypedPath({ input: text, baseDir, ask: how, question }),
+        stop: (question) => void stopPathCompletion(question),
+        fill: (text) => { void fillBox(text) },
+        moveOn: () => { if (inputRef && document.activeElement === inputRef) focusNextStop(inputRef) },
+        onListGone: () => { if (mode === 'name') void lookup.ask(typed) },
+    })
+
     const typed = $derived(inputValue.trim())
-    const mode = $derived(typed === '' ? 'recents' : isPathText(typed) ? 'path' : 'name')
+    /** What the box's text is. */
+    const reading = $derived(typed === '' ? 'recents' : isPathText(typed) ? 'path' : 'name')
+    /** What the list shows. */
+    const mode = $derived(completion.folders.length > 0 ? 'completed' : reading)
     const offersSearch = $derived(mode === 'name' && canSearchFiles)
     const recents = $derived(getRecentPathsList().slice(0, 10))
     const places = $derived(namedPlaces([baseDir, ...recents.map(({ path }) => path)]))
@@ -131,6 +149,13 @@
             const { text } = pathTarget
             return [{ ...pathFace(pathTarget, baseDir, home, places), remove: null, go: () => void goTo(text, 'path') }]
         }
+        if (mode === 'completed') {
+            return completion.folders.map((folder) => ({
+                ...completedFace(folder, baseDir, home, places),
+                remove: null,
+                go: () => void goTo(folder.path, 'listed'),
+            }))
+        }
         return lookup.rows.map((place, index) => ({
             ...foundFace(place),
             remove:
@@ -145,15 +170,19 @@
     const stale = $derived(
         mode === 'name'
             ? lookup.phase === 'asking'
-            : mode === 'path' && pathTarget !== null && (pathTarget.text !== typed || pathTarget.base !== baseDir),
+            : mode === 'completed'
+              ? completion.stale
+              : mode === 'path' && pathTarget !== null && (pathTarget.text !== typed || pathTarget.base !== baseDir),
     )
     const selected = $derived.by((): number | typeof SEARCH_ROW | null => {
         if (mode === 'recents') return pickedRecent
         if (mode === 'name') return lookup.selection
+        if (mode === 'completed') return completion.selection
         return rows.length > 0 && !stale ? 0 : null
     })
     /** A new list gets new ids: a screen reader says nothing when `aria-activedescendant` stays put. */
-    const rowId = (index: number): string => `go-to-path-row-${mode}-${String(lookup.answer)}-${String(index)}`
+    const rowId = (index: number): string =>
+        `go-to-path-row-${mode}-${String(mode === 'completed' ? completion.answer : lookup.answer)}-${String(index)}`
     const activeId = $derived(
         selected === null ? undefined : selected === SEARCH_ROW ? `go-to-path-search-${String(lookup.answer)}` : rowId(selected),
     )
@@ -169,9 +198,24 @@
     })
     /** The line below the list while more may come. */
     const progressText = $derived.by(() => {
+        if (completion.looking) return tString('goToPath.dialog.lookingInFolder')
         if (mode !== 'name') return null
         if (lookup.waiting) return tString('goToPath.dialog.goingSoon')
         return lookup.phase === 'adding' ? tString('goToPath.dialog.stillLooking') : null
+    })
+
+    /** A path that's half typed leads nowhere yet, which is no news over the folders it can become. */
+    const pathLine = $derived(mode === 'completed' ? null : hint)
+    /** The line about a Tab, which says more than one about where the text leads. */
+    const completionLine = $derived.by(() => {
+        if (completion.unanswered) return tString('goToPath.dialog.folderNoAnswer')
+        const { total, folders } = completion
+        if (total <= folders.length || completion.stale) return null
+        return tString('goToPath.dialog.firstFolders', {
+            shown: formatInteger(folders.length),
+            count: total,
+            countText: formatInteger(total),
+        })
     })
 
     /** Reads the typed path for its row and its line. Wrapped in `withTimeout` so a hung mount never blocks. */
@@ -242,31 +286,47 @@
     $effect(() => {
         const folder = baseDir
         untrack(() => {
-            if (mode === 'path' && pathTarget?.base !== folder) debouncedPreview.call()
+            const hadList = mode === 'completed'
+            completion.clear()
+            if (hadList && reading === 'name') void lookup.ask(typed)
+            if (reading === 'path' && pathTarget?.base !== folder) debouncedPreview.call()
         })
     })
 
-    /** The box says something new. */
+    /** The box says something new, typed or filled in. */
     function handleInput(): void {
         pickedRecent = null
-        if (mode !== 'path') {
+        completion.typed(inputValue)
+        if (reading !== 'path') {
             debouncedPreview.cancel()
             pathTarget = null
             hint = null
         }
+        scrollerRef?.scrollTo({ top: 0 })
         if (mode === 'name') {
-            scrollerRef?.scrollTo({ top: 0 })
             void lookup.ask(typed)
             return
         }
         lookup.clear()
-        if (mode === 'path') debouncedPreview.call()
+        if (reading === 'path') debouncedPreview.call()
+    }
+
+    /** Tab completed the path: the box says so, ready for the next letter. */
+    async function fillBox(text: string): Promise<void> {
+        inputValue = text
+        handleInput()
+        if (mode !== 'completed') announcer?.announce(tString('goToPath.dialog.filledIn', { path: text }))
+        await tick()
+        inputRef?.setSelectionRange(text.length, text.length)
+        // The caret moves without the box following it, and a long path ends out of sight.
+        if (inputRef) inputRef.scrollLeft = inputRef.scrollWidth
     }
 
     /** Goes where `input` says. `invalid` keeps the dialog open (the user should fix their input). */
     async function goTo(input: string, readAs: GoToText): Promise<void> {
         if (!input || isGoing) return
         isGoing = true
+        completion.left()
         try {
             const outcome = await onGo(input, readAs)
             // ❗ A hand-off's sheet opens only AFTER the close, or it sits under this
@@ -290,7 +350,10 @@
         if (isGoing) return
         if (mode === 'name') lookup.enter()
         else if (mode === 'path') void goTo(typed, 'path')
-        else if (pickedRecent !== null) rows[pickedRecent]?.go()
+        else if (mode === 'completed') {
+            if (completion.selection === null) void goTo(typed, 'path')
+            else rows[completion.selection].go()
+        } else if (pickedRecent !== null) rows[pickedRecent]?.go()
     }
 
     /** ↑ and ↓ go around, a page stops at the ends. */
@@ -298,6 +361,8 @@
         if (mode === 'name') {
             if (Math.abs(by) === 1) lookup.move(by)
             else lookup.pageBy(by > 0 ? 1 : -1)
+        } else if (mode === 'completed') {
+            completion.move(by)
         } else if (mode === 'recents' && recents.length > 0) {
             const last = recents.length - 1
             const from = pickedRecent ?? (by > 0 ? -1 : last + 1)
@@ -329,6 +394,13 @@
     }
 
     function handleInputKeydown(event: KeyboardEvent): void {
+        const { altKey, ctrlKey, metaKey, shiftKey } = event
+        const isPlainTab = event.key === 'Tab' && !(altKey || ctrlKey || metaKey || shiftKey || event.isComposing)
+        if (isPlainTab && completion.takesTab) {
+            event.preventDefault()
+            completion.tab()
+            return
+        }
         // Bare Enter only: ⌘Enter and friends aren't "go", and swallowing them here
         // would shadow whatever combo the user actually pressed.
         if (!isPlainEnter(event)) return
@@ -364,6 +436,14 @@
         // Keep keyboard focus inside the dialog after the row disappears.
         inputRef?.focus()
     }
+
+    $effect(() => {
+        // Longer lists have a line under them, which is read as it changes.
+        if (mode !== 'completed' || completion.stale || completionLine !== null) return
+        const text = tString('goToPath.dialog.folderCount', { count: completion.total })
+        const timer = setTimeout(() => { announcer?.announce(text) }, ANNOUNCE_REST_MS)
+        return () => { clearTimeout(timer) }
+    })
 
     $effect(() => {
         if (mode !== 'name' || lookup.phase === 'asking') return
@@ -423,6 +503,7 @@
     onDestroy(() => {
         debouncedPreview.cancel()
         lookup.clear()
+        completion.clear()
     })
 </script>
 
@@ -451,7 +532,7 @@
             bind:inputElement={inputRef}
             bind:value={inputValue}
             mono
-            warning={hint?.tone === 'warning'}
+            warning={pathLine?.tone === 'warning'}
             ariaLabel={tString('goToPath.dialog.inputAriaLabel')}
             role="combobox"
             aria-expanded="true"
@@ -465,6 +546,8 @@
             placeholder={tString('goToPath.dialog.inputPlaceholder')}
             onkeydown={handleInputKeydown}
             oninput={handleInput}
+            onblur={completion.left}
+            {...{ [OWN_TAB_ATTRIBUTE]: completion.takesTab ? '' : undefined }}
         />
 
         <div class="well" class:stale>
@@ -555,14 +638,16 @@
         <div
             id="go-to-path-hint"
             class="hint type-caption"
-            class:warning={hint?.tone === 'warning' && !progressText}
+            class:warning={pathLine?.tone === 'warning' && !progressText && !completionLine}
             role="status"
         >
             {#if progressText}
                 <Spinner size="sm" />
                 <span class="hint-text">{progressText}</span>
-            {:else if hint}
-                <span class="hint-text" use:tooltip={{ text: hint.text, overflowOnly: true }}>{hint.text}</span>
+            {:else if completionLine}
+                <span class="hint-text" use:tooltip={{ text: completionLine, overflowOnly: true }}>{completionLine}</span>
+            {:else if pathLine}
+                <span class="hint-text" use:tooltip={{ text: pathLine.text, overflowOnly: true }}>{pathLine.text}</span>
             {/if}
         </div>
         <LiveAnnouncer bind:this={announcer} />

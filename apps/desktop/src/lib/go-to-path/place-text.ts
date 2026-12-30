@@ -1,7 +1,7 @@
 /** How a place's path reads in the "Go to folder" list, and what counts as a path in its box. */
 
 import type { PlaceName, TextPart } from '#lib/ipc/bindings.js'
-import { fromUserInput, pathRelativeTo } from '#lib/path/grammar.js'
+import { fromUserInput, hostPathFlavor, pathRelativeTo, type PathFlavor } from '#lib/path/grammar.js'
 import { displayPath } from '#lib/utils/display-path.js'
 import { placeOf } from './place-names'
 
@@ -13,6 +13,24 @@ import { placeOf } from './place-names'
 export function isPathText(text: string): boolean {
   const typed = fromUserInput(text.trim())
   return /^(?:[/~]|\.\.?(?:\/|$)|[a-z][a-z0-9+.-]*:\/\/|[a-z]:(?:[\\/]|$)|\\\\)/i.test(typed)
+}
+
+/** Typed text up to and including its last separator, `''` without one. On Windows `\\` separates too. */
+export function folderPart(text: string, flavor: PathFlavor = hostPathFlavor()): string {
+  const last = flavor === 'windows' ? Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) : text.lastIndexOf('/')
+  return text.slice(0, last + 1)
+}
+
+/**
+ * Whether Tab can complete typed text: anything with a separator in it, so `src/lib` too, which is a
+ * name to the list ({@link isPathText}), and a lone `~`, `.`, `..`, or Windows drive. Never a
+ * `<scheme>://` address. The backend has the last word (`cmdr_fs::path_completion`).
+ */
+export function canCompletePath(text: string, flavor: PathFlavor = hostPathFlavor()): boolean {
+  const typed = text.trimStart()
+  if (/^[a-z][a-z0-9+.-]+:\/\//i.test(typed)) return false
+  if (folderPart(typed, flavor) !== '' || /^(?:~|\.\.?$)/.test(typed)) return true
+  return flavor === 'windows' && /^[a-z]:$/i.test(typed)
 }
 
 /**

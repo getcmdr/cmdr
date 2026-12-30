@@ -3,10 +3,12 @@
 
 import {
   commands,
+  type CompletionAsk,
   type FoundPlaces,
   type GoToPathResolution,
   type GoToText,
   type PaneRows,
+  type PathCompletion,
   type PlaceName,
 } from '#lib/ipc/bindings.js'
 import { fromUserInput } from '#lib/path/grammar.js'
@@ -42,6 +44,25 @@ export function findFoldersByName(asked: {
   const { input, baseDir, namedHere, pane, places, wait } = asked
   return commands.findFoldersByName(fromUserInput(input), baseDir, namedHere, pane, places, wait)
 }
+
+/**
+ * What Tab completes the box's text to (`fill`), or which of the listed folders a later letter
+ * leaves (`narrow`). The text goes over as typed: the answer is the box's next text, so on Windows
+ * it keeps the separators the person uses. `question` names it for {@link stopPathCompletion}.
+ */
+export async function completeTypedPath(asked: {
+  input: string
+  baseDir: string
+  ask: CompletionAsk
+  question: string
+}): Promise<PathCompletion> {
+  const { input, baseDir, ask, question } = asked
+  const answer = await commands.completeTypedPath(input, baseDir, ask, question)
+  return answer.status === 'ok' ? answer.data : { kind: 'noAnswer' }
+}
+
+/** Ends the read behind a question of {@link completeTypedPath}'s, and forgets the folders it listed. */
+export const stopPathCompletion = forwardIpc(() => commands.stopPathCompletion)
 
 /** Forgets how often a folder was opened. `false` when that didn't work, so it can be tried again. */
 export const forgetFolderVisits = forwardIpc(() => commands.forgetFolderVisits)

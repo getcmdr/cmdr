@@ -1,7 +1,6 @@
 # Go to path (backend)
 
-Backend for the "Go to folder" dialog (⌘G). Owns all path
-reasoning plus the recent-paths store; `commands/go_to_path.rs` passes through. Also the app's ONE typed-path resolver,
+Backend for the "Go to folder" dialog (⌘G): path reasoning plus the recent-paths store. `commands/go_to_path.rs` passes through. Also the app's ONE typed-path resolver,
 `AppHost::resolve_typed`.
 
 ## Module map
@@ -14,6 +13,7 @@ reasoning plus the recent-paths store; `commands/go_to_path.rs` passes through. 
   (`crates/cmdr-demo/src/go_to.rs`). Cells: `tests.rs`, `wire_shape_tests.rs` (the symlink pins).
 - **`by_name.rs`**: what a typed folder NAME offers: gathers recents, visits, the current folder, and folders on screen for
   `cmdr_fs::go_to_name`, which owns the order (`FADES`, `Tier`), and forgets a folder's visits.
+- **`complete.rs`**: Tab: reads the typed path's folder for `cmdr_fs::path_completion`, which owns the rules.
 - **`long_names.rs`**: a typed path's Windows 8.3 short names spelled long (#1337), inside the resolve's deadline.
   `enters_archive` splits the APP path (`ArchiveConfirmer::confirm_on_disk`): the `std::path` form splits at `/` only, so a
   Windows native path never entered a zip.
@@ -45,9 +45,8 @@ Decision rationale and v1 limitations: `DETAILS.md`.
 - ❗ **Folders on screen come from the pane's listing in memory**: ❌ no new one, nor a stat that lists (MTP).
 - **Visits and gone folders are bounded** (`VISITS_BUDGET`, `GONE_BUDGET`): late visits are `visitsPending`, ❌ never
   "no match".
-- **A listed row is `GoToText::Listed`**: exactly that path, trailing space kept.
+- ❗ **Tab ❌ never lists with `list_directory_for_pane`**, which may dial a server. `NoAnswer` isn't `Nothing`.
+- **A listed row is `GoToText::Listed`**: exactly that path.
 - **Recents keys on the resolved target, not the raw input.** Entry `{ id, timestamp, path, is_file }` where `path` is the dir,
   file path, or nearest ancestor we actually jumped to; the dedupe key IS that string, so a re-jump moves the row to the
-  top. Cap is the const `MAX_RECENTS = 10` (not a setting), passed per call: the dialog shows up to 10 via digit keys
-  1-9, 0. The rest is `crate::recents` (`apps/desktop/src-tauri/src/recents/CLAUDE.md`).
-  Populated only by manual dialog jumps (the frontend's convention).
+  top. Cap: `MAX_RECENTS = 10`, one per digit key. The rest is `crate::recents` (`apps/desktop/src-tauri/src/recents/CLAUDE.md`).
