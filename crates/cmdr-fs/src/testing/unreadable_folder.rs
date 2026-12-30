@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::dir_read::hidden_loops::played::plain;
 use crate::ignore_poison::IgnorePoison;
 use crate::os_error::OsErrorClass;
 
@@ -42,14 +43,37 @@ impl Drop for UnreadableFolder {
     }
 }
 
-/// `Err` when a living [`UnreadableFolder`] refuses listing `dir`.
+/// `Err` when a living [`UnreadableFolder`] refuses listing `dir`, whichever of Windows' two forms `dir`
+/// comes in.
 pub(crate) fn refuse_listing(dir: &Path) -> io::Result<()> {
     if COUNT.load(Ordering::Relaxed) == 0 {
         return Ok(());
     }
     let folders = FOLDERS.lock_ignore_poison();
-    match folders.iter().find(|(held, _)| held == dir) {
+    match folders.iter().find(|(held, _)| plain(held) == plain(dir)) {
         Some(&(_, code)) => Err(io::Error::from_raw_os_error(code)),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A test names its folder plainly, and a volume over it lists the same one as `\\?\C:\…`.
+    #[test]
+    fn a_folder_is_closed_in_either_of_windows_two_forms() {
+        let (plain, verbatim) = (
+            r"C:\scratch\unreadable-folder\closed",
+            r"\\?\C:\scratch\unreadable-folder\closed",
+        );
+        for (held, listed) in [(plain, verbatim), (verbatim, plain), (plain, plain)] {
+            let guard = UnreadableFolder::at(Path::new(held));
+            let refused = refuse_listing(Path::new(listed)).expect_err(listed);
+            assert_eq!(OsErrorClass::of_io(&refused), Some(OsErrorClass::AccessDenied));
+            assert!(refuse_listing(Path::new(r"C:\scratch\unreadable-folder\open")).is_ok());
+            drop(guard);
+            assert!(refuse_listing(Path::new(listed)).is_ok(), "{held} opens again");
+        }
     }
 }

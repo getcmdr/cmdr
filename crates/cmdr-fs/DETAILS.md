@@ -2190,7 +2190,8 @@ Pinned by `scan_walk_test.rs::a_read_the_owner_rides_out_runs_again_and_counts_e
 only its owner knows what that means. A backend hands every listing that failed to
 `boundary.or_unreadable(folder, listed)`. ❗ Only `PermissionDenied` is the folder's own; any other failure ends the
 scan. In tests, `InMemoryVolume::set_unreadable_folder` and, over OS paths, `cmdr_fs::testing::UnreadableFolder` close a
-folder, since nothing is closed to the root account a container runs tests as.
+folder (in either of Windows' two forms, plain or `\\?\`), since nothing is closed to the root account a container runs
+tests as.
 
 **Granularity is per backend, and uniformity would be a lie.** A backend that walks a real tree (local, SMB, MTP, and
 everything on `scan_walk`) asks per entry; one whose per-path scan is a bounded walk over an already-loaded index
