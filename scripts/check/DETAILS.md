@@ -76,6 +76,8 @@ log").
   stale binary. Waits out a warming worktree, skips the main-clone guard (a build writes nothing tracked), and `--fresh`
   forces the compile. It shares `EnsureE2EBinary` with the Playwright lane: `checks/DETAILS.md` § "The Playwright lane's
   binary is fingerprinted"
+- **`--regen-bindings`**: Rewrite `bindings.ts` from the Rust commands, format it, and exit. It's what
+  `pnpm bindings:regen` runs, and it shares `RegenBindings` with the `bindings-fresh` check
 - **`--print-rust-test-scope REF`**: Print the `CMDR_RUST_TEST_SCOPE` value for the change since git ref `REF` (`-`
   reads the changed paths from stdin) as the only stdout line, the reasons on stderr, and exit. Never fails: any error
   prints `all`. What it computes and how the Rust test lanes take it: `checks/DETAILS.md` § "The Rust test scope"
@@ -254,6 +256,7 @@ pnpm check [flags]
 - **`targetseed/`**: Library: the one seed of third-party Rust artifacts new worktrees clone. `target-seed/` is the CLI
   the `target-seed` worktree hook runs. Mechanism: `scripts/worktree-hooks/DETAILS.md` § "The target seed"
 - **`ensure_e2e_binary.go`**: `--ensure-e2e-binary`, the E2E binary the i18n screenshots run against
+- **`regen_bindings.go`**: `--regen-bindings`, what `pnpm bindings:regen` runs
 - **`colors.go`**: ANSI color constants
 - **`utils.go`**: `findRootDir()` (walks up until `apps/desktop/src-tauri/Cargo.toml` is found)
 - **`stack_orchestrator.go`**: Runner-level Docker fixture lifecycle: acquires a machine-wide lease per stack (via

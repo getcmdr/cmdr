@@ -200,6 +200,7 @@ func TestRunnerCoreCoversWhatTheExecutorReaches(t *testing.T) {
 		"ComputeRustTestScope": "printed by `--print-rust-test-scope` for CI and set by a branch-scoped run; only the Rust test lanes read the value, and they fingerprint both the value and this file",
 		"RustTestScope":        "the type `ComputeRustTestScope` returns; branch scoping reads its packages for a hint, so same path, same reasoning",
 		"HostCargoLaneArgs":    "printed by `--print-host-cargo-args` for the Windows test job's own cargo calls; every lane that calls it fingerprints `cargo-workspace.go` through its own `Run`",
+		"RegenBindings":        "`--regen-bindings` rewrites `bindings.ts` and exits (`pnpm bindings:regen`); `desktop-bindings-fresh` reaches it through its own `Run`, so that lane fingerprints this file",
 		"BuildDocGraph":        "the `--docs-graph` renderer, which draws a diagram instead of running checks",
 		"DocGraph":             "the type that renderer hands around; same path, same reasoning",
 		"RenderAppModuleMap":   "printed by `--module-map`, which draws a map instead of running checks; `desktop-rust-module-pairs` reaches the same graph through its own `Run`",

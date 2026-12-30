@@ -30,6 +30,11 @@ import (
 // reviews and commits the diff alongside the Rust change that caused it.
 // Marker is updated on success either way.
 //
+// Linux writes the same file as macOS: the manifest in `ipc.rs` hands the export a
+// stand-in signature for each command this OS doesn't have (`ipc_stand_ins_test.rs`).
+// Only a run on a command's own OS compares its REAL signature, so the macOS run is
+// the one that proves the stand-ins right.
+//
 // The marker lives at `<CARGO_TARGET_DIR>/.bindings-fresh-marker` (or
 // `<workspace>/target/.bindings-fresh-marker` if the env var is unset), so it
 // shares fate with cargo's build artifacts: a `cargo clean` or wholesale
@@ -79,14 +84,12 @@ func RunDesktopBindingsFresh(ctx *CheckContext) (CheckResult, error) {
 		}()
 	}
 
-	regenCmd := exec.Command("pnpm", "bindings:regen")
-	regenCmd.Dir = desktopDir
-	output, regenErr := RunCommand(regenCmd, true)
-	if regenErr != nil {
+	var output bytes.Buffer
+	if regenErr := RegenBindings(ctx.RootDir, &output); regenErr != nil {
 		if !ctx.CI {
 			_ = os.WriteFile(bindingsPath, original, 0o644)
 		}
-		return CheckResult{}, fmt.Errorf("`pnpm bindings:regen` failed:\n%s", indentOutput(output))
+		return CheckResult{}, fmt.Errorf("the bindings regen failed (%w):\n%s", regenErr, indentOutput(output.String()))
 	}
 
 	regenerated, err := os.ReadFile(bindingsPath)
@@ -112,6 +115,40 @@ func RunDesktopBindingsFresh(ctx *CheckContext) (CheckResult, error) {
 		return SuccessWithChanges(fmt.Sprintf("bindings.ts regenerated (%d lines)", lineCount)), nil
 	}
 	return Success(fmt.Sprintf("bindings.ts in sync (%d lines)", lineCount)), nil
+}
+
+// RegenBindings rewrites `bindings.ts` from the Rust command surface and formats it.
+// `pnpm bindings:regen` (through `--regen-bindings`) and the check both come here, so
+// they can't ask cargo different questions.
+func RegenBindings(rootDir string, out io.Writer) error {
+	exportCmd, err := bindingsExportCmd(rootDir)
+	if err != nil {
+		return err
+	}
+	formatCmd := exec.Command("pnpm", "exec", "oxfmt", "src/lib/ipc/bindings.ts")
+	formatCmd.Dir = filepath.Join(rootDir, "apps", "desktop")
+	for _, cmd := range []*exec.Cmd{exportCmd, formatCmd} {
+		if err := RunCommandTo(cmd, out, out); err != nil {
+			return fmt.Errorf("%s: %w", strings.Join(cmd.Args, " "), err)
+		}
+	}
+	return nil
+}
+
+// bindingsExportCmd runs the one `#[ignore]`d test that writes the raw file. It asks
+// cargo what every other host lane asks (`HostCargoLaneArgs`), from the workspace root:
+// another selection, feature set, or package dir would rebuild `cmdr` for the regen
+// (measured at 100 s on a warm tree) and again for the next `desktop-rust-tests` (20 s).
+func bindingsExportCmd(rootDir string) (*exec.Cmd, error) {
+	laneArgs, err := HostCargoLaneArgs(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	args := append([]string{"nextest", "run", "--locked"}, laneArgs...)
+	args = append(args, "--no-fail-fast", "--run-ignored=ignored-only", "ipc::tests::export_bindings_test")
+	cmd := exec.Command("cargo", args...)
+	cmd.Dir = rootDir
+	return cmd, nil
 }
 
 // hashBindingsInputs returns a stable hash of every input that could affect the

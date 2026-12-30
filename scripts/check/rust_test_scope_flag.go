@@ -11,7 +11,7 @@ import (
 // before any check runs. One call in `main`, so its complexity stays put.
 func handleOneShotFlags(flags *cliFlags, rootDir string) bool {
 	return handlePrintRustTestScopeFlag(flags, rootDir) || handlePrintHostCargoArgsFlag(flags, rootDir) ||
-		handleEnsureE2EBinaryFlag(flags, rootDir) || handlePrintDesktopTestBinaryFlag(flags, rootDir) ||
+		handleEnsureE2EBinaryFlag(flags, rootDir) || handleRegenBindingsFlag(flags, rootDir) || handlePrintDesktopTestBinaryFlag(flags, rootDir) ||
 		handleInstallNextestFlag(flags) || handleModuleMapFlag(flags, rootDir)
 }
 

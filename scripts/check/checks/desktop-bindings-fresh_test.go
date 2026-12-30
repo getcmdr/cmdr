@@ -4,15 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 )
 
 // The marker hash is the whole check on the warm path: when it matches, the check
 // returns "in sync (cached)" without regenerating anything. So every input that can
 // change `bindings.ts` has to be inside it. An input that isn't makes the check
-// report success over stale bindings — silently, and `bindings-fresh` is `NotInCI`,
-// so nothing downstream catches it either.
+// report success over stale bindings, silently, on every machine with a warm `target/`.
 
 // writeBindingsFixture lays out a two-member workspace with a root lockfile.
 func writeBindingsFixture(t *testing.T) (root string, members []WorkspaceMember) {
@@ -100,14 +99,9 @@ func TestBindingsHashFailsLoudlyOnAMissingRequiredInput(t *testing.T) {
 	}
 }
 
-// TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes is the guardrail for
-// the one cargo invocation that lives outside Go. `bindings-fresh` shells out to
-// `pnpm bindings:regen`, so the alignment every other lane gets from
-// `HostCargoLaneArgs` has to be spelled out by hand in `package.json` — and the
-// day it drifts, nothing goes red. It just gets slow again: the regen would ask
-// cargo a different question, rebuild `cmdr` to answer it (measured at 100 s on a
-// warm tree), and leave the next `desktop-rust-tests` a 20 s bill to rebuild it
-// back.
+// TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes is the guardrail for the
+// regen's cargo call. The day its selection or features drift from `HostCargoLaneArgs`,
+// nothing goes red. It just gets slow (`bindingsExportCmd` has the numbers).
 func TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes(t *testing.T) {
 	root := repoRootForTest(t)
 	manifest, err := os.ReadFile(filepath.Join(root, "apps", "desktop", "package.json"))
@@ -120,27 +114,28 @@ func TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes(t *testing.T) {
 	if err := json.Unmarshal(manifest, &pkg); err != nil {
 		t.Fatalf("parsing the desktop package.json: %v", err)
 	}
-	script, ok := pkg.Scripts["bindings:regen"]
-	if !ok {
-		t.Fatal("the desktop package.json has no `bindings:regen` script; `bindings-fresh` shells out to it")
+	// Nothing but the flag: a cargo call spelled out here is one no lane shares.
+	const want = "../../scripts/check.sh --regen-bindings"
+	if script := pkg.Scripts["bindings:regen"]; script != want {
+		t.Errorf("`bindings:regen` = %q, want %q, so the regen and the check stay one code path", script, want)
 	}
 
-	members, err := WorkspaceMembers(root)
+	cmd, err := bindingsExportCmd(root)
 	if err != nil {
-		t.Fatalf("WorkspaceMembers: %v", err)
+		t.Fatalf("bindingsExportCmd: %v", err)
 	}
-	// macOS is the canonical platform for the bindings: the committed file is the
-	// macOS command surface, which is why the check carries a `NotInCI` reason.
-	want := append(CargoSelectionArgs(members, "macos"), SharedTargetFeatureArgs()...)
-	for _, arg := range want {
-		if !strings.Contains(script, arg) {
-			t.Errorf("`bindings:regen` is missing %q, so it compiles against a different set of `target/` artifacts than the cargo lanes do\n  script: %s",
-				arg, script)
-		}
+	// A package dir would scope cargo to one package and re-resolve its features,
+	// which is a different question again.
+	if cmd.Dir != root {
+		t.Errorf("the export runs cargo in %q, want the workspace root %q", cmd.Dir, root)
 	}
-	// A `cd` into the package dir is what made the regen a package-scoped run in
-	// the first place, which is a different question again.
-	if strings.Contains(script, "cd src-tauri") {
-		t.Error("`bindings:regen` cds into the package dir, which scopes cargo to one package and re-resolves dependency features")
+	laneArgs, err := HostCargoLaneArgs(root)
+	if err != nil {
+		t.Fatalf("HostCargoLaneArgs: %v", err)
+	}
+	wantArgs := append([]string{"cargo", "nextest", "run", "--locked"}, laneArgs...)
+	wantArgs = append(wantArgs, "--no-fail-fast", "--run-ignored=ignored-only", "ipc::tests::export_bindings_test")
+	if !slices.Equal(cmd.Args, wantArgs) {
+		t.Errorf("the export asks cargo a different question than the cargo lanes do\n  got:  %v\n  want: %v", cmd.Args, wantArgs)
 	}
 }

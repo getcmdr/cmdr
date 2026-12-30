@@ -675,16 +675,14 @@ var AllChecks = []CheckDefinition{
 	{
 		ID:          "desktop-bindings-fresh",
 		CpuWeight:   8,
-		Exclusive:   ResourceCargoBuildDir, // `pnpm bindings:regen` shells out to `cargo nextest`
+		Exclusive:   ResourceCargoBuildDir, // the regen shells out to `cargo nextest`
 		Nickname:    "bindings-fresh",
 		DisplayName: "bindings-fresh",
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
-		// The committed bindings.ts is the macOS command surface: platform-gated
-		// #[tauri::command]s (clipboard, Linux-only mount commands; see ipc.rs) make a
-		// Linux or Windows regen differ, so CI runs it in the macOS lane alone
-		// (`macos-lane.yml`). It sat out of CI before that lane existed, and a
-		// day of Rust edits landed without their regen (the typed `FileEntry` split).
+		// Linux exports the same bindings.ts as macOS (stand-in signatures cover the commands
+		// it doesn't have; see ipc.rs), so this runs on both. The macOS lane's run is the one
+		// that compares the real signatures of the macOS-only commands.
 		DependsOn: nil,
 		Inputs:    inputs(rustCompileInputs, []string{"pnpm-lock.yaml"}),
 		Run:       RunDesktopBindingsFresh,

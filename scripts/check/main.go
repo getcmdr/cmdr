@@ -71,6 +71,8 @@ type cliFlags struct {
 	printDesktopTestBinary bool
 	// ensure the E2E binary is built from the current tree, print its path, and exit
 	ensureE2EBinary bool
+	// regenBindings rewrites the frontend's `bindings.ts` and exits.
+	regenBindings bool
 }
 
 func main() {
@@ -326,6 +328,7 @@ func parseFlags(args []string) (*cliFlags, error) {
 		printHostArgs     = fs.Bool("print-host-cargo-args", false, "Print the package selection and features every host cargo lane passes, one argument per line, and exit")
 		printTestBinary   = fs.Bool("print-desktop-test-binary", false, "Print the path of the Rust test lane's build of the app executable (nothing when CMDR_RUST_TEST_SCOPE selects no crate), and exit")
 		ensureE2E         = fs.Bool("ensure-e2e-binary", false, "Build the E2E binary unless the one on disk matches this tree, print its path, and exit")
+		regenBindings     = fs.Bool("regen-bindings", false, "Rewrite the frontend's typed IPC bindings (bindings.ts) from the Rust commands, and exit")
 		help              = fs.Bool("help", false, "Show help message")
 		h                 = fs.Bool("h", false, "Show help message")
 	)
@@ -388,6 +391,7 @@ func parseFlags(args []string) (*cliFlags, error) {
 		printDesktopTestBinary: *printTestBinary,
 
 		ensureE2EBinary: *ensureE2E,
+		regenBindings:   *regenBindings,
 	}
 
 	if err := applyPositionalSelectors(flags, positionals, args); err != nil {
@@ -712,6 +716,7 @@ func showUsage() {
 	fmt.Println("    --print-host-cargo-args  Print the package selection and features every host cargo lane passes, one per line, and exit")
 	fmt.Println("    --print-desktop-test-binary  Print the Rust test lane's build of the app executable (empty if the scope selects no crate), and exit")
 	fmt.Println("    --ensure-e2e-binary     Build the E2E binary unless the one on disk matches this tree, print its path, and exit")
+	fmt.Println("    --regen-bindings         Rewrite the typed IPC bindings (bindings.ts) from the Rust commands, and exit")
 	fmt.Println("    -h, --help               Show this help message")
 	fmt.Println()
 	fmt.Println("If nothing is named, runs the checks this branch can affect (all of them on main, or with --all).")

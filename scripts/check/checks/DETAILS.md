@@ -1475,9 +1475,9 @@ s. Full runs: `docs/notes/cargo-lane-feature-thrash.md`.
 
 So **`HostCargoLaneArgs` (`cargo-workspace.go`) is the one answer**, and every host lane that compiles builds its
 command line from it: `desktop-rust-tests`, `desktop-rust-integration-tests`, the five `desktop-rust-<provider>-smoke`
-lanes, and (spelled out by hand, see below) `pnpm bindings:regen`. It returns the workspace selection plus
-`SharedTargetFeatureArgs()` = `--features cmdr/virtual-mtp`. A lane that needs a genuinely different feature set needs
-its own `CARGO_TARGET_DIR`, not its own flags.
+lanes, and the bindings regen. It returns the workspace selection plus `SharedTargetFeatureArgs()` =
+`--features cmdr/virtual-mtp`. A lane that needs a genuinely different feature set needs its own `CARGO_TARGET_DIR`, not
+its own flags.
 
 Who stays out, and why it's not an oversight:
 
@@ -1507,19 +1507,17 @@ a ~27 s suite, so it's the cheapest set that keeps the test lane honest. It MUST
 Prerequisites these tests rely on (per-test temp backing root, watcher off, `virtual_device_test_lock()`):
 `crates/cmdr-mtp/DETAILS.md` § "Three properties a cell must not break".
 
-### The bindings regen is the one invocation outside Go
+### The bindings regen
 
-It's also the first lane to hold the build directory in a full run (nothing blocks it, while clippy waits for rustfmt),
-so its 2–3 minutes in a fresh worktree are the workspace test build that `rust-tests` then reuses, plus one test.
-Dropping or moving the lane would move that time to `rust-tests`, not save it.
+It's the first lane to hold the build directory in a full run (nothing blocks it, while clippy waits for rustfmt), so
+its 2–3 minutes in a fresh worktree are the workspace test build that `rust-tests` then reuses, plus one test. Dropping
+or moving the lane would move that time to `rust-tests`, not save it.
 
-`desktop-bindings-fresh` shells out to `pnpm bindings:regen`, so `package.json` repeats the lane args by hand. Two
-things hold that together:
+`desktop-bindings-fresh` and `pnpm bindings:regen` (the `--regen-bindings` flag) both call `RegenBindings`, so there's
+one cargo command line, and each OS leaves out the crates it can't build. Two things hold that together:
 
-- `TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes` compares the script against
-  `CargoSelectionArgs(members, "macos")` + `SharedTargetFeatureArgs()`, and fails on a re-introduced `cd src-tauri`.
-  macOS is the right target to compare against because the committed `bindings.ts` is the macOS surface (that's the
-  check's `NotInCI` reason).
+- `TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes` compares that command line and its working directory with
+  `HostCargoLaneArgs`, and fails when `package.json` does anything but pass the flag.
 - The regen only survives the shared feature set because the exported surface no longer moves with it: the manifest's
   `typed unless cfg(test)` group in `ipc.rs` holds the three virtual-MTP commands back while the crate compiles its own
   tests, which is where `ipc::tests::export_bindings_test` writes the file. Without that, regenerating with the feature
@@ -3622,13 +3620,13 @@ machine-applicable suggestion: § "Clippy's fix pass runs only on a machine-fixa
 
 **Decision**: `bindings-fresh` is hash-cached. **Why**: A naive `pnpm bindings:regen` on every invocation takes ~2 min
 for a test-mode compile of the full crate just to confirm the output didn't change. Instead, we hash every `.rs` file
-under `src-tauri/src` plus `Cargo.lock` and `Cargo.toml`, plus the current `bindings.ts`, and store both hashes in
-`<CARGO_TARGET_DIR or workspace target>/.bindings-fresh-marker` after each successful run. If both match next time, we
-return OK in <100 ms. The bindings.ts hash in the marker protects against manual edits; if someone hand-tweaks the file
-the marker no longer matches and we run the full regen. The marker lives inside cargo's actual target dir (honoring
-`CARGO_TARGET_DIR`), so `cargo clean` and wholesale `target/` deletion auto-invalidate it. Same shared-fate pattern as
-`node_modules/.pnpm-install-marker`. Hashing all `.rs` files (rather than only those with `#[tauri::command]` /
-`specta::Type`) costs ~tens of ms here and removes any "added the attr to a new file but the watch list didn't pick it
+under each workspace member's `src/`, the manifests, and `Cargo.lock`, plus the current `bindings.ts`, and store both
+hashes in `<CARGO_TARGET_DIR or workspace target>/.bindings-fresh-marker` after each successful run. If both match next
+time, we return OK in <100 ms. The bindings.ts hash in the marker protects against manual edits; if someone hand-tweaks
+the file the marker no longer matches and we run the full regen. The marker lives inside cargo's actual target dir
+(honoring `CARGO_TARGET_DIR`), so `cargo clean` and wholesale `target/` deletion auto-invalidate it. Same shared-fate
+pattern as `node_modules/.pnpm-install-marker`. Hashing all `.rs` files (rather than only those with `#[tauri::command]`
+/ `specta::Type`) costs ~tens of ms here and removes any "added the attr to a new file but the watch list didn't pick it
 up" footgun.
 
 **Decision**: `bindings-fresh` auto-regens outside `--ci`. **Why**: When the hash check detects drift, the check runs
