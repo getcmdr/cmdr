@@ -625,7 +625,7 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   const fileOnly = () =>
     leftSomeOut && filesProcessed === 0
       ? nothingLanded(operationType)
-      : composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+      : composeFileOnlyToast(operationType, filesProcessed, filesSkipped, broughtBefore)
   // Picked files a filter left out are in no count but `topLevelSkipped`: without it, the pick can't be split.
   const splitIsKnown = !leftSomeOut || Boolean(topLevelSkipped) || fileCount === 0
 
@@ -733,8 +733,11 @@ function composeFileOnlyToast(
   operationType: TransferOperationType,
   filesProcessed: number,
   filesSkipped: number,
+  broughtBefore: number,
 ): string {
   const transferred = filesProcessed - filesSkipped
+  /** Every picked file: "Copy the rest" was given the ones the stopped job brought too. */
+  const picked = filesProcessed + broughtBefore
   const verb = verbParam(operationType)
 
   // All transferred, none skipped.
@@ -763,8 +766,8 @@ function composeFileOnlyToast(
     return tString('transfer.fileOnly.mixedCopy', {
       transferredText: formatNumber(transferred),
       skippedText: formatNumber(filesSkipped),
-      processedText: formatNumber(filesProcessed),
-      processed: filesProcessed,
+      processedText: formatNumber(picked),
+      processed: picked,
     })
   }
   return tString('transfer.fileOnly.mixedMove', {
