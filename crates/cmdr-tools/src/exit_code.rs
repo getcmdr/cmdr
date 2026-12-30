@@ -119,7 +119,7 @@ fn unread(row: &Value) -> bool {
     !matches!(text(row, "status"), Some("ok" | "folder"))
 }
 
-/// Where a job stands. Only one that ended with everything done is a 0.
+/// Where a job stands. Only one that ended with everything done, and still done, is a 0.
 fn of_job(answer: &Value) -> ExitCode {
     let Some("settled") = text(answer, "state") else {
         return match text(answer, "state") {
@@ -136,13 +136,23 @@ fn of_job(answer: &Value) -> ExitCode {
         || is_over_zero(&outcome["leftOut"], "total")
         || outcome.get("notTransferred").is_some()
         || outcome.get("next").is_some();
-    if stayed {
+    if stayed || was_undone(answer) {
         return ExitCode::PartlyDone;
     }
     // A copy or a move whose list of what stayed is gone, and no count says that nothing did.
     match outcome.get("leftOut") {
         Some(Value::Null) if outcome.get("filesSkipped").is_none() => ExitCode::NobodyKnows,
         _ => ExitCode::Done,
+    }
+}
+
+/// Whether a rollback took back some of what the job did, or is at it now. `outcome` stays what it was, so
+/// `cmdr job <copy> && rm a` would delete the only `a` left.
+fn was_undone(answer: &Value) -> bool {
+    match text(answer, "rollbackState") {
+        Some("rolledBack" | "rollingBack") => true,
+        Some("partiallyRolledBack") => answer.get("nothingRolledBack") != Some(&Value::Bool(true)),
+        _ => false,
     }
 }
 

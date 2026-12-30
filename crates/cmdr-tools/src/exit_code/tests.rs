@@ -111,6 +111,30 @@ fn a_job_is_done_only_when_it_ended_and_left_nothing_out() {
     );
 }
 
+/// `cmdr job <copy> && rm a`, after someone undid that copy in Cmdr: the originals are the only ones left.
+#[test]
+fn a_job_that_was_rolled_back_isnt_done() {
+    let job = |state: &str, nothing: bool, expected| {
+        let mut answer = json!({
+            "state": "settled",
+            "outcome": { "ending": "completed", "filesSkipped": 0, "leftOut": { "total": 0, "items": [] } },
+            "rollbackState": state,
+        });
+        if nothing {
+            answer["nothingRolledBack"] = json!(true);
+        }
+        assert_code("operation_status", answer, expected);
+    };
+    for undone in ["rolledBack", "partiallyRolledBack", "rollingBack"] {
+        job(undone, false, PartlyDone);
+    }
+    // A rollback that took nothing back left the work as it was.
+    job("partiallyRolledBack", true, Done);
+    for stands in ["rollbackable", "notRollbackable", "notJournaled", "pending"] {
+        job(stands, false, Done);
+    }
+}
+
 #[test]
 fn a_cancel_isnt_over_until_what_it_cancelled_has_stopped() {
     let queue = |action: &str, ids: Value, changed: Value, expected| {

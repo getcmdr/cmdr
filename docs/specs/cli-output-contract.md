@@ -183,7 +183,7 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
   ended, so it isn't asked), `unknownTool`, and new `toolRenamed`.
 - **8**: **queued for a person, and nothing has changed.** `state: "queued"` with a `proposalId`.
 - **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
-  skipped, too); a partial rollback or tag.
+  skipped, too), or that a rollback has undone since, all or in part; a partial rollback or tag.
 - **10**: it isn't over. `--timeout` ran out, the job waits on a question, or `cmdr job` without `--wait` found it
   queued, running, or paused. Until card 5, also every change that started a job, and `cancel`. The job goes on:
   `cmdr job <id> --wait` picks it up.
