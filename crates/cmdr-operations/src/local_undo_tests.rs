@@ -279,3 +279,120 @@ async fn an_undo_does_the_same_whatever_the_header_counts() {
         assert_eq!((reports[0].0, reports[0].1), (2, 0), "is_move: {is_move}");
     }
 }
+
+/// A rig whose `from/` and `to/` are two drives, each a volume of its own, and the route of a move
+/// between them.
+fn two_drives() -> (Rig, Route) {
+    let rig = Rig::over(Journaled::between_disks());
+    for id in ["from", "to"] {
+        let root = crate::host::testing::pane_order_host();
+        let volume = cmdr_local::LocalVolume::local_folder(id, rig.at(id), root);
+        rig.engine
+            .engine
+            .volumes()
+            .register(&test_volume_id(id), Arc::new(volume));
+    }
+    let route = Route {
+        is_move: true,
+        from: "from",
+        to: "to",
+    };
+    (rig, route)
+}
+
+impl Rig {
+    async fn move_over(&self, route: Route, name: &str) -> OperationId {
+        let sources = vec![app_path_of(&self.at("from").join(name))];
+        let into = app_path_of(&self.at("to"));
+        self.engine
+            .transfer(
+                route,
+                sources,
+                &into,
+                ConflictResolution::Skip,
+                self.engine.events.clone(),
+            )
+            .await
+    }
+}
+
+/// Both ends are the person's own disks, so a file comes home as it left, ❌ never with its mode
+/// passed through the umask, which is for files off a server or out of a zip (#2423).
+#[cfg(unix)] // POSIX modes
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_to_another_drive_keeps_each_files_exact_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (rig, route) = two_drives();
+    let modes = [0o664, 0o600, 0o755, 0o444];
+    let mode_at = |path: &Path| std::fs::metadata(path).expect("a file").permissions().mode() & 0o7777;
+    for mode in modes {
+        let name = format!("from/album/{mode:o}.txt");
+        rig.write(&name, "bytes");
+        std::fs::set_permissions(rig.at(&name), std::fs::Permissions::from_mode(mode)).expect("chmod");
+    }
+    let id = rig.move_over(route, "album").await;
+    for mode in modes {
+        assert_eq!(mode_at(&rig.at(&format!("to/album/{mode:o}.txt"))), mode, "the move");
+    }
+
+    let report = rig.engine.undo(&id).await;
+
+    assert_eq!(report.skipped, 0, "{report:?}");
+    for mode in modes {
+        assert_eq!(mode_at(&rig.at(&format!("from/album/{mode:o}.txt"))), mode, "the undo");
+    }
+    assert!(!rig.at("to/album").exists(), "nothing stays: {report:?}");
+}
+
+/// Another program's data and a Finder tag come home with their file (#2423).
+#[cfg(target_os = "windows")] // NTFS' alternate data streams; no other OS has them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_move_to_another_drive_brings_a_files_streams_home() {
+    const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
+    let (rig, route) = two_drives();
+    rig.write("from/tagged.txt", "bytes");
+    let home = rig.at("from/tagged.txt");
+    let extra = |file: &Path| format!("{}:extra", file.display());
+    std::fs::write(extra(&home), "another app's data").expect("a named stream");
+    cmdr_fs::metadata::set_xattr_at(&home, TAGS.as_ref(), b"red").expect("a tag");
+    let id = rig.move_over(route, "tagged.txt").await;
+    assert!(!home.exists() && std::fs::read(extra(&rig.at("to/tagged.txt"))).is_ok());
+
+    let report = rig.engine.undo(&id).await;
+
+    assert_eq!(report.skipped, 0, "{report:?}");
+    assert_eq!(std::fs::read(extra(&home)).expect("the stream"), b"another app's data");
+    assert_eq!(cmdr_fs::metadata::xattr_names_at(&home).expect("a list"), [TAGS]);
+    assert!(!rig.at("to/tagged.txt").exists());
+}
+
+/// ❗ A link is judged by itself, ❌ never by what it leads to: every copied one goes while its original
+/// stands, and one that was changed since stays (#2423).
+#[tokio::test]
+async fn undoing_a_copy_removes_links_whatever_they_lead_to_but_not_a_changed_one() {
+    let rig = Rig::new();
+    rig.write("from/album/a.txt", "a");
+    rig.write("from/album/inner/b.txt", "b");
+    let links = [
+        ("file", "a.txt"),
+        ("folder", "inner"),
+        ("nowhere", "gone.txt"),
+        ("changed", "a.txt"),
+    ];
+    for (name, target) in links {
+        symlink(target, rig.at("from/album").join(name)).unwrap();
+    }
+    let id = rig.run(false, "album").await;
+    let copied = rig.at("to/album");
+    std::fs::remove_file(copied.join("changed")).unwrap();
+    symlink("inner/b.txt", copied.join("changed")).unwrap();
+
+    let report = rig.engine.undo(&id).await;
+
+    for (name, _) in &links[..3] {
+        assert!(!is_link(&copied.join(name)), "the copy of {name}: {report:?}");
+        assert!(is_link(&rig.at("from/album").join(name)), "{name}'s original");
+    }
+    assert!(is_link(&copied.join("changed")), "{report:?}");
+}

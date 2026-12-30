@@ -60,6 +60,8 @@ mod r#move;
 /// it so the dispatcher and the engine read as the two decisions they are.
 mod move_cross;
 mod move_file;
+#[cfg(not(target_family = "wasm"))]
+mod move_file_native;
 mod move_hints;
 mod move_same;
 mod move_same_item;
@@ -115,7 +117,9 @@ pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_na
 pub(crate) use merge_ctx::LeftInside;
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).
-pub(crate) use move_file::{MoveFileRefusal, land_file, move_file_across_volumes, prove_durable, remove_landed_source};
+pub(crate) use move_file::{
+    MoveFileRefusal, flush_landed_natively, land_file, move_file_across_volumes, prove_durable, remove_landed_source,
+};
 pub(crate) use preflight::wait_for_gone_volumes;
 /// Which originals a sweep took, which every caller of one hands in.
 pub(crate) use removals::Removals;
@@ -389,6 +393,9 @@ mod metadata_loss_tests;
 /// Another program's data beside a file (Windows): what a move does with the original.
 #[cfg(test)]
 mod other_streams_tests;
+#[cfg(test)]
+#[path = "stream_disk_test_support.rs"]
+pub(crate) mod stream_disk;
 
 /// An agent's copy never dereferences a link inside a tree, on any route (#1993 M8b1).
 #[cfg(test)]

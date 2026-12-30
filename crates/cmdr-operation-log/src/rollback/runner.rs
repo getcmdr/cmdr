@@ -146,6 +146,11 @@ pub enum InverseAct<'a> {
         volume: &'a Arc<dyn Volume>,
         /// The copy.
         path: &'a AppPath,
+        /// The volume its file came home to.
+        home: &'a Arc<dyn Volume>,
+        /// The file there. The runner answers [`ActRefusal::MovedCopyHoldsMore`] when it lacks
+        /// something the copy holds.
+        home_path: &'a AppPath,
     },
     /// Replace extended attribute `name` on `path` with `value` (a tag write's undo,
     /// verified to still carry what the write left). Never creates the file.
@@ -210,6 +215,9 @@ pub struct HalfMoved {
     pub unsynced: bool,
     /// What landed, as it stood right then, when the moved copy waits: all that the flush covers.
     pub arrived: Option<FileLook>,
+    /// Its removal wasn't tried since it holds data that didn't come home: another program's, beside
+    /// the file's own (Windows' alternate data streams).
+    pub holds_more: bool,
 }
 
 impl HalfMoved {
@@ -259,6 +267,9 @@ pub enum ActRefusal {
     /// A [`InverseAct::Restore`] whose moved copy may wait: the file is home, ❗ and nothing says
     /// yet that it's on the drive.
     MovedCopyWaits(Box<HalfMoved>),
+    /// An [`InverseAct::RemoveMovedCopy`] whose copy holds data the file at home lacks
+    /// ([`HalfMoved::holds_more`]). Nothing was removed.
+    MovedCopyHoldsMore,
     /// The path no longer holds the item the planner checked: a link, or another node,
     /// took its name between the check and the act. Nothing was written.
     NotTheCheckedItem,

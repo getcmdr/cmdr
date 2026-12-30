@@ -29983,6 +29983,12 @@ export type SkipReason =
   // The same, where the moved copy is the one that changed.
   | 'movedCopyChanged'
   /**
+   *  The file is back in its old place, but the moved copy holds data that couldn't come along:
+   *  another program's, beside the file's own (Windows' alternate data streams). It's nowhere
+   *  else, so both stay.
+   */
+  | 'movedCopyHoldsMore'
+  /**
    *  The row's stored path names no place undo can act on (relative text, a `..`
    *  name, or anything else the typed app path refuses), so the undo never touches
    *  it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.

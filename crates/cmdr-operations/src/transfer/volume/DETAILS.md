@@ -114,12 +114,14 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
 - **`move_file.rs` is the per-FILE cross-volume move**, under the operation-level driver in `move_cross.rs`: one
   `stream_pipe_file` plus the source-side removal, no scan, no conflict resolution, no journaling. It exists because the
   operation-log rollback restores one already-decided leaf at a time and needs the staging, retry, stall detection, and
-  mid-file cancel that only `stream_pipe_file` has. Between the two it runs the destination's barrier (`flush_writes`),
-  and it removes only a source that's provably what it read, a link by where it leads: otherwise both stay
-  (`cmdr-operation-log/DETAILS.md` § "A move back that's half done"). The three steps are functions of their own
-  (`land_file`, `prove_durable`, `remove_landed_source`), since the undo runs the middle one once for many files (§
-  "Many files share one flush" there). `move_volumes_with_progress` is the wrong granularity, and it's
-  `#[cfg(test)]`-only outside anyway.
+  mid-file cancel that only `stream_pipe_file` has. Between two of this computer's own drives `move_file_native.rs`
+  lands the file instead, through the local engine's `copy_file_with_strategy`, as the move itself did: it keeps the
+  exact mode and Windows' data streams, and its bytes are owed to the operation's barriers (`flush_landed_natively`).
+  Between the two it runs the destination's barrier (`flush_writes`), and it removes only a source that's provably what
+  it read, a link by where it leads: otherwise both stay (`cmdr-operation-log/DETAILS.md` § "A move back that's half
+  done"). The three steps are functions of their own (`land_file`, `prove_durable`, `remove_landed_source`), since the
+  undo runs the middle one once for many files (§ "Many files share one flush" there). `move_volumes_with_progress` is
+  the wrong granularity, and it's `#[cfg(test)]`-only outside anyway.
 - **`strategy_*_tests.rs` are shallow engine tests**; the full merge + policy pipeline is pinned by the copy-side merge
   suite. That suite is three files split by contract, all declared from `copy.rs`: `merge_tests.rs` (per-file conflict
   resolution INSIDE a directory merge, and the fixtures `make_rich_merge` / `make_deep_clash_with_bigger_dest` it owns),
@@ -2116,7 +2118,9 @@ intersected with what a fresh item gets under the user's umask, with execute all
 survived. It is what `git checkout` and every unzip do: `0o755` lands `0o755` under `022` and `0o700` under `077`; a
 `0o600` source stays `0o600`; a Windows zip's `0o666` stand-in lands the `0o644` a plain new file would have had.
 setuid, setgid, and sticky never travel on a routed copy (untrusted metadata); the local-to-local copy keeps them, and
-that asymmetry is deliberate: there both sides ARE the filesystem.
+that asymmetry is deliberate: there both sides ARE the filesystem. ❗ So an undo of a move between two of this
+computer's drives takes the local engine's copy step (`move_file_native.rs`), ❌ never this one: a `0o664` came home as
+`0o644` (#2423).
 
 **Decision/Why the umask is probed once, ❌ not read off the temp.** A temp is created owner-only (`0600`) when its
 source has a mode, so a private file is never readable by others while it streams, which makes the temp's mode useless

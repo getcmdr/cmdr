@@ -1165,6 +1165,10 @@ because of what stands somewhere else**, and it does that only on a record's wor
   `content_compare`), after which the looks and links are checked once more. The moved copy also passes the row's own
   snapshot check first, as on any undo.
 - **The tags count too**: two files of the same bytes on this computer's disks that wear different attributes both stay.
+- **So does another program's data beside the file** (Windows' alternate data streams): a moved copy that holds a stream
+  the file at home lacks stays, as `MovedCopyHoldsMore`. Asked before the first delete (`HalfMoved::holds_more`) and
+  again by every later try (`InverseAct::RemoveMovedCopy`), since two files of the same bytes say nothing of it. ❗ A
+  stream that can't be read is one that's lacking. macOS and Linux ask nothing.
 - **Any doubt keeps both files** and says which it is: `HomeChanged` or `MovedCopyChanged` where one provably changed,
   `BothKept` for anything that can't be told: other bytes behind the same look, a link that may join the two, a volume
   that couldn't answer, a file without a date. A moved copy that something holds so that nobody may read it (Windows) is
@@ -1253,6 +1257,9 @@ The rules, each pinned by `cmdr-operations`' `planner_tests/shared_flush_tests.r
   nothing of what's at home.
 - **The volume a file landed through does the flush**, ❌ not whichever has its id by then: a drive that was connected
   again knows nothing of what the old connection wrote.
+- ❗ **What came home between two of this computer's drives is owed to the undo's own barriers too**
+  (`flush_landed_natively`): the local engine's copy step lands it, which no volume hears of. They cover every drive at
+  once and say a refusal once, so a refusal counts for every home of the group (`ReversalRunner::landing_refused`).
 - **The bar counts a file once it's home**, so it moves between two flushes. One put off to the end leaves the bar
   again.
 - **A stop finishes the group**: those files are home, and the flush and the deletes are short next to what copied them.

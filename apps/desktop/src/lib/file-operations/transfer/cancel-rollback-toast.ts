@@ -148,6 +148,7 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   bothKept: null,
   homeChanged: null,
   movedCopyChanged: null,
+  movedCopyHoldsMore: null,
 }
 
 /** What happened to the items one reason applies to: named when it's the only

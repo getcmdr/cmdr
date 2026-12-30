@@ -833,6 +833,10 @@ there; Cmdr says it, twice:
   (`wears_every_stream_of`): a file or folder that lacks a stream counts, and a move leaves its original
   (`DestinationStreams::note_copied_without`) even where the drive keeps streams, since the dialog never warns about
   such a drive. A link only logs.
+- **An undo brings them home** (#2423): between two of this computer's drives through the same `CopyFileExW` step as the
+  move (`volume/move_file_native.rs`). Whatever the way home, the moved copy goes only while the file there has every
+  stream it holds (`holds_more_streams`), else both stay and the history says why
+  (`crates/cmdr-operation-log/DETAILS.md` § "A move back that's half done").
 - **Gaps**: a compress on Windows packs none, attributes included, and says nothing. One that deletes its originals, and
   a move into a zip, keep each original that has a stream that counts (`../packed_originals.rs`).
 - Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)

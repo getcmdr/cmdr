@@ -81,6 +81,7 @@ const IN_BOTH_PLACES: ReadonlySet<SkipReason> = new Set<SkipReason>([
   'bothKept',
   'homeChanged',
   'movedCopyChanged',
+  'movedCopyHoldsMore',
 ])
 
 /** A held-back row's word. "Skipped" would hide that the file is home where only its moved copy stayed. */
@@ -200,6 +201,7 @@ const SKIP_REASON_NOTICES: Record<SkipReason, MessageKey> = {
   bothKept: 'operationLog.skipReason.bothKept',
   homeChanged: 'operationLog.skipReason.homeChanged',
   movedCopyChanged: 'operationLog.skipReason.movedCopyChanged',
+  movedCopyHoldsMore: 'operationLog.skipReason.movedCopyHoldsMore',
   unreadablePath: 'operationLog.skipReason.unreadablePath',
   targetChanged: 'operationLog.skipReason.targetChanged',
   nameRefused: 'operationLog.skipReason.nameRefused',

@@ -59,7 +59,7 @@ pub(super) async fn remove_moved_copy(
         if !still_the_two_links(record, moved, home).await {
             return KEEP;
         }
-        return delete_moved_copy(runner, moved).await;
+        return delete_moved_copy(runner, moved, home).await;
     }
     if let Err(reason) = still_the_two(runner, unit, record, moved, home, links).await {
         return ItemResult::Skipped(reason);
@@ -82,20 +82,23 @@ pub(super) async fn remove_moved_copy(
             return ItemResult::Skipped(reason);
         }
     }
-    delete_moved_copy(runner, moved).await
+    delete_moved_copy(runner, moved, home).await
 }
 
-async fn delete_moved_copy(runner: &dyn RollbackRunner, moved: End<'_>) -> ItemResult {
+async fn delete_moved_copy(runner: &dyn RollbackRunner, moved: End<'_>, home: End<'_>) -> ItemResult {
     let removed = runner
         .perform(InverseAct::RemoveMovedCopy {
             volume: moved.volume,
             path: moved.path,
+            home: home.volume,
+            home_path: home.path,
         })
         .await;
     match removed {
         Ok(()) => ItemResult::Reversed,
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => missing_item(&[(moved.volume.as_ref(), moved.path)]),
         Err(ActRefusal::Volume(refused)) => ItemResult::Skipped(moved_copy_stays(&refused)),
+        Err(ActRefusal::MovedCopyHoldsMore) => ItemResult::Skipped(SkipReason::MovedCopyHoldsMore),
         Err(
             ActRefusal::Locked
             | ActRefusal::NotTheCheckedItem
@@ -131,7 +134,11 @@ pub(super) fn home_with_its_copy(last_try: &mut LastTry, half: &HalfMoved) -> It
         moved: half.source,
         at: super::super::now_secs(),
     });
-    ItemResult::Skipped(half.refused.as_ref().map_or(SkipReason::BothKept, moved_copy_stays))
+    ItemResult::Skipped(match &half.refused {
+        _ if half.holds_more => SkipReason::MovedCopyHoldsMore,
+        Some(refused) => moved_copy_stays(refused),
+        None => SkipReason::BothKept,
+    })
 }
 
 /// `Ok` while `moved` and `home` are the two files `record` left, unchanged as far as their looks

@@ -7,6 +7,7 @@
 
 mod analytics_tests;
 mod attributes_tests;
+mod between_local_drives_tests;
 #[cfg(target_os = "macos")] // BSD file flags (Locked) and `deny delete` ACLs
 mod blocked_items_tests;
 mod came_home_tests;

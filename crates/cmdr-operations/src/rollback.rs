@@ -32,7 +32,7 @@ use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
@@ -48,8 +48,9 @@ use cmdr_operation_log::types::{OpKind, OperationId};
 
 use super::event_sinks::OperationEventSink;
 use super::state::{StopMeans, WriteOperationState};
+use super::stream_losses::holds_more_streams;
 use super::transfer::volume::{
-    MoveFileRefusal, land_file, move_file_across_volumes, prove_durable, remove_landed_source,
+    MoveFileRefusal, flush_landed_natively, land_file, move_file_across_volumes, prove_durable, remove_landed_source,
 };
 use super::types::{WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::NodeKind;
@@ -167,6 +168,9 @@ pub struct ReversalRunner {
     state: Arc<WriteOperationState>,
     events: Arc<dyn OperationEventSink>,
     stand: std::sync::Mutex<FrameStand>,
+    /// A flush of what came home between this computer's drives was refused, and nothing came home
+    /// since ([`RollbackRunner::flush_home`]).
+    landing_refused: AtomicBool,
     /// What a rename's undo hides for a moment.
     hidden: HiddenItems,
     /// What an edit's undo needs beyond its row.
@@ -187,6 +191,7 @@ impl ReversalRunner {
             state,
             events,
             stand: std::sync::Mutex::new(FrameStand::default()),
+            landing_refused: AtomicBool::new(false),
             hidden,
             edit: EditedFile::default(),
         }
@@ -375,6 +380,8 @@ impl RollbackRunner for ReversalRunner {
                             self.frame(progress.written, false);
                             ControlFlow::Continue(())
                         };
+                        // What an earlier flush refused was for the files before this one.
+                        self.landing_refused.store(false, Ordering::Relaxed);
                         // A copy that stops may have landed all the same.
                         self.hidden.renamed_onto(to_path, &Ok(()));
                         // Only a disk's flush costs anything. A server's or a phone's write is
@@ -399,11 +406,21 @@ impl RollbackRunner for ReversalRunner {
                     home,
                     home_path,
                     half,
-                } => remove_landed_source(from, from_path, home, home_path, half)
+                } => remove_landed_source(&self.state, from, from_path, home, home_path, half)
                     .await
                     .map_err(ActRefusal::MovedCopyStays),
                 // ❗ A plain delete, which clears no lock: the person may have set it since.
-                InverseAct::RemoveMovedCopy { volume, path } => Ok(volume.delete(path).await?),
+                InverseAct::RemoveMovedCopy {
+                    volume,
+                    path,
+                    home,
+                    home_path,
+                } => {
+                    if holds_more_streams(&self.state, (&**volume, path), (&**home, home_path)).await {
+                        return Err(ActRefusal::MovedCopyHoldsMore);
+                    }
+                    Ok(volume.delete(path).await?)
+                }
                 // The two acts that change an item in place (`rollback/in_place_acts.rs`).
                 InverseAct::WriteXattr {
                     volume_id,
@@ -435,7 +452,21 @@ impl RollbackRunner for ReversalRunner {
         &'a self,
         home: &'a Arc<dyn Volume>,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(prove_durable(home))
+        Box::pin(async move {
+            // ❗ One answer for every home: the operation's own barriers say a refusal once, and the
+            // first home asked may not be the one it's about.
+            if self.landing_refused.load(Ordering::Relaxed) {
+                return Err(VolumeError::IoError {
+                    message: "the drive refused what came home".into(),
+                    raw_os_error: None,
+                });
+            }
+            if let Err(refused) = flush_landed_natively(&self.state).await {
+                self.landing_refused.store(true, Ordering::Relaxed);
+                return Err(refused);
+            }
+            prove_durable(home).await
+        })
     }
 
     fn holds_the_same<'a>(

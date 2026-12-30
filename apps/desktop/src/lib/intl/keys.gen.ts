@@ -5299,6 +5299,7 @@ export type MessageKey =
   | 'operationLog.skipReason.linkToDestination'
   | 'operationLog.skipReason.locked'
   | 'operationLog.skipReason.movedCopyChanged'
+  | 'operationLog.skipReason.movedCopyHoldsMore'
   | 'operationLog.skipReason.movedCopyInUse'
   | 'operationLog.skipReason.movedCopyStays'
   | 'operationLog.skipReason.nameRefused'

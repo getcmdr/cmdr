@@ -442,7 +442,7 @@ mod on_ntfs {
     }
 
     fn has_all_of(copy: &Path, original: &Path) -> bool {
-        cmdr_fs::extra_streams::wears_every_stream_of(copy, original)
+        wears_every_stream_of(copy, original)
     }
 
     /// `src/work/` with a stream of its own, holding `tagged.txt` (a named stream), `web.txt`

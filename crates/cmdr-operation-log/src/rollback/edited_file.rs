@@ -59,8 +59,11 @@ pub(super) async fn restore_original(
         Err(ActRefusal::NoOriginal) => ItemResult::Skipped(SkipReason::KeptOriginalGone),
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => vanished_item(&[(&*volume, path)]),
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
-        Err(ActRefusal::Locked | ActRefusal::MovedCopyStays(_) | ActRefusal::MovedCopyWaits(_)) => {
-            ItemResult::Skipped(SkipReason::Failed)
-        }
+        Err(
+            ActRefusal::Locked
+            | ActRefusal::MovedCopyStays(_)
+            | ActRefusal::MovedCopyWaits(_)
+            | ActRefusal::MovedCopyHoldsMore,
+        ) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

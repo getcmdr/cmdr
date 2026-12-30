@@ -72,6 +72,12 @@ impl Reversal {
         &self.runner
     }
 
+    /// The operation's state, for what a test has a drive or an item answer.
+    #[cfg(test)]
+    pub(crate) fn state(&self) -> &WriteOperationState {
+        &self.runner.state
+    }
+
     /// The id the reversal is registered under: what a test hands to
     /// `cancel_write_operation`, `pause_operation`, or `resume_operation`.
     pub fn op_id(&self) -> &OperationId {

@@ -13,15 +13,19 @@ describe('a renamed item that ended up under both names', () => {
     _setLocaleForTests(null)
   })
 
-  it.each(['movedCopyInUse', 'movedCopyStays', 'bothKept', 'homeChanged', 'movedCopyChanged'] as const)(
-    'says so for %s, named or counted',
-    (reason) => {
-      expect(undoSkipMessage({ reason, count: 1, exampleName: 'a.txt' })).toBe(
-        'a.txt is there under both names now. Delete the one you don’t need.',
-      )
-      expect(undoSkipMessage({ reason, count: 2, exampleName: 'a.txt' })).toBe(
-        '2 items are there under both names now. Delete the ones you don’t need.',
-      )
-    },
-  )
+  it.each([
+    'movedCopyInUse',
+    'movedCopyStays',
+    'bothKept',
+    'homeChanged',
+    'movedCopyChanged',
+    'movedCopyHoldsMore',
+  ] as const)('says so for %s, named or counted', (reason) => {
+    expect(undoSkipMessage({ reason, count: 1, exampleName: 'a.txt' })).toBe(
+      'a.txt is there under both names now. Delete the one you don’t need.',
+    )
+    expect(undoSkipMessage({ reason, count: 2, exampleName: 'a.txt' })).toBe(
+      '2 items are there under both names now. Delete the ones you don’t need.',
+    )
+  })
 })

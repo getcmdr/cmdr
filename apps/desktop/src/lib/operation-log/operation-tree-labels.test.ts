@@ -54,6 +54,7 @@ describe('treeRowStatus', () => {
       'bothKept',
       'homeChanged',
       'movedCopyChanged',
+      'movedCopyHoldsMore',
       'movedCopyInUse',
       'movedCopyStays',
     ] as const) {
@@ -156,6 +157,7 @@ describe('the words never blame the person or reach for "error" and "failed"', (
     'bothKept',
     'homeChanged',
     'movedCopyChanged',
+    'movedCopyHoldsMore',
     'unreadablePath',
     'targetChanged',
     'nameRefused',

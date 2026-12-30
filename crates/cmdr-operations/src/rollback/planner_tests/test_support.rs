@@ -64,7 +64,7 @@ impl Rig {
         Self::with(|builder| builder.volume_host(host))
     }
 
-    fn with(configure: impl FnOnce(OperationsBuilder) -> OperationsBuilder) -> Self {
+    pub(super) fn with(configure: impl FnOnce(OperationsBuilder) -> OperationsBuilder) -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let db = operation_log_db_path(dir.path());
         let writer = OperationLogWriter::spawn(&db).expect("spawn writer");

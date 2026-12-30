@@ -73,7 +73,11 @@ pub(super) async fn restore_attributes(
         }
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
         Err(
-            ActRefusal::Locked | ActRefusal::NoOriginal | ActRefusal::MovedCopyStays(_) | ActRefusal::MovedCopyWaits(_),
+            ActRefusal::Locked
+            | ActRefusal::NoOriginal
+            | ActRefusal::MovedCopyStays(_)
+            | ActRefusal::MovedCopyWaits(_)
+            | ActRefusal::MovedCopyHoldsMore,
         ) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

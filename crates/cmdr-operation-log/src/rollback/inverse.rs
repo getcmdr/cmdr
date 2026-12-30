@@ -154,7 +154,8 @@ fn removal_verdict(removed: Result<(), ActRefusal>, volume: &dyn Volume, path: &
             ActRefusal::NotTheCheckedItem
             | ActRefusal::NoOriginal
             | ActRefusal::MovedCopyStays(_)
-            | ActRefusal::MovedCopyWaits(_),
+            | ActRefusal::MovedCopyWaits(_)
+            | ActRefusal::MovedCopyHoldsMore,
         ) => ItemResult::Skipped(SkipReason::Drift),
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
     }
@@ -392,9 +393,12 @@ async fn restore_move(
         }
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => missing_item(&sides),
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
-        Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem | ActRefusal::NoOriginal) => {
-            ItemResult::Skipped(SkipReason::Failed)
-        }
+        Err(
+            ActRefusal::Locked
+            | ActRefusal::NotTheCheckedItem
+            | ActRefusal::NoOriginal
+            | ActRefusal::MovedCopyHoldsMore,
+        ) => ItemResult::Skipped(SkipReason::Failed),
     }
 }
 

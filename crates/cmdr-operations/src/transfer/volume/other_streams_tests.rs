@@ -18,29 +18,12 @@ use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::OperationId;
 
+use super::stream_disk::StreamDisk;
 use super::{copy_volumes_with_progress, move_volumes_with_progress};
 use crate::event_sinks::CollectorEventSink;
 use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::types::{LostMetadataClass, VolumeCopyConfig, WriteCompleteEvent};
-
-/// A local disk that says it reports other programs' streams, as NTFS does.
-struct StreamDisk {
-    inner: Arc<LocalVolume>,
-}
-
-super::forward_volume_methods!(impl Volume for StreamDisk, inner => every_other_method {
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-    fn metadata_caps(&self) -> MetadataCaps {
-        let caps = self.inner.metadata_caps();
-        MetadataCaps {
-            reports: caps.reports | MetadataClasses::OTHER_STREAMS,
-            ..caps
-        }
-    }
-});
 
 fn local(dir: &Path) -> Arc<LocalVolume> {
     Arc::new(LocalVolume::local_folder(
@@ -121,7 +104,7 @@ fn picks(volume: &dyn Volume, names: &[&str]) -> Vec<AppPathBuf> {
 async fn an_original_with_another_programs_data_goes_to_a_server_only_after_a_warning() {
     for warned in [false, true] {
         let dir = fixture();
-        let disk: Arc<dyn Volume> = Arc::new(StreamDisk { inner: local(&dir) });
+        let disk: Arc<dyn Volume> = StreamDisk::over(local(&dir));
         let engine = TestOperations::new();
         let state = Arc::new(engine.new_operation_state(Duration::ZERO));
         state.destination_streams.pretend_for_test(pretended);
@@ -171,7 +154,7 @@ async fn an_original_with_another_programs_data_goes_to_a_server_only_after_a_wa
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_kept_original_reports_that_it_still_stands() {
     let dir = fixture();
-    let disk: Arc<dyn Volume> = Arc::new(StreamDisk { inner: local(&dir) });
+    let disk: Arc<dyn Volume> = StreamDisk::over(local(&dir));
     let engine = TestOperations::new();
     let state = Arc::new(engine.new_operation_state(Duration::ZERO));
     state.destination_streams.pretend_for_test(pretended);

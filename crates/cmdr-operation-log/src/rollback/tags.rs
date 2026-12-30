@@ -72,7 +72,8 @@ pub(super) async fn restore_tags(
             | ActRefusal::NotTheCheckedItem
             | ActRefusal::NoOriginal
             | ActRefusal::MovedCopyStays(_)
-            | ActRefusal::MovedCopyWaits(_),
+            | ActRefusal::MovedCopyWaits(_)
+            | ActRefusal::MovedCopyHoldsMore,
         ) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

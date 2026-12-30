@@ -371,6 +371,10 @@ token_enum! {
         HomeChanged => "home_changed",
         /// The same, where the moved copy is the one that changed.
         MovedCopyChanged => "moved_copy_changed",
+        /// The file is back in its old place, but the moved copy holds data that couldn't come along:
+        /// another program's, beside the file's own (Windows' alternate data streams). It's nowhere
+        /// else, so both stay.
+        MovedCopyHoldsMore => "moved_copy_holds_more",
         /// The row's stored path names no place undo can act on (relative text, a `..`
         /// name, or anything else the typed app path refuses), so the undo never touches
         /// it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -445,7 +449,12 @@ impl SkipReason {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Self::MovedCopyInUse | Self::MovedCopyStays | Self::BothKept | Self::HomeChanged | Self::MovedCopyChanged
+            Self::MovedCopyInUse
+                | Self::MovedCopyStays
+                | Self::BothKept
+                | Self::HomeChanged
+                | Self::MovedCopyChanged
+                | Self::MovedCopyHoldsMore
         )
     }
 
