@@ -2586,6 +2586,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>bizonytalan.</strong> {count, plural, one {A kapcsolat megszakadt a mappa áthelyezése közben, úgyhogy nézd meg, hol van most.} other {A kapcsolat megszakadt a mappák áthelyezése közben, úgyhogy nézd meg, hol vannak most.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>nincs átmásolva.</strong> A Cmdr nem jutott el odáig.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

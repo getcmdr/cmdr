@@ -2582,6 +2582,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>不确定。</strong>{count, plural, other {移动文件夹时连接断开了，请查看文件夹现在的位置。}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>未拷贝。</strong>Cmdr 还没处理到这里。",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

@@ -2588,6 +2588,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>sem confirmação.</strong> {count, plural, one {A conexão caiu enquanto a pasta era movida, então confira onde ela está agora.} many {A conexão caiu enquanto as pastas eram movidas, então confira onde elas estão agora.} other {A conexão caiu enquanto as pastas eram movidas, então confira onde elas estão agora.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>não copiados.</strong> O Cmdr não chegou até aí.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

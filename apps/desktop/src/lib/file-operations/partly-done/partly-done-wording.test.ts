@@ -140,14 +140,22 @@ describe('the numbers of a stopped job', () => {
     return (tallyLines(numbers, isMove, names, list) ?? []).map(({ key }) => key.split('.').at(-1))
   }
   const reasons = (...kinds: NotTransferredReason[]) => kinds.map((reason) => ({ reason, files: 1 }))
+  const inDoubt = (...folders: boolean[]) =>
+    folders.map((isFolder, at) => ({ path: `/a/${String(at)}`, isFolder, place: `/b/${String(at)}` }))
 
   it('says “each for a reason of its own” only when the reasons differ', () => {
-    expect(keysOf({ reasons: reasons('permissionDenied') })).toContain('tallyLeftCopiedOneReason')
-    expect(keysOf({ reasons: reasons('permissionDenied', 'inUse') })).toContain('tallyLeftCopied')
-    expect(keysOf({ reasons: reasons('inUse') }, true)).toContain('tallyLeftMovedOneReason')
-    expect(keysOf({ reasons: reasons('inUse', 'locked') }, true)).toContain('tallyLeftMoved')
+    expect(keysOf({ reasons: reasons('permissionDenied'), notSure: [] })).toContain('tallyLeftCopiedOneReason')
+    expect(keysOf({ reasons: reasons('permissionDenied', 'inUse'), notSure: [] })).toContain('tallyLeftCopied')
+    expect(keysOf({ reasons: reasons('inUse'), notSure: [] }, true)).toContain('tallyLeftMovedOneReason')
+    expect(keysOf({ reasons: reasons('inUse', 'locked'), notSure: [] }, true)).toContain('tallyLeftMoved')
     // Until the queue has the job's row, nobody knows the reasons.
     expect(keysOf(null)).toContain('tallyLeftCopiedOneReason')
+  })
+
+  it('says nothing was on its way when only a folder’s rename is in doubt', () => {
+    expect(keysOf({ reasons: [], notSure: inDoubt(true) }, true)).toContain('tallyNotSureFolder')
+    expect(keysOf({ reasons: [], notSure: inDoubt(true, false) }, true)).toContain('tallyNotSure')
+    expect(keysOf({ reasons: [], notSure: inDoubt(false) })).toContain('tallyNotSure')
   })
 
   it('has none for a job that stopped before it did anything', () => {

@@ -2593,6 +2593,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>à vérifier.</strong> {count, plural, one {La connexion a été coupée pendant le déplacement du dossier, alors regardez où il se trouve maintenant.} many {La connexion a été coupée pendant le déplacement des dossiers, alors regardez où ils se trouvent maintenant.} other {La connexion a été coupée pendant le déplacement des dossiers, alors regardez où ils se trouvent maintenant.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>non copiés.</strong> Cmdr n’est pas allé jusque-là.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

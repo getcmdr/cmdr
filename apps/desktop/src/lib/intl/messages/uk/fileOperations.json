@@ -2585,6 +2585,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>невідомо.</strong> {count, plural, =1 {Звʼязок обірвався, коли папка переміщувалася. Перевірте, де вона зараз.} one {Звʼязок обірвався, коли папки переміщувалися. Перевірте, де вони зараз.} few {Звʼязок обірвався, коли папки переміщувалися. Перевірте, де вони зараз.} many {Звʼязок обірвався, коли папки переміщувалися. Перевірте, де вони зараз.} other {Звʼязок обірвався, коли папки переміщувалися. Перевірте, де вони зараз.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>не скопійовано.</strong> До них Cmdr не дійшов.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

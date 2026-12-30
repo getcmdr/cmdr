@@ -2588,6 +2588,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>osäkert.</strong> {count, plural, one {Anslutningen bröts medan mappen flyttades, så kolla var den ligger nu.} other {Anslutningen bröts medan mapparna flyttades, så kolla var de ligger nu.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>inte kopierade.</strong> Cmdr hann inte så långt.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

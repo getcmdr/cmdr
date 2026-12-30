@@ -4074,6 +4074,13 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "description": "Like tallyCopied: nobody can tell whether these arrived."
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>not sure.</strong> {count, plural, one {The connection dropped while the folder was being moved, so check where it is now.} other {The connection dropped while the folders were being moved, so check where they are now.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "description": "Like tallyNotSure, when only whole folders are in doubt. The server moves such a folder in one step, by renaming it, so nothing of it was on the way: it’s in the old place or in the new one.",
+    "placeholders": {
+      "count": "how many folders, shown in front of the line (drives the plural)"
+    }
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>not copied.</strong> Cmdr didn’t get that far.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "description": "Like tallyCopied: files the copy never got to."

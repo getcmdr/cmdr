@@ -118,12 +118,17 @@ describe('a copy that had to stop', () => {
     expect(button('Retry')).toBeUndefined()
   })
 
-  it('says one shared reason once', async () => {
-    hooks.rows = [{ snapshot: keptRow({ status: 'failed', notTransferred: { ...FOUR, items: [] } }), progress: null }]
-    await render(tally({ total: 9, done: 5, notTransferred: 4 }), 'move')
+  it('says one shared reason once, and that a renamed folder is in one place or the other', async () => {
+    const notSure = [{ path: '/card/photos/may', isFolder: true, place: '/disk/backup/may' }]
+    hooks.rows = [
+      { snapshot: keptRow({ status: 'failed', notTransferred: { ...FOUR, items: [], notSure } }), progress: null },
+    ]
+    await render(tally({ total: 9, done: 4, notTransferred: 4, notSure: 1 }), 'move')
     const said = target.querySelector('.tally')?.textContent ?? ''
     expect(said).toContain('couldn’t be moved. Still in “photos”.')
     expect(said).not.toContain('a reason of its own')
+    expect(said).toContain('The connection dropped while the folder was being moved, so check where it is now.')
+    expect(said).not.toContain('On the way')
   })
 
   it('takes the rest through the queue’s Retry, which never replaces what the job moved', async () => {

@@ -2586,6 +2586,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>nejisté.</strong> {count, plural, one {Spojení vypadlo, když se složka přesouvala, takže zkontrolujte, kde teď je.} few {Spojení vypadlo, když se složky přesouvaly, takže zkontrolujte, kde teď jsou.} many {Spojení vypadlo, když se složky přesouvaly, takže zkontrolujte, kde teď jsou.} other {Spojení vypadlo, když se složky přesouvaly, takže zkontrolujte, kde teď jsou.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>nezkopírováno.</strong> Tak daleko se Cmdr nedostal.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

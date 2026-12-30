@@ -2593,6 +2593,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>unklar.</strong> {count, plural, one {Die Verbindung brach ab, als der Ordner bewegt wurde. Sieh nach, wo er jetzt ist.} other {Die Verbindung brach ab, als die Ordner bewegt wurden. Sieh nach, wo sie jetzt sind.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>nicht kopiert.</strong> So weit kam Cmdr nicht.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

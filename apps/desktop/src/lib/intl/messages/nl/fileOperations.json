@@ -2587,6 +2587,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>onzeker.</strong> {count, plural, one {De verbinding viel weg terwijl de map werd verplaatst, dus kijk waar die nu staat.} other {De verbinding viel weg terwijl de mappen werden verplaatst, dus kijk waar ze nu staan.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>niet gekopieerd.</strong> Zo ver kwam Cmdr niet.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"

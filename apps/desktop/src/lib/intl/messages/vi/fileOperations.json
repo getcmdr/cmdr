@@ -2584,6 +2584,10 @@
   "@fileOperations.partlyDone.tallyNotSure": {
     "sourceHash": "cf2d7b7"
   },
+  "fileOperations.partlyDone.tallyNotSureFolder": "<strong>chưa rõ.</strong> {count, plural, other {Mất kết nối khi đang di chuyển thư mục, nên hãy kiểm tra xem thư mục hiện ở đâu.}}",
+  "@fileOperations.partlyDone.tallyNotSureFolder": {
+    "sourceHash": "3e090ee"
+  },
   "fileOperations.partlyDone.tallyNotReachedCopied": "<strong>chưa sao chép.</strong> Cmdr chưa đến được chỗ này.",
   "@fileOperations.partlyDone.tallyNotReachedCopied": {
     "sourceHash": "8fbe073"
