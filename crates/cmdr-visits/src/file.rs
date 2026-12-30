@@ -63,6 +63,42 @@ pub(crate) fn path_of(data_dir: &Path, volume_id: &VolumeId) -> PathBuf {
     data_dir.join(format!("visits-{volume_id}.db"))
 }
 
+/// Every drive with a visits file in `data_dir`, or a sidecar or a set-aside copy of one.
+pub(crate) fn drives_in(data_dir: &Path) -> std::io::Result<Vec<VolumeId>> {
+    drives_with_a(data_dir, "visits-", true)
+}
+
+/// Every drive `data_dir` holds a `{prefix}{volume_id}.db` for, or a sidecar of one, or (with
+/// `set_aside`) a copy [`set_aside`] kept of one. A drive's id may hold `-` and `.`, so this strips the fixed ends, never splits.
+pub(crate) fn drives_with_a(data_dir: &Path, prefix: &str, set_aside: bool) -> std::io::Result<Vec<VolumeId>> {
+    let entries = match cmdr_fs::dir_read::read_dir(data_dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let mut drives: Vec<VolumeId> = Vec::new();
+    for entry in entries {
+        let name = entry?.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let db_name = match name.rsplit_once(UNSOUND) {
+            Some((db_name, _)) if set_aside => db_name,
+            Some(_) => continue,
+            None => name
+                .strip_suffix("-wal")
+                .or_else(|| name.strip_suffix("-shm"))
+                .unwrap_or(name),
+        };
+        let id = db_name
+            .strip_prefix(prefix)
+            .and_then(|rest| rest.strip_suffix(".db"))
+            .map(VolumeId::from_wire);
+        if let Some(id) = id.filter(|id| !drives.contains(id)) {
+            drives.push(id);
+        }
+    }
+    Ok(drives)
+}
+
 /// Open (or create) the visits file at `db` for writing, creating its folder.
 ///
 /// A file SQLite says isn't a sound database is set aside and a fresh one started
@@ -227,6 +263,45 @@ pub(crate) fn delete_all_of(data_dir: &Path, volume_id: &VolumeId) -> Result<(),
     let own = sqlite_util::delete_database(&db);
     let aside = delete_set_aside(&db);
     Ok(own.and(aside)?)
+}
+
+/// Give the visits in `from`'s file to `to`'s, and delete `from`'s.
+///
+/// A rename when `to` has none, so a crash leaves them under one of the two. Otherwise they're
+/// added first and deleted after: a crash in between leaves `from`'s file behind, which nothing
+/// adds again.
+pub(crate) fn hand_over(data_dir: &Path, from: &VolumeId, to: &VolumeId) -> Result<(), VisitStoreError> {
+    let (old, new) = (path_of(data_dir, from), path_of(data_dir, to));
+    if old.try_exists()? {
+        if new.try_exists()? {
+            add_history(&new, &read_visits(&old)?)?;
+        } else {
+            // Folds the log in, so the database alone is the whole file.
+            drop(open_for_writing(&old)?);
+            sqlite_util::delete_sidecars(&new)?;
+            std::fs::rename(&old, &new)?;
+        }
+    }
+    delete_all_of(data_dir, from)
+}
+
+/// Add another file's rows to the file at `db`, in one transaction, keeping each folder's later
+/// last visit.
+fn add_history(db: &Path, visits: &HashMap<String, (u32, u64)>) -> Result<(), VisitStoreError> {
+    or_afresh(db, || {
+        let mut conn = try_open_for_writing(db)?;
+        let tx = conn.transaction()?;
+        for (path, (count, at_secs)) in visits {
+            tx.execute(
+                "INSERT INTO visits (path_folded, path, visit_count, last_visit_secs) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(path_folded) DO UPDATE SET
+                     visit_count = visit_count + excluded.visit_count,
+                     last_visit_secs = max(last_visit_secs, excluded.last_visit_secs)",
+                rusqlite::params![normalize_for_comparison(path), path, count, *at_secs as i64],
+            )?;
+        }
+        Ok(tx.commit()?)
+    })
 }
 
 /// Delete every copy of the database at `db` that [`set_aside`] kept.

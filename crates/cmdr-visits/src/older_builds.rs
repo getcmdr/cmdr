@@ -96,31 +96,9 @@ fn combined_store(data_dir: &Path, volume_id: &VolumeId) -> PathBuf {
 }
 
 /// Every drive with a combined store in `data_dir`, or a sidecar whose database is
-/// gone. A drive's id may hold `-` and `.`, so this strips the fixed ends, never splits.
-fn drives_with_a_combined_store(data_dir: &Path) -> Vec<VolumeId> {
-    let Ok(entries) = cmdr_fs::dir_read::read_dir(data_dir) else {
-        return Vec::new();
-    };
-    let mut drives: Vec<VolumeId> = Vec::new();
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else { continue };
-        let db_name = name
-            .strip_suffix("-wal")
-            .or_else(|| name.strip_suffix("-shm"))
-            .unwrap_or(name);
-        let Some(id) = db_name
-            .strip_prefix("importance-")
-            .and_then(|rest| rest.strip_suffix(".db"))
-        else {
-            continue;
-        };
-        let id = VolumeId::from_wire(id);
-        if !drives.contains(&id) {
-            drives.push(id);
-        }
-    }
-    drives
+/// gone, or a damaged one set aside: all [`delete_combined_store`] takes.
+pub(crate) fn drives_to_forget(data_dir: &Path) -> std::io::Result<Vec<VolumeId>> {
+    file::drives_with_a(data_dir, "importance-", true)
 }
 
 /// Delete `volume_id`'s combined store if one is still here with visits in it, and any
@@ -176,7 +154,7 @@ pub(crate) fn forget_in_combined_store(
 /// `index_shares_the_dir`: this build's index keeps its caches there too.
 pub(crate) fn move_visits(data_dir: &Path, index_shares_the_dir: bool) -> Moved {
     let mut report = Moved::default();
-    for volume_id in drives_with_a_combined_store(data_dir) {
+    for volume_id in file::drives_with_a(data_dir, "importance-", false).unwrap_or_default() {
         match move_one(data_dir, index_shares_the_dir, &volume_id) {
             Outcome::Moved(rows) => report.moved.push((volume_id, rows)),
             Outcome::Current => {}

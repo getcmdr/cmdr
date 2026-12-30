@@ -707,3 +707,168 @@ fn a_panicking_move_still_lets_waiters_go() {
     assert!(panicked.is_err());
     assert!(store.settled());
 }
+
+// ── The switch ───────────────────────────────────────────────────────────────
+
+/// Off is a promise: nothing told before, and nothing told after, reaches the disk, by a save
+/// or by quitting.
+#[test]
+fn switched_off_nothing_is_written_not_even_what_was_told_before() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = Arc::new(VisitStore::new(dir.path()));
+    assert!(store.note(&root(), PROJECTS, 1), "told while counting");
+
+    store.set_counting(false);
+
+    assert!(!store.is_counting());
+    assert!(!store.note(&root(), DOWNLOADS, 2), "nobody is asked to save");
+    store.save().expect("nothing to save");
+    assert!(store.save_before_quitting(Duration::from_secs(20)));
+    assert!(names_in(dir.path()).is_empty(), "not even an empty file");
+}
+
+/// Switched back on, counting starts again, and what was opened in between stays uncounted.
+#[test]
+fn switched_back_on_only_new_visits_count() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = VisitStore::new(dir.path());
+    store.record(&root(), PROJECTS, 1).expect("visit");
+    store.set_counting(false);
+    let _asked = store.note(&root(), PROJECTS, 2);
+    assert_eq!(store.counts(&root())[PROJECTS], 1, "what was kept still reads");
+
+    store.set_counting(true);
+    assert!(store.note(&root(), PROJECTS, 3), "somebody has to save again");
+    store.save().expect("save");
+
+    assert_eq!(store.visits(&root())[PROJECTS], (2, 3));
+}
+
+/// A visit the disk refused waits for the next save. Switched off meanwhile, it's gone.
+#[test]
+fn a_refused_visit_does_not_outlive_the_switch() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let db = path_of(dir.path(), &root());
+    std::fs::create_dir(&db).expect("a folder where the file goes");
+    let store = VisitStore::new(dir.path());
+    store.record(&root(), PROJECTS, 1).expect_err("refused");
+
+    store.set_counting(false);
+    std::fs::remove_dir(&db).expect("the way is free");
+    store.set_counting(true);
+    store.save().expect("save");
+
+    assert!(names_in(dir.path()).is_empty());
+}
+
+/// Switching off waits for a save under way, and that save writes nothing more.
+#[test]
+fn switching_off_stops_a_save_under_way() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = Arc::new(VisitStore::new(dir.path()));
+    let _asked = store.note(&root(), PROJECTS, 1);
+    // The save, right where it waits for its turn.
+    let turn = store.turn.lock_ignore_poison();
+    let save = {
+        let store = Arc::clone(&store);
+        std::thread::spawn(move || store.save())
+    };
+    let switch = {
+        let store = Arc::clone(&store);
+        std::thread::spawn(move || store.set_counting(false))
+    };
+    while store.is_counting() {
+        std::thread::yield_now();
+    }
+    drop(turn);
+    switch.join().expect("switch");
+    save.join().expect("thread").expect("save");
+
+    assert!(names_in(dir.path()).is_empty());
+}
+
+// ── Deleting everything ──────────────────────────────────────────────────────
+
+/// Every drive's visits go, whatever shape they're in and whether or not the drive is around,
+/// and nothing that isn't visits.
+#[test]
+fn deleting_everything_takes_every_drives_visits_and_nothing_else() {
+    let dir = data_dir_from_0_66_0();
+    write_combined(dir.path(), SCHEMA_3);
+    let phone = test_volume_id("mtp-test-phone-0123456789abcdef:65537");
+    let store = VisitStore::new(dir.path());
+    store.record(&phone, "/DCIM", 1).expect("visit");
+    for name in [
+        "visits-gone.db.unsound-1",
+        "visits-gone.db.unsound-1-wal",
+        "visits-crashed.db-wal",
+        "importance-gone.db.unsound-1",
+    ] {
+        std::fs::write(dir.path().join(name), b"left over").expect("left over");
+    }
+    let others = ["index-root.db", "main.db", "media-root.db", "visits.txt"];
+    for name in others {
+        std::fs::write(dir.path().join(name), b"someone else's").expect("other");
+    }
+    let _asked = store.note(&root(), PROJECTS, 2);
+
+    store.forget_everything().expect("delete");
+    store.save().expect("nothing waits");
+
+    assert_eq!(names_in(dir.path()), others);
+    store.forget_everything().expect("deleting twice is fine");
+}
+
+#[test]
+fn deleting_everything_with_no_folder_yet_is_fine() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    VisitStore::new(dir.path().join("none"))
+        .forget_everything()
+        .expect("nothing");
+}
+
+// ── A server that moved ──────────────────────────────────────────────────────
+
+/// A moved server keeps its visits, also those still waiting, and forgetting it at its new
+/// address leaves nothing behind.
+#[test]
+fn a_moved_servers_visits_follow_it() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (old, new) = (test_volume_id("sftp-old"), test_volume_id("sftp-new"));
+    let store = VisitStore::new(dir.path());
+    store.record(&old, "/home/projects", 5).expect("visit");
+    let _asked = store.note(&old, "/home/projects", 6);
+
+    store.follow_moved_drive(&old, &new).expect("follow");
+    store.save().expect("save");
+
+    assert_eq!(store.visits(&new)["/home/projects"], (2, 6));
+    assert!(store.visits(&old).is_empty());
+    store.forget_drive(&new).expect("forget");
+    assert!(names_in(dir.path()).is_empty());
+}
+
+/// Moving onto an address with visits of its own adds them up, and the later visit stays last.
+#[test]
+fn a_move_onto_known_visits_adds_them_up() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (old, new) = (test_volume_id("sftp-old"), test_volume_id("sftp-new"));
+    let store = VisitStore::new(dir.path());
+    store.record(&old, "/a", 5).expect("visit");
+    store.record(&new, "/a", 9).expect("visit");
+    store.record(&new, "/b", 1).expect("visit");
+
+    store.set_counting(false);
+    store
+        .follow_moved_drive(&old, &new)
+        .expect("a switched-off store still follows");
+    store
+        .follow_moved_drive(&new, &new)
+        .expect("the same id is nothing to do");
+
+    assert_eq!(
+        all_visits(&path_of(dir.path(), &new)),
+        [("/a".into(), 2, 9), ("/b".into(), 1, 1)]
+    );
+    assert_eq!(names_in(dir.path()), ["visits-sftp-new.db"]);
+}

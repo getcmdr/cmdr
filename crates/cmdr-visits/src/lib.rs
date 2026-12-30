@@ -15,8 +15,12 @@
 //! opens, and deletes the files; the drive index is handed the counts and no more
 //! (`cmdr_index::importance::VisitCounts`).
 //!
-//! ❗ [`VisitStore::forget_folder`] and [`VisitStore::forget_drive`] are the only things
-//! here that delete visits, and only a person's own request may call them.
+//! ❗ [`VisitStore::forget_folder`], [`VisitStore::forget_drive`], and
+//! [`VisitStore::forget_everything`] are the only things here that delete visits, and only a
+//! person's own request may call them.
+//!
+//! ❗ [`VisitStore::set_counting`] is the person's (or their organization's) switch. Off, no
+//! visit is written, whatever was told before.
 //!
 //! Depth: `DETAILS.md`.
 
@@ -86,7 +90,7 @@ pub struct VisitStore {
 }
 
 impl VisitStore {
-    /// The visits kept in `data_dir`. Opens and creates nothing yet.
+    /// The visits kept in `data_dir`, counting from the start. Opens and creates nothing yet.
     pub fn new(data_dir: impl Into<PathBuf>) -> Self {
         Self {
             data_dir: data_dir.into(),
@@ -137,16 +141,42 @@ impl VisitStore {
         !*still_moving
     }
 
+    /// Whether visits are counted from now on.
+    ///
+    /// ❗ Off means no visit is written once this returns: those still waiting are dropped, and
+    /// a save under way has stopped. What's on disk stays, and still reads. Blocking for as long
+    /// as that save's drive takes.
+    pub fn set_counting(&self, counting: bool) {
+        {
+            let mut waiting = self.waiting.lock_ignore_poison();
+            waiting.off = !counting;
+            if counting {
+                return;
+            }
+            waiting.visits.clear();
+        }
+        // Whoever holds the turn may be writing visits it took before; it stops at the next drive.
+        drop(self.turn.lock_ignore_poison());
+    }
+
+    /// Whether visits are counted now.
+    pub fn is_counting(&self) -> bool {
+        !self.waiting.lock_ignore_poison().off
+    }
+
     /// Take note that the person opened `path` on `volume_id` at `at_secs` (Unix
     /// seconds), in memory: instant, any thread. `path` is in the drive's index path
     /// space, which is where the scorer looks it up.
     ///
     /// True when nobody has been asked to [`save`](Self::save) yet, so the caller has to.
-    /// A burst answers true once, which is what keeps a slow disk from holding a thread
+    /// Always false while visits aren't counted ([`set_counting`](Self::set_counting)). A burst answers true once, which is what keeps a slow disk from holding a thread
     /// per visit.
     #[must_use = "true means this caller has to save"]
     pub fn note(&self, volume_id: &VolumeId, path: &str, at_secs: u64) -> bool {
         let mut waiting = self.waiting.lock_ignore_poison();
+        if waiting.off {
+            return false;
+        }
         waiting
             .visits
             .entry(volume_id.clone())
@@ -171,6 +201,9 @@ impl VisitStore {
         };
         let mut outcome = Ok(());
         for (volume_id, visits) in due {
+            if !self.is_counting() {
+                break;
+            }
             if let Err(e) = file::add(&file::path_of(&self.data_dir, &volume_id), &visits) {
                 self.wait_again(volume_id, visits);
                 outcome = outcome.and(Err(e));
@@ -182,6 +215,9 @@ impl VisitStore {
     /// Put `visits` back among the waiting ones, behind any told since.
     fn wait_again(&self, volume_id: VolumeId, visits: HashMap<String, Visits>) {
         let mut waiting = self.waiting.lock_ignore_poison();
+        if waiting.off {
+            return;
+        }
         let since = waiting.visits.insert(volume_id.clone(), visits).unwrap_or_default();
         let all = waiting.visits.entry(volume_id).or_default();
         for (path, later) in since {
@@ -274,6 +310,50 @@ impl VisitStore {
         let own = file::delete_all_of(&self.data_dir, volume_id);
         older.and(own)
     }
+
+    /// Delete everything kept about which folders the person opened, on every drive, connected
+    /// or not: what [`forget_drive`](Self::forget_drive) deletes, for each.
+    ///
+    /// ❗ Only for a person who asked to delete it all. ❌ Never because an organization turned
+    /// counting off, and ❌ never for an agent's request.
+    ///
+    /// Every file is attempted even when one refuses; the first refusal comes back. Blocking.
+    pub fn forget_everything(&self) -> Result<(), VisitStoreError> {
+        if !self.settled() {
+            return Err(VisitStoreError::StillMoving);
+        }
+        let _turn = self.turn.lock_ignore_poison();
+        self.waiting.lock_ignore_poison().visits.clear();
+        let mut outcome = Ok(());
+        for volume_id in older_builds::drives_to_forget(&self.data_dir)? {
+            outcome = outcome.and(older_builds::delete_combined_store(&self.data_dir, &volume_id));
+        }
+        for volume_id in file::drives_in(&self.data_dir)? {
+            outcome = outcome.and(file::delete_all_of(&self.data_dir, &volume_id));
+        }
+        outcome
+    }
+
+    /// Give `from`'s visits to `to`: a saved server moved to a new address, which is a new id.
+    /// Left behind, they'd be out of reach of a later [`forget_drive`](Self::forget_drive).
+    /// Visits `to` already has are added to.
+    ///
+    /// No visit is counted here, so this works while counting is off too. A damaged copy set
+    /// aside is deleted with the file it came from. Blocking.
+    pub fn follow_moved_drive(&self, from: &VolumeId, to: &VolumeId) -> Result<(), VisitStoreError> {
+        if from == to {
+            return Ok(());
+        }
+        if !self.settled() {
+            return Err(VisitStoreError::StillMoving);
+        }
+        let _turn = self.turn.lock_ignore_poison();
+        let waited = self.waiting.lock_ignore_poison().visits.remove(from);
+        if let Some(visits) = waited {
+            self.wait_again(to.clone(), visits);
+        }
+        file::hand_over(&self.data_dir, from, to)
+    }
 }
 
 /// Visits told and not on disk yet, by drive and then by folder, so what waits on a
@@ -283,6 +363,8 @@ struct Waiting {
     visits: HashMap<VolumeId, HashMap<String, Visits>>,
     /// Whether somebody already has a [`VisitStore::save`] to make for these.
     save_asked: bool,
+    /// Whether the person or their organization turned counting off.
+    off: bool,
 }
 
 /// How often a folder was opened, and when last.
