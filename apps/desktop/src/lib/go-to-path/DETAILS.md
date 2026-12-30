@@ -58,7 +58,8 @@ Designed on #2098, approved by David (2026-12-30). The box's text picks the mode
   `\\server`, on every OS): the one place it leads to. Enter goes by the text, through the same resolver as the row.
 - **A name**, everything else (`.config`, `src/lib`, `2024`): the places it offers, and "Search files for…" pinned
   below. That row opens ⌘F over the whole drive, with the drive's root as its scope: an empty scope means the current
-  folder there.
+  folder there. It isn't offered where search says "Cmdr can't search … yet" (`canSearchVolume`, the same answer): with
+  no match there, nothing is highlighted and Enter does nothing.
 
 A name or a folder the row shortens shows whole in a tooltip. In a low window the list gives up rows (`fillBody`), so
 the pinned row and the line below stay in sight.

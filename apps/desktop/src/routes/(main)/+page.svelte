@@ -49,6 +49,7 @@
     import { cancelLockedSourcesPrompt } from '#lib/file-operations/locked-sources.svelte.js'
     import { dismissUndatedOriginals } from '#lib/file-operations/undated-originals.svelte.js'
     import { cancelUnopenableArchivePrompt } from '#lib/file-operations/unopenable-archive.svelte.js'
+    import { canSearchVolume } from '#lib/search/can-search.js'
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import {
         getFocusedPaneAddress,
@@ -894,6 +895,7 @@
                 <GoToPathDialog
                     baseDir={getFocusedPaneAddress()}
                     getPaneRows={getFocusedPaneRows}
+                    canSearchFiles={canSearchVolume(getFocusedPaneSearchTargetVolume().volumeId)}
                     onGo={handleGoToPath}
                     onCancel={handleGoToPathDialogClose}
                     onSearchFiles={handleGoToPathSearchFiles}

@@ -37,14 +37,17 @@ describe('the folder list between a keystroke and its answers', () => {
   const find = vi.fn<(text: string, here: GoToPathResolution | null, wait: boolean) => Promise<FoundPlaces>>()
   const picks: Pick[] = []
 
+  let searchable = true
+
   function lookup() {
-    return createFolderLookup({ resolve, find, onPick: (pick) => picks.push(pick) })
+    return createFolderLookup({ resolve, find, canSearch: () => searchable, onPick: (pick) => picks.push(pick) })
   }
   const paths = (l: ReturnType<typeof lookup>) => l.rows.map((row) => row.path)
 
   beforeEach(() => {
     vi.useFakeTimers()
     picks.length = 0
+    searchable = true
     resolve.mockReset().mockResolvedValue(null)
     find.mockReset().mockResolvedValue(found([]))
   })
@@ -88,6 +91,54 @@ describe('the folder list between a keystroke and its answers', () => {
     expect(list.selection).toBe(SEARCH_ROW)
     list.pageBy(-1)
     expect(list.selection).toBe(0)
+  })
+
+  describe('on a drive the file search has no answer for', () => {
+    beforeEach(() => {
+      searchable = false
+    })
+
+    it('↑ and ↓ stay among the folders', async () => {
+      find.mockResolvedValue(found(['/a', '/b']))
+      const list = lookup()
+      void list.ask('x')
+      await settle()
+      const visited = [1, 1, -1].map((by) => {
+        list.move(by)
+        return list.selection
+      })
+      expect(visited).toEqual([1, 0, 1])
+      list.pageBy(1)
+      expect(list.selection).toBe(1)
+    })
+
+    it('with nothing found, Enter does nothing, also one pressed early', async () => {
+      const list = lookup()
+      void list.ask('zzz')
+      list.move(1)
+      list.enter()
+      expect(list.waiting).toBe(true)
+      await settle()
+      expect(list.selection).toBeNull()
+      expect(list.waiting).toBe(false)
+      list.enter()
+      list.move(-1)
+      expect(list.waiting).toBe(false)
+      expect(list.selection).toBeNull()
+      expect(picks).toEqual([])
+    })
+
+    it('a search row that was highlighted when the pane moved there opens nothing', async () => {
+      searchable = true
+      const list = lookup()
+      void list.ask('zzz')
+      await settle()
+      expect(list.selection).toBe(SEARCH_ROW)
+      searchable = false
+      expect(list.selection).toBeNull()
+      list.enter()
+      expect(picks).toEqual([])
+    })
   })
 
   it('highlights nothing while the rows belong to older text', async () => {

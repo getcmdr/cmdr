@@ -48,6 +48,8 @@
         baseDir: string
         /** The rows the focused pane shows right now, `null` while it has none. Asked with every letter. */
         getPaneRows: () => PaneRows | null
+        /** Whether the file search can look through the pane's drive: without it, "Search files for…" isn't offered. */
+        canSearchFiles: boolean
         /**
          * Jump handler. Closes the dialog on a successful (non-invalid) jump. `readAs`: the box's own
          * text (`path`), or a row's exact place (`listed`).
@@ -58,7 +60,7 @@
         onSearchFiles: (text: string) => void
     }
 
-    const { baseDir, getPaneRows, onGo, onCancel, onSearchFiles }: Props = $props()
+    const { baseDir, getPaneRows, canSearchFiles, onGo, onCancel, onSearchFiles }: Props = $props()
 
     const log = getAppLogger('go-to-path')
 
@@ -100,11 +102,13 @@
         },
         find: (text, namedHere, wait) => 
             findFoldersByName({ input: text, baseDir, namedHere, pane: getPaneRows(), places, wait }),
+        canSearch: () => canSearchFiles,
         onPick: (pick) => { openPick(pick) },
     })
 
     const typed = $derived(inputValue.trim())
     const mode = $derived(typed === '' ? 'recents' : isPathText(typed) ? 'path' : 'name')
+    const offersSearch = $derived(mode === 'name' && canSearchFiles)
     const recents = $derived(getRecentPathsList().slice(0, 10))
     const places = $derived(namedPlaces([baseDir, ...recents.map(({ path }) => path)]))
 
@@ -153,7 +157,8 @@
     const activeId = $derived(
         selected === null ? undefined : selected === SEARCH_ROW ? `go-to-path-search-${String(lookup.answer)}` : rowId(selected),
     )
-    const canGo = $derived(!isGoing && (typed !== '' || selected !== null))
+    const nothingFound = $derived(mode === 'name' && lookup.phase === 'done')
+    const canGo = $derived(!isGoing && (selected !== null || (typed !== '' && !nothingFound)))
 
     /** What the list says when it has no rows, `''` while that isn't known. */
     const emptyText = $derived.by(() => {
@@ -450,7 +455,7 @@
             role="combobox"
             aria-expanded="true"
             aria-autocomplete="list"
-            aria-controls="{LIST_ID} {PINNED_ID}"
+            aria-controls={offersSearch ? `${LIST_ID} ${PINNED_ID}` : LIST_ID}
             aria-activedescendant={activeId}
             aria-describedby="go-to-path-hint"
             spellcheck={false}
@@ -523,7 +528,7 @@
                     {/if}
                 {/each}
             </div>
-            {#if mode === 'name'}
+            {#if offersSearch}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <div id={PINNED_ID} class="pinned" role="listbox" aria-label={tString('goToPath.dialog.moreAriaLabel')}>
                     <div

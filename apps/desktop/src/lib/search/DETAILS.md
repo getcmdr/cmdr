@@ -292,8 +292,8 @@ pane isn't on, and offering to index the wrong one would be worse than saying no
 **A volume no index can serve** (a server over SFTP or WebDAV) gets neither the offer nor the "press Enter" line. Its
 gap reads `search.coverage.line.uncovered.unavailable`, because there's nothing to turn on and the live run doesn't walk
 it either: it answers with the same `uncoveredScopes` (`src-tauri/src/search/DETAILS.md` § Honesty). The gate is the
-volume's `canBeIndexed` capability through `capabilitiesFor`, the answer the switcher's index badge reads, ❌ never its
-kind or id.
+volume's `canBeIndexed` capability (`can-search.ts::canSearchVolume`, which "Go to folder" asks before it offers a
+search), the answer the switcher's index badge reads, ❌ never its kind or id.
 
 `indexUncoveredDrive` branches on the TYPED `EnableIndexingOutcome`, and two arms are easy to get backwards. Both are
 promises, and falling through to the "Cmdr can't index this right now" answer would be the opposite of true (model:

@@ -30,6 +30,8 @@ interface Sources {
   resolve: (text: string) => Promise<GoToPathResolution | null>
   /** The ranked rows. `wait`: however long the visited folders take. */
   find: (text: string, namedHere: GoToPathResolution | null, wait: boolean) => Promise<FoundPlaces>
+  /** Whether the pinned search row is there: not on a drive the file search can't look through. */
+  canSearch: () => boolean
   /** Enter's pick, or a wait that ended in one. */
   onPick: (pick: Pick) => void
 }
@@ -42,7 +44,7 @@ type Phase = 'asking' | 'adding' | 'done'
 
 const NOTHING: FoundPlaces = { rows: [], more: false, visitsPending: false }
 
-export function createFolderLookup({ resolve, find, onPick }: Sources) {
+export function createFolderLookup({ resolve, find, canSearch, onPick }: Sources) {
   let text = $state('')
   let rows = $state.raw<FoundPlace[]>([])
   let more = $state(false)
@@ -75,12 +77,18 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
   function firstChoice(): Selection {
     if (rows.length > 0) return 0
     // Search only once it's known that there's nothing better to offer.
-    return phase === 'done' ? SEARCH_ROW : null
+    return phase === 'done' && canSearch() ? SEARCH_ROW : null
+  }
+
+  /** The highlight, `null` while it can't be opened: older rows, or a search the pane's drive has no answer for. */
+  function current(): Selection {
+    if (phase === 'asking' || (selection === SEARCH_ROW && !canSearch())) return null
+    return selection
   }
 
   function settleSelection(): void {
     selection ??= firstChoice()
-    if (waiting && selection !== null) enter()
+    if (waiting && (selection !== null || phase === 'done')) enter()
   }
 
   function append(late: FoundPlaces): void {
@@ -91,7 +99,7 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
 
   async function ask(next: string): Promise<void> {
     const question = ++asked
-    const current = (): boolean => question === asked
+    const isLatest = (): boolean => question === asked
     const wanted = next.trim()
     text = wanted
     phase = 'asking'
@@ -112,9 +120,9 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
       }),
     ])
     clearTimeout(holdTimer)
-    if (!current()) return
+    if (!isLatest()) return
     const first = await findOr(held?.namedHere ?? null, false)
-    if (!current()) return
+    if (!isLatest()) return
 
     rows = first.rows
     more = first.more
@@ -128,7 +136,7 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
 
     const add = async (late: Promise<FoundPlaces>): Promise<void> => {
       const found = await late
-      if (!current()) return
+      if (!isLatest()) return
       append(found)
       settleSelection()
     }
@@ -136,7 +144,7 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
       held === null && add(here.then((namedHere) => (namedHere ? findOr(namedHere, false) : NOTHING))),
       first.visitsPending && add(findOr(held?.namedHere ?? null, true)),
     ])
-    if (!current()) return
+    if (!isLatest()) return
     phase = 'done'
     settleSelection()
   }
@@ -147,19 +155,23 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
       earlyMoves.push(by)
       return
     }
-    const last = rows.length
-    const at = selection === SEARCH_ROW ? last : selection
+    const last = canSearch() ? rows.length : rows.length - 1
+    if (last < 0) return
+    const picked = current()
+    const at = picked === SEARCH_ROW ? last : picked
     let to: number
     if (at === null) to = by > 0 ? 0 : last
     else if (Math.abs(by) === 1) to = (at + by + last + 1) % (last + 1)
     else to = Math.max(0, Math.min(last, at + by))
-    selection = to === last ? SEARCH_ROW : to
+    selection = to === rows.length ? SEARCH_ROW : to
   }
 
   function enter(): void {
-    if (phase !== 'asking' && selection !== null) {
+    const picked = current()
+    if (picked !== null || phase === 'done') {
       stopWaiting()
-      onPick(selection === SEARCH_ROW ? { kind: 'search', text } : { kind: 'place', place: rows[selection] })
+      if (picked !== null)
+        onPick(picked === SEARCH_ROW ? { kind: 'search', text } : { kind: 'place', place: rows[picked] })
       return
     }
     if (waiting) return
@@ -178,7 +190,7 @@ export function createFolderLookup({ resolve, find, onPick }: Sources) {
       return phase
     },
     get selection() {
-      return phase === 'asking' ? null : selection
+      return current()
     },
     get waiting() {
       return waiting

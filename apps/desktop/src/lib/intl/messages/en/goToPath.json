@@ -58,7 +58,7 @@
   },
   "goToPath.dialog.searchFiles": "Search files for “{query}”…",
   "@goToPath.dialog.searchFiles": {
-    "description": "Last row of the \"Go to folder\" dialog's list, always there while a name is typed. It closes the dialog and opens the file search with the text filled in. The ellipsis (…) signals that it opens another dialog; keep it.",
+    "description": "Last row of the \"Go to folder\" dialog's list while a name is typed, on drives whose files Cmdr can search. It closes the dialog and opens the file search with the text filled in. The ellipsis (…) signals that it opens another dialog; keep it.",
     "placeholders": {
       "query": "what the user typed (e.g. invoice)"
     },

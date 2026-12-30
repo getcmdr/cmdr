@@ -67,6 +67,7 @@ function mountDialog() {
     props: {
       baseDir: '/Users/test',
       getPaneRows: () => null,
+      canSearchFiles: true,
       onGo: () => Promise.resolve(undefined),
       onCancel: () => {},
       onSearchFiles: () => {},

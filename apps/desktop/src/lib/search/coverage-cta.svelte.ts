@@ -24,11 +24,11 @@
  */
 
 import { checkFullDiskAccessQuiet } from '#lib/tauri-commands/index.js'
-import { capabilitiesFor } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
 import { hasCapability } from '#lib/platform/index.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { isDriveSilenced, silenceDrive as silenceDrivePref } from '#lib/indexing/drive-index-prefs.js'
 import { isVolumeCoveredInPhases } from '#lib/indexing/index-state.svelte.js'
+import { canSearchVolume } from './can-search'
 import { offersFullDiskAccess, type CoverageNote } from './coverage-note'
 import { indexUncoveredDrive } from './coverage-actions'
 import { describeVolume } from './search-target-volume'
@@ -83,13 +83,8 @@ export function createCoverageCta(deps: CoverageCtaDeps): CoverageCtaView {
    */
   const isIndexing = $derived(note !== null && note.volumeId !== '' && isVolumeCoveredInPhases(note.volumeId))
 
-  /**
-   * Off the volume's capability record (the backend's published answer, per-kind table
-   * beneath it), the one the switcher's index badge reads, so the two can't disagree
-   * about whether a drive can be indexed. Withholding the offer needs a positive "no":
-   * a gap with no volume to look up keeps today's behavior.
-   */
-  const canBeIndexed = $derived(note === null || note.volumeId === '' || capabilitiesFor(note.volumeId).canBeIndexed)
+  /** The one answer "Go to folder" reads too, before it offers a search. */
+  const canBeIndexed = $derived(note === null || canSearchVolume(note.volumeId))
 
   const ctaVolumeId = $derived(
     note &&

@@ -76,6 +76,7 @@ function setup(
   overrides: {
     baseDir?: string
     getPaneRows?: DialogProps['getPaneRows']
+    canSearchFiles?: boolean
     onGo?: ReturnType<typeof vi.fn<GoFn>>
     onCancel?: () => void
     onSearchFiles?: (text: string) => void
@@ -89,6 +90,7 @@ function setup(
   const props: DialogProps = {
     baseDir: overrides.baseDir ?? '/home/me',
     getPaneRows: overrides.getPaneRows ?? (() => null),
+    canSearchFiles: overrides.canSearchFiles ?? true,
     onGo,
     onCancel,
     onSearchFiles,
@@ -315,6 +317,21 @@ describe('GoToPathDialog', () => {
       press(input, 'Enter')
       expect(onSearchFiles).toHaveBeenCalledExactlyOnceWith('xylophone')
       expect(onGo).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('where files can’t be searched, says what it found and offers no search', async () => {
+      const { target, onSearchFiles, cleanup } = setup({ canSearchFiles: false })
+      const input = type(target, 'zzz')
+      await flush()
+      expect(target.textContent).toContain('match “zzz”')
+      expect(shown(target)).toEqual([])
+      expect(input.getAttribute('aria-controls')).toBe('go-to-path-list')
+      const go = [...target.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Go')
+      expect(go?.disabled).toBe(true)
+      press(input, 'Enter')
+      await flush()
+      expect(onSearchFiles).not.toHaveBeenCalled()
       cleanup()
     })
 
@@ -759,6 +776,7 @@ describe('GoToPathDialog', () => {
     const props = $state<DialogProps>({
       baseDir: '/one',
       getPaneRows: () => null,
+      canSearchFiles: true,
       onGo: goMock({ kind: 'invalid', reason: '' }),
       onCancel: vi.fn(),
       onSearchFiles: vi.fn(),
