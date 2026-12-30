@@ -418,8 +418,9 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   and glob-re-exports the rest so `generate_handler!` can resolve each command's hidden
   `__cmd__*` macros through the same path. The subsystem itself is reached through `media_index::read` / `gate` /
   `network::config`. Behavior rationale: `media_index/DETAILS.md` § "The IPC surface".
-- **`importance.rs`**: `record_visit(Location)`, the fire-and-forget navigation-visit feeder. Gated on the volume's
-  typed kind, failure-silent by contract, into `visits_host`'s store. Rationale: `crates/cmdr-index/src/importance/DETAILS.md` § "The visit signal".
+- **`visits.rs`**: `record_visit(Location)`, the fire-and-forget navigation-visit feeder, plus the switch
+  (`set_folder_visits_enabled`) and `delete_all_folder_visits`. What counts: `apps/desktop/src-tauri/src/visits_host/which_folders.rs`. The store:
+  `crates/cmdr-visits/DETAILS.md`.
 - **`clipboard.rs`**: `copy_paths_to_clipboard` / `cut_paths_to_clipboard` (paths by value: the frontend resolves a
   pane selection through the revision-checked `get_selection_snapshot` first, never sends row numbers),
   `copy_remote_paths_to_clipboard` / `cut_remote_paths_to_clipboard` (the same for a server's or a phone's rows, with

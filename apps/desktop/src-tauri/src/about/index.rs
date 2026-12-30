@@ -102,10 +102,17 @@ pub(crate) fn importance_fact(place: &IndexPlace, now_secs: u64) -> Fact<Importa
                     return Fact::unknown(UnknownWhy::Unparseable);
                 }
             };
+            // The score's own copy of the count lasts until the drive is next scored. What the person
+            // deleted since isn't shown, and doesn't go to the AI service the card asks.
+            let visits_kept = crate::visits_host::still_keeps(volume_id, store_path);
             let (reasons, reasons_besides_visits) = explanation
                 .map(|explanation| {
                     (
-                        reasons(&explanation, &weight.signals),
+                        if visits_kept {
+                            reasons(&explanation, &weight.signals)
+                        } else {
+                            reasons_besides_deleted_visits(&explanation, &weight.signals)
+                        },
                         reasons_besides_visits(&explanation, &weight.signals),
                     )
                 })
@@ -115,7 +122,7 @@ pub(crate) fn importance_fact(place: &IndexPlace, now_secs: u64) -> Fact<Importa
                 stale: weight.as_of_generation < recompute,
                 reasons,
                 reasons_besides_visits,
-                visits: weight.signals.visit_count.map(u64::from),
+                visits: weight.signals.visit_count.filter(|_| visits_kept).map(u64::from),
             })
         }
         PathImportance::Floored { reason } => Fact::Known(Importance {
@@ -133,6 +140,13 @@ pub(crate) fn importance_fact(place: &IndexPlace, now_secs: u64) -> Fact<Importa
 /// word. A neutral path class and the constant visibility term say nothing.
 pub(crate) fn reasons(explanation: &Explanation, signals: &FolderSignals) -> Vec<String> {
     strongest(explanation, signals, |_| true)
+}
+
+/// [`reasons`] for a folder whose visits the person deleted after it was scored.
+fn reasons_besides_deleted_visits(explanation: &Explanation, signals: &FolderSignals) -> Vec<String> {
+    strongest(explanation, signals, |signal| {
+        !matches!(signal, SignalKind::VisitActivity)
+    })
 }
 
 /// [`reasons`] without the two about the person, for an agent (`docs/security.md` § Folder-importance

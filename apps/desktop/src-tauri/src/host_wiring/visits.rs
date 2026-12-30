@@ -17,7 +17,13 @@ pub(crate) fn install(app: &AppHandle) {
     match crate::config::resolved_app_data_dir(app) {
         Ok(data_dir) => {
             let store = Arc::new(VisitStore::new(&data_dir));
-            store.move_older_builds_visits_in(&crate::config::drive_index_dir(&data_dir));
+            let counting = crate::settings::load_folder_visits_enabled(&data_dir, &crate::managed_policy::current());
+            store.set_counting(counting);
+            // The move writes visits too, so it waits for a launch with counting on. Until then
+            // they stay in the older file, where "Delete" in Settings reaches them.
+            if counting {
+                store.move_older_builds_visits_in(&crate::config::drive_index_dir(&data_dir));
+            }
             crate::visits_host::install(store);
         }
         Err(e) => log::warn!(target: "visits", "no visits are kept this run (no data dir): {e}"),
@@ -70,5 +76,26 @@ mod tests {
         );
         assert!(counts.counts(&share).is_empty());
         assert!(CountsOnly(None).counts(&root).is_empty());
+    }
+
+    /// Counting on servers and phones adds files beside the scored drives' own. A scored drive's
+    /// counts, and so its scores, stay what they were.
+    #[test]
+    fn visits_on_a_server_or_a_phone_change_no_scored_drives_counts() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let store = Arc::new(VisitStore::new(dir.path()));
+        let (root, share) = (test_volume_id("root"), test_volume_id("smb-testnas"));
+        let _asked = store.note(&root, "/projects", 1);
+        let _asked = store.note(&share, "/projects", 1);
+        store.save().expect("visits");
+        let counts = CountsOnly(Some(Arc::clone(&store)));
+        let before = (counts.counts(&root), counts.counts(&share));
+
+        for elsewhere in ["sftp-testnas", "s3-testnas", "mtp-testphone:65537", "adb-testphone"] {
+            let _asked = store.note(&test_volume_id(elsewhere), "/projects", 2);
+        }
+        store.save().expect("visits");
+
+        assert_eq!((counts.counts(&root), counts.counts(&share)), before);
     }
 }

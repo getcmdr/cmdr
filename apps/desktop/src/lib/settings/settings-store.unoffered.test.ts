@@ -59,6 +59,7 @@ function policy(lockedSettings: LockedSetting[]): ManagedPolicyView {
     reportsDisabled: false,
     securityLogRequired: false,
     smbEncryptionRequired: false,
+    folderVisitsDisabled: false,
     agentAccessDisabled: false,
     updates: { kind: 'enabled', automaticChecks: true, ceiling: null },
     ai: { mode: 'allowed', allowedCloudHosts: null },

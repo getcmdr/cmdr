@@ -134,10 +134,9 @@ export const clearDriveIndex = forwardIpc(() => commands.clearDriveIndex)
 export const getIndexDiskUsage = forwardIpc(() => commands.getIndexDiskUsage)
 
 /**
- * Records that the user navigated into a folder, feeding the folder-importance
- * subsystem's visit signal. Fire-and-forget and failure-silent by design: the
- * backend command never throws and never blocks navigation (counts + timestamps
- * only, local `root` volume only in M2). Call it without awaiting.
+ * Records that the person opened a folder, for "Go to folder" and folder importance. The backend
+ * decides whether the drive counts (`src-tauri/src/visits_host/which_folders.rs`) and never asks it
+ * anything. Fire-and-forget: it never throws and never blocks navigation. Call it without awaiting.
  */
 export function recordVisit(volumeId: string, path: string) {
   return commands.recordVisit({ volumeId, path })

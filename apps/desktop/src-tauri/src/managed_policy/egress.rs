@@ -119,6 +119,7 @@ mod tests {
             allowed_cloud_ai_hosts: Some(vec![]),
             security_log_required: true,
             smb_encryption_required: true,
+            folder_visits_disabled: true,
             agents: Default::default(),
         };
         assert!(policy.allows(Egress::S3PriceList));

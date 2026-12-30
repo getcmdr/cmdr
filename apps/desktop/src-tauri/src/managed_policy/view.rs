@@ -18,6 +18,8 @@ pub struct ManagedPolicyView {
     pub security_log_required: bool,
     /// The organization requires every SMB session to be encrypted, so that switch is pinned on.
     pub smb_encryption_required: bool,
+    /// Cmdr counts no opened folders.
+    pub folder_visits_disabled: bool,
     /// The organization turned agent access off, so the agent switch is pinned off.
     pub agent_access_disabled: bool,
     pub updates: UpdatePolicyView,
@@ -70,6 +72,7 @@ impl From<&ManagedPolicy> for ManagedPolicyView {
             reports_disabled: policy.reports_disabled(),
             security_log_required: policy.security_log_required(),
             smb_encryption_required: policy.smb_encryption_required(),
+            folder_visits_disabled: policy.folder_visits_disabled(),
             agent_access_disabled: policy.agents().access_off(),
             updates,
             ai: AiPolicyView {
@@ -107,6 +110,7 @@ mod tests {
                 reports_disabled: false,
                 security_log_required: false,
                 smb_encryption_required: false,
+                folder_visits_disabled: false,
                 agent_access_disabled: false,
                 updates: UpdatePolicyView::Enabled {
                     automatic_checks: true,
@@ -132,6 +136,7 @@ mod tests {
                 "reportsDisabled": false,
                 "securityLogRequired": false,
                 "smbEncryptionRequired": false,
+                "folderVisitsDisabled": false,
             "agentAccessDisabled": false,
                 "updates": { "kind": "enabled", "automaticChecks": true, "ceiling": null },
                 "ai": { "mode": "allowed", "allowedCloudHosts": null },
@@ -172,6 +177,7 @@ mod tests {
                 reports_disabled: true,
                 security_log_required: false,
                 smb_encryption_required: false,
+                folder_visits_disabled: false,
                 agent_access_disabled: false,
                 updates: UpdatePolicyView::Enabled {
                     automatic_checks: false,

@@ -9,7 +9,7 @@
 //!
 //! ❗ **The order is the crash story.** The password is COPIED to the new address
 //! first, then the store moves in one write, then everything that follows it
-//! (favorites, Go to path's recents, the live session, the panes), and the old
+//! (favorites, Go to path's recents, visits, the live session, the panes), and the old
 //! password is deleted LAST. A crash between any two steps leaves the password
 //! reachable from whichever entry the store holds; the worst leftover is an
 //! orphaned copy under a key nothing reads. A copy the store refuses refuses the
@@ -385,7 +385,7 @@ struct Move {
 }
 
 /// Takes everything that names the old address along, once the store already
-/// holds the new one: the favorites and Go to path's recents (on disk), the live
+/// holds the new one: the favorites, Go to path's recents, and visits (on disk), the live
 /// session (dropped), then the panes (`ServerPlaceMoved`).
 ///
 /// ❗ The session goes BEFORE the event: a pane follows the event straight to the
@@ -421,9 +421,11 @@ async fn follow(moved: Move) {
     }
 
     let (old_prefix, new_prefix) = (moved.old_prefix.clone(), moved.new_prefix.clone());
+    let ids = moved.places.clone();
     let rewritten = tokio::task::spawn_blocking(move || {
         crate::favorites::store::follow_server_move(&old_prefix, &new_prefix, &favorites);
         crate::go_to_path::history::follow_server_move(&old_prefix, &new_prefix);
+        crate::visits_host::follow_server_move(&ids);
     })
     .await;
     if rewritten.is_err() {

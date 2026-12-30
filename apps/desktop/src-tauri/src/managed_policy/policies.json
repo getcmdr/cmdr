@@ -3,7 +3,7 @@
   "preferenceDomain": "com.veszelovszki.cmdr",
   "windowsPolicyKey": "SOFTWARE\\Policies\\Rymd\\Cmdr",
   "groupPolicy": {
-    "revision": "1.2",
+    "revision": "1.3",
     "vendorCategory": "Rymd",
     "namespaceVendor": "Rymdskottkarra",
     "productCategory": "Cmdr",
@@ -72,6 +72,12 @@
       "kind": "bool",
       "displayName": "Always require SMB encryption",
       "explain": "Every connection Cmdr makes to an SMB share is encrypted, even when the server doesn't ask for it, and Cmdr doesn't connect to a server that can't encrypt. Guest connections can't be encrypted, so users sign in. The \"Always require SMB encryption\" setting stays on, and users can't turn it off. It covers Cmdr's own connections: a drive Windows maps follows Windows' own settings. A connection that's already open when the policy arrives keeps going until it reconnects.\n\nIf you disable or don't configure this policy, users choose in Cmdr's settings."
+    },
+    {
+      "name": "DisableFolderVisits",
+      "kind": "bool",
+      "displayName": "Don't remember opened folders",
+      "explain": "Works in Cmdr releases after 0.66.0. Cmdr doesn't count which folders users open, how often, and when, and the \"Remember which folders you open\" setting stays off. \"Go to folder\" then finds folders only among the recent places and what's on screen.\n\nWhat Cmdr counted before the policy arrived stays on the PC, unused by \"Go to folder\", until the user deletes it in Cmdr's settings.\n\nIf you disable or don't configure this policy, users choose in Cmdr's settings."
     },
     {
       "name": "DisableAgentAccess",

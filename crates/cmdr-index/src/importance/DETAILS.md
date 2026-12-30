@@ -202,19 +202,19 @@ folders, the same pass time as when this crate read the file itself (release bui
 alternated, 2026-12-26).
 
 Fire-and-forget and failure-silent by contract: a visit that can't be recorded must never block or break navigation, so
-the command returns `Ok(())` even on a write hiccup (it logs it, and the store tries again with the next visit).
-**Recorded for any background-scored volume, Local and SMB**; an unregistered or MTP volume is skipped (recording a
-visit no recompute reads is dead weight), gated on the registered volume's TYPED kind (`indexing::volume_kind`), never
-its id string.
+a write hiccup is only logged, and the store tries again with the next visit. **Recorded on every drive with an id that
+lasts, scored or not**, since "Go to folder" reads visits too; a pass asks only for the counts of the volume it scores,
+so visits elsewhere reach no score. A disk known only by its mount path has no such id and records none, though it can
+be scored.
 
 **A visit is stored in the store's path space, not as the app path the pane hands over.** The recompute looks visits up
-by each folder's index-relative path (`scheduler/recompute.rs`), which is absolute only on the boot disk, so the command
+by each folder's index-relative path (`scheduler/recompute.rs`), which is absolute only on the boot disk, so the app
 strips the registered volume's root first (`crates/cmdr-agent-tools/src/place/store_path.rs`, shared with the agent's
 importance tools): `/Volumes/testshare-1/documents` → `/documents`, and a cloud drive's folder relative to the DRIVE's
 root (its store is the drive's own, though `root`'s index walks it). A path off its volume's root, or a volume with no
 live root, records nothing. Rows written before this as app paths (`/Volumes/…`, `/Users/…/Library/CloudStorage/…` on
 non-root stores; seen in a prod data dir, 2026-10-26) are inert: they match no folder, and rewriting them is ambiguous
-once the mount moved. Pinned by `commands::importance::tests`.
+once the mount moved. Pinned by `visits_host::which_folders::tests`.
 
 The agent spec's planned `user_action_log` is this signal's future superset — when it lands, `record_visit` folds into
 it, never two parallel recorders.

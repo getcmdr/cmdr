@@ -73,6 +73,8 @@ const policyEffects: Record<string, string> = {
     'The security event log stays on, and users can\'t turn it off. It\'s a small local file of security-relevant changes and refusals (a policy taking effect, an update installed or refused, the MCP server switching on, a rejected access attempt). It never leaves the Mac, and "Delete all Cmdr data" still removes it.',
   RequireSMBEncryption:
     "Every connection Cmdr makes to an SMB share is encrypted, even when the server doesn't ask for it, and Cmdr doesn't connect to a server that can't encrypt. Guest connections can't be encrypted, so users sign in. \"Always require SMB encryption\" stays on, and users can't turn it off. It covers Cmdr's own connections: the macOS connection a mounted share keeps for Finder follows macOS's settings. A connection that's already open when the policy arrives keeps going until it reconnects.",
+  DisableFolderVisits:
+    'Works in Cmdr releases after 0.66.0. Cmdr doesn\'t count which folders users open, how often, and when, and "Remember which folders you open" stays off. "Go to folder" then finds folders only among the recent places and what\'s on screen. What Cmdr counted before the policy arrived stays on the Mac, unused by "Go to folder", until the user deletes it in Settings.',
   DisableAgentAccess:
     'No agent can reach Cmdr: the agent socket never starts, so no program can drive Cmdr through its MCP tools, and "Let agents use Cmdr" stays off. An agent already connected is disconnected when the policy arrives.',
   LicenseKey:

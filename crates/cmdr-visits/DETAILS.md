@@ -14,9 +14,8 @@ It sits beside `cmdr-index`, on `cmdr-fs` alone, and neither knows the other:
   answers it from this store. It's a trait there rather than a dependency on this crate, so the delete isn't in reach.
 - Not a module of `cmdr-fs`: that's vocabulary, and this is a store with a lifecycle.
 
-`VisitStore` is the whole surface, and the surface is capped (`index-crate-isolation`). A second way to delete visits
-(#343's "Folder visits: Clear") belongs beside `forget_drive` and `forget_folder`, again for a person's own request
-alone. `visits` answers counts and times; the scorer's `VisitCounts` seam passes on the counts alone.
+`VisitStore` is the whole surface, and the surface is capped (`index-crate-isolation`). `visits` answers counts and
+times; the scorer's `VisitCounts` seam passes on the counts alone.
 
 ## The file
 
@@ -25,7 +24,7 @@ visit), `meta` (`schema_version` = 1), and `split_from` and `split_rows`, the le
 
 - **The key** is `cmdr_fs::name_fold::normalize_for_comparison` of the path, the same fold the index keys on.
 - **Paths are in the drive's index path space**, since the scorer looks a folder up by it
-  (`apps/desktop/src-tauri/src/commands/importance.rs` translates).
+  (`apps/desktop/src-tauri/src/visits_host/which_folders.rs` translates, and decides which drives count at all).
 - **0.59.0 to 0.66.0 use this very file.** They ATTACH it to their weights connection and read it with
   `SELECT path, visit_count FROM visits`. Checked both ways with 0.66.0's own code: this build reads and adds to a file
   it wrote, and it reads and adds to a file this build wrote (verified on macOS, 2026-12-26).
@@ -97,10 +96,33 @@ every build that opens the file still can. What keeps the folder from coming bac
 `secure_delete` overwrites the row in the file, so the path isn't left in its free space. A copy set aside as
 `.unsound-{n}` may still name the folder; nothing reads one, and forgetting the drive deletes it.
 
+## The switch
+
+`set_counting(false)` is Settings' "Remember which folders you open" (#2679), or an organization's
+`DisableFolderVisits`. It drops what's waiting, then waits for the turn, since whoever holds it may be writing visits
+taken before: a save rechecks for each drive, so it stops at the next one. `save` never puts refused visits back while
+off. What's on disk stays and still reads, so the scorer keeps its counts; deleting is a separate request.
+
+At launch the app sets it before anything can be noted, and doesn't start the move of older visits while off, since that
+writes visits too. They stay in the older file until a launch with counting on, or until a forget takes them.
+
+`follow_moved_drive` works while off: it counts no visit, and visits left under the old id would be out of a later
+forget's reach. The file is renamed, or merged when the new id has one (counts added, the later last visit kept).
+
+## Forgetting everything
+
+`forget_everything` is `forget_drive` for every drive that has a visit file, a set-aside copy, or an older combined file
+(`file::drives_in`, `older_builds::drives_to_forget`), known to Cmdr or not. It goes by file names, so a drive nobody
+remembers is covered. Every file is attempted; the first refusal comes back, and asking again deletes the rest.
+
+A drive's folder scores keep a copy of each count until the drive is next scored. The app doesn't show or send that copy
+once the visits are gone (`visits_host::still_keeps`).
+
 ## Forgetting a drive
 
 `forget_drive` takes the file, damaged copies set aside, and an older combined file that hasn't moved, or the next move
 would bring the history back. It refuses (`StillMoving`) while a move outlasts the wait.
 
-The person's "Forget this drive's index" calls it (`drive_indexing::forget_drive`). The agents' `indexing` tool's
-`forget` doesn't: the question Cmdr asks for it names the index alone.
+The person's "Forget this drive's index" calls it (`drive_indexing::forget_drive`), and so does "Forget this server"
+(`visits_host::forget_servers`), after the server's session went, or a pane leaving it would count once more. The
+agents' `indexing` tool's `forget` doesn't: the question Cmdr asks for it names the index alone.

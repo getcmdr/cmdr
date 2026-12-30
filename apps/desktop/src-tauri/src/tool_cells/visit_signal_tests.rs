@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// The app's, the assistant's, and the tools' own code that names the stored visit signal, with why no agent, log, or report gets it
 /// from there. A new file here is a new way out to think through, ❌ never a line to add in passing.
-const READS_THE_VISIT_SIGNAL: [(&str, &str); 9] = [
+const READS_THE_VISIT_SIGNAL: [(&str, &str); 13] = [
     (
         "about/index.rs",
         "the card's Importance row, for the person and the card's own AI take, whose consent line names it, \
@@ -18,7 +18,14 @@ const READS_THE_VISIT_SIGNAL: [(&str, &str); 9] = [
         "commands/go_to_path.rs",
         "hands the store to `go_to_path/by_name.rs`, for two commands only the app's own window calls",
     ),
-    ("commands/importance.rs", "records a visit and reads none"),
+    (
+        "commands/servers.rs",
+        "has a forgotten server's visits deleted, and reads none",
+    ),
+    (
+        "commands/visits.rs",
+        "records a visit, and switches counting and deletes it all for the app's own Settings, and reads none",
+    ),
     (
         "drive_indexing.rs",
         "deletes a drive's visits when the person forgets it, and reads none",
@@ -28,14 +35,29 @@ const READS_THE_VISIT_SIGNAL: [(&str, &str); 9] = [
         "\"Go to folder\", for the person at the keyboard: rows in their order, never a count or a time",
     ),
     (
+        "host_wiring/network.rs",
+        "hands a moved share's visits to its new id, and reads none",
+    ),
+    (
         "host_wiring/visits.rs",
         "builds the store at launch and hands its counts to the folder scorer, which stays on this machine",
+    ),
+    (
+        "policy_effects.rs",
+        "stops counting when the organization says so, and reads none",
     ),
     (
         "resources/importance.rs",
         "the match that leaves the two signals out of a folder's reasons",
     ),
-    ("visits_host.rs", "holds the one store for the callers above"),
+    (
+        "server_move.rs",
+        "hands a moved server's visits to its new id, and reads none",
+    ),
+    (
+        "visits_host.rs",
+        "holds the one store for the callers above, and does what they ask of it",
+    ),
 ];
 
 fn rust_files(folder: &Path) -> Vec<PathBuf> {

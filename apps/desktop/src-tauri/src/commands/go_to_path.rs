@@ -5,7 +5,7 @@
 //! runs detached under ONE 2 s `Deadline` inside `go_to_path::resolve`: a hung
 //! mount must never freeze IPC.
 
-use crate::go_to_path::by_name::{self, Asked, FoundPlaces, PaneRows, PlaceName};
+use crate::go_to_path::by_name::{self, Asked, FoundPlaces, KnownDrives, PaneRows, PlaceName};
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
 use crate::go_to_path::{self, GoToPathResolution, GoToText};
 use crate::listing_host::listings;
@@ -53,15 +53,23 @@ pub async fn find_folders_by_name(
         places,
         recents,
     };
-    let volumes = get_volume_manager().list_volumes_with_handles();
     by_name::find(
         crate::visits_host::visits().cloned(),
-        volumes,
+        known_drives(),
         listings().clone(),
         asked,
         wait,
     )
     .await
+}
+
+/// What the registry and the saved servers say, from memory: nothing is dialed.
+fn known_drives() -> KnownDrives {
+    let registry = get_volume_manager();
+    KnownDrives {
+        volumes: registry.list_volumes_with_handles(),
+        servers: cmdr_network::server_places::server_places(registry),
+    }
 }
 
 /// Forgets how often the person opened the folder at `path`: a visited row's ×, and nothing an
@@ -72,8 +80,8 @@ pub async fn forget_folder_visits(path: String) -> bool {
     let Some(visits) = crate::visits_host::visits() else {
         return false;
     };
-    let volumes = get_volume_manager().list_volumes_with_handles();
-    match tauri::async_runtime::spawn_blocking(move || by_name::forget_visits(visits, volumes, &path)).await {
+    let known = known_drives();
+    match tauri::async_runtime::spawn_blocking(move || by_name::forget_visits(visits, &known, &path)).await {
         Ok(Ok(())) => true,
         Ok(Err(e)) => {
             log::warn!(target: "visits", "a folder's visits weren't forgotten: {e}");

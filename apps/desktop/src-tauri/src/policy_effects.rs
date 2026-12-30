@@ -3,7 +3,7 @@
 //!
 //! ❗ **The order is a security promise, and every stop is over when [`apply`] returns.** The
 //! security log hears first, so the entry exists whatever the rest does; what needs no app (SMB
-//! encryption, the agent socket) stops before the windows hear; bringing the socket back comes
+//! encryption, counting opened folders, the agent socket) stops before the windows hear; bringing the socket back comes
 //! last. `managed_policy/effects_test.rs` holds the order. Why each effect exists:
 //! `managed_policy/DETAILS.md` § What a change does.
 
@@ -41,7 +41,7 @@ fn stop_and_tell<R: Runtime>(app: &AppHandle<R>, change: &PolicyChange) {
     crate::themes::on_policy_applied(app);
 }
 
-/// The first part of a change: the security log's entry, SMB encryption, and the agent socket.
+/// The first part of a change: the security log's entry, SMB encryption, opened folders, and the agent socket.
 pub(crate) fn stop_what_needs_no_app(change: &PolicyChange) {
     crate::security_log::on_policy_applied(Some(&change.old), &change.new);
     cmdr_network::smb_encryption::on_policy_applied(
@@ -49,6 +49,7 @@ pub(crate) fn stop_what_needs_no_app(change: &PolicyChange) {
         &crate::network_host::network().host,
         &crate::network_host::network().live,
     );
+    crate::visits_host::on_policy_applied(&change.new);
     crate::mcp::stop_for_policy(&change.new);
 }
 

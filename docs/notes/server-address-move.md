@@ -162,8 +162,8 @@ the new ids up front: re-keying favorites and tabs to a guessed id would be over
   has holders outside the lifecycle registry (`register_holder`). Rows also hold mount-rooted paths, which differ when
   the share remounts at `/Volumes/public-1`. A fresh drive scan is cheap; the old files stay on disk under the old id
   (the media store is never dropped for a merely absent volume). ❗ What's lost is the share's media enrichment (OCR,
-  embeddings) and its folder-visit importance: worth a dedicated re-key if a moved NAS with a big photo library shows
-  up.
+  embeddings) and its folder scores until the next pass (its visits follow the move, `visits_host.rs`): worth a
+  dedicated re-key if a moved NAS with a big photo library shows up.
 
 **Refusals**, each writing nothing:
 

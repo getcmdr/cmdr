@@ -15,6 +15,7 @@ pub const DISABLE_CLOUD_AI: &str = "DisableCloudAI";
 pub const ALLOWED_CLOUD_AI_HOSTS: &str = "AllowedCloudAIHosts";
 pub const DISABLE_SECURITY_LOG_OPT_OUT: &str = "DisableSecurityLogOptOut";
 pub const REQUIRE_SMB_ENCRYPTION: &str = "RequireSMBEncryption";
+pub const DISABLE_FOLDER_VISITS: &str = "DisableFolderVisits";
 pub const DISABLE_AGENT_ACCESS: &str = "DisableAgentAccess";
 pub const DISABLE_AGENT_GRANTS: &str = "DisableAgentGrants";
 pub const DISABLE_AGENT_GRANT_CONTENTS: &str = "DisableAgentGrantContents";
@@ -27,7 +28,7 @@ pub const DISABLE_AGENT_GRANT_DEFAULTS: &str = "DisableAgentGrantDefaults";
 pub const LICENSE_KEY: &str = "LicenseKey";
 
 /// Every key that restricts. The drift guard compares the sample profile and `/trust` against it.
-pub const ALL_KEYS: [&str; 15] = [
+pub const ALL_KEYS: [&str; 16] = [
     DISABLE_USAGE_STATS,
     DISABLE_CRASH_AND_ERROR_REPORTS,
     DISABLE_AUTOMATIC_UPDATE_CHECKS,
@@ -38,6 +39,7 @@ pub const ALL_KEYS: [&str; 15] = [
     ALLOWED_CLOUD_AI_HOSTS,
     DISABLE_SECURITY_LOG_OPT_OUT,
     REQUIRE_SMB_ENCRYPTION,
+    DISABLE_FOLDER_VISITS,
     DISABLE_AGENT_ACCESS,
     DISABLE_AGENT_GRANTS,
     DISABLE_AGENT_GRANT_CONTENTS,
@@ -98,6 +100,7 @@ pub fn parse(source: &dyn ManagedPrefsSource) -> Parsed {
     let cloud_ai_disabled = flag(DISABLE_CLOUD_AI);
     let security_log_required = flag(DISABLE_SECURITY_LOG_OPT_OUT);
     let smb_encryption_required = flag(REQUIRE_SMB_ENCRYPTION);
+    let folder_visits_disabled = flag(DISABLE_FOLDER_VISITS);
     let access_disabled = flag(DISABLE_AGENT_ACCESS);
     let grants_disabled = flag(DISABLE_AGENT_GRANTS);
     let grant_contents_disabled = flag(DISABLE_AGENT_GRANT_CONTENTS);
@@ -146,6 +149,7 @@ pub fn parse(source: &dyn ManagedPrefsSource) -> Parsed {
             allowed_cloud_ai_hosts,
             security_log_required,
             smb_encryption_required,
+            folder_visits_disabled,
             agents: AgentPolicy {
                 access_disabled,
                 grants_disabled,
@@ -174,6 +178,7 @@ pub fn restricting(policy: &ManagedPolicy) -> Vec<&'static str> {
         (ALLOWED_CLOUD_AI_HOSTS, policy.allowed_cloud_ai_hosts.is_some()),
         (DISABLE_SECURITY_LOG_OPT_OUT, policy.security_log_required),
         (REQUIRE_SMB_ENCRYPTION, policy.smb_encryption_required),
+        (DISABLE_FOLDER_VISITS, policy.folder_visits_disabled),
         (DISABLE_AGENT_ACCESS, policy.agents.access_disabled),
         (DISABLE_AGENT_GRANTS, policy.agents.grants_disabled),
         (DISABLE_AGENT_GRANT_CONTENTS, policy.agents.grant_contents_disabled),
@@ -381,6 +386,21 @@ mod tests {
             parse_one(REQUIRE_SMB_ENCRYPTION, string("maybe"))
                 .policy
                 .smb_encryption_required(),
+            "an unreadable value restricts (rule 4)"
+        );
+    }
+
+    #[test]
+    fn turning_off_folder_visits_is_a_restriction_and_a_forced_false_is_none() {
+        let on = parse_one(DISABLE_FOLDER_VISITS, Value::Boolean(true)).policy;
+        assert!(on.folder_visits_disabled());
+        assert_eq!(restricting(&on), vec![DISABLE_FOLDER_VISITS]);
+        let off = parse_one(DISABLE_FOLDER_VISITS, Value::Boolean(false)).policy;
+        assert!(!off.folder_visits_disabled() && !off.is_managed());
+        assert!(
+            parse_one(DISABLE_FOLDER_VISITS, string("maybe"))
+                .policy
+                .folder_visits_disabled(),
             "an unreadable value restricts (rule 4)"
         );
     }

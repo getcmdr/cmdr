@@ -77,6 +77,7 @@
 import { saveAppStatus, saveLastUsedPathForVolume } from '#lib/app-status-store.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import { recordVisit } from '#lib/tauri-commands/index.js'
+import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { createThrottle } from '#lib/utils/timing.js'
 import type { SortColumn, SortOrder } from '../types'
 import type { LastUsedPathRecord } from './navigate/navigate'
@@ -230,9 +231,11 @@ export function initPersistenceSubscriber(deps: PersistenceSubscriberDeps): Pers
       // list, the last server (#324). Servers always lands on the Servers list.
       if (capabilitiesForPane(record.volumeId, record.path).kind === 'share-list') return
       void saveLastUsedPathForVolume(record.volumeId, record.path)
-      // Feed the folder-importance visit signal from the same navigation-commit
-      // point. Fire-and-forget and failure-silent (the wrapper never throws): a
-      // visit that can't be recorded must never affect navigation.
+      // A disk image is opened to install something and then gone, and only the volume list knows
+      // one. Every other drive, the backend decides (`visits_host/which_folders.rs`).
+      if (getVolumes().some(({ id, isDiskImage }) => id === record.volumeId && isDiskImage === true)) return
+      // Tell of the visit from the same navigation-commit point. Fire-and-forget and
+      // failure-silent (the wrapper never throws): it must never affect navigation.
       void recordVisit(record.volumeId, record.path)
     },
     persistLayout: (leftPaneWidthPercent) => {

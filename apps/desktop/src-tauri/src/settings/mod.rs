@@ -25,7 +25,7 @@ pub use ask_cmdr::{
 };
 pub use loader::{
     FullDiskAccessChoice, RestrictedWindowSettings, early_load_global_go_to_latest_shortcut,
-    early_load_max_log_storage_mb, early_load_verbose_logging, load_operation_log_enabled,
+    early_load_max_log_storage_mb, early_load_verbose_logging, load_folder_visits_enabled, load_operation_log_enabled,
     load_operation_log_retention_limits, load_restricted_window_settings, load_security_log_enabled, load_settings,
 };
 pub use remote_edits::{RemoteEditSettings, load_remote_edit_settings};

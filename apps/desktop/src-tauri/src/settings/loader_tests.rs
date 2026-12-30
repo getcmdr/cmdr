@@ -429,6 +429,27 @@ fn the_security_log_reads_as_on_unless_the_file_says_false() {
     assert!(!parse_security_log_enabled(r#"{ "securityLog.enabled": false }"#));
 }
 
+/// Off by the person or by their organization holds from the launch on, before the first folder.
+#[test]
+fn opened_folders_count_unless_the_person_or_the_organization_said_no() {
+    use crate::managed_policy::{ManagedPolicy, testing};
+    let dir = tempfile::tempdir().expect("temp dir");
+    let free = ManagedPolicy::default();
+    assert!(load_folder_visits_enabled(dir.path(), &free), "no file yet");
+    let write = |contents: &str| fs::write(dir.path().join("settings.json"), contents).expect("settings");
+    for (contents, counts) in [
+        ("{}", true),
+        ("not json", true),
+        (r#"{ "folderVisits.enabled": true }"#, true),
+        (r#"{ "folderVisits.enabled": false }"#, false),
+    ] {
+        write(contents);
+        assert_eq!(load_folder_visits_enabled(dir.path(), &free), counts, "{contents}");
+        let managed = testing::forcing(&[testing::DISABLE_FOLDER_VISITS]);
+        assert!(!load_folder_visits_enabled(dir.path(), &managed), "managed: {contents}");
+    }
+}
+
 /// The folder settings the backend reads hold app paths as the person picked them,
 /// and the loader hands each through byte for byte, trailing `/` included: the
 /// app-path type normalizes at use, ❌ never in the stored settings.

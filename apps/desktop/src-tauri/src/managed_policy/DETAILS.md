@@ -133,6 +133,13 @@ Absent or forced to its permissive value means "no restriction".
   (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). The macOS kernel mount Finder uses isn't covered: macOS
   negotiates it (decided 2026-11-04, #932).
 
+- **`DisableFolderVisits`** (bool): Cmdr doesn't count which folders are opened (`crates/cmdr-visits/CLAUDE.md`). Locks
+  `folderVisits.enabled` to off. `visits_host::apply_switch` reads the policy with the person's switch, and
+  `visits_host::on_policy_applied` (from `policy_effects`) turns counting off when the policy arrives: over when it
+  returns, a save under way included, and before the windows hear. Lifting it, the settings applier pushes the person's
+  own choice again. ❗ It deletes nothing: what was counted is the person's data, and only their own "Delete" in Settings
+  takes it, which stays available under the policy (decided 2026-12-30, #2679).
+
 - **`DisableAgentAccess`** (bool): no agent socket at all. `settings::agent_access::agents_enabled` and `agents_stored_on` answer
   `false` whatever the stored switch, the legacy carry-over, the build default, or `CMDR_MCP_ENABLED` say;
   `mcp::set_agent_socket(true)` refuses (`access_refusal`, checked before the bind and again after it, so a policy

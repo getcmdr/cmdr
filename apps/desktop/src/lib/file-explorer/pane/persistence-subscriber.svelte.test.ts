@@ -34,6 +34,13 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   recordVisit: recordVisitSpy,
 }))
 
+vi.mock('#lib/stores/volume-store.svelte.js', () => ({
+  getVolumes: () => [
+    { id: 'root', isDiskImage: false },
+    { id: 'vol-installer', isDiskImage: true },
+  ],
+}))
+
 import { initPersistenceSubscriber } from './persistence-subscriber.svelte'
 
 interface PaneNavState {
@@ -251,6 +258,22 @@ describe('persistence-subscriber', () => {
     expect(saveLastUsedPathSpy).not.toHaveBeenCalled()
     expect(recordVisitSpy).not.toHaveBeenCalled()
   })
+
+  it('persistLastUsedPath tells of no visit on a disk image, and still remembers its last folder', () => {
+    const { sub } = create()
+    sub.persistLastUsedPath({ volumeId: 'vol-installer', path: '/Volumes/Installer/docs' })
+    expect(saveLastUsedPathSpy).toHaveBeenCalledWith('vol-installer', '/Volumes/Installer/docs')
+    expect(recordVisitSpy).not.toHaveBeenCalled()
+  })
+
+  it.each(['smb-testnas', 'sftp-testnas', 'mtp-testphone:65537'])(
+    'persistLastUsedPath tells of a visit on %s, for the backend to decide',
+    (volumeId) => {
+      const { sub } = create()
+      sub.persistLastUsedPath({ volumeId, path: '/trips' })
+      expect(recordVisitSpy).toHaveBeenCalledWith(volumeId, '/trips')
+    },
+  )
 
   it('persistLastUsedPath also feeds the importance visit signal (fire-and-forget)', () => {
     const { sub } = create()

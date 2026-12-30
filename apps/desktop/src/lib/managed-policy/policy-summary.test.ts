@@ -28,6 +28,12 @@ describe('managedPolicySummary', () => {
     ])
   })
 
+  it('names opened folders Cmdr may not remember', () => {
+    expect(managedPolicySummary(view({ folderVisitsDisabled: true }))).toEqual([
+      { label: 'Visit history', value: 'Not kept' },
+    ])
+  })
+
   it('lists nothing when nothing is managed', () => {
     expect(managedPolicySummary(UNMANAGED)).toEqual([])
   })

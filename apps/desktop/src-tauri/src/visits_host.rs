@@ -3,10 +3,15 @@
 //! This is what everyone calls. The launch step that builds it, and what hands its counts
 //! to the scorer, is `host_wiring/visits.rs`.
 
+pub(crate) mod which_folders;
+
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_visits::VisitStore;
+
+use crate::managed_policy::ManagedPolicy;
 
 /// How long quitting waits for visits to reach the disk: a save takes milliseconds, and a
 /// disk that doesn't answer must not keep Cmdr from quitting.
@@ -25,6 +30,56 @@ pub(crate) fn install(built: Arc<VisitStore>) {
 /// binary, which never installs one).
 pub(crate) fn visits() -> Option<&'static Arc<VisitStore>> {
     VISITS.get()
+}
+
+/// The person's switch (`folderVisits.enabled`), which the organization's policy can hold off.
+/// Blocking: off returns once nothing is being written any more.
+pub(crate) fn apply_switch(on: bool) {
+    if let Some(visits) = visits() {
+        visits.set_counting(on && !crate::managed_policy::current().folder_visits_disabled());
+    }
+}
+
+/// A policy change: counting has stopped when this returns. A lifted policy leaves it off until
+/// the settings applier pushes the person's own choice, which it does on the same change.
+pub(crate) fn on_policy_applied(policy: &ManagedPolicy) {
+    if policy.folder_visits_disabled()
+        && let Some(visits) = visits()
+    {
+        visits.set_counting(false);
+    }
+}
+
+/// Deletes the visits on servers the person forgot, on a thread of its own: it may wait for a save.
+/// A command that answers on the main thread doesn't wait for it.
+///
+/// ❗ Only for the person's own "Forget this server", and after its session went: a pane leaving
+/// the server counts the folder it left.
+pub(crate) fn forget_servers(places: Vec<VolumeId>) -> tauri::async_runtime::JoinHandle<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(visits) = visits() else { return };
+        for place in &places {
+            if let Err(e) = visits.forget_drive(place) {
+                log::warn!(target: "visits", "the visits of the forgotten '{place}' weren't deleted: {e}");
+            }
+        }
+    })
+}
+
+/// Hands each moved server's visits to its new id: `(old, new)`. Blocking.
+pub(crate) fn follow_server_move(places: &[(VolumeId, VolumeId)]) {
+    let Some(visits) = visits() else { return };
+    for (old, new) in places {
+        if let Err(e) = visits.follow_moved_drive(old, new) {
+            log::warn!(target: "visits", "the visits of '{old}' didn't follow it to '{new}': {e}");
+        }
+    }
+}
+
+/// Whether the visits of a folder are still kept: a score holds a copy of its count, which outlives
+/// a delete until the drive is scored again. True where no store runs. Blocking.
+pub(crate) fn still_keeps(drive: &VolumeId, path: &str) -> bool {
+    visits().is_none_or(|visits| visits.visits(drive).contains_key(path))
 }
 
 /// Quit: writes what's waiting and lets a save under way finish, briefly.

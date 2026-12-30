@@ -252,19 +252,24 @@ admin re-mint endpoint rather than lengthening the TTL.
 
 ## Folder-importance visit signal
 
-The folder-importance subsystem records a lightweight navigation-visit signal to learn which folders the user works in
-(feeding the importance scorer). Privacy posture:
+Cmdr counts which folders the user opens, so "Go to folder" finds them by name and the folder scorer learns which ones
+they work in. Privacy posture:
+
+- **The user can switch it off** (Settings > Updates & privacy, `folderVisits.enabled`, on by default), and an
+  organization can hold it off (`DisableFolderVisits`). Off means nothing is written from then on, also no folder opened
+  a moment before. An MCP client can turn it off, never on. "Delete visit history…" beside it deletes everything kept,
+  on every drive, and works under the organization's off too, which deletes nothing itself.
 
 - **Local-only, and no agent gets them.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
   disk, in a store of their own that no index can delete from (`crates/cmdr-visits/CLAUDE.md`). Only the user takes
-  them: a whole drive's by forgetting the drive, one folder's with its × in "Go to folder"; clearing, rebuilding, or
-  evicting an index doesn't, nor does an agent's forget. The user's own backups (Time Machine) include that file;
-  nothing else copies it. Nothing from that file goes to the maintainer, to PostHog analytics, or into error reports.
-  It's not telemetry. (An error report's log lines do record folders being opened, with names redacted as § Shared
-  redactor says.) An agent, whichever AI it runs on, gets a folder's rank and the other reasons for it, never how often
-  or how recently the folder was opened (`apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs` walks
-  the reads an agent can make). Visits are one part of the rank, so the score an agent gets has one decimal: a second
-  one would give the count away.
+  them: a whole drive's by forgetting the drive or the server, one folder's with its × in "Go to folder", or all of them
+  in Settings; clearing, rebuilding, or evicting an index doesn't, nor does an agent's forget. The user's own backups
+  (Time Machine) include that file; nothing else copies it. Nothing from that file goes to the maintainer, to PostHog
+  analytics, or into error reports. It's not telemetry. (An error report's log lines do record folders being opened,
+  with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a folder's rank and the other
+  reasons for it, never how often or how recently the folder was opened
+  (`apps/desktop/src-tauri/src/tool_cells/tests/visits_stay_home_tests.rs` walks the reads an agent can make). Visits
+  are one part of the rank, so the score an agent gets has one decimal: a second one would give the count away.
 - **On screen in one place.** "Go to folder" (⌘G) lists visited folders whose names match what's typed, most visited
   first, each with a clock. So someone looking at the screen, or at a recording of it, can see that a folder was opened
   and roughly how it ranks, never a count or a time. (Folders on screen in the pane match too, without a clock.) Only
@@ -285,9 +290,14 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
   The facts that ride with them don't.
 - **Counts and timestamps only, no content.** Each row is `(folder path, visit count, last-visit seconds)`. No file
   contents, no filenames beyond the folder path itself, no per-file data.
-- **Background-scored volumes only.** The local disk and SMB shares record visits (the volumes importance scores);
-  on-demand-only MTP devices and unregistered volumes don't. The signal is still the same counts-and-timestamps shape on
-  every volume, always local to the user's disk.
+- **Every drive with an id that lasts, indexed or not**: disks, shares, cloud drives, servers (SFTP, WebDAV, S3, NFS),
+  and phones. A visit is kept on this computer, never on the drive or the server, and none is asked to count or show
+  one. Left out are drives Cmdr can't tell apart next time (a phone without a serial, a disk without a UUID), disk
+  images, archives, `.git` views, snapshots, and search results. Rules:
+  `apps/desktop/src-tauri/src/visits_host/which_folders.rs`. The files are named after the drive's id, so one can hold a
+  server's address and account name.
+- **A folder's score holds a copy of its count** in the index's own file until the drive is next scored. After a delete
+  the "Tell me about this" card neither shows nor sends it, but the bytes last until that pass.
 - **Fire-and-forget and failure-silent.** The `record_visit` command never blocks or breaks navigation, and a visit that
   can't be written is silently dropped. Recording a visit is best-effort, never load-bearing.
 

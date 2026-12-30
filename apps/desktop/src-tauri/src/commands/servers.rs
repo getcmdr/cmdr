@@ -388,12 +388,12 @@ pub async fn forget_server(id: String) -> bool {
         SavedEntry::Nfs(_) => nfs_known_places::forget(&id),
         SavedEntry::Smb(row) => {
             cmdr_network::smb_share_back::let_go_of(id.as_str());
-            // ❗ The row and its pin, and nothing else: a mounted share stays
-            // mounted, so there's no pane to send home and no session to drop.
+            // ❗ A mounted share stays mounted, so there's no pane to send home and no session to drop.
             let forgotten = known_shares::forget_rows(std::slice::from_ref(&row)) > 0;
             if forgotten {
                 crate::favorites::store::forget_volume_letters(std::slice::from_ref(&id));
                 crate::volume_broadcast::emit_volumes_changed();
+                let _ = crate::visits_host::forget_servers(vec![id]).await;
             }
             return forgotten;
         }
@@ -411,6 +411,7 @@ pub async fn forget_server(id: String) -> bool {
         || s3_volume_wiring::disconnect(&network.live, &id).await
         || nfs_volume_wiring::disconnect(&network.live, &id).await;
     crate::volume_broadcast::emit_volumes_changed();
+    let _ = crate::visits_host::forget_servers(vec![id]).await;
     true
 }
 
@@ -736,8 +737,7 @@ pub fn forget_saved_smb_host(id: String) -> bool {
     let rows = known_shares::forget_rows(&group.rows);
     let forgotten = manual || rows > 0;
     if forgotten {
-        // The host's and every saved share's picker letters go with them
-        // (`favorites/DETAILS.md` § Picker letters).
+        // Its and every saved share's picker letters go too (`favorites/DETAILS.md` § Picker letters).
         let shares = group.rows.iter().filter(|row| row.is_share());
         let gone: Vec<VolumeId> = std::iter::once(VolumeId::from_wire(id.as_str()))
             .chain(shares.map(known_shares::place_id))
@@ -748,6 +748,7 @@ pub fn forget_saved_smb_host(id: String) -> bool {
             volume_ids,
             share_list_paths,
         } = smb_hosts::forgotten_server(gone, &id, &group.host, group.port, &hosts);
+        drop(crate::visits_host::forget_servers(volume_ids.clone()));
         crate::volume_broadcast::emit_server_forgotten(crate::volume_broadcast::ServerForgotten {
             volume_ids,
             share_list_paths,

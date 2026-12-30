@@ -25,7 +25,6 @@ pub mod fkey_mode;
 pub mod font_metrics;
 pub mod go_to_path;
 pub mod icons;
-pub mod importance;
 pub mod indexing;
 pub mod known_dialogs;
 pub mod licensing;
@@ -77,6 +76,7 @@ pub mod sync_status; // Has both macOS and non-macOS implementations
 pub mod tool_ask;
 pub mod usage;
 pub mod viewer_stepping;
+pub mod visits;
 pub mod volume_sign_in; // Backend-neutral sign-in commands
 pub mod volumes;
 pub mod webdav;

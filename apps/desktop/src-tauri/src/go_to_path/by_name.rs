@@ -1,7 +1,8 @@
 //! "Go to folder" by name: what the app hands the ranking (`cmdr_fs::go_to_name`), and what a
 //! row's × does. The order itself is decided there.
 //!
-//! ❗ **A keystroke must never wake a drive.** Whether a visited folder or a recent is still there is looked
+//! ❗ **A keystroke must never wake a drive.** The visits are files on this computer, a server's
+//! included, so showing one connects nothing: going there does. Whether a visited folder or a recent is still there is looked
 //! up on the boot disk alone (`about::place`'s walk); on any other drive or share it stays in the list,
 //! and going there says what's true.
 //!
@@ -20,12 +21,14 @@ use cmdr_fs::go_to_name::{
 };
 use cmdr_fs::volume::{BackendKind, DEFAULT_VOLUME_ID, Volume, VolumeId};
 use cmdr_listing::{ListingId, Listings};
+use cmdr_network::server_places::ServerPlace;
 use cmdr_visits::{VisitStore, VisitStoreError};
 use serde::{Deserialize, Serialize};
 
 use super::GoToPathResolution;
 use super::history::RecentPathEntry;
 use crate::about::place::{Mounts, is_gone};
+use crate::visits_host::which_folders::kept_root;
 use crate::volume_registry::app_path_routes_over_its_parent;
 
 /// How long the first answer waits for the visits: they're a few small files on the boot disk,
@@ -52,12 +55,14 @@ pub struct FoundPlaces {
     pub visits_pending: bool,
 }
 
-/// A registered drive: where it's mounted, and whether it answers now.
+/// A drive Cmdr knows: a registered one, or a saved server nobody has connected yet.
 #[derive(Debug, Clone)]
 struct Drive {
     id: VolumeId,
     root: AppPathBuf,
-    connected: bool,
+    /// Whether going to a folder on it leads there: it answers now, or it's a server, which going
+    /// there connects. A drive or a phone that's away has nothing to connect to.
+    reachable: bool,
     /// Whether its rows are servers and shares, which are no folders to go to by their path.
     lists_shares: bool,
 }
@@ -84,21 +89,78 @@ pub struct PaneRows {
     pub include_hidden: bool,
 }
 
-/// The registry's rows, as [`find`] and [`forget_visits`] take them.
-type Volumes = Vec<(VolumeId, Arc<dyn Volume>)>;
+/// What Cmdr knows of drives, from memory, as [`find`] and [`forget_visits`] take it.
+pub struct KnownDrives {
+    /// The registry's rows.
+    pub volumes: Vec<(VolumeId, Arc<dyn Volume>)>,
+    /// Every saved SFTP, WebDAV, S3, and NFS place, connected or not.
+    pub servers: Vec<ServerPlace>,
+}
 
-/// Every drive of `volumes` that isn't a view into another one, from memory: no syscall, no dial.
-fn drives(volumes: Volumes) -> Vec<Drive> {
-    volumes
-        .into_iter()
+/// Every drive of `known` that isn't a view into another one: no syscall, no dial.
+fn drives(known: &KnownDrives) -> Vec<Drive> {
+    let volumes = known.volumes.iter();
+    let mut drives: Vec<Drive> = volumes
         .filter(|(_, volume)| !volume.routes_over_a_parent())
         .map(|(id, volume)| Drive {
-            id,
+            id: id.clone(),
             root: volume.root().to_owned(),
-            connected: volume.connection_state().is_none_or(|state| state.is_live()),
+            reachable: connects_on_the_way(volume.backend_kind())
+                || volume.connection_state().is_none_or(|state| state.is_live()),
             lists_shares: volume.backend_kind() == BackendKind::ShareList,
         })
-        .collect()
+        .collect();
+    for server in &known.servers {
+        if drives.iter().any(|drive| drive.id == server.id) {
+            continue;
+        }
+        if let Ok(root) = AppPathBuf::from_wire(&server.app_root) {
+            drives.push(Drive {
+                id: server.id.clone(),
+                root,
+                reachable: true,
+                lists_shares: false,
+            });
+        }
+    }
+    drives
+}
+
+/// Whether a pane sent to a folder there connects by itself, as it does for a recent.
+fn connects_on_the_way(kind: BackendKind) -> bool {
+    match kind {
+        BackendKind::Sftp | BackendKind::Webdav | BackendKind::S3 | BackendKind::Nfs => true,
+        BackendKind::Local
+        | BackendKind::Smb
+        | BackendKind::Mtp
+        | BackendKind::Adb
+        | BackendKind::Archive
+        | BackendKind::GitPortal
+        | BackendKind::Restic
+        | BackendKind::ShareList => false,
+    }
+}
+
+/// `named`, and each server of `servers` it leaves out: the frontend's list holds only the ones it
+/// shows, and a visited folder on any other would read as an address.
+fn with_server_names(mut named: Vec<PlaceName>, servers: &[ServerPlace]) -> Vec<PlaceName> {
+    let root_of = |root: &str| AppPathBuf::from_wire(root).ok();
+    for server in servers {
+        let Some(root) = root_of(&server.app_root) else {
+            continue;
+        };
+        let is_named = named
+            .iter()
+            .filter_map(|place| root_of(&place.root))
+            .any(|place| place.is_on_volume(&root) && root.is_on_volume(&place));
+        if !is_named {
+            named.push(PlaceName {
+                root: server.app_root.clone(),
+                name: server.name.clone(),
+            });
+        }
+    }
+    named
 }
 
 /// One typed name, as the dialog asks about it.
@@ -117,17 +179,18 @@ pub struct Asked {
     pub recents: Vec<RecentPathEntry>,
 }
 
-/// What `asked` offers, over the app's visit store, its registered `volumes`, and its panes' `listings`. `wait` asks
+/// What `asked` offers, over the app's visit store, the drives it knows, and its panes' `listings`. `wait` asks
 /// for the visits however long they take.
 pub async fn find(
     store: Option<Arc<VisitStore>>,
-    volumes: Volumes,
+    known: KnownDrives,
     listings: Listings,
-    asked: Asked,
+    mut asked: Asked,
     wait: bool,
 ) -> FoundPlaces {
     let budget = if wait { PATIENT_VISITS_BUDGET } else { VISITS_BUDGET };
-    find_over(store, drives(volumes), listings, budget, asked).await
+    asked.places = with_server_names(asked.places, &known.servers);
+    find_over(store, drives(&known), listings, budget, asked).await
 }
 
 async fn find_over(
@@ -140,8 +203,9 @@ async fn find_over(
     let read_from = drives.clone();
     let read = async move {
         let visits = tokio::task::spawn_blocking(move || match store {
-            Some(store) => visited_folders(&store, &read_from),
-            None => Vec::new(),
+            // Switched off, the folders someone opened before aren't offered either.
+            Some(store) if store.is_counting() => visited_folders(&store, &read_from),
+            _ => Vec::new(),
         });
         visits.await.map_err(|_| ())
     };
@@ -256,31 +320,37 @@ fn while_time_lasts(budget: Duration, look: impl Fn(&AppPath) -> bool) -> impl F
     }
 }
 
-/// Forgets every visit to the folder at the app path `path`, on each of `volumes` that holds it:
+/// Forgets every visit to the folder at the app path `path`, on each of the `known` drives that holds it:
 /// a cloud drive's folder can have been visited as the boot disk's too. Blocking.
 ///
 /// ❗ Only for the person's own click on a row's ×.
-pub fn forget_visits(store: &VisitStore, volumes: Volumes, path: &str) -> Result<(), VisitStoreError> {
-    forget_visits_in(store, &drives(volumes), path)
+pub fn forget_visits(store: &VisitStore, known: &KnownDrives, path: &str) -> Result<(), VisitStoreError> {
+    forget_visits_in(store, &drives(known), path)
 }
 
 fn forget_visits_in(store: &VisitStore, drives: &[Drive], path: &str) -> Result<(), VisitStoreError> {
     let mut outcome = Ok(());
     for drive in drives {
-        if let Some(stored) = to_store_path(path, &drive.root.wire()) {
+        if let Some(stored) = to_store_path(path, &kept_root(&drive.id, &drive.root)) {
             outcome = outcome.and(store.forget_folder(&drive.id, &stored));
         }
     }
     outcome
 }
 
-/// The visited folders of every connected drive, as app paths. Blocking.
+/// The visited folders of every reachable drive, as app paths. Reads files on this computer alone:
+/// no drive is asked. Blocking.
 fn visited_folders(store: &VisitStore, drives: &[Drive]) -> Vec<Visited> {
     let mut found = Vec::new();
-    for drive in drives.iter().filter(|drive| drive.connected) {
+    for drive in drives.iter().filter(|drive| drive.reachable) {
+        let root = kept_root(&drive.id, &drive.root);
         for (stored, (count, last_secs)) in store.visits(&drive.id) {
-            let path = from_store_path(&stored, &drive.root.wire());
-            if let Some(path) = path.and_then(|path| AppPathBuf::from_wire(&path).ok()) {
+            let path = from_store_path(&stored, &root);
+            // A server opened at a folder now, and visited above it before, leads nowhere up there.
+            if let Some(path) = path
+                .and_then(|path| AppPathBuf::from_wire(&path).ok())
+                .filter(|path| path.is_on_volume(&drive.root))
+            {
                 found.push(Visited { path, count, last_secs });
             }
         }

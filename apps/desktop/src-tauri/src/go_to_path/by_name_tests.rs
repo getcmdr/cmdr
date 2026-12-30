@@ -1,4 +1,4 @@
-//! What the ranking is handed: the visits of the drives that are connected, and a look at the
+//! What the ranking is handed: the visits of the drives a person can go to, and a look at the
 //! boot disk alone. The order is `cmdr_fs::go_to_name`'s own table.
 
 use std::fs;
@@ -24,11 +24,11 @@ const GONE_SHARE_ROOT: &str = if cfg!(windows) {
     "/Volumes/gone"
 };
 
-fn drive(id: &str, root: &str, connected: bool) -> Drive {
+fn drive(id: &str, root: &str, reachable: bool) -> Drive {
     Drive {
         id: test_volume_id(id),
         root: AppPathBuf::from_wire(root).expect("a root"),
-        connected,
+        reachable,
         lists_shares: false,
     }
 }
@@ -389,4 +389,94 @@ async fn rows_on_servers_and_phones_start_with_the_name_the_app_gives_them() {
         .map(|row| row.parent.iter().map(|part| part.text.as_str()).collect())
         .collect();
     assert_eq!(parents, ["Testnas/srv", "Test phone/DCIM"]);
+}
+
+const SERVER: &str = "sftp://test_user_1@testnas.local:22";
+
+fn server_id() -> VolumeId {
+    cmdr_fs::volume::sftp_volume_id("testnas.local", 22, "test_user_1")
+}
+
+fn saved_server(app_root: &str) -> ServerPlace {
+    ServerPlace {
+        id: server_id(),
+        name: "Testnas".into(),
+        app_root: app_root.into(),
+        landing_path: None,
+        fs_type: "sftp",
+        pinned: false,
+        state: cmdr_fs::volume::ConnectionState::Saved,
+    }
+}
+
+async fn found_on_the_server(store: &Arc<VisitStore>, app_root: &str) -> Vec<(String, String)> {
+    let known = KnownDrives {
+        volumes: Vec::new(),
+        servers: vec![saved_server(app_root)],
+    };
+    let found = find(
+        Some(Arc::clone(store)),
+        known,
+        listings().clone(),
+        asked("lantern"),
+        true,
+    )
+    .await;
+    let rows = found.rows.into_iter();
+    rows.map(|row| (row.path, row.parent.iter().map(|part| part.text.as_str()).collect()))
+        .collect()
+}
+
+/// Nobody has connected the server since the launch: its visited folder shows by the server's
+/// name all the same, and going there connects, as a recent does.
+#[tokio::test]
+async fn a_saved_servers_visited_folder_is_offered_before_it_is_connected() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = store_with(dir.path(), &[(server_id().as_str(), "/srv/lantern", 2)]);
+    assert_eq!(
+        found_on_the_server(&store, SERVER).await,
+        [(format!("{SERVER}/srv/lantern"), "Testnas/srv".to_owned())]
+    );
+}
+
+/// The kept path counts from the server's top, so opening it at another folder leaves each kept
+/// path meaning the folder it meant.
+#[tokio::test]
+async fn a_server_opened_at_another_folder_keeps_its_visits_where_they_were() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = store_with(
+        dir.path(),
+        &[
+            (server_id().as_str(), "/srv/lantern", 2),
+            (server_id().as_str(), "/home/lantern", 1),
+        ],
+    );
+    let found = found_on_the_server(&store, &format!("{SERVER}/srv")).await;
+    assert_eq!(found, [(format!("{SERVER}/srv/lantern"), "Testnas".to_owned())]);
+
+    let known = KnownDrives {
+        volumes: Vec::new(),
+        servers: vec![saved_server(&format!("{SERVER}/srv"))],
+    };
+    forget_visits(&store, &known, &format!("{SERVER}/srv/lantern")).expect("its ×");
+    let left: Vec<String> = store.visits(&server_id()).into_keys().collect();
+    assert_eq!(left, ["/home/lantern"]);
+}
+
+/// Switched off, the list keeps the recents and the folders on screen, and offers no folder for
+/// having been opened.
+#[tokio::test]
+async fn switched_off_visited_folders_are_not_offered_and_recents_are() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = store_with(dir.path(), &[("share", "/lantern trip", 3)]);
+    store.set_counting(false);
+    let recent_path = format!("{SERVER}/srv/lantern");
+    let asked = Asked {
+        recents: vec![recent(recent_path.clone())],
+        ..asked("lantern")
+    };
+    let drives = vec![drive("share", SHARE_ROOT, true)];
+    let found = find_over(Some(store), drives, listings().clone(), Duration::from_secs(30), asked).await;
+    assert_eq!(paths(&found), [recent_path]);
+    assert!(!found.visits_pending);
 }

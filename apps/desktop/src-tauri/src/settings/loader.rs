@@ -578,6 +578,19 @@ fn parse_security_log_enabled(contents: &str) -> bool {
         .unwrap_or(true)
 }
 
+/// Whether Cmdr counts which folders the person opens (`folderVisits.enabled`), read once at
+/// launch, the organization's policy included, so a switched-off count never counts the first
+/// folder. The settings applier pushes every later change. Anything but a real JSON `false` is on.
+pub fn load_folder_visits_enabled(data_dir: &std::path::Path, policy: &crate::managed_policy::ManagedPolicy) -> bool {
+    let contents = fs::read_to_string(data_dir.join("settings.json")).unwrap_or_default();
+    let mut settings = serde_json::from_str(&contents).unwrap_or_default();
+    crate::managed_policy::overlay(policy, &mut settings);
+    settings
+        .get("folderVisits.enabled")
+        .and_then(serde_json::Value::as_bool)
+        != Some(false)
+}
+
 /// Reads `developer.verboseLogging` from disk *before* the Tauri app handle exists.
 ///
 /// Mirrors [`early_load_max_log_storage_mb`]. Used by the logging dispatch builder so

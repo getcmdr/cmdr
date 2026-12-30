@@ -13,6 +13,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::mtp_ids::{device_id_for, mtp_volume_id};
+use cmdr_fs::volume::{VolumeId, adb_volume_id, local_volume_id, s3_volume_id, sftp_volume_id};
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, Score, SignalSet, Weights};
 use serde_json::{Map, Value, json};
@@ -34,6 +36,21 @@ const OPENED_DAYS_AGO: u64 = 173;
 /// Long past what a read of a scratch folder takes. A call still out then waits for a window, which
 /// this test doesn't open, so the walk leaves it out.
 const NO_ANSWER: Duration = Duration::from_secs(2);
+
+/// What a folder visited on a drive no index covers is called: a server, a phone, a disk that isn't
+/// indexed. Nothing an agent reads names one.
+const ELSEWHERE: &str = "ledger-visited-on-";
+
+/// The drives of [`ELSEWHERE`], by what the folder's name ends in.
+fn drives_without_an_index() -> [(&'static str, VolumeId); 5] {
+    [
+        ("sftp", sftp_volume_id("testnas.local", 22, "test_user_1")),
+        ("s3", s3_volume_id("testnas.local", 9000, "TESTKEY", Some("photos"))),
+        ("mtp", mtp_volume_id(&device_id_for(Some("TESTSERIAL1"), 1), 65537)),
+        ("adb", adb_volume_id("TESTSERIAL1")),
+        ("disk", local_volume_id(Some("0000-1111"), "/Volumes/Backup")),
+    ]
+}
 
 /// What else there is to say about the visited folder. An answer names three reasons at most, so
 /// visits show in one of two ways, and each needs its own folder to catch.
@@ -115,6 +132,9 @@ impl Fixture {
             let visits = cmdr_visits::VisitStore::new(data_dir);
             for _ in 0..12 {
                 let _asked = visits.note(&test_volume_id("root"), &store_path, now);
+                for (kind, drive) in drives_without_an_index() {
+                    let _asked = visits.note(&drive, &format!("/{ELSEWHERE}{kind}"), now);
+                }
             }
             visits.save().expect("save the visits");
         }
@@ -248,7 +268,8 @@ fn calls_of(fixture: &Fixture, tool: &str) -> Vec<Value> {
 /// Every `cmdr://` view, bare and with each query one of them takes.
 fn view_uris(fixture: &Fixture) -> Vec<String> {
     let folder = fixture.app_path("ledger");
-    let queries = [
+    let elsewhere = drives_without_an_index().map(|(_, drive)| format!("?top=5&volume={drive}"));
+    let mut queries = vec![
         String::new(),
         "?volume=root".to_string(),
         format!("?path={folder}"),
@@ -256,6 +277,7 @@ fn view_uris(fixture: &Fixture) -> Vec<String> {
         format!("?top=5&under={folder}"),
         "?threshold=0.1&volume=root".to_string(),
     ];
+    queries.extend(elsewhere);
     get_all_resources()
         .iter()
         .flat_map(|view| queries.iter().map(move |query| format!("{}{query}", view.uri)))
@@ -413,6 +435,7 @@ fn walk_both_ways(reasons: Reasons) {
             VISITS.to_string(),
             "48,211".to_string(),
             format!("{OPENED_DAYS_AGO}d ago"),
+            ELSEWHERE.to_string(),
         ] {
             assert!(!text.contains(&tell), "{from} says `{tell}`: {text}");
         }

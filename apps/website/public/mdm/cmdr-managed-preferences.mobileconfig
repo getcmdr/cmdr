@@ -89,6 +89,10 @@
             <key>RequireSMBEncryption</key>
             <false/>
 
+            <!-- For Cmdr releases after 0.66.0. true: Cmdr doesn't count which folders users open, and users can't turn "Remember which folders you open" on. What was counted before stays on the Mac until the user deletes it. -->
+            <key>DisableFolderVisits</key>
+            <false/>
+
             <!-- true: no agent can reach Cmdr: the agent socket never starts, and users can't turn "Let agents use Cmdr" on. -->
             <key>DisableAgentAccess</key>
             <false/>

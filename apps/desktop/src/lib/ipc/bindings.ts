@@ -6200,15 +6200,24 @@ export const commands = {
   rescanDriveIndex: (volumeId: string) =>
     typedError<EnableIndexingOutcome, string>(__TAURI_INVOKE('rescan_drive_index', { volumeId })),
   /**
-   *  Record that the user navigated into `location`. Fire-and-forget and
-   *  failure-silent: never blocks or breaks navigation.
+   *  Record that the person opened `location`. Fire-and-forget: a visit that can't be recorded
+   *  never blocks or breaks navigation, so nothing is answered, only logged.
    *
-   *  Recorded for any background-scored volume — Local and SMB. A volume
-   *  that isn't registered, or is MTP (on-demand only, never scored), is silently
-   *  ignored: recording a visit no recompute ever reads is dead weight, so the gate
-   *  is the volume's TYPED kind, never its id string.
+   *  ❗ Reads what's in memory alone: the drive isn't asked, woken, or listed.
    */
-  recordVisit: (location: Location) => typedError<null, string>(__TAURI_INVOKE('record_visit', { location })),
+  recordVisit: (location: Location) => __TAURI_INVOKE<void>('record_visit', { location }),
+  /**
+   *  Turns counting opened folders on or off, pushed from the frontend whenever
+   *  `folderVisits.enabled` changes. The organization's policy can hold it off. Once this answers an
+   *  "off", nothing is written any more, also not a folder opened a moment before.
+   */
+  setFolderVisitsEnabled: (value: boolean) => __TAURI_INVOKE<void>('set_folder_visits_enabled', { value }),
+  /**
+   *  Deletes everything kept about which folders the person opened, on every drive.
+   *
+   *  ❗ Only for the person's own confirmed click in Settings. No agent's tool reaches it.
+   */
+  deleteAllFolderVisits: () => typedError<null, DeleteVisitsError>(__TAURI_INVOKE('delete_all_folder_visits')),
   /**
    *  Search a volume's OCR text for `query`, returning up to `limit` hits (default
    *  [`DEFAULT_LIMIT`](super::DEFAULT_LIMIT), capped at [`MAX_LIMIT`](super::MAX_LIMIT)),
@@ -14334,6 +14343,14 @@ export type DeleteSelection = {
   itemSizes: number[] | null
 }
 
+// Why the visits weren't all deleted.
+export type DeleteVisitsError =
+  /**
+   *  A file couldn't be deleted, or an older build's visits were still moving over. Asking again
+   *  deletes what's left.
+   */
+  { kind: 'notAllDeleted' }
+
 // Why a volume left.
 export type DepartureCause =
   // Somebody ejected, unmounted, or disconnected it.
@@ -20298,6 +20315,8 @@ export type ManagedPolicyView = {
   securityLogRequired: boolean
   // The organization requires every SMB session to be encrypted, so that switch is pinned on.
   smbEncryptionRequired: boolean
+  // Cmdr counts no opened folders.
+  folderVisitsDisabled: boolean
   // The organization turned agent access off, so the agent switch is pinned off.
   agentAccessDisabled: boolean
   updates: UpdatePolicyView

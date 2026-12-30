@@ -31,6 +31,7 @@ const view: ManagedPolicyView = {
   reportsDisabled: false,
   securityLogRequired: false,
   smbEncryptionRequired: false,
+  folderVisitsDisabled: false,
   agentAccessDisabled: false,
   updates: { kind: 'disabled' },
   ai: { mode: 'off', allowedCloudHosts: null },

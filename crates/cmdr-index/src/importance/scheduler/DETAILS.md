@@ -593,15 +593,15 @@ The scheduler scores **any** background-scored volume, not just the local `root`
   `last_used`'s weight redistributes onto the listing signals (the scorer's redistribution makes this honest: a missing
   signal spreads, never fabricates). Visits still apply — they come from Cmdr navigation, not the mount.
 - **MTP** — an explicit **exclusion**, not an accident of gating: a phone or camera is on-demand only, never
-  background-scored. The scheduler skips it at every entry point (sweep, registration, bus subscription), and the app's
-  `record_visit` skips it too.
+  background-scored. The scheduler skips it at every entry point (sweep, registration, bus subscription). The app counts
+  visits on one, and no pass asks for them.
 
 The policy also carries the volume's `Disk` (`Scoring { available, disk }`): only `Local` is the boot disk, whose OS
 roots floor; every other kind's paths are volume-relative (`../DETAILS.md` § OS roots, package stores, and app bundles).
 
 `signal_availability(kind)` single-sources the kind→availability mask so a read consumer's `explain` redistributes
 exactly as the recompute that wrote the weights did; it returns `None` for a kind that isn't background-scored, and
-`is_background_scored(kind)` is the same policy as a bool for the app's `record_visit`.
+`is_background_scored(kind)` is the same policy as a bool.
 
 **Network-mount discipline.** The scheduler never issues a filesystem syscall against an SMB/MTP mount — it reads only
 the local index DB. Spotlight sampling is gated on the mask (`last_used_available`), so it never runs for SMB (which

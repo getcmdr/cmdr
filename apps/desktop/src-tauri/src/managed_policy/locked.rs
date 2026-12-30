@@ -14,6 +14,7 @@ const AI_PROVIDER: &str = "ai.provider";
 const ASK_CMDR_ENABLED: &str = "askCmdr.enabled";
 const SECURITY_LOG_ENABLED: &str = "securityLog.enabled";
 const REQUIRE_SMB_ENCRYPTION: &str = "network.requireSmbEncryption";
+const FOLDER_VISITS_ENABLED: &str = "folderVisits.enabled";
 const AGENTS_ENABLED: &str = "agents.enabled";
 
 /// A setting value the policy pins. Typed rather than `serde_json::Value`, which can't cross IPC
@@ -102,6 +103,9 @@ pub fn locked_settings(policy: &ManagedPolicy) -> Vec<LockedSetting> {
             },
             off(ASK_CMDR_ENABLED),
         ]),
+    }
+    if policy.folder_visits_disabled() {
+        locked.push(off(FOLDER_VISITS_ENABLED));
     }
     if policy.agents().access_off() {
         locked.push(off(AGENTS_ENABLED));
@@ -313,6 +317,19 @@ mod tests {
         let mut settings = json!({ "securityLog.enabled": false });
         overlay(&policy, &mut settings);
         assert_eq!(settings, json!({ "securityLog.enabled": true }));
+    }
+
+    #[test]
+    fn disabled_folder_visits_pin_their_switch_off() {
+        let policy = ManagedPolicy {
+            folder_visits_disabled: true,
+            ..Default::default()
+        };
+        assert_eq!(locked_settings(&policy), vec![fixed_bool(FOLDER_VISITS_ENABLED, false)]);
+        assert!(refuses_write(&policy, FOLDER_VISITS_ENABLED, &json!(true)));
+        let mut settings = json!({});
+        overlay(&policy, &mut settings);
+        assert_eq!(settings, json!({ "folderVisits.enabled": false }));
     }
 
     #[test]

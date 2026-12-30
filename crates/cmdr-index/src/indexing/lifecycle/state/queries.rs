@@ -115,9 +115,7 @@ pub(crate) fn all_registered_volume_ids() -> Vec<VolumeId> {
 
 /// The typed kind of a registered volume, or `None` if it has no index instance.
 ///
-/// Lets a consumer (the `record_visit` command) branch on the kind — record a
-/// visit for a Local/SMB volume, skip an MTP one — without inspecting the
-/// volume-id string.
+/// Lets a consumer branch on the kind without inspecting the volume-id string.
 pub(crate) fn volume_kind(volume_id: &VolumeId) -> Option<IndexVolumeKind> {
     INDEX_REGISTRY
         .lock_ignore_poison()

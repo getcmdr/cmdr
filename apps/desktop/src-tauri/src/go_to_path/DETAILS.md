@@ -78,8 +78,10 @@ included, and its table test is where a change of the numbers shows:
 6. The folder the person is in, tagged.
 
 - **Known, and kept for David's week of trying it**: one visit in the last hour beats eight from over a week ago.
-- **Visits only count on drives Cmdr scores** (`commands/importance.rs`), so a folder on a server or a phone is only in
-  the recents, which match by their own name too (the best match first, then the newest), and in the pane.
+- **Visits count on every drive with an id that lasts**, indexed or not (`apps/desktop/src-tauri/src/visits_host/which_folders.rs`). The recents
+  match by their own name too (the best match first, then the newest).
+- **Counting off hides the visited rows** (`folderVisits.enabled`): recents, the current folder, and the folders on
+  screen stay.
 - **A recent knows whether it's a file** (`RecentPathEntry::is_file`, written by the jump), so its row has the right icon
   without a look at its drive. So the dialog's no-match text speaks of what its list knows, never of what Cmdr remembers or what exists.
 - **Folders on screen** come from the pane's own listing (`folders_on_screen`, `Listings::with_rows` by the listing id
@@ -93,7 +95,9 @@ included, and its table test is where a change of the numbers shows:
   list has them all (a nameless phone's word, a server's own name).
 - **One folder is one row**, by the folded path. The exception is two folders on screen that differ only in case, which
   a server can hold: both show.
-- **Connected drives only.** A registered drive whose session dropped is left out, asked in memory.
+- **A saved server's visited folders show whether it's connected or not**, under the server's name; Enter connects, as a
+  recent's does. `KnownDrives` has the servers from the saved list, so none is asked. Disks, SMB shares, and phones only
+  show while they're there: nothing in Go to folder could mount or plug one in.
 - **A folder that's gone**, visited or a recent, is left out where the boot disk can tell: `about::place`'s walk (name by name from the root,
   each placed in the mount table before it's looked at, links read where they live), over a table where only the boot
   disk counts as near (`Mounts::of_the_boot_disk`), so a sleeping USB disk isn't spun up either. A path under another

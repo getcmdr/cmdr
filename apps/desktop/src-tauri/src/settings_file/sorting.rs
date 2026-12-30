@@ -242,6 +242,7 @@ pub const SETTINGS: &[Group] = &[
             "updates.attachEmailToReports",
             "analytics.enabled",
             "securityLog.enabled",
+            "folderVisits.enabled",
             "remoteEdits.uploadOnSave",
             "developer.verboseLogging",
             "advanced.logLlmCalls",

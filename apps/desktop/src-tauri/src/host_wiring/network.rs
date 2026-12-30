@@ -71,6 +71,9 @@ impl VolumeNews for AppVolumeNews {
     }
 
     fn share_moved(&self, moved: MovedShare) {
+        let ids = [(moved.old_volume_id.clone(), moved.new_volume_id.clone())];
+        // Files, and the caller is on the runtime. Nothing here needs them moved first.
+        tauri::async_runtime::spawn_blocking(move || crate::visits_host::follow_server_move(&ids));
         volume_broadcast::emit_server_place_moved(ServerPlaceMoved {
             old_prefix: moved.old_prefix,
             new_prefix: moved.new_mount_path.clone(),

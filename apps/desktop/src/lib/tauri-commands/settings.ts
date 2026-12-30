@@ -3,6 +3,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import type {
   ConfigureAiOutcome,
+  DeleteVisitsError,
   McpServerOutcome,
   RevealLogError,
   RevealSecurityLogError,
@@ -185,6 +186,22 @@ export const setSecurityLogEnabled = forwardIpc(() => commands.setSecurityLogEna
  * applies it to every SMB session built from then on.
  */
 export const setRequireSmbEncryption = forwardIpc(() => commands.setRequireSmbEncryption)
+
+/**
+ * Whether Cmdr counts which folders the person opens. Pushed live whenever `folderVisits.enabled`
+ * changes; the organization's policy can hold it off. Once an "off" resolves, nothing is written any
+ * more, also not a folder opened a moment before.
+ */
+export const setFolderVisitsEnabled = forwardIpc(() => commands.setFolderVisitsEnabled)
+
+/**
+ * Deletes everything kept about which folders the person opened, on every drive. `null` when it's
+ * all gone. ❗ Only for the person's own confirmed click.
+ */
+export async function deleteAllFolderVisits(): Promise<DeleteVisitsError | null> {
+  const res = await commands.deleteAllFolderVisits()
+  return res.status === 'ok' ? null : res.error
+}
 
 /** Shows the security event log in Finder (its folder while there's no file yet). `null` when it worked. */
 export async function revealSecurityLog(): Promise<RevealSecurityLogError | null> {

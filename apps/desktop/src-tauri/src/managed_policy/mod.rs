@@ -90,6 +90,8 @@ pub struct ManagedPolicy {
     security_log_required: bool,
     /// `RequireSMBEncryption`: every SMB session Cmdr builds must be encrypted.
     smb_encryption_required: bool,
+    /// `DisableFolderVisits`: which folders are opened isn't counted.
+    folder_visits_disabled: bool,
     /// The five agent keys (`agent.rs`).
     agents: AgentPolicy,
 }
@@ -153,6 +155,12 @@ impl ManagedPolicy {
     /// with the setting.
     pub fn smb_encryption_required(&self) -> bool {
         self.smb_encryption_required
+    }
+
+    /// Whether the organization keeps Cmdr from counting which folders are opened, so the person
+    /// can't turn it on. `visits_host` ANDs it with their switch.
+    pub fn folder_visits_disabled(&self) -> bool {
+        self.folder_visits_disabled
     }
 
     /// What the organization says about agent access and grants (`agent.rs`).

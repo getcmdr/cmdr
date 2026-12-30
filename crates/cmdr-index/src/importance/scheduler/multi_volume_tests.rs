@@ -271,7 +271,7 @@ fn scoring_policy_scores_local_and_smb_but_excludes_mtp() {
         "MTP is an explicit typed exclusion, not scored"
     );
 
-    // The `record_visit` gate mirrors this: scored kinds record, MTP doesn't.
+    // The same policy as a bool.
     assert!(is_background_scored(IndexVolumeKind::Local));
     assert!(is_background_scored(IndexVolumeKind::Smb));
     assert!(!is_background_scored(IndexVolumeKind::Mtp));

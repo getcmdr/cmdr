@@ -68,6 +68,7 @@ export const silentCommands = [
   'updateServiceResolveTimeout',
   'setErrorReportsEnabled',
   'setSecurityLogEnabled',
+  'setFolderVisitsEnabled',
   'setShowVirtualGitPortal',
   // The archive extension lists' push: the demo keeps the built-in lists.
   'setArchiveExtensions',
@@ -179,6 +180,7 @@ export const appAnswers = {
     reportsDisabled: false,
     securityLogRequired: false,
     smbEncryptionRequired: false,
+    folderVisitsDisabled: false,
     agentAccessDisabled: false,
     // No updater in a browser: nothing to check for.
     updates: { kind: 'disabled' },
@@ -253,7 +255,8 @@ export const appAnswers = {
   // Settings' "Open log file": a page has no file manager to show a log in.
   revealLogFile: () => sayDesktopOnly('ui.demoDesktopOnly.revealFolder'),
   // No visit history to feed: the demo has no frecency store.
-  recordVisit: none,
+  recordVisit: nothing,
+  deleteAllFolderVisits: none,
   // A demo panel opens centered every time (`windows.ts`): no remembered rect.
   getChildWindowRect: none,
   // No Finder tags, packages, or custom folder icons on the demo volume. Folder stats
