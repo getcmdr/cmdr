@@ -172,13 +172,8 @@ pub(in crate::transfer) fn move_with_staging(
     // original, and Locked ones refuse, so the person decides now whether to
     // unlock them for it (`locked_sources.rs`). Nothing else would stop a move
     // that copied everything and then couldn't remove the originals.
-    let Some(locked) = plan_locked_local(
-        events,
-        operation_id,
-        WriteOperationType::Move,
-        state,
-        LockedScan::of_scan(sources, &scan_result),
-    ) else {
+    let Some(locked) = plan_locked_local(events, operation_id, state, LockedScan::of_scan(sources, &scan_result))
+    else {
         return Err(WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
         });

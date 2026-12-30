@@ -107,7 +107,6 @@ pub(super) fn move_with_rename(
     let Some(locked) = plan_locked_local(
         events,
         operation_id,
-        WriteOperationType::Move,
         state,
         LockedScan::of_rename_sources(
             moving.iter().map(|source| (&source.entry, source.lock)),
@@ -610,17 +609,7 @@ pub(super) fn move_with_rename(
     // `flush_touched_directories` emits the `Flushing` event too, so the FE
     // shows "Writing the last piece…" for both move kinds.
     let touched_dirs = move_tx.touched_directories();
-    flush_touched_directories(
-        events,
-        operation_id,
-        WriteOperationType::Move,
-        state,
-        files_done,
-        files_done,
-        0,
-        0,
-        &touched_dirs,
-    );
+    flush_touched_directories(events, operation_id, state, files_done, &touched_dirs);
 
     // Emit completion (instant, no progress needed)
     state.settle_unreached();

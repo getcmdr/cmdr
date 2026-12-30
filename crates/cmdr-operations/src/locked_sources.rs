@@ -411,16 +411,15 @@ fn relock(path: &Path, cleared: &LandedMetadata) {
 pub(crate) fn plan_locked_local(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
-    operation_type: WriteOperationType,
     state: &WriteOperationState,
     scan: LockedScan,
 ) -> Option<LockedPlan> {
-    match ask(events, operation_id, operation_type, state, &scan) {
+    match ask(events, operation_id, state, &scan) {
         Asked::Nothing => Some(settle(scan, None)),
         Asked::Answered(answer) => Some(settle(scan, Some(answer))),
         Asked::Waiting(answer) => {
             let answer = answer.blocking_recv().ok();
-            settle_answer(events, operation_id, operation_type, state, scan, answer)
+            settle_answer(events, operation_id, state, scan, answer)
         }
     }
 }
@@ -429,16 +428,15 @@ pub(crate) fn plan_locked_local(
 pub(crate) async fn plan_locked_async(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
-    operation_type: WriteOperationType,
     state: &WriteOperationState,
     scan: LockedScan,
 ) -> Option<LockedPlan> {
-    match ask(events, operation_id, operation_type, state, &scan) {
+    match ask(events, operation_id, state, &scan) {
         Asked::Nothing => Some(settle(scan, None)),
         Asked::Answered(answer) => Some(settle(scan, Some(answer))),
         Asked::Waiting(answer) => {
             let answer = answer.await.ok();
-            settle_answer(events, operation_id, operation_type, state, scan, answer)
+            settle_answer(events, operation_id, state, scan, answer)
         }
     }
 }
@@ -476,7 +474,7 @@ pub(crate) async fn plan_locked_on_volume(
         .spawn_blocking(move || LockedScan::of_trees(&roots, &|| walking.intent().is_cancelled()))
         .await
         .unwrap_or_default();
-    plan_locked_async(events, operation_id, WriteOperationType::Move, state, scan)
+    plan_locked_async(events, operation_id, state, scan)
         .await
         .map(|plan| plan.anchored_on(root, root_app))
 }
@@ -493,7 +491,6 @@ enum Asked {
 fn ask(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
-    operation_type: WriteOperationType,
     state: &WriteOperationState,
     scan: &LockedScan,
 ) -> Asked {
@@ -526,7 +523,7 @@ fn ask(
     log::info!(target: "locked_sources", "op={operation_id}: {} Locked item(s); asking", scan.locked.len());
     let question = WriteLockedSourcesEvent {
         operation_id: operation_id.to_string(),
-        operation_type,
+        operation_type: WriteOperationType::Move,
         locked_count: scan.locked.len(),
         locked_sample: scan
             .locked
@@ -554,7 +551,6 @@ fn ask(
 fn settle_answer(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
-    operation_type: WriteOperationType,
     state: &WriteOperationState,
     scan: LockedScan,
     answer: Option<LockedSourcesAnswer>,
@@ -564,7 +560,7 @@ fn settle_answer(
         log::info!(target: "locked_sources", "op={operation_id} was cancelled while asking about its Locked items");
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
-            operation_type,
+            operation_type: WriteOperationType::Move,
             not_transferred: state.carry_on.not_transferred(),
             files_processed: 0,
             rollback: CancelRollback::none(),

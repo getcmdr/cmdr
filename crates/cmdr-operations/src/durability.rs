@@ -254,30 +254,23 @@ fn directories_gaining_entries(created_files: &[PathBuf], created_dirs: &[PathBu
 /// Best-effort: nothing is deleted after a same-FS move's flush, so a directory
 /// that rejects `fsync`, or a barrier the drive refuses, is logged, never
 /// propagated.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "The natural operation-wide values a progress emit needs, matching flush_created_destinations."
-)]
 pub(super) fn flush_touched_directories(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
-    operation_type: super::types::WriteOperationType,
     state: &Arc<WriteOperationState>,
-    files_done: usize,
-    files_total: usize,
-    bytes_done: u64,
-    bytes_total: u64,
+    files_moved: usize,
     directories: &[PathBuf],
 ) {
+    // A rename moves no bytes, and every item is moved by now.
     emit_flushing_phase(
         events,
         operation_id,
-        operation_type,
+        super::types::WriteOperationType::Move,
         state,
-        files_done,
-        files_total,
-        bytes_done,
-        bytes_total,
+        files_moved,
+        files_moved,
+        0,
+        0,
     );
 
     for dir in directories {
