@@ -23,6 +23,7 @@ const hoistedSpies = vi.hoisted(() => ({
   resolvePathVolumeSpy: vi.fn<(path: string) => Promise<{ volume: { id: string } | null }>>(),
   storedSpellingsSpy: vi.fn<(volumeId: string, paths: string[]) => Promise<string[]>>(),
   addToastSpy: vi.fn<(content: ToastContent, options?: ToastOptions) => string>(),
+  retireNextStepToastSpy: vi.fn<(id: string) => void>(),
   resolveSnapshotPathsSpy: vi.fn<() => string[]>(),
   getSnapshotSpy: vi.fn<(id: string) => { volumeId: string } | undefined>(),
   getCommonParentPathSpy: vi.fn<() => string>(),
@@ -49,6 +50,7 @@ export const {
   resolvePathVolumeSpy,
   storedSpellingsSpy,
   addToastSpy,
+  retireNextStepToastSpy,
   resolveSnapshotPathsSpy,
   getSnapshotSpy,
   getCommonParentPathSpy,
@@ -85,6 +87,13 @@ vi.mock('#lib/ui/toast/index.js', () => ({
   // dropping the pane arg so the message/options assertions below cover both.
   addToastForPane: (_pane: unknown, content: ToastContent, options?: ToastOptions) =>
     hoistedSpies.addToastSpy(content, options),
+}))
+
+vi.mock('#lib/ui/toast/next-step-toast.js', async () => ({
+  nextStepToast: (
+    await vi.importActual<typeof import('#lib/ui/toast/next-step-toast.js')>('#lib/ui/toast/next-step-toast.js')
+  ).nextStepToast,
+  retireNextStepToast: hoistedSpies.retireNextStepToastSpy,
 }))
 
 // The no-file-URL fallback lives in its own module (unit-tested in

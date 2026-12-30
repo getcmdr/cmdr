@@ -180,6 +180,15 @@ export function createClipboardOperations(
   /** Shared with the file commands: a paste waits on the clipboard, and holds what's pressed meanwhile. */
   pendingPressKeys: PendingPressKeys,
 ) {
+  /** Whether the last thing a copy or cut said is "ready to move, paste to complete". */
+  let saidReadyToMove = false
+
+  /** A paste started, so nothing is left for that message to ask. */
+  function retireReadyToMove(): void {
+    if (saidReadyToMove) retireNextStepToast(COPY_TOAST_ID)
+    saidReadyToMove = false
+  }
+
   /** Gathers pane state needed for clipboard copy/cut. Returns null if unavailable. */
   function getClipboardPaneState() {
     const sourcePaneRef = access.getPaneRef(access.getFocusedPane())
@@ -305,10 +314,13 @@ export function createClipboardOperations(
         : tString('fileExplorer.clipboard.cutReady', counts)
     }
     addToast(message, { level: 'info', id: COPY_TOAST_ID })
+    saidReadyToMove = intent === 'cut'
   }
 
   /** Copies or cuts the selected files (or the cursor's) to the system clipboard. */
   async function takeToClipboard(intent: 'copy' | 'cut'): Promise<void> {
+    // ❗ A refusal takes the message's place, and a later paste mustn't take that down.
+    saidReadyToMove = false
     try {
       // Search-results pane: its rows are absolute paths on the volume its search covered, and
       // there's no backend listing to ask.
@@ -497,6 +509,7 @@ export function createClipboardOperations(
 
     if (!waiting.goOn()) return false
     retireNextStepToast(PASTE_TOAST_ID)
+    retireReadyToMove()
     dialogs.startTransferProgress({
       operationType,
       sourcePaths,

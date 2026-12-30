@@ -8,13 +8,16 @@ import {
   buildAccess,
   buildDialogs,
   createClipboardOperations,
+  cutPathsToClipboardSpy,
   dialogsStub,
   failure,
   getCommonParentPathSpy,
   getLiveShortcutsSpy,
+  getSelectionSnapshotSpy,
   pasteClipboardContentAsFileSpy,
   readClipboardFilesSpy,
   resolvePathVolumeSpy,
+  retireNextStepToastSpy,
   storedSpellingsSpy,
 } from './test-clipboard-operations-harness'
 
@@ -29,6 +32,52 @@ describe('clipboard refusals a person can act on', () => {
       expect.objectContaining({ level: 'warn', timeoutMs: 15_000 }),
     )
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
+  })
+})
+
+describe('the "ready to move" message of a cut', () => {
+  async function cutOne() {
+    getSelectionSnapshotSpy.mockResolvedValue({ paths: ['/x/a.txt'], fileCount: 1, folderCount: 0 })
+    getCommonParentPathSpy.mockReturnValue('/x')
+    const operations = createClipboardOperations(buildAccess({ path: '/dest' }), buildDialogs())
+    cutPathsToClipboardSpy.mockResolvedValue(1)
+    await operations.cutToClipboard()
+    return operations
+  }
+
+  it.each([
+    { what: 'the cut', isCut: true },
+    { what: "another app's newer copy", isCut: false },
+  ])('goes once $what is pasted', async ({ isCut }) => {
+    const operations = await cutOne()
+    readClipboardFilesSpy.mockResolvedValue({ paths: ['/x/a.txt'], isCut })
+
+    await operations.pasteFromClipboard(false)
+
+    expect(dialogsStub.startTransferProgress).toHaveBeenCalledTimes(1)
+    expect(retireNextStepToastSpy).toHaveBeenCalledWith('clipboard-copy')
+  })
+
+  it('stays while a paste into its own folder starts nothing', async () => {
+    const operations = await cutOne()
+    readClipboardFilesSpy.mockResolvedValue({ paths: ['/dest/a.txt'], isCut: true })
+
+    await operations.pasteFromClipboard(false)
+
+    expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
+    expect(retireNextStepToastSpy).not.toHaveBeenCalledWith('clipboard-copy')
+  })
+
+  it("leaves a later cut's refusal up, which took its place", async () => {
+    const operations = await cutOne()
+    cutPathsToClipboardSpy.mockRejectedValue(await failure({ type: 'noPlainPath', path: 'C:/x/a.' }))
+    await operations.cutToClipboard()
+    readClipboardFilesSpy.mockResolvedValue({ paths: ['/x/a.txt'], isCut: false })
+
+    await operations.pasteFromClipboard(false)
+
+    expect(dialogsStub.startTransferProgress).toHaveBeenCalledTimes(1)
+    expect(retireNextStepToastSpy).not.toHaveBeenCalledWith('clipboard-copy')
   })
 })
 
