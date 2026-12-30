@@ -381,7 +381,10 @@
         event.preventDefault()
     }
 
-    async function handleRemove(remove: NonNullable<Row['remove']>): Promise<void> {
+    async function handleRemove(event: MouseEvent, remove: NonNullable<Row['remove']>): Promise<void> {
+        // The next row's × slides under the pointer, and forgotten visits don't come back: a
+        // double-click takes one folder's. A key press counts as 0 clicks.
+        if (mode === 'name' && event.detail > 1) return
         const text = typed
         await remove.run()
         pickedRecent = null
@@ -548,7 +551,7 @@
                             tabindex={selected === index ? 0 : -1}
                             aria-label={remove.label}
                             use:tooltip={remove.label}
-                            onclick={() => void handleRemove(remove)}
+                            onclick={(event) => void handleRemove(event, remove)}
                         >
                             <Icon name="x" size={14} />
                         </button>

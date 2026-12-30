@@ -338,6 +338,31 @@ describe('GoToPathDialog', () => {
       cleanup()
     })
 
+    it('a double-click on an × forgets one folder, not the next one that slid under the pointer', async () => {
+      findFoldersByNameMock.mockResolvedValue(
+        answer([place('/a/lantern-1', { visited: true }), place('/a/lantern-2', { visited: true })]),
+      )
+      const { target, cleanup } = setup()
+      await flush()
+      type(target, 'lant')
+      await flush()
+      const click = (detail: number) =>
+        target.querySelector('.remove-button')?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+
+      findFoldersByNameMock.mockResolvedValue(answer([place('/a/lantern-2', { visited: true })]))
+      click(1)
+      await flush()
+      click(2)
+      await flush()
+      expect(forgetFolderVisitsMock).toHaveBeenCalledExactlyOnceWith('/a/lantern-1')
+
+      // A click of its own still works.
+      click(1)
+      await flush()
+      expect(forgetFolderVisitsMock).toHaveBeenLastCalledWith('/a/lantern-2')
+      cleanup()
+    })
+
     it('a pointer that rests while the list changes picks nothing, a moving one does', async () => {
       findFoldersByNameMock.mockResolvedValue(answer([place('/a/x'), place('/a/y')]))
       const { target, cleanup } = setup()
