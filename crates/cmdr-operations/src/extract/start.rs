@@ -55,6 +55,7 @@ impl Operations {
             pre_known_conflicts: Vec::new(),
             leaves: TransferLeaves::default(),
             source_kinds: Some(ItemKinds { files: 1, folders: 0 }),
+            is_extract: true,
             ..config.held_to_its_answers()
         };
         let archive_path = self

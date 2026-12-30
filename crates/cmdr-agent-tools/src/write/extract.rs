@@ -415,6 +415,7 @@ pub(super) async fn list(
             most_sources: limits.top_level,
             byte_budget: Some(budget),
             landings: Some(landings),
+            is_extract: true,
         },
         links: links.len(),
         request: Box::new(TransferRequest {

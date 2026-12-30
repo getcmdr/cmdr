@@ -210,15 +210,19 @@ impl crate::Operations {
         // destination devices (MTP/SMB/USB) while the copy runs.
         let lanes = vec![source_volume.lane_key(), dest_volume.lane_key()];
         let settled_volume_id = source_volume_id.clone();
+        let items = volume_items_at(
+            &*source_volume,
+            &source_paths,
+            config.source_kinds,
+            Some((&*dest_volume, &dest_path)),
+        );
         let summary = manager::OperationSummaryText {
             source: Some(source_volume.name().to_string()),
             destination: Some(dest_volume.name().to_string()),
-            items: Some(volume_items_at(
-                &*source_volume,
-                &source_paths,
-                config.source_kinds,
-                Some((&*dest_volume, &dest_path)),
-            )),
+            items: Some(manager::OperationItems {
+                extracts: config.is_extract,
+                ..items
+            }),
         };
         let footprint = manager::Footprint::transfer(
             manager::places_on(&*source_volume, &source_paths),

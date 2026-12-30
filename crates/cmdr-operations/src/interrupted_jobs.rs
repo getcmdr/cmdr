@@ -158,6 +158,7 @@ fn said_by_row(row: &OperationRow) -> JobSaid {
                 from: None,
                 to: None,
                 zip_edit: None,
+                extracts: false,
             }),
             ..OperationSummaryText::default()
         },

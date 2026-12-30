@@ -14,9 +14,10 @@ import { shortName } from '../transfer/short-item-name'
 
 /**
  * The action word ("Copying"). An edit of a zip says what it does to its entries: its operation
- * type knows only that a zip changes. ❗ Not for a reversal, which `reversal-wording.ts` names.
+ * type knows only that a zip changes. An extract is a copy by its type. ❗ Not for a reversal, which `reversal-wording.ts` names.
  */
 export function operationVerb(operation: Pick<OperationSnapshot, 'operationType' | 'items'>): string {
+  if (operation.items?.extracts) return tString('operationLog.interrupted.extracting')
   return tString('queue.row.label', { type: operation.items?.zipEdit ?? operation.operationType })
 }
 

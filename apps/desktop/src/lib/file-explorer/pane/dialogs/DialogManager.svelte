@@ -236,6 +236,7 @@
             operationType={adoptedProgressProps.operationType}
             reverses={adoptedProgressProps.reverses}
             zipEdit={adoptedProgressProps.zipEdit}
+            extracts={adoptedProgressProps.extracts}
             retryOf={adoptedProgressProps.retryOf}
             kept={adoptedProgressProps.kept}
             sourceFolderPath={adoptedProgressProps.sourcePath ?? ''}

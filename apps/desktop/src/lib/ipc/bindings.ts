@@ -23356,6 +23356,11 @@ export type OperationItems = {
    *  that a zip changes. `None` on every other operation.
    */
   zipEdit: WriteOperationType | null
+  /**
+   *  They come out of an archive as an extract, which is a copy by its operation type. `false` for a
+   *  copy of files somebody picked in one.
+   */
+  extracts?: boolean
 }
 
 /**

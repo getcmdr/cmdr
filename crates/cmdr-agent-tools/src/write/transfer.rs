@@ -209,6 +209,8 @@ pub(super) struct Terms {
     /// question names exactly them and a yes covers exactly them, never the whole place. `None`
     /// for a tool that has no tree to walk: a merge is then a caution about the place.
     pub(super) landings: Option<Vec<CarriedProtected>>,
+    /// The queue calls it an extract, ❌ not a copy.
+    pub(super) is_extract: bool,
 }
 
 impl Terms {
@@ -218,6 +220,7 @@ impl Terms {
             most_sources: MAX_SOURCES,
             byte_budget: None,
             landings: None,
+            is_extract: false,
         }
     }
 }
@@ -725,6 +728,7 @@ pub(super) async fn start_up_to(
     answers.byte_budget = terms.byte_budget;
     let config = VolumeCopyConfig {
         answers: Some(answers),
+        is_extract: terms.is_extract,
         ..VolumeCopyConfig::default()
     };
     let sources = source_paths.len();

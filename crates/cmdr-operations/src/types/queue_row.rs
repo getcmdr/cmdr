@@ -48,4 +48,8 @@ pub struct OperationItems {
     /// `create_folder`, or `create_file`), since its operation type says only
     /// that a zip changes. `None` on every other operation.
     pub zip_edit: Option<WriteOperationType>,
+    /// They come out of an archive as an extract, which is a copy by its operation type. `false` for a
+    /// copy of files somebody picked in one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub extracts: bool,
 }

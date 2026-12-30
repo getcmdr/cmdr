@@ -62,6 +62,7 @@ export function adoptedOperationFor(rows: OperationRow[], operationId: string): 
     names: folderNames(snapshot),
     reverses: snapshot.reverses,
     zipEdit: snapshot.items?.zipEdit ?? null,
+    extracts: snapshot.items?.extracts,
   }
 }
 

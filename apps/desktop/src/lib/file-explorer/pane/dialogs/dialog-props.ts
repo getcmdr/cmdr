@@ -368,6 +368,8 @@ export interface AdoptedOperationData {
   reverses: OpKind | null
   /** What an edit of a zip does (`OperationItems.zipEdit`), for its title: its type says only that a zip changes. */
   zipEdit: WriteOperationType | null
+  /** An extract, which is a copy by its type (`OperationItems.extracts`), for its title. */
+  extracts?: boolean
   /** A Retry of what another job left behind, so its summary speaks of the whole. */
   retryOf?: RetryOf | null
   /** It's over, and the queue kept its row: the dialog opens on its summary and watches nothing. */

@@ -727,6 +727,10 @@ pub struct VolumeCopyConfig {
     /// What the operation this repeats landed (`types/landed_before.rs`). ❌ Never on the wire.
     #[serde(skip)]
     pub landed_before: LandedBefore,
+    /// It's an extract, for the queue row ([`OperationItems::extracts`](queue_row::OperationItems::extracts)).
+    /// ❌ Never on the wire: the start that extracts says it.
+    #[serde(skip)]
+    pub is_extract: bool,
 }
 
 impl VolumeCopyConfig {
@@ -766,6 +770,7 @@ impl Default for VolumeCopyConfig {
             answers: None,
             already_gone: Vec::new(),
             landed_before: LandedBefore::default(),
+            is_extract: false,
         }
     }
 }
@@ -793,6 +798,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             answers: config.answers.clone(),
             already_gone: config.already_gone.clone(),
             landed_before: config.landed_before.clone(),
+            is_extract: false,
         }
     }
 }

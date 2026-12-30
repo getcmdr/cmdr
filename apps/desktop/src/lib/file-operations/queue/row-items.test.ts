@@ -45,6 +45,11 @@ describe('itemsPhrase', () => {
 })
 
 describe('operationVerb', () => {
+  it('calls an extract one, which is a copy by its type', () => {
+    expect(operationVerb({ operationType: 'copy', items: items({ extracts: true }) })).toBe('Extracting')
+    expect(operationVerb({ operationType: 'copy', items: items() })).toBe('Copying')
+  })
+
   it('says what an edit of a zip does, and "Editing archive" only when nobody knows', () => {
     const verb = (zipEdit: OperationItems['zipEdit']) =>
       operationVerb({ operationType: 'archive_edit', items: items({ zipEdit }) })

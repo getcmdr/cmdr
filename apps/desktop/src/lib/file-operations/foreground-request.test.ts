@@ -46,6 +46,22 @@ describe('adoptedOperationFor', () => {
     expect(adoptedOperationFor([edit], 'op-1')?.zipEdit).toBe('delete')
   })
 
+  it('says that a copy is an extract, which an agent may have started', () => {
+    const extract = row('op-1')
+    extract.snapshot.items = {
+      count: 1,
+      kinds: null,
+      names: ['a'],
+      from: '~',
+      to: '~/b',
+      zipEdit: null,
+      extracts: true,
+    }
+
+    expect(adoptedOperationFor([extract], 'op-1')?.extracts).toBe(true)
+    expect(adoptedOperationFor([row('op-2')], 'op-2')?.extracts).toBeUndefined()
+  })
+
   it('describes the operation the id names, and nothing more', () => {
     const rows = [row('op-1'), row('op-2', 'move')]
 

@@ -749,6 +749,24 @@ async fn roll_back(journaled: &Journaled) -> cmdr_operation_log::rollback::Rollb
         .clone()
 }
 
+/// The queue has a copy's row either way, and names it by what it does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_agents_extract_reads_as_one_in_the_queue() {
+    for person_copies in [false, true] {
+        let zip = build_zip(&[stored("a.txt", "a")]);
+        let journaled = journaled_extract("a.zip", &zip, ArchiveFormat::Zip, person_copies).await;
+        let changes = journaled.engine.events().operations_changed.lock().expect("no poison");
+        let row = changes
+            .iter()
+            .flat_map(|change| &change.operations)
+            .find(|row| row.operation_id.as_str() == journaled.id)
+            .expect("a row");
+        let items = row.items.as_ref().expect("items");
+        // A person's copy of files out of an archive stays a copy.
+        assert_eq!(items.extracts, !person_copies);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rolling_back_an_extract_removes_what_it_landed_for_an_agent_and_for_a_person() {
     for person in [false, true] {

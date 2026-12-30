@@ -85,6 +85,8 @@
         names?: FolderNames
         /** What an adopted edit of a zip does to its entries, for the title. */
         zipEdit?: WriteOperationType | null
+        /** Adopted only: a copy that extracts an archive. One started here has `extract`. */
+        extracts?: boolean
         /** Adopted only: a Retry of what another job left behind. */
         retryOf?: RetryOf | null
         /** Adopted only: it's over, and the dialog opens on its summary. */
@@ -180,6 +182,7 @@
         reverses = null,
         names,
         zipEdit = null,
+        extracts = false,
         retryOf = null,
         kept = null,
         operationType,
@@ -250,6 +253,7 @@
     const isDeleteOrTrash = $derived(operationType === 'delete' || operationType === 'trash')
     const isCopy = $derived(operationType === 'copy')
     const isMove = $derived(operationType === 'move')
+    const isExtract = $derived(extract !== undefined || extracts)
 
     const volumes = $derived(getVolumes())
     const destUsesNativeSmb = $derived(
@@ -444,7 +448,7 @@
             finished: done?.event ?? null,
             retryOf,
             selection: { fileCount, folderCount },
-            extracts: extract !== undefined,
+            extracts: isExtract,
             reversal: reversalVariant,
             isRollingBack,
             cancelling:
@@ -887,9 +891,9 @@
      closes both (`progress.acknowledgeCancel`). Same stacking as the question above. -->
 {#if progress.cancelAcknowledgement !== null}
     <AlertDialog
-        title={canceledTitle(progress.cancelAcknowledgement, { extracted: extract !== undefined })}
+        title={canceledTitle(progress.cancelAcknowledgement, { extracted: isExtract })}
         message={canceledMessage(progress.cancelAcknowledgement, {
-            extracted: extract !== undefined,
+            extracted: isExtract,
             restIsCut: leftRestOfCut(progress.operationId),
         })}
         onClose={progress.acknowledgeCancel}

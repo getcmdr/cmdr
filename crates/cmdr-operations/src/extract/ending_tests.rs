@@ -291,5 +291,9 @@ async fn a_cut_off_extract_is_told_as_one() {
     let next = TestOperations::journaling_into(&log.after_a_crash("extract-cut-off-next"));
     let jobs = next.take_interrupted_jobs();
     assert_eq!((jobs.len(), jobs[0].extracts), (1, true));
-    assert_eq!(jobs[0].summary.items.as_ref().expect("items").names, ["photos.zip"]);
+    let items = jobs[0].summary.items.as_ref().expect("items");
+    assert_eq!(
+        (items.names.as_slice(), items.extracts),
+        (&["photos.zip".to_string()][..], true)
+    );
 }

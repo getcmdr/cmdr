@@ -112,6 +112,7 @@ async function mountAdopted(
     operationType?: 'copy' | 'move' | 'delete' | 'archive_edit'
     reverses?: OpKind | null
     zipEdit?: WriteOperationType | null
+    extracts?: boolean
   } = {},
 ): Promise<{ component: ReturnType<typeof mount>; target: HTMLDivElement }> {
   const target = document.createElement('div')
@@ -123,6 +124,7 @@ async function mountAdopted(
       operationType: over.operationType ?? ('copy' as const),
       reverses: over.reverses ?? null,
       zipEdit: over.zipEdit ?? null,
+      extracts: over.extracts,
       sourceFolderPath: '/Users/test/big',
       destinationPath: '/Volumes/backup/dest',
       onComplete: vi.fn(),
@@ -158,6 +160,13 @@ function title(target: HTMLElement): string {
 }
 
 describe('TransferProgressDialog, adopting a running operation', () => {
+  it('says it extracts for an extract somebody else started', async () => {
+    const { component, target } = await mountAdopted({ extracts: true })
+    await emitReversalTick('copy', 500, 'copying')
+    expect(title(target)).toBe('Extracting…')
+    void unmount(component)
+  })
+
   it('names both ends of the transfer even with no pane-relative direction', async () => {
     const { component, target } = await mountAdopted()
 

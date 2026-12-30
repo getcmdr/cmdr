@@ -2707,6 +2707,8 @@ drives, `volume_items_at` for volume ones), with no I/O.
 - **An edit of a zip says what it does** (`zip_edit`: delete, copy, move, rename, create), because its type,
   `ArchiveEdit`, says only that a zip changes. Its `from` is the zip itself, whichever folder of it holds the entries
   (`zip_entry_items`); what goes in names the folder inside it as `to` (`into_zip_items`).
+- **An extract says so** (`extracts`), a person's and an agent's, since its type says only that it copies. The start
+  that extracts sets it (`VolumeCopyConfig::is_extract`); a copy of files picked inside an archive stays a copy.
 
 ### Retained failures
 

@@ -195,6 +195,7 @@ fn the_history_names_what_was_cut_off_by_the_engines_note() {
             from: None,
             to: Some("Backup/Movies".to_string()),
             zip_edit: None,
+            extracts: false,
         }),
         ..OperationSummaryText::default()
     };

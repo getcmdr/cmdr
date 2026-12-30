@@ -139,6 +139,7 @@ fn items_named(
         from,
         to,
         zip_edit: None,
+        extracts: false,
     }
 }
 
