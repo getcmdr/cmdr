@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: ổ đĩa đích không lưu được dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) đi kèm {count, plural, other {mục đó}}.",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{countText} {count, plural, other {mục}} vẫn ở nguyên chỗ cũ, trong {scope, select, manyFolders {“{folderName}” và các thư mục nguồn khác} other {“{folderName}”}}: dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) đi kèm {count, plural, other {mục đó}} không được sao chép.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr chưa xác nhận được các bản sao đã được ghi đầy đủ vào {volumeName}. Nếu ổ đĩa đã bị rút ra hoặc đang trục trặc, hãy kiểm tra các bản sao trước khi dựa vào chúng.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) không được sao chép.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) không được sao chép, nên các mục đã di chuyển không còn dữ liệu đó nữa.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

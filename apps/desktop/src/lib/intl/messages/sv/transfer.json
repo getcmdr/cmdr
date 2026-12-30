@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}: målenheten kan inte lagra {count, plural, one {objektets} other {objektens}} extra data från andra appar (alternativa dataströmmar).",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar där {count, plural, one {det} other {de}} är, i {scope, select, manyFolders {”{folderName}” och andra källmappar} other {”{folderName}”}}: {count, plural, one {objektets} other {objektens}} extra data från andra appar (alternativa dataströmmar) kopierades inte.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kunde inte bekräfta att kopiorna är helt skrivna på {volumeName}. Om enheten kopplades ur eller håller på att gå sönder, kontrollera kopiorna innan du litar på dem.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "extra data från andra appar (alternativa dataströmmar)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Extra data från andra appar (alternativa dataströmmar) kopierades inte.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Extra data från andra appar (alternativa dataströmmar) kopierades inte, så de flyttade objekten har dem inte längre.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

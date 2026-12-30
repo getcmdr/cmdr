@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: на целевом диске нельзя сохранить дополнительные данные других приложений (альтернативные потоки данных) {count, plural, one {этого объекта} few {этих объектов} many {этих объектов} other {этих объектов}}.",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} на прежнем месте, в {scope, select, manyFolders {«{folderName}» и других исходных папках} other {«{folderName}»}}: дополнительные данные других приложений (альтернативные потоки данных) не скопированы.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не удалось подтвердить, что копии полностью записаны на диск {volumeName}. Если диск отсоединили или он выходит из строя, проверьте копии, прежде чем на них полагаться.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "дополнительные данные других приложений (альтернативные потоки данных)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Дополнительные данные других приложений (альтернативные потоки данных) не скопированы.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Дополнительные данные других приложений (альтернативные потоки данных) не скопированы, поэтому у перемещенных объектов их больше нет.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

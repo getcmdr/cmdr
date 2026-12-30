@@ -1910,9 +1910,9 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
-  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Esta unidad no puede guardar los datos adicionales que algunas apps guardan junto a los archivos (flujos de datos alternativos), como en “{example}”. Al mover, se pierden.} other {Esta unidad no puede guardar los datos adicionales que algunas apps guardan junto a los archivos (flujos de datos alternativos), como en “{example}”. Las copias no los tendrán.}}",
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Los datos adicionales que algunas apps guardan junto a los archivos (flujos de datos alternativos) no se copiarán, como en “{example}”. Al mover, se pierden.} other {Los datos adicionales que algunas apps guardan junto a los archivos (flujos de datos alternativos) no se copiarán, como en “{example}”. Las copias no los tendrán.}}",
   "@fileOperations.transferDialog.streamsLeftBehind": {
-    "sourceHash": "74138f5"
+    "sourceHash": "e65e046"
   },
   "fileOperations.transferTree.treeLabel": "Archivos de esta operación",
   "@fileOperations.transferTree.treeLabel": {

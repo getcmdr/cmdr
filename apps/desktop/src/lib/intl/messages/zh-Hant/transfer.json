@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "有 {countText} {count, plural, other {個項目}}仍留在原處，位於{scope, select, manyFolders {「{folderName}」等來源資料夾} other {「{folderName}」}}中：目標磁碟機無法儲存這些項目上其他 App 的額外資料（替代資料流）。",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "有 {countText} {count, plural, other {個項目}}仍留在原處，位於{scope, select, manyFolders {「{folderName}」等來源資料夾} other {「{folderName}」}}中：這些項目上其他 App 的額外資料（替代資料流）沒有複製。",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr 無法確認副本已完整寫入 {volumeName}。如果磁碟機曾被拔掉，或可能快壞了，請先檢查這些副本，確認沒問題再使用。",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "其他 App 的額外資料（替代資料流）",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "其他 App 的額外資料（替代資料流）沒有複製。",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "其他 App 的額外資料（替代資料流）沒有複製，所以移動後的項目不再帶有這些資料。",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} на своєму місці, у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}: цільовий диск не може зберігати додаткові дані інших програм (альтернативні потоки даних) {count, plural, one {цього елемента} few {цих елементів} many {цих елементів} other {цих елементів}}.",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} на своєму місці, у {scope, select, manyFolders {«{folderName}» та інших вихідних папках} other {«{folderName}»}}: додаткові дані інших програм (альтернативні потоки даних) не скопійовано.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr не вдалося підтвердити, що копії повністю записано на диск «{volumeName}». Якщо диск відʼєднали або він виходить з ладу, перевірте копії, перш ніж на них покладатися.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "додаткові дані інших програм (альтернативні потоки даних)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Додаткові дані інших програм (альтернативні потоки даних) не скопійовано.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Додаткові дані інших програм (альтернативні потоки даних) не скопійовано, тож переміщені елементи їх більше не мають.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

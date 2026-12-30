@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "有 {countText} {count, plural, other {个项目}}仍留在原处，位于{scope, select, manyFolders {“{folderName}”等源文件夹} other {“{folderName}”}}中：目标驱动器无法存储这些项目上其他 App 的额外数据（备用数据流）。",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "有 {countText} {count, plural, other {个项目}}仍留在原处，位于{scope, select, manyFolders {“{folderName}”等源文件夹} other {“{folderName}”}}中：这些项目上其他 App 的额外数据（备用数据流）没有拷贝。",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr 无法确认拷贝的文件是否已完整写入 {volumeName}。如果驱动器被拔下过或者正在出故障，请先检查这些文件，再放心使用。",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "其他 App 的额外数据（备用数据流）",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "其他 App 的额外数据（备用数据流）没有拷贝。",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "其他 App 的额外数据（备用数据流）没有拷贝，所以移动后的项目不再带有这些数据。",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

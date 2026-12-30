@@ -1909,9 +1909,9 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
-  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Ổ đĩa này không lưu được dữ liệu bổ sung mà một số ứng dụng lưu kèm tệp (luồng dữ liệu thay thế), ví dụ ở “{example}”. Khi di chuyển, dữ liệu đó sẽ mất.} other {Ổ đĩa này không lưu được dữ liệu bổ sung mà một số ứng dụng lưu kèm tệp (luồng dữ liệu thay thế), ví dụ ở “{example}”. Các bản sao sẽ không có dữ liệu đó.}}",
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Dữ liệu bổ sung mà một số ứng dụng lưu kèm tệp (luồng dữ liệu thay thế) sẽ không được chuyển theo, ví dụ ở “{example}”. Khi di chuyển, dữ liệu đó sẽ mất.} other {Dữ liệu bổ sung mà một số ứng dụng lưu kèm tệp (luồng dữ liệu thay thế) sẽ không được chuyển theo, ví dụ ở “{example}”. Các bản sao sẽ không có dữ liệu đó.}}",
   "@fileOperations.transferDialog.streamsLeftBehind": {
-    "sourceHash": "74138f5"
+    "sourceHash": "e65e046"
   },
   "fileOperations.transferTree.treeLabel": "Tệp trong lần truyền này",
   "@fileOperations.transferTree.treeLabel": {

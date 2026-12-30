@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: cílový disk neumí uložit další data z jiných aplikací (alternativní datové proudy).",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} na původním místě, {scope, select, manyFolders {v umístění „{folderName}“ a dalších zdrojových složkách} other {v umístění „{folderName}“}}: další data z jiných aplikací (alternativní datové proudy) se nezkopírovala.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr nedostal potvrzení, že jsou kopie v umístění {volumeName} úplně zapsané. Pokud byl disk odpojen nebo selhává, zkontrolujte je, než se na ně budete spoléhat.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "další data z jiných aplikací (alternativní datové proudy)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Další data z jiných aplikací (alternativní datové proudy) se nezkopírovala.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Další data z jiných aplikací (alternativní datové proudy) se nezkopírovala, takže je přesunuté položky už nemají.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

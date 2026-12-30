@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {elem} other {elem}} az eredeti helyén marad, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. A célmeghajtó nem tudja tárolni más appok kiegészítő adatait (alternatív adatfolyamok).",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{countText} {count, plural, one {elem} other {elem}} az eredeti helyén marad, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. Más appok kiegészítő adatai (alternatív adatfolyamok) nem lettek átmásolva.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "A Cmdr nem tudta ellenőrizni, hogy a másolatok teljesen kiíródtak-e ide: {volumeName}. Ha a meghajtó leválasztódott vagy meghibásodóban van, ellenőrizd a másolatokat, mielőtt számítanál rájuk.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "más appok kiegészítő adatai (alternatív adatfolyamok)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Más appok kiegészítő adatai (alternatív adatfolyamok) nem lettek átmásolva.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Más appok kiegészítő adatai (alternatív adatfolyamok) nem lettek átmásolva, ezért az áthelyezett elemeknél ezek már nincsenek meg.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

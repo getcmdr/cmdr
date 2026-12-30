@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: o disco de destino não consegue armazenar os dados extras de outros apps (fluxos de dados alternativos) {count, plural, one {do item} many {dos itens} other {dos itens}}.",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{count, plural, one {{countText} item continua onde está} many {{countText} itens continuam onde estão} other {{countText} itens continuam onde estão}}, em {scope, select, manyFolders {“{folderName}” e em outras pastas de origem} other {“{folderName}”}}: os dados extras de outros apps (fluxos de dados alternativos) não foram copiados.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "O Cmdr não conseguiu confirmar que as cópias foram totalmente gravadas no disco {volumeName}. Se o disco foi desconectado ou está com problemas, confira as cópias antes de contar com elas.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "dados extras de outros apps (fluxos de dados alternativos)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Os dados extras de outros apps (fluxos de dados alternativos) não foram copiados.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Os dados extras de outros apps (fluxos de dados alternativos) não foram copiados, então os itens movidos não os têm mais.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

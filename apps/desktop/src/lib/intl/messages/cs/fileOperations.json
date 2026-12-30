@@ -1910,9 +1910,9 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
-  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Tento disk neumí uložit další data, která některé aplikace ukládají k souborům (alternativní datové proudy), třeba u „{example}“. Přesunem o ně přijdete.} other {Tento disk neumí uložit další data, která některé aplikace ukládají k souborům (alternativní datové proudy), třeba u „{example}“. Kopie je mít nebudou.}}",
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Další data, která některé aplikace ukládají k souborům (alternativní datové proudy), se nepřenesou, třeba u „{example}“. Přesunem o ně přijdete.} other {Další data, která některé aplikace ukládají k souborům (alternativní datové proudy), se nepřenesou, třeba u „{example}“. Kopie je mít nebudou.}}",
   "@fileOperations.transferDialog.streamsLeftBehind": {
-    "sourceHash": "74138f5"
+    "sourceHash": "e65e046"
   },
   "fileOperations.transferTree.treeLabel": "Soubory a složky v tomto přenosu",
   "@fileOperations.transferTree.treeLabel": {

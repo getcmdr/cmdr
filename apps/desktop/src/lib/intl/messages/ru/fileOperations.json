@@ -1909,9 +1909,9 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
-  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {На этом диске нельзя сохранить дополнительные данные, которые некоторые приложения хранят вместе с файлами (альтернативные потоки данных), например у «{example}». При перемещении они пропадут.} other {На этом диске нельзя сохранить дополнительные данные, которые некоторые приложения хранят вместе с файлами (альтернативные потоки данных), например у «{example}». В копиях их не будет.}}",
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Дополнительные данные, которые некоторые приложения хранят вместе с файлами (альтернативные потоки данных), не будут перенесены, например у «{example}». При перемещении они пропадут.} other {Дополнительные данные, которые некоторые приложения хранят вместе с файлами (альтернативные потоки данных), не будут перенесены, например у «{example}». В копиях их не будет.}}",
   "@fileOperations.transferDialog.streamsLeftBehind": {
-    "sourceHash": "74138f5"
+    "sourceHash": "e65e046"
   },
   "fileOperations.transferTree.treeLabel": "Файлы этой передачи",
   "@fileOperations.transferTree.treeLabel": {

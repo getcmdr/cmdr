@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Ziellaufwerk kann die Zusatzdaten anderer Apps (alternative Datenströme) nicht speichern.",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Die Zusatzdaten anderer Apps (alternative Datenströme) wurden nicht kopiert.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr konnte nicht bestätigen, dass die Kopien vollständig auf {volumeName} geschrieben sind. Falls das Laufwerk abgezogen wurde oder Probleme macht, prüfe die Kopien, bevor du dich darauf verlässt.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "Zusatzdaten anderer Apps (alternative Datenströme)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Zusatzdaten anderer Apps (alternative Datenströme) wurden nicht kopiert.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Zusatzdaten anderer Apps (alternative Datenströme) wurden nicht kopiert, deshalb haben die bewegten Objekte sie nicht mehr.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }

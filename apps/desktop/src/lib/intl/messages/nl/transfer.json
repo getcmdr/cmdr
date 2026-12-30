@@ -103,9 +103,9 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: de doelschijf kan de extra gegevens van andere apps (alternatieve gegevensstromen) niet opslaan.",
-  "@transfer.notHeldByDrive": {
-    "sourceHash": "ac369ea"
+  "transfer.keptForStreams": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: de extra gegevens van andere apps (alternatieve gegevensstromen) zijn niet gekopieerd.",
+  "@transfer.keptForStreams": {
+    "sourceHash": "d440269"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kon niet bevestigen dat de kopieën volledig naar {volumeName} zijn geschreven. Als de schijf werd losgekoppeld of defect raakt, controleer de kopieën dan voordat je erop vertrouwt.",
   "@transfer.durabilityUnconfirmed": {
@@ -243,8 +243,12 @@
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
   },
-  "transfer.metadataClass.alternateStreams": "extra gegevens van andere apps (alternatieve gegevensstromen)",
-  "@transfer.metadataClass.alternateStreams": {
-    "sourceHash": "5d5947b"
+  "transfer.streamsNotCopied": "Extra gegevens van andere apps (alternatieve gegevensstromen) zijn niet gekopieerd.",
+  "@transfer.streamsNotCopied": {
+    "sourceHash": "1e636d5"
+  },
+  "transfer.streamsNotMoved": "Extra gegevens van andere apps (alternatieve gegevensstromen) zijn niet gekopieerd, dus de verplaatste onderdelen hebben ze niet meer.",
+  "@transfer.streamsNotMoved": {
+    "sourceHash": "1eb5ac6"
   }
 }
