@@ -12,6 +12,7 @@
 //! holding a path and answers each `..` through `Volume::parent_for_dot_dot`, under a
 //! timeout, so a hung mount refuses instead of blocking. Decisions: `DETAILS.md`.
 
+pub mod by_name;
 pub mod history;
 
 use std::sync::Arc;

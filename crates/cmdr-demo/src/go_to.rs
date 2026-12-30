@@ -8,7 +8,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
-use cmdr_fs::go_to_path::{FoundKind, GoToHost, resolve as resolve_go_to};
+use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, rank};
+use cmdr_fs::go_to_path::{FoundKind, GoToHost, GoToPathResolution, resolve as resolve_go_to};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_recents::RecentItem;
@@ -21,6 +22,8 @@ use crate::typed_paths::DemoTypedPaths;
 /// Every command [`DemoGoTo::invoke`] answers, by its Tauri name.
 pub const GO_TO_COMMANDS: &[&str] = &[
     "resolve_go_to_path",
+    "find_folders_by_name",
+    "forget_folder_visits",
     "get_recent_paths",
     "add_recent_path",
     "remove_recent_path",
@@ -59,6 +62,12 @@ impl DemoGoTo {
                 let a: ResolveArgs = parse(command, args)?;
                 ok(self.resolve(&a.input, &a.base_dir).await)
             }
+            "find_folders_by_name" => {
+                let a: FindArgs = parse(command, args)?;
+                ok(self.find_by_name(&a))
+            }
+            // The page counts no visits, so no row ever offers this.
+            "forget_folder_visits" => Ok(Value::Bool(true)),
             "get_recent_paths" => ok(&*self.recents.lock_ignore_poison()),
             "add_recent_path" => {
                 let a: AddArgs = parse(command, args)?;
@@ -82,9 +91,44 @@ impl DemoGoTo {
 
     /// The desktop's resolution over the volume. A pane folder that's no app path reads
     /// a relative input as nothing to go to, as the desktop does.
-    async fn resolve(&self, input: &str, base_dir: &str) -> cmdr_fs::go_to_path::GoToPathResolution {
+    async fn resolve(&self, input: &str, base_dir: &str) -> GoToPathResolution {
         let base = AppPathBuf::parse(base_dir, PathFlavor::Posix).ok();
         resolve_go_to(input, base.as_deref(), &self.paths).await
+    }
+}
+
+impl DemoGoTo {
+    /// The desktop's ranking (`cmdr_fs::go_to_name`) without visits: the recent with that
+    /// number, what the text names in the pane's folder, and that folder itself.
+    fn find_by_name(&self, asked: &FindArgs) -> FoundPlaces {
+        let parse = |text: &str| AppPathBuf::parse(text, PathFlavor::Posix).ok();
+        let here = parse(&asked.base_dir);
+        let home = self.paths.home.as_deref().and_then(parse);
+        let recents: Vec<AppPathBuf> = self
+            .recents
+            .lock_ignore_poison()
+            .iter()
+            .map_while(|recent| parse(&recent.path))
+            .collect();
+        let named_here = match &asked.named_here {
+            Some(GoToPathResolution::Directory { path, .. }) => parse(path).map(|path| (path, PlaceKind::Folder)),
+            Some(GoToPathResolution::File { path, .. }) => parse(path).map(|path| (path, PlaceKind::File)),
+            _ => None,
+        }
+        .map(|(path, kind)| NamedHere { path, kind });
+        let known = Known {
+            here: here.as_deref(),
+            home: home.as_deref(),
+            named_here: named_here.as_ref(),
+            recents: &recents,
+            ..Known::default()
+        };
+        let ranked = rank(&asked.input, &known, |_| false);
+        FoundPlaces {
+            rows: ranked.rows,
+            more: ranked.more,
+            visits_pending: false,
+        }
     }
 }
 
@@ -136,6 +180,23 @@ struct ResolveArgs {
     input: String,
     /// The pane's folder, as an app path.
     base_dir: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FindArgs {
+    input: String,
+    base_dir: String,
+    named_here: Option<GoToPathResolution>,
+}
+
+/// `FoundPlaces` in the app (`go_to_path/by_name.rs`, which lives in the app crate).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FoundPlaces {
+    rows: Vec<FoundPlace>,
+    more: bool,
+    visits_pending: bool,
 }
 
 #[derive(Deserialize)]

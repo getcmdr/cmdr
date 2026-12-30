@@ -131,3 +131,33 @@ fn a_recent_path_entry_crosses_with_the_apps_keys() {
         ["id", "path", "timestamp"].into_iter().map(String::from).collect()
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_offers_the_recent_with_its_number_and_what_the_folder_holds() {
+    let demo = demo();
+    let entry = json!({ "id": "a", "timestamp": 1, "path": "/Users" });
+    call(&demo, "add_recent_path", json!({ "entry": entry })).await;
+    let find = async |input: &str| {
+        let named_here = go(&demo, input, "/Users/you").await;
+        let args = json!({ "input": input, "baseDir": "/Users/you", "namedHere": named_here, "wait": false });
+        call(&demo, "find_folders_by_name", args).await
+    };
+
+    assert_eq!(
+        find("1").await,
+        json!({
+            "rows": [{
+                "path": "/Users", "kind": "folder", "digit": 1, "visited": false, "here": false,
+                "name": [{ "text": "Users", "matched": false }],
+                "parent": [{ "text": "/", "matched": false }],
+            }],
+            "more": false,
+            "visitsPending": false,
+        })
+    );
+    let rows = find("downloads").await["rows"].clone();
+    assert_eq!(rows, json!([]), "the demo's names keep their case");
+    let rows = find("Downloads").await["rows"].clone();
+    assert_eq!(rows[0]["path"], "/Users/you/Downloads");
+    assert_eq!(rows[0]["parent"], json!([{ "text": "~", "matched": false }]));
+}

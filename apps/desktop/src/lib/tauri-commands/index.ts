@@ -1310,7 +1310,14 @@ export type {
 } from '#lib/ipc/bindings.js'
 
 // "Go to path" (⌘G): resolving typed input, and the persisted recents list
-export { resolveGoToPath, getRecentPaths, addRecentPath, removeRecentPath } from './go-to-path'
+export {
+  resolveGoToPath,
+  findFoldersByName,
+  forgetFolderVisits,
+  getRecentPaths,
+  addRecentPath,
+  removeRecentPath,
+} from './go-to-path'
 
 // macOS Finder color tags, and packages macOS reports
 export {

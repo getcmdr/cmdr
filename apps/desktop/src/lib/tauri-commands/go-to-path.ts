@@ -1,7 +1,7 @@
 // "Go to path" (⌘G) commands: resolving typed input against a pane's base dir,
 // and the persisted recent-paths list the dialog renders.
 
-import { commands } from '#lib/ipc/bindings.js'
+import { commands, type FoundPlaces, type GoToPathResolution } from '#lib/ipc/bindings.js'
 import { fromUserInput } from '#lib/path/grammar.js'
 import { forwardIpc } from './ipc-types'
 
@@ -15,6 +15,23 @@ import { forwardIpc } from './ipc-types'
 export function resolveGoToPath(input: string, baseDir: string) {
   return commands.resolveGoToPath(fromUserInput(input), baseDir)
 }
+
+/**
+ * The places a typed folder name offers, best first (`cmdr_fs::go_to_name` has the order).
+ * `namedHere` is `resolveGoToPath`'s answer for the same text, or `null` while it isn't in;
+ * `wait` asks for the visited folders however long they take to read.
+ */
+export function findFoldersByName(
+  input: string,
+  baseDir: string,
+  namedHere: GoToPathResolution | null,
+  wait: boolean,
+): Promise<FoundPlaces> {
+  return commands.findFoldersByName(fromUserInput(input), baseDir, namedHere, wait)
+}
+
+/** Forgets how often a folder was opened. `false` when that didn't work, so it can be tried again. */
+export const forgetFolderVisits = forwardIpc(() => commands.forgetFolderVisits)
 
 /** Reads the persisted recent-path entries (newest first). */
 export const getRecentPaths = forwardIpc(() => commands.getRecentPaths)

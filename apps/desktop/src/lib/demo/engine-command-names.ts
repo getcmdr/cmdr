@@ -106,6 +106,8 @@ export const LISTING_ENGINE_COMMANDS = [
   'move_multi_rename_preset',
   // `go_to.rs`'s `GO_TO_COMMANDS`
   'resolve_go_to_path',
+  'find_folders_by_name',
+  'forget_folder_visits',
   'get_recent_paths',
   'add_recent_path',
   'remove_recent_path',

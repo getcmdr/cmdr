@@ -6622,6 +6622,71 @@ export const commands = {
    */
   resolveGoToPath: (input: string, baseDir: string) =>
     typedError<GoToPathResolution, DeadlineError>(__TAURI_INVOKE('resolve_go_to_path', { input, baseDir })),
+  /**
+   *  The places a typed folder NAME offers, best first: the recent with that number, what the
+   *  text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
+   *  it), and visited folders. Answers within about 100 ms, saying `visitsPending` when the
+   *  visits weren't readable by then; `wait` asks for them however long they take.
+   */
+  findFoldersByName: (
+    input: string,
+    baseDir: string,
+    namedHere:
+      // The resolved path is an existing directory. Navigate into it.
+      | {
+          kind: 'directory'
+          // The folder, as an app path.
+          path: string
+          /**
+           *  Whether a `..` in the input crossed a symlink, so `path` isn't what the text
+           *  reads as by itself: the preview line shows `path` then.
+           */
+          crossedLink: boolean
+        }
+      /**
+       *  The resolved path is an existing file. `path` is the canonical normalized
+       *  full path (recorded into recents); `parent_dir` / `file_name` drive the
+       *  navigate-to-parent + select.
+       */
+      | {
+          kind: 'file'
+          // The file, as an app path.
+          path: string
+          // Its folder, as an app path.
+          parentDir: string
+          // Its name.
+          fileName: string
+          // As `Directory`'s.
+          crossedLink: boolean
+        }
+      /**
+       *  The resolved path doesn't exist. `ancestor_dir` is the nearest existing
+       *  ancestor (worst case the root). Navigate there and fire an INFO toast.
+       */
+      | {
+          kind: 'nearestAncestor'
+          // What the input named, as an app path.
+          requested: string
+          // The closest folder above it that exists.
+          ancestorDir: string
+        }
+      /**
+       *  The input was empty or leads nowhere (no app path), or a volume couldn't say in
+       *  time what a `..` means there or what's at the path or an ancestor of it.
+       */
+      | {
+          kind: 'invalid'
+          // Why, for the log only.
+          reason: string
+        }
+      | null,
+    wait: boolean,
+  ) => __TAURI_INVOKE<FoundPlaces>('find_folders_by_name', { input, baseDir, namedHere, wait }),
+  /**
+   *  Forgets how often the person opened the folder at `path`: a visited row's ×, and nothing an
+   *  agent can reach. False when it couldn't, so the row stays and can be tried again.
+   */
+  forgetFolderVisits: (path: string) => __TAURI_INVOKE<boolean>('forget_folder_visits', { path }),
   // Reads the persisted recent-path entries (newest first).
   getRecentPaths: () => __TAURI_INVOKE<RecentPathEntry[]>('get_recent_paths'),
   /**
@@ -16304,6 +16369,37 @@ export type ForegroundOperation = {
   operationId: string
 }
 
+// One row of the list.
+export type FoundPlace = {
+  // Where the row leads, as an app path.
+  path: string
+  // A folder or a file.
+  kind: PlaceKind
+  // Its own name, as a person reads it.
+  name: TextPart[]
+  // The folder it's in, as a person reads it, the home folder as `~`. Empty at a root.
+  parent: TextPart[]
+  // The number that picked it, for a recent.
+  digit: number | null
+  // Whether it's here for its visits, which the person can have forgotten.
+  visited: boolean
+  // Whether the person is in it already.
+  here: boolean
+}
+
+// What a typed name offers.
+export type FoundPlaces = {
+  // Best first.
+  rows: FoundPlace[]
+  // Whether more matched than `rows` holds.
+  more: boolean
+  /**
+   *  Whether the visited folders are missing because they couldn't be read in time, so
+   *  "nothing matches" isn't known yet.
+   */
+  visitsPending: boolean
+}
+
 /**
  *  One volume's index freshness. Carried by a `Running` index instance; gray /
  *  not-indexed is the absence of an instance, not a variant here (see module
@@ -24268,6 +24364,13 @@ export type PhaseRecord = {
    */
   stats: [string, string][]
 }
+
+// What a row leads to.
+export type PlaceKind =
+  // A folder to go into.
+  | 'folder'
+  // A file to put the cursor on.
+  | 'file'
 
 /**
  *  What a run does with one pair. A copy onto an existing target is an overwrite
@@ -32368,6 +32471,14 @@ export type TextEditorList = {
    *  without writing anything.
    */
   chosenId: string | null
+}
+
+// A stretch of shown text, and whether the typed text matched it.
+export type TextPart = {
+  // The text.
+  text: string
+  // Whether to emphasize it.
+  matched: boolean
 }
 
 /**

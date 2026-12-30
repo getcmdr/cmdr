@@ -5,6 +5,7 @@
 //! runs detached under ONE 2 s `Deadline` inside `go_to_path::resolve`: a hung
 //! mount must never freeze IPC.
 
+use crate::go_to_path::by_name::{self, Asked, FoundPlaces};
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
 use crate::go_to_path::{self, GoToPathResolution};
 use cmdr_fs::deadline::DeadlineError;
@@ -19,6 +20,46 @@ use cmdr_fs::deadline::DeadlineError;
 #[specta::specta]
 pub async fn resolve_go_to_path(input: String, base_dir: String) -> Result<GoToPathResolution, DeadlineError> {
     Ok(go_to_path::resolve(&input, &base_dir).await)
+}
+
+/// The places a typed folder NAME offers, best first: the recent with that number, what the
+/// text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
+/// it), and visited folders. Answers within about 100 ms, saying `visitsPending` when the
+/// visits weren't readable by then; `wait` asks for them however long they take.
+#[tauri::command]
+#[specta::specta]
+pub async fn find_folders_by_name(
+    input: String,
+    base_dir: String,
+    named_here: Option<GoToPathResolution>,
+    wait: bool,
+) -> FoundPlaces {
+    let recents = RECENT_PATHS.entries(None).into_iter().map(|entry| entry.path).collect();
+    let asked = Asked {
+        input,
+        base_dir,
+        named_here,
+        recents,
+    };
+    by_name::find(asked, wait).await
+}
+
+/// Forgets how often the person opened the folder at `path`: a visited row's ×, and nothing an
+/// agent can reach. False when it couldn't, so the row stays and can be tried again.
+#[tauri::command]
+#[specta::specta]
+pub async fn forget_folder_visits(path: String) -> bool {
+    match tauri::async_runtime::spawn_blocking(move || by_name::forget_visits(&path)).await {
+        Ok(Ok(())) => true,
+        Ok(Err(e)) => {
+            log::warn!(target: "visits", "a folder's visits weren't forgotten: {e}");
+            false
+        }
+        Err(e) => {
+            log::warn!(target: "visits", "the task forgetting a folder's visits panicked: {e}");
+            false
+        }
+    }
 }
 
 /// Reads the persisted recent-path entries (newest first).
