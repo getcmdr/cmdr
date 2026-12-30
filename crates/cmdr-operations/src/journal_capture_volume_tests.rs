@@ -633,7 +633,7 @@ async fn a_volume_folder_copy_reverses_every_file_inside_it() {
 }
 
 /// A canceled copy keeps what it wrote, including the destination directories it
-/// created. Those were journaled only on the success path, so a canceled
+/// wrote into. Those were journaled only on the success path, so a canceled
 /// operation had zero `dir` rows and its reversal left the whole destination
 /// skeleton standing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -644,11 +644,11 @@ async fn a_canceled_volume_copy_still_journals_the_directories_it_created() {
         fixture.put(&format!("/album/f{i}.bin"), &vec![b'x'; 200_000]).await;
     }
 
-    fixture.copy_stopping_after_bytes(&["/album"], 250_000).await;
+    fixture.copy_stopping_after_children(&["/album"], 1).await;
 
     assert!(
         fixture.dest.exists(app_path!("/album")).await,
-        "a canceled copy keeps the directory it created"
+        "a canceled copy keeps the directory something landed in"
     );
     let dirs = fixture.journaled_dests(EntryType::Dir);
     assert_eq!(
@@ -657,6 +657,20 @@ async fn a_canceled_volume_copy_still_journals_the_directories_it_created() {
         "the directory the copy created owes a row even though the copy was canceled, got {:?}",
         fixture.items()
     );
+}
+
+/// The folder of a source nothing landed from goes with the cancel, so history has no row for it
+/// either: a reversal would look for a folder that isn't there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_a_cancel_takes_back_has_no_row() {
+    let fixture = VolumeLoop::new("op-vol-cancel-empty-dir");
+    fixture.mkdir("/album").await;
+    fixture.put("/album/one.bin", &vec![b'x'; 400_000]).await;
+
+    fixture.copy_stopping_after_bytes(&["/album"], 1).await;
+
+    assert!(!fixture.dest.exists(app_path!("/album")).await, "nothing landed in it");
+    assert_eq!(fixture.journaled_dests(EntryType::Dir), Vec::<String>::new());
 }
 
 /// The CONCURRENT driver's half of the same claim. Three top-level sources put the

@@ -468,7 +468,11 @@ pub(super) async fn reap_stale_transfer_temps(
 ///
 /// Best-effort and quiet — a directory kept because it still holds something is
 /// the normal outcome, not a failure.
-async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, dir_app: &AppPath) -> ItemResult {
+pub(super) async fn prune_created_dir_if_empty(
+    runtime: &Handle,
+    volume: &Arc<dyn Volume>,
+    dir_app: &AppPath,
+) -> ItemResult {
     match volume.list_directory(dir_app, None).await {
         // Verified empty and ours, so a Locked one is ours to unlock (invariant 9).
         Ok(entries) if entries.is_empty() => {

@@ -68,6 +68,7 @@ impl UnsettledSource {
             return;
         }
         let files = std::mem::take(&mut *self.created.files.lock_ignore_poison());
+        let unfinished = self.created.dirs_to_fill();
         let dirs = std::mem::take(&mut *self.created.dirs.lock_ignore_poison());
         if let Some((src_vol, dst_vol)) = ctx.journal_volumes.as_ref() {
             journal::record_volume_transfer_source(
@@ -87,6 +88,7 @@ impl UnsettledSource {
             );
         }
         ctx.cells.copied_paths.lock_ignore_poison().extend(files);
+        ctx.cells.unfinished_dirs.lock_ignore_poison().extend(unfinished);
         ctx.cells.created_dirs.lock_ignore_poison().extend(dirs);
     }
 }
@@ -230,6 +232,7 @@ impl Settlements {
             overwrote,
             created_files,
             created_dirs: task_created_dirs,
+            unfinished_dirs,
             landed_from,
         } = failure;
         // A cancel decided nothing about the source, so it gets no verdict.
@@ -274,6 +277,7 @@ impl Settlements {
                 );
             }
             ctx.cells.copied_paths.lock_ignore_poison().extend(created_files);
+            ctx.cells.unfinished_dirs.lock_ignore_poison().extend(unfinished_dirs);
             ctx.cells.created_dirs.lock_ignore_poison().extend(task_created_dirs);
         }
         // `PathedVolumeError`'s conversion owns the branch: the side it carries

@@ -12,6 +12,7 @@ use super::super::super::scan_source_tracker::shared_reason;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use cmdr_operation_log::types::OperationId;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -244,6 +245,9 @@ pub(super) struct WaitingLink {
 pub(super) struct CreatedPaths {
     pub files: Mutex<Vec<WrittenFile<AppPathBuf>>>,
     pub dirs: Mutex<Vec<AppPathBuf>>,
+    // The ones among `dirs` whose source folder holds nothing to copy, so they're whole as
+    // they are: a Cancel takes back only an empty folder that was still to be filled.
+    whole_while_empty: Mutex<HashSet<AppPathBuf>>,
     // The files the walk left out, for a pull that packs what landed
     // (`strategy.rs::pull_path_to_local`). ❌ Never the completion's count: that's `Endings`,
     // which each leaf reports to (`SourceProgress::skip_leaves`).
@@ -448,6 +452,18 @@ impl CreatedPaths {
         self.dirs.lock_ignore_poison().push(path);
     }
 
+    /// Notes that nothing goes into the folder at `path`: the source's own is empty.
+    pub(super) fn note_whole_while_empty(&self, path: &AppPath) {
+        self.whole_while_empty.lock_ignore_poison().insert(path.to_owned());
+    }
+
+    /// The folders this walk made that something was still to go into.
+    pub(super) fn dirs_to_fill(&self) -> Vec<AppPathBuf> {
+        let whole = self.whole_while_empty.lock_ignore_poison();
+        let dirs = self.dirs.lock_ignore_poison();
+        dirs.iter().filter(|dir| !whole.contains(*dir)).cloned().collect()
+    }
+
     /// Notes one child the walk left out, by its SOURCE path, so a move's source sweep can spare
     /// it.
     pub(super) fn record_skip(&self, source: AppPathBuf, why: NotLanded) {
@@ -521,7 +537,7 @@ impl CreatedPaths {
     /// `remove_tree` so its source sweep spares the
     /// children that never landed at the destination — deleting them would
     /// destroy the user's only copy.
-    pub(super) fn skipped_source_paths(&self) -> std::collections::HashSet<AppPathBuf> {
+    pub(super) fn skipped_source_paths(&self) -> HashSet<AppPathBuf> {
         self.skipped_sources
             .lock_ignore_poison()
             .iter()

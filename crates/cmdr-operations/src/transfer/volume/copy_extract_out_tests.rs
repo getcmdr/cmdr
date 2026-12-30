@@ -712,13 +712,13 @@ mod quarantine {
         }
     }
 
-    /// A cancelled extract keeps the folders it made (Cancel keeps what landed), and
-    /// those folders are exactly what an unquarantined `.app` bundle would be: the
+    /// A cancelled extract keeps the folders something landed in (Cancel keeps what landed),
+    /// and those folders are exactly what an unquarantined `.app` bundle would be: the
     /// quarantine goes on as each folder is created, never in a pass that a cancel
     /// skips. The one-pass extractor creates every folder before its first byte, so
-    /// here the deepest one holds nothing at all when the cancel lands.
+    /// here the deepest one holds nothing when the cancel lands, and goes.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_cancelled_extract_leaves_the_folders_it_made_quarantined() {
+    async fn a_cancelled_extract_leaves_its_folders_quarantined() {
         use cmdr_fs::testing::metadata_fixture::{QUARANTINE_VALUE, QUARANTINE_XATTR, set_xattr};
 
         let engine = TestOperations::new();
@@ -726,7 +726,10 @@ mod quarantine {
         let tmp = tempfile::tempdir().expect("tempdir");
         let archive = build_quarantine_targz(
             tmp.path(),
-            &[("App/a.txt", b"alpha"), ("App/Contents/MacOS/run", b"#!/bin/sh\n")],
+            &[
+                ("App/Contents/a.txt", b"alpha"),
+                ("App/Contents/MacOS/run", b"#!/bin/sh\n"),
+            ],
         );
         set_xattr(&archive, QUARANTINE_XATTR, QUARANTINE_VALUE);
         let dest_dir = tempfile::tempdir().expect("dest tempdir");
@@ -761,7 +764,11 @@ mod quarantine {
             !dest_dir.path().join("App/Contents/MacOS/run").exists(),
             "the cancel landed before the second member"
         );
-        for folder in ["App", "App/Contents", "App/Contents/MacOS"] {
+        assert!(
+            !dest_dir.path().join("App/Contents/MacOS").exists(),
+            "the cancel takes the empty one back"
+        );
+        for folder in ["App", "App/Contents"] {
             assert_eq!(
                 quarantine_of(&dest_dir.path().join(folder)).as_deref(),
                 Some(QUARANTINE_VALUE),

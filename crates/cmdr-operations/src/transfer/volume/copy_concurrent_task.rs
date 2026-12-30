@@ -127,6 +127,8 @@ pub(super) struct CopyTaskFailure {
     pub(super) overwrote: bool,
     pub(super) created_files: Vec<WrittenFile<AppPathBuf>>,
     pub(super) created_dirs: Vec<AppPathBuf>,
+    /// The ones among `created_dirs` something was still to go into.
+    pub(super) unfinished_dirs: Vec<AppPathBuf>,
     /// See [`CopyTaskSuccess::landed_from`].
     pub(super) landed_from: LandedFrom,
 }
@@ -304,6 +306,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
     // wait on a person.
     drop(leaf_permit);
     let created_files = std::mem::take(&mut *created.files.lock_ignore_poison());
+    let unfinished_dirs = created.dirs_to_fill();
     let created_dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
     // The destination refused this source's OWN name (a deep one is its
     // walker's to ask about): ask, here on the spawned task, which may wait on
@@ -406,6 +409,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             overwrote: created.any_overwrote(),
             created_files,
             created_dirs,
+            unfinished_dirs,
             landed_from: created.take_landed_from(),
         })),
     }

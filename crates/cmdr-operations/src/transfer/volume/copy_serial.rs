@@ -117,6 +117,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 apply_to_all_cell,
                 copied_paths,
                 created_dirs,
+                unfinished_dirs,
                 displaced,
                 links,
             },
@@ -182,6 +183,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     let held_for_links: Arc<std::sync::Mutex<Vec<HeldSource>>> = Arc::default();
     let copied_paths_for_closure = Arc::clone(&copied_paths);
     let created_dirs_for_closure = Arc::clone(&created_dirs);
+    let unfinished_dirs_for_closure = Arc::clone(&unfinished_dirs);
     let source_hints_arc: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(std::mem::take(&mut source_hints));
     // Several selected FILES of one sequential archive read from one decode
     // pass (each still runs as its own source below); `None` otherwise.
@@ -232,6 +234,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
             let events = Arc::clone(&events);
             let copied_paths = Arc::clone(&copied_paths_for_closure);
             let created_dirs = Arc::clone(&created_dirs_for_closure);
+            let unfinished_dirs = Arc::clone(&unfinished_dirs_for_closure);
             let source_hints = Arc::clone(&source_hints_arc);
             let operation_id = operation_id_owned.clone();
             let config_for_merge = config_owned.clone();
@@ -263,6 +266,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 let events = Arc::clone(&events);
                 let copied_paths = Arc::clone(&copied_paths);
                 let created_dirs = Arc::clone(&created_dirs);
+                let unfinished_dirs = Arc::clone(&unfinished_dirs);
                 let source_hints = Arc::clone(&source_hints);
                 let operation_id = operation_id.clone();
                 let config_for_merge = config_for_merge.clone();
@@ -638,6 +642,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // holding a sentinel survives.
                             if source_is_dir {
                                 let files = std::mem::take(&mut *created.files.lock_ignore_poison());
+                                let unfinished = created.dirs_to_fill();
                                 let dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
                                 // Journal the children this source DID finish.
                                 // They're committed files at the destination that
@@ -668,6 +673,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     );
                                 }
                                 copied_paths.lock_ignore_poison().extend(files);
+                                unfinished_dirs.lock_ignore_poison().extend(unfinished);
                                 created_dirs.lock_ignore_poison().extend(dirs);
                             }
                             // Report the path the walker actually failed on (for a

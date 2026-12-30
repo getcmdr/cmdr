@@ -100,6 +100,9 @@ pub(super) struct CopyCells {
     /// non-recursive empty-only delete, so a dir we created but which still
     /// holds a pre-existing sibling (or a kept-partial under cancel) survives.
     pub(super) created_dirs: Arc<std::sync::Mutex<Vec<AppPathBuf>>>,
+    /// The ones among `created_dirs` made for a source that didn't get through:
+    /// a Cancel takes those still empty back (`empty_folders.rs`).
+    pub(super) unfinished_dirs: Arc<std::sync::Mutex<Vec<AppPathBuf>>>,
     /// What a cross-type Overwrite renamed aside to free a name, at any depth.
     /// Settled once the operation knows how it ended: dropped on success, put
     /// back by a rollback, and by a stop or a failure put back or kept beside
@@ -756,6 +759,7 @@ pub async fn copy_volumes_with_progress(
     let CopyCells {
         copied_paths,
         created_dirs,
+        unfinished_dirs,
         displaced,
         ..
     } = cells;
@@ -766,23 +770,9 @@ pub async fn copy_volumes_with_progress(
     let mut copied_paths: Vec<WrittenFile<AppPathBuf>> = Arc::try_unwrap(copied_paths)
         .map(|m| m.into_inner().unwrap_or_default())
         .unwrap_or_else(|arc| arc.lock_ignore_poison().clone());
-    let created_dirs: Vec<AppPathBuf> = Arc::try_unwrap(created_dirs)
+    let mut created_dirs: Vec<AppPathBuf> = Arc::try_unwrap(created_dirs)
         .map(|m| m.into_inner().unwrap_or_default())
         .unwrap_or_else(|arc| arc.lock_ignore_poison().clone());
-
-    // Journal the directories the copy created as `dir` rows on the dest volume,
-    // AFTER every file leaf (so their `seq` follows the contents and a reversal
-    // removes files before their dirs). Mirrors the local copy's
-    // `record_created_dirs`.
-    //
-    // Whatever the terminal state: a canceled or failed copy KEEPS the
-    // directories it created, so a reversal from history needs them or it puts
-    // every file back and leaves the destination's empty skeleton standing. A
-    // rollback below removes them again, and what it does goes onto these rows
-    // too, once the operation is finalized (`journal::record_own_rollback_on`).
-    if let Some((_, dst_vol)) = journal_volumes.as_ref() {
-        journal::record_created_dirs_on(state.scope(), dst_vol, &created_dirs);
-    }
 
     // Every ` (N)` placeholder a `Rename` reserved that no write landed on: a
     // leaf the driver abandoned at its drain deadline, or a solid-archive extract
@@ -832,6 +822,36 @@ pub async fn copy_volumes_with_progress(
         .filter(|_| intent != OperationIntent::RollingBack)
         .map(|f| &f.error);
     let staged_leftovers = super::cleanup::clean_abandoned_staged_writes(&dest_volume, state, reported_failure).await;
+
+    // A plain Cancel keeps the files it copied, but an empty folder of a source it
+    // stopped in is only a shell that looks like a copy (#2661). After the partials,
+    // which are inside those folders.
+    if intent == OperationIntent::Stopped && copy_error.is_none() && !state.intent().leaves_done(went_through_all) {
+        let unfinished = std::mem::take(&mut *unfinished_dirs.lock_ignore_poison());
+        let taken_back = super::empty_folders::take_back_empty_folders(
+            &dest_volume,
+            state,
+            unfinished,
+            &created_dirs,
+            &copied_paths,
+        )
+        .await;
+        created_dirs.retain(|dir| !taken_back.contains(dir));
+    }
+
+    // Journal the directories the copy created as `dir` rows on the dest volume,
+    // AFTER every file leaf (so their `seq` follows the contents and a reversal
+    // removes files before their dirs). Mirrors the local copy's
+    // `record_created_dirs`.
+    //
+    // Whatever the terminal state: a canceled or failed copy KEEPS the
+    // directories still in this list, so a reversal from history needs them or it
+    // puts every file back and leaves the destination's empty skeleton standing. A
+    // rollback below removes them again, and what it does goes onto these rows
+    // too, once the operation is finalized (`journal::record_own_rollback_on`).
+    if let Some((_, dst_vol)) = journal_volumes.as_ref() {
+        journal::record_created_dirs_on(state.scope(), dst_vol, &created_dirs);
+    }
 
     if copy_error.is_none() && state.intent().leaves_done(went_through_all) {
         // What a landed replacement replaced goes; the rest comes back.

@@ -27,6 +27,7 @@ mod copy_serial;
 mod copy_start;
 mod cut_off_rename;
 mod displaced_destination;
+mod empty_folders;
 pub(crate) mod extract_quarantine;
 mod failed_item;
 // It carries its own `//!` header. ❌ No outer `///` here: rustdoc

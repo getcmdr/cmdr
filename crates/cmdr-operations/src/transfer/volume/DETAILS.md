@@ -545,6 +545,22 @@ one that panics, so the driver holds an `Arc` on each in-flight task's `CreatedP
 had already landed. A panic is the operation's failure, like a task error, ❌ never a source that silently goes missing.
 Pinned by `copy_cancel_tests.rs::rollback_undoes_what_an_abandoned_folder_task_already_landed`.
 
+### A Cancel takes back the empty folders
+
+A plain Cancel keeps every file that landed, and the folders holding them. A folder the copy made for a source it
+stopped in, and put nothing in, goes (`empty_folders.rs`): left standing, it reads as a copy of the original. What
+stays:
+
+- **A folder the person had before**: only `created_dirs` are asked about.
+- **A folder that is whole while empty**: the source's own holds nothing to copy (`CreatedPaths::dirs_to_fill`).
+- **The folders of a source that got through**, and everything after a failure, whose Retry goes on in them.
+
+It runs after the staged partials went (they're inside those folders) and before the created-dir rows are journaled, so
+history never lists a folder that's gone. Each is listed right before its delete and removed only when empty. The wait
+ends at the cleanup policy's `inline_budget`; the pass is a task of its own, so a request to a phone is ❌ never dropped
+midway. Pinned by `copy_cancel_tests.rs::a_cancel_takes_back_the_empty_folders_it_made` and
+`merge_walk_tests.rs::a_cancel_at_a_deep_clash_keeps_what_it_made_and_starts_nothing_after_it`.
+
 ### Three ways to delete, and who may use each
 
 **Decision**: `cleanup.rs` offers three deletes, split by capability, and exactly one of them recurses.

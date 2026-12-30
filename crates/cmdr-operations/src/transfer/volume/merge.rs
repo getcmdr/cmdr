@@ -635,6 +635,9 @@ impl<'a> Walk<'a, '_> {
         // A move sweeps exactly the folders this walk listed; anything else it
         // finds in the source afterwards arrived later and stays.
         created.record_walked_source_dir(source_path);
+        if entries.is_empty() && made_here {
+            created.note_whole_while_empty(dest_path_app);
+        }
         let names: Vec<std::borrow::Cow<'_, str>> = entries.iter().map(|entry| entry.name.wire()).collect();
         let tree = progress.tree().level(
             at.folder,

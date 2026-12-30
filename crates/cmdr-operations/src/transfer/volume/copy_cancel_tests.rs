@@ -519,3 +519,94 @@ async fn rollback_undoes_what_an_abandoned_folder_task_already_landed() {
         dest_names(&fx.dest_inner).await
     );
 }
+
+/// A Cancel in the middle of a folder keeps what landed and takes back the folders that hold
+/// nothing: an empty one looks like a copy (#2661).
+async fn cancel_inside_a_folder(sources: &[&str]) {
+    let engine = TestOperations::new();
+    let fx = fixture(CHUNK as u64 * 4);
+    for dir in [
+        "/shell",
+        "/shell/deep",
+        "/kept",
+        "/kept/deep",
+        "/theirs",
+        "/theirs/deep",
+    ] {
+        fx.source_inner
+            .create_directory(&crate::testing::app_path_buf(dir))
+            .await
+            .unwrap();
+    }
+    // Empty: lands without a permit.
+    fx.source_inner
+        .create_file(app_path!("/kept/a.txt"), b"")
+        .await
+        .unwrap();
+    for name in [
+        "/shell/deep/wedge.bin",
+        "/kept/deep/wedge.bin",
+        "/theirs/deep/wedge.bin",
+    ] {
+        fx.source_inner
+            .create_file(&crate::testing::app_path_buf(name), &vec![0xAB; CHUNK * 4])
+            .await
+            .unwrap();
+    }
+    // The person's own folder, there before the copy and empty.
+    fx.dest_inner.create_directory(app_path!("/theirs")).await.unwrap();
+
+    let events = Arc::new(CollectorEventSink::new());
+    let op = engine.register_state("cancel-inside-a-folder", make_state(&engine));
+    let config = VolumeCopyConfig::default();
+    let typed_dest = crate::testing::app_path_of(Path::new("/"));
+    let typed_sources: Vec<AppPathBuf> = sources.iter().map(|name| crate::testing::app_path_buf(name)).collect();
+    let copy = copy_volumes_with_progress(
+        events.clone(),
+        op.id(),
+        op.state(),
+        Arc::clone(&fx.source),
+        &typed_sources,
+        Arc::clone(&fx.dest),
+        &typed_dest,
+        &config,
+    );
+    tokio::pin!(copy);
+    let expected = if sources.contains(&"/kept") {
+        sources.len() as u64 + 1
+    } else {
+        sources.len() as u64
+    };
+    tokio::select! {
+        r = &mut copy => panic!("the copy must still be running: {r:?}"),
+        () = wait_until_parked(&fx, expected) => {}
+    }
+    engine.cancel_write_operation(op.id(), false);
+    // The next chunk is where a stream hears of the stop.
+    fx.gate.add_permits(sources.len());
+    tokio::time::timeout(RETURN_WITHIN, &mut copy)
+        .await
+        .expect("a canceled copy returns")
+        .expect_err("it ends as canceled");
+
+    for name in sources {
+        let folder = crate::testing::app_path_buf(name);
+        let deep = crate::testing::app_path_buf(&format!("{name}/deep"));
+        assert!(!fx.dest_inner.exists(&deep).await, "{name}/deep is an empty shell");
+        assert_eq!(fx.dest_inner.exists(&folder).await, *name != "/shell", "{name}");
+    }
+    if sources.contains(&"/kept") {
+        assert!(
+            fx.dest_inner.exists(app_path!("/kept/a.txt")).await,
+            "what landed stays"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_takes_back_the_empty_folders_it_made() {
+    for one in ["/shell", "/kept", "/theirs"] {
+        cancel_inside_a_folder(&[one]).await;
+    }
+    cancel_inside_a_folder(&["/shell", "/kept", "/theirs"]).await;
+}

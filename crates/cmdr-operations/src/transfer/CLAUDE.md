@@ -32,9 +32,9 @@ Drivers: `transfer_driver/CLAUDE.md`. Files and depth: `DETAILS.md`.
 - **A MERGED move is NOT rollbackable, and a cross-FS move journals FINAL paths, never staging ones**
   (`note_not_rollbackable`; `JournalDestUnder` rebases, created-dir rows included).
   `crates/cmdr-operation-log/DETAILS.md` § "Why a directory merge isn't reversible".
-- **Created-dir rows journal on EVERY terminal path**: a canceled transfer keeps the dirs it made. ❌ A new `copy/` arm
-  commits through `commit_journaling_created_dirs`, never bare; `move_with_staging` is the ONE exception. DETAILS § "Who
-  may commit a `CopyTransaction` bare".
+- **Created-dir rows journal on EVERY terminal path**: a cancel keeps the dirs it filled. ❌ A new `copy/` arm commits
+  through `commit_journaling_created_dirs`, never bare; `move_with_staging` is the ONE exception. DETAILS § "Who may
+  commit a `CopyTransaction` bare".
 - **Cross-volume copy parks and yields between chunks** (`CheckpointStream`), ❌ no release/reopen. TWO opt-ins, ❌
   don't merge: SOURCE read-yield (MTP + SMB) is unbounded, DESTINATION write-yield (SMB) is capped, and a single-shot
   write is exempt from its floor.
