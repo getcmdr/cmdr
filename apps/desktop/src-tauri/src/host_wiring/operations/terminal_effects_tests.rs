@@ -138,6 +138,7 @@ pub(super) fn left_behind<T: serde::de::DeserializeOwned>(files: usize) -> T {
             "files": 1,
             "holdsUncounted": false,
             "reason": { "type": "source_not_found", "path": "/Users/me/a.txt" },
+            "kind": "sourceGone",
             "originalStands": false,
         }],
     }))
