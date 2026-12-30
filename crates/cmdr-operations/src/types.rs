@@ -279,10 +279,23 @@ pub enum LifecycleStatus {
     Paused,
     /// Finished successfully.
     Done,
+    /// It went through, and left files behind that it couldn't transfer: [`OperationSnapshot::not_transferred`].
+    PartlyDone,
     /// Cancelled by the user (keep-partials).
     Cancelled,
     /// Could not complete.
     Failed,
+}
+
+impl LifecycleStatus {
+    /// Whether it can still do something. ❗ An operation that is over can stay listed: a retained one does until
+    /// a person dismisses it.
+    pub fn is_live(self) -> bool {
+        match self {
+            Self::Queued | Self::Running | Self::Paused => true,
+            Self::Done | Self::PartlyDone | Self::Cancelled | Self::Failed => false,
+        }
+    }
 }
 
 /// One thin registry snapshot row (membership + lifecycle status, NOT 200 ms
@@ -311,6 +324,9 @@ pub struct OperationSnapshot {
     /// `transfer-error-messages.ts` owns the wording. DETAILS § "Retained
     /// failures".
     pub error: Option<WriteOperationError>,
+    /// What it carried on past and left behind: always there on a retained `PartlyDone` row, and on a
+    /// `Failed` one that had left some behind before it stopped. `None` on every live row.
+    pub not_transferred: Option<NotTransferred>,
     /// The queue row may offer Retry: a retained failure that kept a way to
     /// start again (`routing/retry.rs`), with no Retry for it already starting.
     /// `false` on every live row. Whether the ERROR is worth retrying is the

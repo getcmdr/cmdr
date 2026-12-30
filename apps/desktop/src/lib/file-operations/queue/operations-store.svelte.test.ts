@@ -29,6 +29,7 @@ function snapshot(
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,
@@ -181,8 +182,9 @@ describe('opening while an operation is paused', () => {
 })
 
 describe('isTerminalStatus', () => {
-  it('treats done/cancelled/failed as terminal and the rest as live', () => {
+  it('treats done/partly_done/cancelled/failed as terminal and the rest as live', () => {
     expect(isTerminalStatus('done')).toBe(true)
+    expect(isTerminalStatus('partly_done')).toBe(true)
     expect(isTerminalStatus('cancelled')).toBe(true)
     expect(isTerminalStatus('failed')).toBe(true)
     expect(isTerminalStatus('running')).toBe(false)
@@ -197,6 +199,8 @@ describe('isHiddenSettledStatus', () => {
     // point of retaining it, and only an explicit Dismiss takes it away.
     expect(isHiddenSettledStatus('done')).toBe(true)
     expect(isHiddenSettledStatus('cancelled')).toBe(true)
+    // Kept by the backend, and hidden until its row can list what stayed behind.
+    expect(isHiddenSettledStatus('partly_done')).toBe(true)
     expect(isHiddenSettledStatus('failed')).toBe(false)
     expect(isHiddenSettledStatus('running')).toBe(false)
     expect(isHiddenSettledStatus('queued')).toBe(false)

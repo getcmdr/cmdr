@@ -2658,8 +2658,8 @@ under 256-way load, 20 in 20,000 runs on macOS, 2026-11-12: half were a stale sn
 snapshot ever listed.)
 
 A live RECORD only ever holds `Queued` / `Running` / `Paused`: `Done` and `Cancelled` are declared but never assigned,
-because `on_settled` deletes the record before anything could set them. `Failed` is the one terminal status that reaches
-a snapshot, and only through the retained-failure list below, never on a record.
+because `on_settled` deletes the record before anything could set them. `Failed` and `PartlyDone` are the terminal
+statuses that reach a snapshot, and only through the retained-failure list below, never on a record.
 
 **One lifecycle answer, and the query API carries it too.** `OperationStatus` (`get_operation_status`, the
 progress/detail query) reports the manager's `LifecycleStatus` in its `lifecycle` field, read through
@@ -2716,10 +2716,16 @@ rows.
   failed op frees its lane slots, cleans its caches, deletes its record, and admits the next op on the same `on_settled`
   it always did. Retention is a separate structure the settle path never consults. Pinned by
   `manager::tests::a_failed_op_frees_its_lane_and_admits_the_next_exactly_as_before`.
-- **Recorded at the emit site.** The app's `TauriEventSink::emit_error` calls `OperationManager::retain_failure` through
+- **Recorded at the emit site.** The app's `TauriEventSink::emit_error` calls `Operations::retain_unfinished` through
   `terminal_effects::error` (`apps/desktop/src-tauri/src/host_wiring/operations/terminal_effects.rs`), after the
   `ui_state::terminal_ops::record` line and before the emit (order pinned by `terminal_effects_tests.rs`). ❌ Not in the
   `OperationEventSink` trait and not in `CollectorEventSink`: test sinks stay side-effect-free.
+- **An operation that carried on past failures and went through is kept the same way**, as a `PartlyDone` row
+  (`retain_partly_done`, from `emit_complete`): with no `error`, and with `OperationSnapshot::not_transferred`, the
+  event's own list (500 items at most, `files` counting all). A `Failed` row has that list too when it left files behind
+  before it stopped. A canceled operation isn't kept. ❗ A `PartlyDone` row offers no Retry though it holds the recipe
+  (`RetainedFailure::can_start_again`): that one transfers everything again, what landed included. Whether a row can
+  still do something is `LifecycleStatus::is_live`, ❌ never membership in the list.
 - **⚠️ A failure whose record is still LIVE is filtered out of the snapshot.** `emit_error` runs inside the op's own
   task, before `on_settled` removes the record, so for a moment the op is both running and failed. Emitting both rows
   would put one `operationId` in the list twice, and the queue window's keyed `{#each}` throws on a duplicate key.

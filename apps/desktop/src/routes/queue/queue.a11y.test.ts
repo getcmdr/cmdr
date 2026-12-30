@@ -90,6 +90,7 @@ function op(operationId: string, over: Partial<OperationSnapshot> = {}): Operati
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

@@ -22,6 +22,7 @@ function snapshot(over: Partial<OperationSnapshot> = {}): OperationSnapshot {
     rollbackSupport: 'archiveRewrite',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

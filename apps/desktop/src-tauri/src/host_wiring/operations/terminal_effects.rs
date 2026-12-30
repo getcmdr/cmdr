@@ -39,6 +39,8 @@ pub(crate) trait TerminalEffects {
     fn warn_failure(&self, event: &WriteErrorEvent);
     /// The manager's out-of-band failure list.
     fn retain_failure(&self, event: &WriteErrorEvent);
+    /// The same list, for an operation that went through and left files behind.
+    fn retain_partly_done(&self, event: &WriteCompleteEvent);
     /// An operation that stopped because its volume was gone says so itself, so the panes that
     /// leave the volume needn't (`crates/cmdr-drives/src/departures.rs`).
     fn note_volume_gone(&self, event: &WriteErrorEvent);
@@ -106,10 +108,22 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         // The engine's `retain_failure` itself decides what counts as a failure
         // and emits nothing while the op's record is live.
         if let Some(operations) = self.operations {
-            operations.retain_failure(
-                &OperationId::from_wire(event.operation_id.as_str()),
+            operations.retain_unfinished(
+                &event.operation_id,
                 event.operation_type,
-                &event.error,
+                Some(&event.error),
+                event.not_transferred.as_ref(),
+            );
+        }
+    }
+
+    fn retain_partly_done(&self, event: &WriteCompleteEvent) {
+        if let Some(operations) = self.operations {
+            operations.retain_unfinished(
+                &event.operation_id,
+                event.operation_type,
+                None,
+                event.not_transferred.as_ref(),
             );
         }
     }
@@ -151,9 +165,12 @@ fn volume_it_lost(error: &WriteOperationError) -> Option<VolumeId> {
 }
 
 /// Whether a completed operation took every item it was given: nothing skipped on a conflict, no
-/// Locked item kept in place, and nothing that appeared mid-move left in the source.
+/// Locked item kept in place, nothing it couldn't transfer, and nothing that appeared mid-move left in the source.
 fn took_everything(event: &WriteCompleteEvent) -> bool {
-    event.files_skipped == 0 && event.locked_kept.is_none() && event.appeared_during_move.is_none()
+    event.files_skipped == 0
+        && event.locked_kept.is_none()
+        && event.appeared_during_move.is_none()
+        && event.not_transferred.is_none()
 }
 
 /// How many items the trash refused, which the completion's counts leave out: they're neither gone
@@ -166,7 +183,7 @@ fn refused_by_the_trash(event: &WriteCompleteEvent) -> u64 {
 }
 
 /// `write-complete`: analytics, then the ring, the drop-folder release, the clipboard cut's
-/// settle, then the emit.
+/// settle, the retained row of one that left files behind, then the emit.
 pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emit: impl FnOnce(WriteCompleteEvent)) {
     let operation_id = OperationId::from_wire(event.operation_id.as_str());
     // Categorical only (op, a count bucket, a bool); never names or paths. Fires
@@ -206,6 +223,10 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
         MoveEnding::LeftSome
     };
     fx.settle_clipboard_cut(&operation_id, ending);
+    // Kept as a failure is, for its list: the event reaches only a window that listens now.
+    if event.not_transferred.is_some() {
+        fx.retain_partly_done(&event);
+    }
     emit(event);
 }
 

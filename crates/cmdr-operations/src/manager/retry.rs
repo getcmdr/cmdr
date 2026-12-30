@@ -11,7 +11,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::super::Operations;
-use super::super::types::{RetryOutcome, WriteOperationError, WriteOperationStartResult};
+use super::super::types::{LifecycleStatus, RetryOutcome, WriteOperationError, WriteOperationStartResult};
 use super::{OperationManager, OperationSnapshot};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
@@ -46,10 +46,15 @@ impl RetainedFailure {
         }
     }
 
+    /// ❗ Only a failure: a partly done one's recipe would transfer everything again, what landed included.
+    fn can_start_again(&self) -> bool {
+        self.retry.is_some() && self.snapshot.status == LifecycleStatus::Failed
+    }
+
     /// The row as the snapshot carries it.
     pub(super) fn row(&self) -> OperationSnapshot {
         OperationSnapshot {
-            can_retry: self.retry.is_some() && !self.retrying,
+            can_retry: self.can_start_again() && !self.retrying,
             ..self.snapshot.clone()
         }
     }
@@ -103,9 +108,10 @@ impl OperationManager {
                 return Ok(RetryOutcome::NothingToRetry);
             };
             match (&failure.retry, failure.retrying) {
-                (Some(retry), false) => {
+                (Some(retry), false) if failure.can_start_again() => {
+                    let retry = Arc::clone(retry);
                     failure.retrying = true;
-                    Arc::clone(retry)
+                    retry
                 }
                 _ => return Ok(RetryOutcome::NothingToRetry),
             }

@@ -5,7 +5,6 @@
 
 use std::sync::Arc;
 
-use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     ArmedConflict, ConflictInfo, DryRunResult, OperationEventSink, Operations, ScanPreviewCancelledEvent,
     ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewEventSink, ScanPreviewProgressEvent, ScanProgressEvent,
@@ -28,6 +27,12 @@ impl OperationEventSink for DemoOperationSink {
         emit(&*self.sink, wire::WRITE_PROGRESS, &event);
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
+        self.engine.retain_unfinished(
+            &event.operation_id,
+            event.operation_type,
+            None,
+            event.not_transferred.as_ref(),
+        );
         emit(&*self.sink, wire::WRITE_COMPLETE, &event);
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {
@@ -36,10 +41,11 @@ impl OperationEventSink for DemoOperationSink {
     fn emit_error(&self, event: WriteErrorEvent) {
         // Before the event: a queue window reading on the event finds the
         // retained row already there.
-        self.engine.retain_failure(
-            &OperationId::from_wire(event.operation_id.as_str()),
+        self.engine.retain_unfinished(
+            &event.operation_id,
             event.operation_type,
-            &event.error,
+            Some(&event.error),
+            event.not_transferred.as_ref(),
         );
         emit(&*self.sink, wire::WRITE_ERROR, &event);
     }

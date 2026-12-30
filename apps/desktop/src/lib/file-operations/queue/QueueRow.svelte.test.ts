@@ -55,6 +55,7 @@ function buildRow(
       rollbackSupport: reversible ? 'supported' : 'crossVolumeMove',
       reverses: null,
       error: null,
+      notTransferred: null,
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,

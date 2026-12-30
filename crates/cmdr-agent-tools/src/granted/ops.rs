@@ -127,10 +127,7 @@ impl AgentOps {
 
 /// Whether a queue row's operation can still do something. A failed one stays listed until a person dismisses it.
 pub fn is_live(status: LifecycleStatus) -> bool {
-    match status {
-        LifecycleStatus::Queued | LifecycleStatus::Running | LifecycleStatus::Paused => true,
-        LifecycleStatus::Done | LifecycleStatus::Cancelled | LifecycleStatus::Failed => false,
-    }
+    status.is_live()
 }
 
 /// An agent as the journal records it.

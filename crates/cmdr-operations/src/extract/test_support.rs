@@ -242,8 +242,12 @@ impl SinkDecorator for KeepsFailures {
         &*self.inner
     }
     fn emit_error(&self, event: WriteErrorEvent) {
-        let id = OperationId::from_wire(event.operation_id.clone());
-        self.engine.retain_failure(&id, event.operation_type, &event.error);
+        self.engine.retain_unfinished(
+            &event.operation_id,
+            event.operation_type,
+            Some(&event.error),
+            event.not_transferred.as_ref(),
+        );
         self.inner.emit_error(event);
     }
 }

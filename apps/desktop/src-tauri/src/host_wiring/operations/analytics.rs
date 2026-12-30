@@ -15,6 +15,7 @@
 
 use crate::analytics::item_count_bucket;
 use cmdr_operations::{WriteCompleteEvent, WriteOperationType};
+use serde_json::{Value, json};
 
 /// Emits the PII-free analytics event for a completed write operation. Copy/Move → `file_transfer_completed`
 /// (with `op`, an item-count bucket, and a `had_conflicts` bool); Delete/Trash → `delete_used` (with
@@ -22,21 +23,12 @@ use cmdr_operations::{WriteCompleteEvent, WriteOperationType};
 /// `had_conflicts` proxy is `files_skipped > 0` (skips happen only via conflict resolution, see
 /// `WriteCompleteEvent::files_skipped`).
 pub(super) fn emit_completion_analytics(event: &WriteCompleteEvent) {
-    use serde_json::json;
     let bucket = item_count_bucket(event.files_processed);
     // Each event name stays a LITERAL in its arm: the `analytics-event-catalog`
     // check reads emitters by matching `capture("…")`.
     match completion_category(event.operation_type) {
         Some(CompletionCategory::FileTransfer) => {
-            let op = if event.operation_type == WriteOperationType::Copy {
-                "copy"
-            } else {
-                "move"
-            };
-            crate::analytics::events::capture(
-                "file_transfer_completed",
-                json!({ "op": op, "item_count": bucket, "had_conflicts": event.files_skipped > 0 }),
-            );
+            crate::analytics::events::capture("file_transfer_completed", transfer_props(event));
         }
         Some(CompletionCategory::Delete) => {
             let trashed = event.operation_type == WriteOperationType::Trash;
@@ -79,6 +71,28 @@ pub(super) fn emit_completion_analytics(event: &WriteCompleteEvent) {
     }
 }
 
+/// What `file_transfer_completed` says. One that left files behind says so too, with a count bucket, and
+/// those files, which `files_skipped` counts as well, are no conflicts.
+fn transfer_props(event: &WriteCompleteEvent) -> Value {
+    let op = if event.operation_type == WriteOperationType::Copy {
+        "copy"
+    } else {
+        "move"
+    };
+    let left = event.not_transferred.as_ref();
+    let skipped = event.files_skipped.saturating_sub(left.map_or(0, |list| list.files));
+    let mut props = json!({
+        "op": op,
+        "item_count": item_count_bucket(event.files_processed),
+        "had_conflicts": skipped > 0,
+    });
+    if let Some(list) = left {
+        props["outcome"] = json!("partly_done");
+        props["not_transferred"] = json!(item_count_bucket(list.files));
+    }
+    props
+}
+
 /// Which completion event a progressed op's `write-complete` counts under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CompletionCategory {
@@ -113,5 +127,36 @@ pub(super) fn completion_category(operation_type: WriteOperationType) -> Option<
         WriteOperationType::Attributes => Some(CompletionCategory::Attributes),
         // A save of an edited file answers its caller and emits no completion.
         WriteOperationType::Edit => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_transfer_that_left_files_behind_says_so_in_counts_alone() {
+        let mut event = super::super::terminal_effects_tests::complete_event("op", WriteOperationType::Move);
+        (event.files_processed, event.files_skipped) = (700, 4);
+        assert_eq!(
+            transfer_props(&event),
+            json!({ "op": "move", "item_count": "101-1000", "had_conflicts": true })
+        );
+
+        event.not_transferred = super::super::terminal_effects_tests::left_behind(4);
+        assert_eq!(
+            transfer_props(&event),
+            json!({
+                "op": "move",
+                "item_count": "101-1000",
+                "had_conflicts": false,
+                "outcome": "partly_done",
+                "not_transferred": "2-10",
+            }),
+            "what couldn't go is no conflict, and nothing names a file"
+        );
+
+        event.files_skipped = 5;
+        assert_eq!(transfer_props(&event)["had_conflicts"], json!(true));
     }
 }

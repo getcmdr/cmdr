@@ -3,7 +3,6 @@
 
 use std::sync::atomic::Ordering;
 
-use super::super::types::LifecycleStatus;
 use super::retry::RetainedFailure;
 use super::{ManagerInner, OperationManager, OperationSnapshot, OperationsChanged};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -34,6 +33,7 @@ impl ManagerInner {
                 rollback_support: rec.descriptor.rollback_support,
                 reverses: rec.descriptor.reverses,
                 error: None,
+                not_transferred: None,
                 can_retry: false,
                 items: rec.descriptor.summary.items.clone(),
                 // Read off the operation's state by `OperationManager::list`.
@@ -67,7 +67,7 @@ impl OperationManager {
         // status cache's admission stamp, both joined here after the records lock
         // is released. A retained failure has neither left, so its row keeps
         // `None` for both.
-        for row in rows.iter_mut().filter(|row| row.status != LifecycleStatus::Failed) {
+        for row in rows.iter_mut().filter(|row| row.status.is_live()) {
             let operation_id = OperationId::from_wire(row.operation_id.as_str());
             if let Some(state) = self.registry.get(&operation_id) {
                 row.conflict_policy = state.conflict_policy.current();

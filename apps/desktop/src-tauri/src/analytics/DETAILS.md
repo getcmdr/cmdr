@@ -234,7 +234,8 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `select_files_used` (frontend, `SelectionDialog.svelte` `commitMatches`): `mode` (the same `SearchMode` union:
   `filename` / `regex` / `ai`) + `action` (add/remove); never the pattern.
 - `file_transfer_completed` (backend, `host_wiring/operations/analytics.rs` `emit_completion_analytics`): `op` (copy/move),
-  `item_count` bucket, `had_conflicts` bool (proxied from `files_skipped > 0`); never names/paths.
+  `item_count` bucket, `had_conflicts` bool (proxied from `files_skipped > 0`); never names/paths. One that carried on past files it couldn't
+  transfer adds `outcome: "partly_done"` and `not_transferred` (a count bucket), and those files don't count as conflicts.
 - `delete_used` (backend, same function): `trashed` bool, `item_count` bucket.
 - `archive_edit_completed` (backend, same function): `item_count` bucket.
 - `attributes_changed` (backend, same function): `item_count` bucket (items handled, folders included), `skip_reasons` (the `AttributeSkips` kinds that occurred, e.g. `["not_owner", "link"]`, never a count or a path).

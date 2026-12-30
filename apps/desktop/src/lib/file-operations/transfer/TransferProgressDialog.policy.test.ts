@@ -87,6 +87,7 @@ function row(operationType: WriteOperationType, conflictPolicy: ConflictResoluti
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy,
     startedAt: null,

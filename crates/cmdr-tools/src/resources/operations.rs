@@ -109,7 +109,7 @@ pub(crate) fn snapshot_operations_of(engine: &Operations) -> Vec<OperationRow> {
 }
 
 /// The lower-case lifecycle token. `queued` / `running` / `paused` come from a
-/// live record; `failed` comes from a retained failure the user hasn't dismissed
+/// live record; `failed` and `partlyDone` come from a retained row the user hasn't dismissed
 /// yet (`crates/cmdr-operations/DETAILS.md` § "Retained failures").
 fn status_token(status: LifecycleStatus) -> &'static str {
     match status {
@@ -117,6 +117,7 @@ fn status_token(status: LifecycleStatus) -> &'static str {
         LifecycleStatus::Running => "running",
         LifecycleStatus::Paused => "paused",
         LifecycleStatus::Failed => "failed",
+        LifecycleStatus::PartlyDone => "partlyDone",
         // Unreachable: a completed or cancelled op leaves the registry and is
         // retained nowhere. Rendered honestly rather than papered over if one
         // ever slips through.

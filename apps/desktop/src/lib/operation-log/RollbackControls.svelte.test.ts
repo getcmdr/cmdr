@@ -122,6 +122,7 @@ function reversalSnapshot(operationId: string, status: OperationSnapshot['status
     rollbackSupport: 'isReversal',
     reverses: 'copy',
     error: null,
+    notTransferred: null,
     canRetry: false,
     conflictPolicy: null,
     startedAt: null,

@@ -18672,6 +18672,8 @@ export type LifecycleStatus =
   | 'paused'
   // Finished successfully.
   | 'done'
+  // It went through, and left files behind that it couldn't transfer: [`OperationSnapshot::not_transferred`].
+  | 'partly_done'
   // Cancelled by the user (keep-partials).
   | 'cancelled'
   // Could not complete.
@@ -23157,6 +23159,11 @@ export type OperationSnapshot = {
    *  failures".
    */
   error: WriteOperationError | null
+  /**
+   *  What it carried on past and left behind: always there on a retained `PartlyDone` row, and on a
+   *  `Failed` one that had left some behind before it stopped. `None` on every live row.
+   */
+  notTransferred: NotTransferred | null
   /**
    *  The queue row may offer Retry: a retained failure that kept a way to
    *  start again (`routing/retry.rs`), with no Retry for it already starting.

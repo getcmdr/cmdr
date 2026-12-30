@@ -96,6 +96,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
         rollbackSupport: 'nothingToPutBack',
         reverses: null,
         error: null,
+        notTransferred: null,
         canRetry: false,
         conflictPolicy: null,
         startedAt: null,

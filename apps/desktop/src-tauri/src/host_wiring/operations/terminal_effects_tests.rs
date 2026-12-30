@@ -31,6 +31,7 @@ enum Fired {
     Terminal(SettledEnding),
     Warned,
     Retained,
+    RetainedPartlyDone,
     /// The volume it lost is noted, so its panes don't tell too.
     VolumeGoneNoted,
     SpaceHint,
@@ -70,6 +71,9 @@ impl TerminalEffects for Recorder {
     fn retain_failure(&self, _event: &WriteErrorEvent) {
         self.push(Fired::Retained);
     }
+    fn retain_partly_done(&self, _event: &WriteCompleteEvent) {
+        self.push(Fired::RetainedPartlyDone);
+    }
     fn note_volume_gone(&self, _event: &WriteErrorEvent) {
         self.push(Fired::VolumeGoneNoted);
     }
@@ -94,7 +98,7 @@ const PROGRESSED: [WriteOperationType; 7] = [
     WriteOperationType::Attributes,
 ];
 
-fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> WriteCompleteEvent {
+pub(super) fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> WriteCompleteEvent {
     WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type,
@@ -122,6 +126,22 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         nothing_left: false,
         not_transferred: None,
     }
+}
+
+/// A list of `files` failed files, with the first one's path and reason.
+pub(super) fn left_behind<T: serde::de::DeserializeOwned>(files: usize) -> T {
+    serde_json::from_value(serde_json::json!({
+        "files": files,
+        "items": [{
+            "path": "/Users/me/a.txt",
+            "isFolder": false,
+            "files": 1,
+            "holdsUncounted": false,
+            "reason": { "type": "source_not_found", "path": "/Users/me/a.txt" },
+            "originalStands": false,
+        }],
+    }))
+    .expect("the list's wire form")
 }
 
 fn cancelled_event(operation_id: &str) -> WriteCancelledEvent {
@@ -173,6 +193,27 @@ fn complete_fires_its_category_then_the_ring_then_the_emit_for_every_progressed_
             "write-complete for {operation_type:?}"
         );
     }
+}
+
+/// ❗ A job that left files behind ends as partly done, is kept before the frontend hears, and tells an
+/// Explorer cut that not everything moved.
+#[test]
+fn a_complete_that_left_files_behind_is_kept_before_the_emit() {
+    let fx = Recorder::default();
+    let mut event = complete_event("op-partly", WriteOperationType::Move);
+    event.not_transferred = left_behind(1);
+    terminal_effects::complete(&fx, event, |_| fx.push(Fired::Emitted));
+    assert_eq!(
+        fx.fired(),
+        vec![
+            Fired::Analytics(Some(CompletionCategory::FileTransfer)),
+            Fired::Terminal(SettledEnding::PartlyDone),
+            Fired::DropReleased,
+            Fired::CutSettled(MoveEnding::LeftSome),
+            Fired::RetainedPartlyDone,
+            Fired::Emitted
+        ]
+    );
 }
 
 /// An agent reads `filesDone` as what the operation did, so the skipped files aren't in it.
@@ -431,4 +472,40 @@ async fn a_failure_through_the_production_sink_effects_is_retained_and_surfaces_
     let retained = rows_for(&engine, &op);
     assert_eq!(retained.len(), 1, "the record is gone");
     assert!(matches!(retained[0].error, Some(WriteOperationError::IoError { .. })));
+}
+
+/// The kept row has the event's own list, for a job that went through and one that stopped, and stays until
+/// a person dismisses it. A job that left nothing behind isn't kept.
+#[test]
+fn a_job_that_left_files_behind_keeps_its_list_on_its_row() {
+    let engine = Operations::builder(
+        Arc::new(FakeVolumes::default()),
+        Arc::new(RecordingEngineEvents::default()),
+    )
+    .build();
+    let fx = AppTerminalEffects {
+        operations: Some(&engine),
+    };
+    terminal_effects::complete(&fx, complete_event("op-whole", WriteOperationType::Copy), |_| {});
+    let mut partly = complete_event("op-partly", WriteOperationType::Copy);
+    partly.not_transferred = left_behind(700);
+    terminal_effects::complete(&fx, partly, |_| {});
+    let mut stopped = error_event("op-stopped");
+    stopped.not_transferred = left_behind(2);
+    terminal_effects::error(&fx, stopped, |_| {});
+
+    assert!(rows_for(&engine, "op-whole").is_empty());
+    for (id, status, files) in [
+        ("op-partly", LifecycleStatus::PartlyDone, 700),
+        ("op-stopped", LifecycleStatus::Failed, 2),
+    ] {
+        let rows = rows_for(&engine, id);
+        assert_eq!(rows.len(), 1, "{id}");
+        assert_eq!(rows[0].status, status);
+        assert_eq!(rows[0].error.is_some(), status == LifecycleStatus::Failed, "{id}");
+        let list = rows[0].not_transferred.as_ref().expect("the list");
+        assert_eq!((list.files, list.items.len()), (files, 1), "{id}");
+    }
+    engine.dismiss_failed_operation(&OperationId::from_wire("op-partly"));
+    assert!(rows_for(&engine, "op-partly").is_empty());
 }

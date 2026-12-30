@@ -249,13 +249,14 @@ struct RetainedFailureGuard(OperationId);
 
 impl RetainedFailureGuard {
     fn record(operation_id: &OperationId) -> Self {
-        app_engine().retain_failure(
-            operation_id,
+        app_engine().retain_unfinished(
+            operation_id.as_str(),
             WriteOperationType::Copy,
-            &WriteOperationError::IoError {
+            Some(&WriteOperationError::IoError {
                 path: "/test/photos/a.raw".to_string(),
                 message: "disk went away".into(),
-            },
+            }),
+            None,
         );
         Self(operation_id.clone())
     }

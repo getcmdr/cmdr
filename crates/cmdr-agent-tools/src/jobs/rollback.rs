@@ -35,7 +35,7 @@ use cmdr_operation_log::types::{
     ArchiveSubkind, ExecutionStatus, Initiator, LoggedNotSureItem, NotRollbackableReason, OpKind, OperationId,
     RollbackState, RowRole, SkipReason,
 };
-use cmdr_operations::{LifecycleStatus, Operations};
+use cmdr_operations::Operations;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -269,7 +269,7 @@ async fn plan_for(
         engine
             .list_operations()
             .iter()
-            .any(|op| op.operation_id == operation_id.as_str() && op.status != LifecycleStatus::Failed)
+            .any(|op| op.operation_id == operation_id.as_str() && op.status.is_live())
     };
     if running() && has_ended(host, engine, operation_id).await {
         // Out of time, or stopped, is no answer of its own: the list is asked again right below.

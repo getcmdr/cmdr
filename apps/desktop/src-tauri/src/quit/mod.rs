@@ -25,7 +25,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::ignore_poison::IgnorePoison;
-use cmdr_operations::{LifecycleStatus, OperationSnapshot, Operations, WriteOperationType};
+use cmdr_operations::{OperationSnapshot, Operations, WriteOperationType};
 pub(crate) use cmdr_operations::{QuitAnswer, QuitOutcome};
 
 use crate::remote_edit::RemoteEditing;
@@ -178,12 +178,8 @@ pub(crate) fn blocks_quit(snapshot: &OperationSnapshot) -> bool {
 
 /// Whether this operation is still going and moves bytes: what the teardown waits for.
 fn is_moving_bytes(snapshot: &OperationSnapshot) -> bool {
-    let still_going = match snapshot.status {
-        // A conflict prompt leaves the operation Running, so "waiting on an
-        // answer" needs no arm of its own.
-        LifecycleStatus::Queued | LifecycleStatus::Running | LifecycleStatus::Paused => true,
-        LifecycleStatus::Done | LifecycleStatus::Cancelled | LifecycleStatus::Failed => false,
-    };
+    // A conflict prompt leaves the operation Running, so one waiting on an answer counts too.
+    let still_going = snapshot.status.is_live();
     let moves_bytes = match snapshot.operation_type {
         WriteOperationType::Copy
         | WriteOperationType::Move
