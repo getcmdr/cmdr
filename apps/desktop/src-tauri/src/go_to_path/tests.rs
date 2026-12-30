@@ -4,16 +4,13 @@
 
 use std::fs;
 use std::path::Path;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::entry::FileEntry;
 use cmdr_fs::typed_path::TypedPathRefusal;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_local::LocalVolume;
 
 use super::*;
@@ -325,76 +322,86 @@ async fn a_typed_name_offers_a_link_off_the_disk_unasked() {
     assert!(matches!(name("nope").await, GoToPathResolution::NearestAncestor { .. }));
 }
 
-/// A phone as MTP has it: looking one name up lists the whole folder it's in.
-struct ListsToStat {
-    looks: Arc<AtomicUsize>,
-}
-
-impl Volume for ListsToStat {
-    cmdr_fs::plain_volume_answers!(plain =>
-        delete_directory, resolved_path, backend_kind, links_land_last, listings_end_early, node_identity,
-        reached_node, tells_links_apart, undecided_folder, unlisted_files, create_directory_errors_on_existing_dir,
-        flush_writes, unknown_length_files,
-    );
-    fn name(&self) -> &str {
-        "Test phone"
-    }
-    fn root(&self) -> &AppPath {
-        AppPath::from_normalized("mtp://testphone/65537").expect("a canonical literal")
-    }
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-    fn supports_local_fs_access(&self) -> bool {
-        false
-    }
-    fn stat_lists_the_parent(&self) -> bool {
-        true
-    }
-    fn list_directory<'a>(
-        &'a self,
-        _path: &'a AppPath,
-        _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        self.looks.fetch_add(1, Ordering::Relaxed);
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn get_metadata<'a>(
-        &'a self,
-        path: &'a AppPath,
-    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        self.looks.fetch_add(1, Ordering::Relaxed);
-        Box::pin(async move { Err(VolumeError::NotFound(path.wire().into_owned())) })
-    }
-    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        Box::pin(async move { self.get_metadata(path).await.is_ok() })
-    }
-    fn is_directory<'a>(
-        &'a self,
-        path: &'a AppPath,
-    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.get_metadata(path).await.map(|entry| entry.is_directory) })
-    }
-}
-
-/// Every letter would list a folder of 10,000 photos again. The pane's rows have the names.
-#[tokio::test]
 #[cfg(unix)]
-async fn a_typed_name_never_lists_a_phones_folder_and_a_typed_path_may() {
-    let looks = Arc::new(AtomicUsize::new(0));
-    let phone: Arc<dyn Volume> = Arc::new(ListsToStat { looks: looks.clone() });
-    let host = || {
-        let phone = phone.clone();
-        over(move |_| Some(phone.clone()), Duration::from_secs(10))
-    };
-    let base = "mtp://testphone/65537/DCIM";
+mod on_a_phone {
+    use std::pin::Pin;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-    let boot_disk = || Some(Mounts::from_rows(vec![("/".into(), "/dev/sda1".into(), "ext4".into())]));
+    use cmdr_fs::entry::FileEntry;
+    use cmdr_fs::volume::ListingProgress;
 
-    let answer = resolve_name("burst", base, &host(), boot_disk).await;
-    assert!(matches!(answer, GoToPathResolution::Invalid { .. }), "got {answer:?}");
-    assert_eq!(looks.load(Ordering::Relaxed), 0);
+    use super::*;
 
-    resolve_over("./burst", base, &host()).await;
-    assert_ne!(looks.load(Ordering::Relaxed), 0);
+    /// A phone as MTP has it: looking one name up lists the whole folder it's in.
+    struct ListsToStat {
+        looks: Arc<AtomicUsize>,
+    }
+
+    impl Volume for ListsToStat {
+        cmdr_fs::plain_volume_answers!(plain =>
+            delete_directory, resolved_path, backend_kind, links_land_last, listings_end_early, node_identity,
+            reached_node, tells_links_apart, undecided_folder, unlisted_files, create_directory_errors_on_existing_dir,
+            flush_writes, unknown_length_files,
+        );
+        fn name(&self) -> &str {
+            "Test phone"
+        }
+        fn root(&self) -> &AppPath {
+            AppPath::from_normalized("mtp://testphone/65537").expect("a canonical literal")
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn supports_local_fs_access(&self) -> bool {
+            false
+        }
+        fn stat_lists_the_parent(&self) -> bool {
+            true
+        }
+        fn list_directory<'a>(
+            &'a self,
+            _path: &'a AppPath,
+            _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+            self.looks.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async { Ok(Vec::new()) })
+        }
+        fn get_metadata<'a>(
+            &'a self,
+            path: &'a AppPath,
+        ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+            self.looks.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async move { Err(VolumeError::NotFound(path.wire().into_owned())) })
+        }
+        fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+            Box::pin(async move { self.get_metadata(path).await.is_ok() })
+        }
+        fn is_directory<'a>(
+            &'a self,
+            path: &'a AppPath,
+        ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+            Box::pin(async move { self.get_metadata(path).await.map(|entry| entry.is_directory) })
+        }
+    }
+
+    /// Every letter would list a folder of 10,000 photos again. The pane's rows have the names.
+    #[tokio::test]
+    async fn a_typed_name_never_lists_a_phones_folder_and_a_typed_path_may() {
+        let looks = Arc::new(AtomicUsize::new(0));
+        let phone: Arc<dyn Volume> = Arc::new(ListsToStat { looks: looks.clone() });
+        let host = || {
+            let phone = phone.clone();
+            over(move |_| Some(phone.clone()), Duration::from_secs(10))
+        };
+        let base = "mtp://testphone/65537/DCIM";
+
+        let boot_disk = || Some(Mounts::from_rows(vec![("/".into(), "/dev/sda1".into(), "ext4".into())]));
+
+        let answer = resolve_name("burst", base, &host(), boot_disk).await;
+        assert!(matches!(answer, GoToPathResolution::Invalid { .. }), "got {answer:?}");
+        assert_eq!(looks.load(Ordering::Relaxed), 0);
+
+        resolve_over("./burst", base, &host()).await;
+        assert_ne!(looks.load(Ordering::Relaxed), 0);
+    }
 }
