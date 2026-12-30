@@ -61,7 +61,7 @@
         ><span class="op-label">{label}</span
         >{#if labelCounts && (items !== null || snapshot.source)}<!-- A dot on screen, a comma for a screen
              reader: "Copied 13 of 15 files src" reads as one name. --><span class="separator" aria-hidden="true"
-                >{' ·'}</span
+                >&nbsp;·</span
             ><span class="sr-only">{tString('askCmdr.tool.outcomeSeparator')}</span>{/if}
         {#if items}<span use:tooltip={itemsHover}>{itemsText}</span>{/if}</span
     >

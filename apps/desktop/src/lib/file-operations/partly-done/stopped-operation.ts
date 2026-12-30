@@ -1,7 +1,7 @@
 /** The operation behind the stop dialog: who it was and where it ran, for its numbers and "Copy the rest". */
 
 import type { TransferProgressPropsData } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
-import type { NotTransferred, TransferTally } from '#lib/ipc/bindings.js'
+import type { NotTransferred, OperationSnapshot, TransferTally } from '#lib/ipc/bindings.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { getMainWindowOperationRows } from '../queue/main-window-operations.svelte'
 import { folderNames } from '../queue/row-items'
@@ -19,6 +19,10 @@ function rowOf(operationId: string) {
   return getMainWindowOperationRows().find(({ snapshot }) => snapshot.operationId === operationId)?.snapshot
 }
 
+function nameOf(path: string | null, volumeId: string | undefined): string {
+  return path === null ? '' : folderLabel(getVolumes(), path, volumeId)
+}
+
 /** `birth` is what this window started it with; one it only watched is read off its queue row. */
 export function stoppedOperation(
   operationId: string | null,
@@ -26,17 +30,27 @@ export function stoppedOperation(
 ): StoppedOperation | null {
   if (operationId === null) return null
   const row = rowOf(operationId)
-  const sourcePath = birth?.sourceFolderPath ?? row?.source ?? null
-  const destinationPath = birth?.destinationPath ?? row?.destination ?? null
-  const known = birth === null && row !== undefined ? folderNames(row) : undefined
-  const name = (path: string | null, volumeId: string | undefined): string =>
-    path === null ? '' : folderLabel(getVolumes(), path, volumeId)
+  if (birth === null) return watchedOperation(operationId, row)
+  const { sourceFolderPath: sourcePath, sourceVolumeId, destVolumeId } = birth
+  const destinationPath = birth.destinationPath ?? row?.destination ?? null
   return {
     operationId,
     sourcePath,
     destinationPath,
-    sourceName: known?.source ?? name(sourcePath, birth?.sourceVolumeId),
-    destinationName: known?.destination ?? name(destinationPath, birth?.destVolumeId),
+    sourceName: nameOf(sourcePath, sourceVolumeId),
+    destinationName: nameOf(destinationPath, destVolumeId),
+  }
+}
+
+function watchedOperation(operationId: string, row: OperationSnapshot | undefined): StoppedOperation {
+  const { source: sourcePath = null, destination: destinationPath = null } = row ?? {}
+  const names = row === undefined ? undefined : folderNames(row)
+  return {
+    operationId,
+    sourcePath,
+    destinationPath,
+    sourceName: names?.source ?? nameOf(sourcePath, undefined),
+    destinationName: names?.destination ?? nameOf(destinationPath, undefined),
   }
 }
 
