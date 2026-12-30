@@ -33,6 +33,8 @@ struct TellsOfStops {
     engine: crate::Operations,
     /// What to say stopped it, in place of a Cancel.
     stopped_by: Option<WriteOperationError>,
+    /// A write that nobody confirmed came before the Cancel, which hides it.
+    in_doubt: bool,
 }
 
 impl SinkDecorator for TellsOfStops {
@@ -41,6 +43,10 @@ impl SinkDecorator for TellsOfStops {
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {
         let id = OperationId::from_wire(event.operation_id.as_str());
+        if self.in_doubt {
+            let state = self.engine.registry().get(&id).expect("it's still known");
+            state.note_landing_in_doubt(&app_path_buf("/to/b.txt"));
+        }
         let error = self.stopped_by.as_ref();
         self.engine.retain_unfinished(&id, event.operation_type, error, None);
         self.inner.emit_cancelled(event);
@@ -75,11 +81,12 @@ struct Rig {
 }
 
 /// What the person does when a paste asks. ❗ After the start returned, as a person's press is.
-#[derive(Clone)]
 enum OnAsk {
     Cancels,
     /// And that stopped it because of this, as far as the record hears.
     StopsBecauseOf(WriteOperationError),
+    /// Right after a write that nobody confirmed.
+    CancelsInDoubt,
     Skips,
 }
 
@@ -190,11 +197,10 @@ impl Rig {
 
     /// The first paste, canceled when it asks about `b`: `a` is in both places by then.
     async fn canceled(&self) -> Option<OperationId> {
-        self.stopped_by(None).await
+        self.stopped_by(OnAsk::Cancels).await
     }
 
-    async fn stopped_by(&self, why: Option<WriteOperationError>) -> Option<OperationId> {
-        let on_ask = why.map_or(OnAsk::Cancels, OnAsk::StopsBecauseOf);
+    async fn stopped_by(&self, on_ask: OnAsk) -> Option<OperationId> {
         let pasted = self.paste_with("to", None, on_ask).await;
         assert_eq!(pasted.asked, ["b.txt"], "{:?}", self.between);
         assert!(self.a_is_in_both().await, "{:?}", self.between);
@@ -228,8 +234,9 @@ impl Rig {
             engine: self.journaled.engine.clone(),
             stopped_by: match &on_ask {
                 OnAsk::StopsBecauseOf(why) => Some(why.clone()),
-                OnAsk::Cancels | OnAsk::Skips => None,
+                OnAsk::Cancels | OnAsk::CancelsInDoubt | OnAsk::Skips => None,
             },
+            in_doubt: matches!(on_ask, OnAsk::CancelsInDoubt),
         });
         let (from, to) = match self.between {
             Between::Disks => ("root", "root"),
@@ -479,17 +486,21 @@ fn the_oldest_stopped_move_is_forgotten() {
 async fn a_pulled_drive_or_an_unconfirmed_write_leaves_no_record() {
     for between in BOTH {
         let path = || "x".to_owned();
-        for why in [
-            WriteOperationError::DeviceDisconnected {
-                path: path(),
-                side: None,
-            },
-            WriteOperationError::WriteNotConfirmed { path: path() },
+        let pulled = WriteOperationError::DeviceDisconnected {
+            path: path(),
+            side: None,
+        };
+        for (cell, on_ask) in [
+            ("pulled", OnAsk::StopsBecauseOf(pulled)),
+            (
+                "unconfirmed",
+                OnAsk::StopsBecauseOf(WriteOperationError::WriteNotConfirmed { path: path() }),
+            ),
+            ("unconfirmed, then a Cancel", OnAsk::CancelsInDoubt),
         ] {
-            let cell = format!("{between:?}, {why:?}");
             let rig = Rig::new(between).await;
-            let first = rig.stopped_by(Some(why)).await;
-            rig.assert_asks("to", first, &cell).await;
+            let first = rig.stopped_by(on_ask).await;
+            rig.assert_asks("to", first, cell).await;
         }
     }
 }
