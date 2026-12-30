@@ -133,7 +133,7 @@ export function queueWindowMock() {
 }
 
 export function toastMock() {
-  return { addToast: vi.fn() }
+  return { addToast: vi.fn(), dismissToast: vi.fn() }
 }
 
 export function settingsMock() {

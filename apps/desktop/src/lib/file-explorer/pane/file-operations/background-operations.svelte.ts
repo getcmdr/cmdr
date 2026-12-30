@@ -34,7 +34,7 @@
 import { untrack } from 'svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import { showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
+import { dismissQueueHandoffToast, showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { completionPayload } from '#lib/file-operations/transfer/completion-payload.js'
 import { startTransferOperation } from '#lib/file-operations/transfer/transfer-dispatch.js'
 import { getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
@@ -109,6 +109,8 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
         watched.delete(operationId)
       })
       if (outcome.kind === 'error' && outcome.event.error.type === 'archive_needs_password') {
+        // The job is over, and its retry is a new one with a toast of its own.
+        dismissQueueHandoffToast(operationId)
         deps.onNeedsPassword(props, outcome.event.error, operationId, press)
       } else if (outcome.kind === 'error') {
         raiseMayBeDeletedToast(outcome.event.mayBeDeleted ?? null)

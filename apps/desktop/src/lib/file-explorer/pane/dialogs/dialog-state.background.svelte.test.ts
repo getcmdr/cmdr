@@ -578,6 +578,18 @@ describe('an archive password, for a job with no dialog', () => {
     expect(dialogs.transferProgressProps).toBeNull()
   })
 
+  // The job is over by then, and its retry brings a toast of its own.
+  it('takes the stopped job’s “Sent to the background” down', async () => {
+    await startCopyInBackground()
+    const handoffUp = () => getToasts().some((toast) => toast.id === queueHandoffToastId('op-1'))
+    expect(handoffUp()).toBe(true)
+
+    listeners.error?.({ operationId: 'op-1', operationType: 'copy', error: needsPassword, progressAtStop: null })
+    await settle()
+
+    expect(handoffUp()).toBe(false)
+  })
+
   describe('whose keys it gets', () => {
     let stopPresses: () => void
     const START = 1_000_000
