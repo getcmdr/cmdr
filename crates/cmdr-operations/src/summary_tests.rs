@@ -121,13 +121,11 @@ fn a_delete_summary_has_no_destination() {
 #[cfg(unix)]
 #[test]
 fn a_copy_to_a_drive_names_the_drive_as_a_synchronize_run_does() {
-    let side = |id: &str, name: &str, root: &str| {
-        TransferSide::new(
-            cmdr_fs::testing::test_volume_id(id),
-            name.to_string(),
-            PathBuf::from(root),
-        )
-    };
+    let usb = TransferSide::new(
+        cmdr_fs::testing::test_volume_id("usb"),
+        "USB".to_string(),
+        PathBuf::from("/Volumes/USB"),
+    );
     let own = TransferSide::new(
         root_volume_id_ref().to_owned(),
         "Macintosh HD".to_string(),
@@ -140,7 +138,7 @@ fn a_copy_to_a_drive_names_the_drive_as_a_synchronize_run_does() {
             .expect("items");
         (items.from.expect("from"), items.to.expect("to"))
     };
-    let to_drive = TransferSides::new(own.clone(), side("usb", "USB", "/Volumes/USB"));
+    let to_drive = TransferSides::new(own.clone(), usb);
     for (to, reads) in [("/Volumes/USB", "USB"), ("/Volumes/USB/sync", "USB/sync")] {
         assert_eq!(
             read(Some(&to_drive), to),
