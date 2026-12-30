@@ -15,6 +15,7 @@
     import LiveAnnouncer from '../LiveAnnouncer.svelte'
     import { handleToastStackFocusOut, handleToastStackKeydown, registerToastStack } from './toast-focus'
     import { getKeepNotificationsUntilClosed, getShowFunctionKeyBar } from '#lib/settings/reactive-settings.svelte.js'
+    import { openSoftDialogCount } from '../open-dialogs.svelte'
     import { dependOn } from '#lib/utils/reactivity.js'
     import { watchToastPlacement, type ToastEdge } from './toast-placement'
 
@@ -65,11 +66,13 @@
         }
     })
 
-    // Off the focused cursor row (`toast-placement.ts`): watched only while toasts are up, and
+    // Off the focused cursor row and any open dialog (`toast-placement.ts`): watched only while toasts are up, and
     // back at the top once the last one goes.
     let edge = $state<ToastEdge>('top')
     /** Height of the window chrome along the bottom (the function key bar), which the bottom edge sits above. */
     let bottomInset = $state(0)
+    /** The toasts an open dialog leaves no room for. */
+    let heldBack = $state.raw<ReadonlySet<string>>(new Set())
     const hasToasts = $derived(toasts.length > 0)
 
     let remeasurePlacement: (() => void) | null = null
@@ -79,12 +82,14 @@
         if (!hasToasts || !element) {
             edge = 'top'
             bottomInset = 0
+            heldBack = new Set()
             return
         }
         const watch = untrack(() =>
             watchToastPlacement(element, (placement) => {
                 edge = placement.edge
                 bottomInset = placement.bottomInset
+                heldBack = placement.heldBack
             }),
         )
         remeasurePlacement = watch.remeasure
@@ -95,9 +100,10 @@
     })
 
     // The function key bar coming or going moves the floor the bottom edge sits on, and no
-    // DOM event says so: follow its setting and measure again.
+    // DOM event says so: follow its setting and measure again. Same for a dialog coming or going,
+    // and for a new toast, which is measured before it's ever painted over one.
     $effect(() => {
-        dependOn(getShowFunctionKeyBar())
+        dependOn(getShowFunctionKeyBar(), openSoftDialogCount(), toasts.length)
         untrack(() => remeasurePlacement?.())
     })
 
@@ -123,6 +129,7 @@
                 widthPx={toast.widthPx}
                 report={toast.report}
                 once={toast.once}
+                heldBack={heldBack.has(toast.id)}
                 onTimeout={dismissToast}
                 onUserDismiss={handleUserDismiss}
                 onSpeak={speak}

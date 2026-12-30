@@ -40,6 +40,11 @@ export function isAnySoftDialogOpen(): boolean {
   return openDialogs.size > 0
 }
 
+/** How many soft dialogs are on screen in this window. Reactive. */
+export function openSoftDialogCount(): number {
+  return openDialogs.size
+}
+
 /** Whether any soft dialog OTHER than `id` is on screen in this window. Reactive.
  *  For a dialog that waits for the window to be free, where its own previous
  *  question still being up is no reason to hold the next one. */

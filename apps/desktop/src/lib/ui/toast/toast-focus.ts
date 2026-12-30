@@ -25,7 +25,8 @@ export interface ToastStackHandle {
   announce: (message: string) => void
 }
 
-const FRAME_SELECTOR = '[data-toast-frame]'
+/** Not the ones an open dialog holds back: nobody can see them. */
+const FRAME_SELECTOR = '[data-toast-frame]:not([data-held-back])'
 /**
  * What the walk visits inside a toast: the close button first, then the actions in the order
  * they show (a reversed `ToastActions` row walks reversed, `focus-trap.ts::inReadingOrder`).
