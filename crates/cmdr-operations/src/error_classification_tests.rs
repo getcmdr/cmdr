@@ -111,6 +111,7 @@ fn a_native_copy_of_a_file_that_cant_be_read_is_refused_by_the_source() {
     let dir = cmdr_fs::testing::TestDir::new("refused_by_the_source");
     let (source, destination) = (dir.join("a.txt"), dir.join("to/a.txt"));
     std::fs::write(&source, b"x").expect("write");
+    let source_text = crate::wire_paths::engine_text(&source);
     let refused = std::io::Error::from_raw_os_error(libc::EACCES);
     let classified = |mode| {
         std::fs::set_permissions(&source, std::fs::Permissions::from_mode(mode)).expect("chmod");
@@ -119,12 +120,12 @@ fn a_native_copy_of_a_file_that_cant_be_read_is_refused_by_the_source() {
     let err = classified(0o000);
     assert!(
         matches!(&err, WriteOperationError::PermissionDenied { path, side: Some(PermissionSide::Source), refused_folder: None, .. }
-            if Path::new(path) == source),
+            if *path == source_text),
         "got {err:?}"
     );
     let err = classified(0o600);
     assert!(
-        matches!(&err, WriteOperationError::PermissionDenied { path, side: None, .. } if Path::new(path) == destination),
+        matches!(&err, WriteOperationError::PermissionDenied { path, side: None, .. } if *path == crate::wire_paths::engine_text(&destination)),
         "a readable source leaves only the destination: {err:?}"
     );
 }

@@ -145,19 +145,6 @@ pub(crate) fn refused_by_the_source(e: &std::io::Error, path: String) -> WriteOp
     WriteOperationError::permission_denied(path, e.to_string(), e.raw_os_error(), None, side)
 }
 
-/// Whether `source` is a file that doesn't open for reading for want of rights. One more open, and only
-/// after a call that touches both ends was refused.
-#[cfg(any(unix, windows))]
-fn refuses_reading(source: &Path) -> bool {
-    let is_refused = |e: std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied;
-    match cmdr_fs::disk::symlink_metadata(source) {
-        // ❌ Never an open of anything else: one of a pipe waits for its other end.
-        Ok(metadata) if metadata.is_file() => cmdr_fs::disk::open(source).is_err_and(is_refused),
-        Ok(_) => false,
-        Err(e) => is_refused(e),
-    }
-}
-
 /// Classifies a refusal to create the symlink at `link`.
 ///
 /// Only an answer that can mean nothing else is
@@ -216,7 +203,17 @@ pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> W
 /// as a generic failure.
 #[cfg(any(unix, windows))]
 pub(super) fn classify_copy_io_error(err: &std::io::Error, source: &Path, destination: &Path) -> WriteOperationError {
-    if err.kind() == std::io::ErrorKind::PermissionDenied && refuses_reading(source) {
+    // One more open, and only once the call was refused.
+    let refuses_reading = || {
+        let is_refused = |e: std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied;
+        match cmdr_fs::disk::symlink_metadata(source) {
+            // ❌ Never an open of anything else: one of a pipe waits for its other end.
+            Ok(metadata) if metadata.is_file() => cmdr_fs::disk::open(source).is_err_and(is_refused),
+            Ok(_) => false,
+            Err(e) => is_refused(e),
+        }
+    };
+    if err.kind() == std::io::ErrorKind::PermissionDenied && refuses_reading() {
         return refused_by_the_source(err, crate::wire_paths::engine_text(source));
     }
     let refused_by_destination = matches!(
