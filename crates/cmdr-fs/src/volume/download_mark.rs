@@ -111,6 +111,10 @@ impl MarkedStream {
 }
 
 impl VolumeReadStream for MarkedStream {
+    fn reads_through(&self) -> Option<super::LaneKey> {
+        self.inner.reads_through()
+    }
+
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         self.inner.next_chunk()
     }

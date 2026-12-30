@@ -112,6 +112,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // started with Copy anyway keeps going ahead (`DETAILS.md` § Copy anyway).
   insufficient_space: { category: 'needs_action', retryHint: true },
   destination_full: { category: 'needs_action', retryHint: true },
+  // This computer's disk, which a person can make room on.
+  no_room_on_this_computer: { category: 'needs_action', retryHint: true },
   // No Retry: the same reply would be refused again, and the backend never retries it either.
   // The way out is reconnecting, which the suggestion says.
   reply_signature_refused: { category: 'needs_action', retryHint: false },

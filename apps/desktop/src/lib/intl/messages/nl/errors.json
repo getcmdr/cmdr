@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "Niet genoeg vrije ruimte op deze computer",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Kopiëren binnen één telefoon gaat eerst via deze computer. {path} heeft {required} nodig, en Cmdr kan hier {available} gebruiken.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Maak wat ruimte vrij op deze computer en probeer het daarna opnieuw.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Dit archief is te groot om hier te openen",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "‘{path}’ zit in te veel archieven om in Cmdr te openen.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Deze computer heeft niet genoeg vrije ruimte om ‘{path}’ binnen je telefoon te kopiëren. Maak wat ruimte vrij en probeer het daarna opnieuw.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "Het archief ‘{path}’ is te groot om binnen een ander archief te openen. Kopieer het er eerst uit en probeer het daarna opnieuw.",
   "@errors.volume.nestedArchiveTooLarge": {

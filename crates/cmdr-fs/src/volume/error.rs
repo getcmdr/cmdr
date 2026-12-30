@@ -195,6 +195,18 @@ pub enum VolumeError {
         /// The most the budget had left.
         cap: u64,
     },
+    /// A copy that has to pass through this computer's own disk (a phone copying
+    /// to itself, which can't read and write at once) found too little free space
+    /// there. Neither the source nor the destination is short of room, so ❌ never
+    /// [`StorageFull`](Self::StorageFull), which blames the destination.
+    NoRoomOnThisComputer {
+        /// The item being written.
+        path: String,
+        /// Its size, which is what the disk has to hold for a moment.
+        required: u64,
+        /// What the disk has to spare.
+        available: u64,
+    },
     /// A later part of a multi-part archive (a RAR set's `name.part2.rar`, or
     /// `name.r00`) isn't beside the first one, so the archive can't be listed
     /// whole, or a file stored partly in that part can't be read. Carries the
@@ -468,6 +480,10 @@ impl ErrorLogText for VolumeError {
             Self::NestedArchive(path) => ("An archive inside an archive: ", LogPrivate::file_path(path)),
             Self::NestedArchiveTooLarge { path, .. } => (
                 "An archive inside an archive, too large to unpack: ",
+                LogPrivate::file_path(path),
+            ),
+            Self::NoRoomOnThisComputer { path, .. } => (
+                "No room on this computer's disk to pass a copy through: ",
                 LogPrivate::file_path(path),
             ),
             Self::MissingArchivePart(name) => ("A part of the archive is missing: ", LogPrivate::file_name(name)),

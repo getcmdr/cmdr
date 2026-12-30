@@ -120,6 +120,12 @@ pub(super) struct CheckpointStream {
 }
 
 impl VolumeReadStream for CheckpointStream {
+    /// The source volume's lane, which this wrapper knows for certain: it holds
+    /// whatever the stream inside says, or forgets to.
+    fn reads_through(&self) -> Option<cmdr_fs::volume::LaneKey> {
+        Some(self.source_volume.lane_key())
+    }
+
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
             self.checkpoint().await;

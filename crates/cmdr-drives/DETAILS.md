@@ -1184,5 +1184,6 @@ it, which would reopen a window for a mount change to bind the path elsewhere.
   index the same table, unfiltered (another account's mounts included), which it cuts the boot scan at. Its network
   answer is § "Local disk or not".
 - `archive_scratch.rs`: where an archive inside an archive is unpacked (`VolumeHost::scratch`): per instance, one budget
-  across every copy (the viewer's kept-copies rule), `.cmdr-nested-*` reaped at startup.
+  across every copy (the viewer's kept-copies rule), `.cmdr-nested-*` reaped at startup. A file on its way from one
+  folder of a phone to another passes through here too, under a budget of its own: all the disk has free but 1 GiB.
 - `backend_settings.rs`: live per-backend knobs.

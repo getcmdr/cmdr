@@ -4,8 +4,7 @@
 //! One phone folder has two spellings: a row says `/Documents`, and a pane opened from the volume
 //! switcher or the anchored destination says `mtp://{device}/{storage}/Documents`. Whichever ones
 //! meet, the item lands on itself: a move leaves it alone, with no clash, whatever the policy says.
-//! The copies are `cmdr-operations`' `two_spellings_tests.rs`: a file's copy within one phone waits
-//! for the device it's reading from, whichever folder it goes to.
+//! The copies: `mtp_within_phone_test.rs`, and `cmdr-operations`' `two_spellings_tests.rs`.
 
 use std::collections::BTreeMap;
 use std::path::Path;

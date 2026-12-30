@@ -418,6 +418,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'disk_image', label: 'Disk image is damaged' },
       { id: 'archive_too_large', label: 'Archive too large to read' },
       { id: 'nested_archive_too_large', label: 'Inner archive too large to unpack' },
+      { id: 'no_room_on_this_computer', label: 'No room here for a copy within a phone' },
     ],
   },
   {

@@ -278,6 +278,9 @@ export type WriteOperationError =
   // The destination refused a write for lack of room or quota. Nothing was
   // measured, so there are no sizes to show.
   | { type: 'destination_full'; path: string }
+  // A copy within one phone passes through this computer's disk, which has no room
+  // for `path`. The phone may have plenty.
+  | { type: 'no_room_on_this_computer'; path: string; required: number; available: number }
   | { type: 'destination_inside_source'; source: string; destination: string }
   // An item out of an archive would land on that archive itself (`archive` its
   // path on the same drive). Refused before anything is read or written.

@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "No hay suficiente espacio libre en este ordenador",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Una copia dentro del mismo teléfono pasa primero por este ordenador. {path} necesita {required} y Cmdr puede usar {available} aquí.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Libera algo de espacio en este ordenador y luego inténtalo de nuevo.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Este archivo comprimido es demasiado grande para abrirlo aquí",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "Cmdr no puede abrir “{path}” porque está dentro de demasiados archivos comprimidos.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Este ordenador no tiene suficiente espacio libre para copiar “{path}” dentro de tu teléfono. Libera algo de espacio y luego inténtalo de nuevo.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "El archivo comprimido “{path}” es demasiado grande para abrirlo dentro de otro. Cópialo fuera primero y luego inténtalo de nuevo.",
   "@errors.volume.nestedArchiveTooLarge": {

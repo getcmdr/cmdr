@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "這台電腦的可用空間不夠",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "在同一支手機內複製時，檔案會先經過這台電腦。{path} 需要 {required}，而 Cmdr 在這裡可以使用 {available}。",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "請在這台電腦上騰出一些空間，再試一次。",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "「{path}」包在太多層封存檔裡，Cmdr 無法開啟。",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "這台電腦的可用空間不夠，無法在手機內複製「{path}」。請先騰出一些空間，再試一次。",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "「{path}」太大，無法在另一個封存檔裡開啟。請先把它複製出來，再試一次。",
   "@errors.volume.nestedArchiveTooLarge": {

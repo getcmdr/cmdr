@@ -226,7 +226,8 @@ fn classify(err: &VolumeError, path_display: String, native: &dyn Fn() -> Option
         VolumeError::ShareListRefused(refusal) => kinds::share_list_refused(refusal, raw),
         VolumeError::DeviceSessionReset(_) => kinds::device_reconnecting(&path_display, raw),
         VolumeError::ReadOnly(_) => kinds::read_only(raw),
-        VolumeError::StorageFull { .. } => kinds::storage_full(raw),
+        // Write-only, like the one beside it: a listing never passes through the disk.
+        VolumeError::StorageFull { .. } | VolumeError::NoRoomOnThisComputer { .. } => kinds::storage_full(raw),
         VolumeError::ConnectionTimeout(_) => kinds::connection_timeout(raw),
         // Write-only (a WebDAV upload the server cut off mid-pause); a listing
         // never pauses. Read as the timeout it is.

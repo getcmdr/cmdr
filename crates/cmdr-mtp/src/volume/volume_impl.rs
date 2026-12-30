@@ -5,7 +5,7 @@
 use super::cancel::MtpCancelBridge;
 use super::mapping::map_mtp_error;
 use super::streams::{MtpReadStream, mtp_read_pacing, volume_read_stream_to_chunk_stream};
-use super::{MtpVolume, app_spelling_of, device_name, device_spelling, device_text};
+use super::{MtpVolume, app_spelling_of, device_name, device_spelling, device_text, through_scratch};
 use crate::connection::mutation_ops::Wanted;
 use crate::connection::{MtpConnectionError, UploadedFile, twins};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
@@ -668,13 +668,34 @@ impl Volume for MtpVolume {
                 })?
                 .to_string();
 
+            // ❗ An upload fed from its own phone would wait for itself (#2661).
+            let from_this_phone = stream.reads_through() == Some(self.lane_key());
+            let stream = if from_this_phone {
+                let on_read = |bytes_read| report_progress(through_scratch::read_half(bytes_read), size);
+                let stream = self.through_scratch(stream, &device_text(dest), size, &on_read).await?;
+                // Reading took a while: ask again right before the upload.
+                if mode.refuses_occupied() && self.exists(dest_app).await {
+                    return Err(VolumeError::AlreadyExists(device_text(dest).into_owned()));
+                }
+                stream
+            } else {
+                stream
+            };
+
             let modified = stream.modified_at();
             // Progress and the cancel go through mtp-rs's callback, not the stream: it
             // also asks while the device stores the file after the last byte.
             let report_nothing = |_, _| std::ops::ControlFlow::Continue(());
             let chunk_stream = volume_read_stream_to_chunk_stream(stream, size, &report_nothing);
             let chunk_stream = Box::pin(chunk_stream);
-            let report_read = |bytes_read| report_progress(bytes_read, size);
+            let report_read = |bytes_read| {
+                let moved = if from_this_phone {
+                    through_scratch::upload_half(size, bytes_read)
+                } else {
+                    bytes_read
+                };
+                report_progress(moved, size)
+            };
 
             let bytes_written = self
                 .manager

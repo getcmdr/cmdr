@@ -11,8 +11,8 @@ missing udev rule (`resources/99-cmdr-mtp.rules`) reads as `PermissionDenied`. T
 - `connection/`: the per-device session layer. Its `CLAUDE.md` holds the locks, caches, and wire gotchas; read it before
   touching anything under there.
 - `volume/`: `MtpVolume`, one storage area behind the `Volume` trait, split as `volume_impl` / `mutations` /
-  `listing_news` / `streams` / `mapping` / `scan` / `cancel`, plus `testing` (the `list_directory` counter and the
-  read-window override).
+  `listing_news` / `streams` / `through_scratch` (a copy within one phone) / `mapping` / `scan` / `cancel`, plus
+  `testing` (the `list_directory` counter and the read-window override).
 - `virtual_device.rs`: the fixture-backed fake phone, behind the `virtual-device` feature. `testing.rs` is what drives
   it: register, connect, prime, tear down, over whichever manager the caller passes.
 
@@ -26,6 +26,8 @@ missing udev rule (`resources/99-cmdr-mtp.rules`) reads as `PermissionDenied`. T
 - **❌ Never wrap an `mtp-rs` call in `tokio::time::timeout`, and never abort a task holding one.** The deadline drops
   the future mid-transaction and wedges the user's phone until they replug it; a `CancelToken` bails at a safe boundary.
   Enforced by `pnpm check mtp-dropping-timeout` over this tree AND the app's.
+- **An upload ❌ never reads from its own phone**: it holds the device lock, so it would wait for itself (#2661).
+  `write_from_stream` sends such a stream through a scratch file. `DETAILS.md` § "A copy within one phone".
 - **The manager is a VALUE.** `MtpConnectionManager::new(host, events, registrar)`. ❌ Never add a static here: the app
   parks its one manager, and a test builds its own (`connection::testing`).
 - **A test cell goes where its ASSERTION lives, never where its connection does.** The `Volume` contract, the byte path,

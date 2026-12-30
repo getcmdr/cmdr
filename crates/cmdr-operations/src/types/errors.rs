@@ -151,6 +151,15 @@ pub enum WriteOperationError {
     DestinationFull {
         path: String,
     },
+    /// A copy within one phone passes each file through this computer's disk (the
+    /// phone can't read and write at once), and the disk has no room for `path`.
+    /// The phone itself may have plenty, so ❌ never
+    /// [`DestinationFull`](Self::DestinationFull). Both numbers are measured.
+    NoRoomOnThisComputer {
+        path: String,
+        required: u64,
+        available: u64,
+    },
     /// Would cause infinite recursion.
     DestinationInsideSource {
         source: String,

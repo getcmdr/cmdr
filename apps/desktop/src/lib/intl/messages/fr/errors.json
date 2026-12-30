@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "Pas assez d’espace libre sur cet ordinateur",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Une copie à l’intérieur d’un même téléphone passe d’abord par cet ordinateur. {path} a besoin de {required}, et Cmdr peut utiliser {available} ici.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Libérez de l’espace sur cet ordinateur, puis réessayez.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Cette archive est trop volumineuse pour être ouverte ici",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "« {path} » se trouve dans trop d’archives imbriquées pour que Cmdr puisse l’ouvrir.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Cet ordinateur n’a pas assez d’espace libre pour copier « {path} » à l’intérieur de votre téléphone. Libérez de l’espace, puis réessayez.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "L’archive « {path} » est trop volumineuse pour être ouverte dans une autre archive. Copiez-la d’abord ailleurs, puis réessayez.",
   "@errors.volume.nestedArchiveTooLarge": {

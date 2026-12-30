@@ -14,3 +14,5 @@ mod mtp_save_back_test;
 mod mtp_twins_test;
 /// A move off a phone that dates nothing, and the delete of its originals a person asks for.
 mod mtp_undated_test;
+/// A phone's items copied to another folder of the same phone, and next to themselves.
+mod mtp_within_phone_test;

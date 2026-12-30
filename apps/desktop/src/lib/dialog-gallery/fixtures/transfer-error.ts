@@ -99,6 +99,15 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       volumeName: 'Testnas media (SMB)',
     },
   },
+  no_room_on_this_computer: {
+    operationType: 'copy',
+    error: {
+      type: 'no_room_on_this_computer',
+      path: '/DCIM/Camera/holiday.mp4',
+      required: 6_442_450_944,
+      available: 1_073_741_824,
+    },
+  },
   reply_signature_refused: {
     operationType: 'copy',
     // A NAS reply on a signed session came back without its signature, mid-copy.

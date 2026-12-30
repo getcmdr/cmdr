@@ -18,6 +18,7 @@ mod streams;
 /// The two instruments a test outside this backend reads it with.
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod through_scratch;
 mod volume_impl;
 
 /// The shared `cmdr_fs::volume::conformance` promises, answered by a device.
@@ -55,6 +56,9 @@ mod short_listing_test;
 /// The `VolumeReadStream` → chunk-stream adapter, with no device behind it.
 #[cfg(test)]
 mod streams_test;
+/// A copy that stays on one phone: it ends, keeps its date, cancels, and leaves no scratch file.
+#[cfg(all(test, feature = "virtual-device"))]
+mod through_scratch_test;
 /// A folder holding two items with one name, through the `Volume` surface.
 #[cfg(all(test, feature = "virtual-device"))]
 mod twins_test;

@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "Nincs elég szabad hely ezen a számítógépen",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "A telefonon belüli másolás először ezen a számítógépen megy át. {path} helyigénye {required}, a Cmdr pedig {available} helyet használhat itt.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Szabadíts fel helyet ezen a számítógépen, aztán próbáld újra.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Ez az archívum túl nagy ahhoz, hogy itt megnyíljon",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "„{path}” túl sok archívumba van csomagolva ahhoz, hogy a Cmdr megnyissa.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Nincs elég szabad hely ezen a számítógépen ahhoz, hogy „{path}” a telefonodon belül átmásolódjon. Szabadíts fel helyet, aztán próbáld újra.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "„{path}” túl nagy ahhoz, hogy egy másik archívumon belül megnyíljon. Előbb másold ki, aztán próbáld újra.",
   "@errors.volume.nestedArchiveTooLarge": {

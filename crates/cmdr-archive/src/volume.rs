@@ -466,6 +466,7 @@ impl ArchiveVolume {
                 mode: index.get(&inner).and_then(|node| node.mode),
                 xattrs,
                 lease,
+                lane: self.lane_key(),
             }) as Box<dyn VolumeReadStream>)
         })
     }
@@ -777,6 +778,7 @@ impl Volume for ArchiveVolume {
                 archive_path,
                 self.format.namer(),
                 lease,
+                self.lane_key(),
             )) as Box<dyn SequentialExtract>)
         })
     }

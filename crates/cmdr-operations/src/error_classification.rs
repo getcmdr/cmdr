@@ -339,6 +339,7 @@ impl WriteOperationError {
             | Self::DiskImage { .. }
             | Self::ArchiveTooLarge { .. }
             | Self::NestedArchiveTooLarge { .. }
+            | Self::NoRoomOnThisComputer { .. }
             | Self::NewDataKeptAt { .. }
             | Self::LandingNotRecorded { .. }
             | Self::LinksNotSupported { .. }

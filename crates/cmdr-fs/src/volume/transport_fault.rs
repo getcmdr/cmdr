@@ -108,6 +108,7 @@ impl VolumeError {
             | Self::NotSupported
             | Self::ReadOnly(_)
             | Self::StorageFull { .. }
+            | Self::NoRoomOnThisComputer { .. } // full until someone frees some space
             | Self::IsADirectory(_)
             | Self::NotADirectory(_) // a file is in the way until someone moves it
             | Self::NestedArchive(_) // a limit of what Cmdr browses, not of the connection

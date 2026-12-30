@@ -783,6 +783,18 @@
   "@errors.write.archiveTooLarge.message": {
     "sourceHash": "186fea9"
   },
+  "errors.write.noRoomOnThisComputer.title": "No hay suficiente espacio libre en esta computadora",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "0abcd63"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Una copia dentro del mismo teléfono pasa primero por esta computadora. {path} necesita {required} y Cmdr puede usar {available} aquí.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "dea04ca"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Libera algo de espacio en esta computadora y luego inténtalo de nuevo.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "d05bbde"
+  },
   "errors.write.archiveEntryDamaged.message": "Cmdr no pudo extraer el archivo “{path}” porque sus datos dentro del archivo comprimido están dañados.",
   "@errors.write.archiveEntryDamaged.message": {
     "sourceHash": "b04ad92"
@@ -1102,6 +1114,10 @@
   "errors.volume.cancelled": "Cmdr detuvo esto porque se lo pediste.",
   "@errors.volume.cancelled": {
     "sourceHash": "09a878e"
+  },
+  "errors.volume.noRoomOnThisComputer": "Esta computadora no tiene suficiente espacio libre para copiar “{path}” dentro de tu teléfono. Libera algo de espacio y luego inténtalo de nuevo.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "618f473"
   },
   "errors.volume.noOverwriteGuard": "Este servidor no puede garantizar que respete los archivos existentes, así que Cmdr no creó nada.",
   "@errors.volume.noOverwriteGuard": {

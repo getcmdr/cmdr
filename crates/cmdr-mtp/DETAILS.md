@@ -231,6 +231,40 @@ PTP's `SendObjectInfo` carries the object's size before a byte of it goes out, s
 `.gz`) reaches a phone anyway: the copy engine measures it first and declares what it counted
 (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length").
 
+## A copy within one phone
+
+An upload holds the device lock from its first byte to its last, and every read needs that lock. So an upload fed by a
+read from the same phone would wait for itself, and hold the phone for good: no folder on it opened until Cmdr restarted
+(#2661). `write_from_stream` asks the stream which lane it reads through (`VolumeReadStream::reads_through`) and, when
+that's this phone, reads it to its end into a file on this computer first (`volume/through_scratch.rs`), then uploads
+that. The lane is the phone's, so two storages of one phone count as one, and an archive on the phone answers with its
+phone's lane, so extracting onto the same phone takes this way too.
+
+- **The scratch file** is in a private folder from the host's `ScratchSpace::reserve_for_copy`, which checks the free
+  space before the first read. The folder goes when the upload's stream drops, so after success, a failure, and a Cancel
+  alike; the host reaps what a crash left at the next launch. Too little room is `VolumeError::NoRoomOnThisComputer`, ❌
+  never `StorageFull`, which blames the phone.
+- **Nothing is on the phone while the file is read**, and other calls get their turn between two reads. The upload after
+  it is an ordinary one: its partial goes on a Cancel or a failure (`src/connection/DETAILS.md` § "Upload partial
+  cleanup").
+- **Progress counts the file once**: the read is its first half, the upload its second. A Cancel is heard at each read
+  and all through the upload; a pause parks both.
+- **The destination's name is checked again after the read**, which can take minutes.
+- **Pinned by** `volume/through_scratch_test.rs`, and through the app's own start by `mtp_within_phone_test.rs`.
+
+**Decision**: the phone's own `CopyObject` (`mtp-rs` 0.43.1: `Storage::copy_object`) isn't used, though it moves no byte
+over USB. **Why**:
+
+- **The copy loses its date.** Android's `copyFile` sets none, so a copied photo is dated today, and
+  `MtpDatabase.setObjectProperty` takes only a file name, so nothing can set it afterwards. (Read in AOSP `main`,
+  `frameworks/av/media/mtp/MtpUtils.cpp` and `frameworks/base/media/java/android/mtp/MtpDatabase.java`, 2026-12-30.)
+- **It can't be stopped, and says nothing on the way.** One request for the whole file: about a minute for 6 GB, more on
+  a memory card, with no progress and a phone that answers nobody until it's done.
+- **It takes no name for the copy**, so a partly made one looks finished, and a copy into the item's own folder is
+  refused as taken.
+
+A phone that takes a name and a date with the copy, reports progress, and can be told to stop would change this.
+
 ## Dates on copies
 
 Both halves keep the date. (The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the
@@ -307,6 +341,7 @@ test lives on" states in full. Both sides drive the same virtual device through 
   a queued listing waits, and a cancel or drop mid-read on either path leaves the session clean.
   `src/connection/read_window_test.rs` pins the per-call memory bound against a scripted download, since the virtual
   device hands a held-open object over as one chunk.
+- `volume/through_scratch_test.rs`: a copy within one phone (§ "A copy within one phone"), its scratch file included.
 - `volume/streams_test.rs` — the `VolumeReadStream` → chunk-stream adapter, with no device behind it.
 - `src/volume/move_rename_test.rs` — a cross-folder rename with a new name beside a file holding the old one (§ "A move
   that also renames").

@@ -35,6 +35,21 @@ pub trait ScratchSpace: Send + Sync {
     /// before a byte is written; [`ScratchRefusal::Unavailable`] when the host
     /// has nowhere to put it.
     fn reserve(&self, size: Option<u64>) -> Result<ScratchDir, ScratchRefusal>;
+
+    /// [`reserve`](Self::reserve) for one file of `size` bytes a person asked to
+    /// copy, which passes through this disk because its device can't read and
+    /// write at once (MTP, #2661). Browsing an archive is Cmdr's own idea, so
+    /// its budget is small; this copy may take whatever the disk can spare.
+    ///
+    /// Default: the same budget as [`reserve`](Self::reserve).
+    ///
+    /// # Errors
+    ///
+    /// As [`reserve`](Self::reserve), with [`ScratchRefusal::TooLarge`]'s `cap`
+    /// what the disk can spare.
+    fn reserve_for_copy(&self, size: u64) -> Result<ScratchDir, ScratchRefusal> {
+        self.reserve(Some(size))
+    }
 }
 
 /// Why [`ScratchSpace::reserve`] gave no folder.

@@ -19,7 +19,7 @@ use crate::read::ExtractStep as CoreStep;
 use crate::{ArchiveByteSource, ArchiveEntryReader, LocalFileSource, SubtreeExtractReader};
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, Xattr};
 use cmdr_fs::volume::{
-    ExtractStep, ExtractedFile, SequentialExtract, StoredProgress, StreamLength, VolumeError, VolumeReadStream,
+    ExtractStep, ExtractedFile, LaneKey, SequentialExtract, StoredProgress, StreamLength, VolumeError, VolumeReadStream,
 };
 
 /// Wraps an [`ArchiveEntryReader`] as a [`VolumeReadStream`], mapping the core's
@@ -43,6 +43,8 @@ pub(super) struct ArchiveVolumeReadStream {
     pub(super) xattrs: Vec<Xattr>,
     /// Closes a remote source's handle once the entry ends or fails.
     pub(super) lease: SourceLease,
+    /// The lane of the volume the archive's file is read from.
+    pub(super) lane: LaneKey,
 }
 
 /// What an archive member carries beyond its bytes and its date: the mode the
@@ -70,6 +72,10 @@ pub(super) fn recorded_date(unix_secs: Option<i64>) -> Option<SystemTime> {
 }
 
 impl VolumeReadStream for ArchiveVolumeReadStream {
+    fn reads_through(&self) -> Option<LaneKey> {
+        Some(self.lane.clone())
+    }
+
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
             loop {
@@ -154,6 +160,8 @@ pub(super) struct ArchiveSequentialExtract {
     current_xattrs: Vec<Xattr>,
     /// Closes a remote source's handle once the pass is done or fails.
     lease: SourceLease,
+    /// The lane of the volume the archive's file is read from.
+    lane: LaneKey,
 }
 
 impl ArchiveSequentialExtract {
@@ -162,6 +170,7 @@ impl ArchiveSequentialExtract {
         archive_path: AppPathBuf,
         namer: Namer,
         lease: SourceLease,
+        lane: LaneKey,
     ) -> Self {
         Self {
             reader: Arc::new(tokio::sync::Mutex::new(reader)),
@@ -172,6 +181,7 @@ impl ArchiveSequentialExtract {
             current_mode: None,
             current_xattrs: Vec::new(),
             lease,
+            lane,
         }
     }
 }
@@ -209,6 +219,7 @@ impl SequentialExtract for ArchiveSequentialExtract {
             modified_at: self.current_modified_at,
             mode: self.current_mode,
             xattrs: self.current_xattrs.clone(),
+            lane: self.lane.clone(),
         })
     }
 }
@@ -225,9 +236,14 @@ struct MemberStream {
     modified_at: Option<SystemTime>,
     mode: Option<u32>,
     xattrs: Vec<Xattr>,
+    lane: LaneKey,
 }
 
 impl VolumeReadStream for MemberStream {
+    fn reads_through(&self) -> Option<LaneKey> {
+        Some(self.lane.clone())
+    }
+
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
             let mut reader = self.reader.lock().await;

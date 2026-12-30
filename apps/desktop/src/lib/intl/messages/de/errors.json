@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "Auf diesem Computer ist nicht genug Speicherplatz frei",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Eine Kopie innerhalb eines Telefons läuft zuerst über diesen Computer. {path} braucht {required}, und Cmdr kann hier {available} nutzen.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Gib auf diesem Computer etwas Speicherplatz frei und versuch es dann noch einmal.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Dieses Archiv ist zu groß, um es hier zu öffnen",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "Das Archiv „{path}“ steckt in zu vielen Archiven, als dass Cmdr es öffnen könnte.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Auf diesem Computer ist nicht genug Speicherplatz frei, um „{path}“ innerhalb deines Telefons zu kopieren. Gib etwas Speicherplatz frei und versuch es dann noch einmal.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "Das Archiv „{path}“ ist zu groß, um es in einem anderen Archiv zu öffnen. Kopiere es zuerst heraus und versuch es dann noch einmal.",
   "@errors.volume.nestedArchiveTooLarge": {

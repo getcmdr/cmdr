@@ -101,6 +101,22 @@ pub trait VolumeReadStream: Send {
         ScanStop::none()
     }
 
+    /// The lane ([`Volume::lane_key`](super::Volume::lane_key)) this stream's
+    /// next chunk comes through, for a destination that serves ONE thing at a
+    /// time. A phone taking an upload can't serve a read until the upload ends,
+    /// so an upload fed from the same phone waits for itself forever, and every
+    /// other call to that phone waits behind it (#2661). A destination like that
+    /// (MTP) compares this with its own lane and takes the bytes off the source
+    /// first.
+    ///
+    /// Default `None`: nothing an upload could hold up. ❗ A source on a
+    /// one-at-a-time device answers its lane, a stream that decodes another
+    /// volume's file (an archive member) answers that volume's, and a wrapper
+    /// forwards its inner stream's.
+    fn reads_through(&self) -> Option<super::LaneKey> {
+        None
+    }
+
     /// Which version of the file this stream reads, for a copy to carry on
     /// from after a long outage ([`Volume::resume_read_stream`]). Taken from
     /// what the open already learned, ❌ never a round trip of its own.

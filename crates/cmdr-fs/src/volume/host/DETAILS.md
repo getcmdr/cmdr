@@ -331,6 +331,9 @@ data lives and how much of the disk a copy may take.
   copy for its whole life.
 - **One budget across every live reservation**, so a stack of nested archives and a zip bomb one level down share one
   ceiling. A reservation of unknown size gets what's left; the writer enforces `ScratchDir::cap` either way.
+- **A copy passing through has its own allowance** (`reserve_for_copy`, a copy within one phone): the archives' budget
+  is sized for what may stay unpacked for hours, and a video can be bigger than all of it. The default is an ordinary
+  reservation.
 - **The folder goes when the `ScratchDir` drops**, its share of the budget after it; the host reaps what a crash left.
 - **`detached()` answers `Unavailable`**, which an archive reads as `VolumeError::NestedArchive`: the browser build and
   a tool keep the old refusal rather than writing to a disk nobody sized.

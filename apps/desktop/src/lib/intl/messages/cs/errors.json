@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "Na tomto počítači není dost volného místa",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Kopírování v rámci jednoho telefonu jde nejdřív přes tento počítač. Soubor {path} potřebuje {required} a Cmdr tu může použít {available}.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Uvolněte na tomto počítači trochu místa a pak to zkuste znovu.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Tento archiv je příliš velký, aby se tu dal otevřít",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "Archiv „{path}“ je vnořený v příliš mnoha archivech, takže ho Cmdr nemůže otevřít.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Na tomto počítači není dost volného místa, aby se soubor „{path}“ dal zkopírovat v rámci telefonu. Uvolněte trochu místa a pak to zkuste znovu.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "Archiv „{path}“ je příliš velký na to, aby se dal otevřít uvnitř jiného archivu. Nejdřív ho zkopírujte ven a pak to zkuste znovu.",
   "@errors.volume.nestedArchiveTooLarge": {

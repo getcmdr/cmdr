@@ -189,6 +189,10 @@ impl WatchedStream {
 }
 
 impl VolumeReadStream for WatchedStream {
+    fn reads_through(&self) -> Option<cmdr_fs::volume::LaneKey> {
+        self.inner.reads_through()
+    }
+
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
             let chunk = tokio::select! {

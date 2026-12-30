@@ -4,7 +4,7 @@
 
 use super::mapping::map_mtp_error;
 use crate::connection::{MtpConnectionManager, MtpReadSession, ReadPacing};
-use cmdr_fs::volume::{StreamLength, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{LaneKey, StreamLength, VolumeError, VolumeReadStream};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -79,6 +79,11 @@ pub(super) struct MtpReadStream {
 }
 
 impl VolumeReadStream for MtpReadStream {
+    /// The phone, by the key `MtpVolume::lane_key` answers for each of its storages.
+    fn reads_through(&self) -> Option<LaneKey> {
+        Some(LaneKey::new(self.device_id.clone()))
+    }
+
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
             match self.manager.read_next_window(&mut self.session, &self.device_id).await {

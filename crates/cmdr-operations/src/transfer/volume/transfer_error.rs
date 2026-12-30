@@ -574,6 +574,14 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         VolumeError::StorageFull { .. } => WriteOperationError::DestinationFull {
             path: context_path.to_string(),
         },
+        // This computer's disk, ❌ never the destination's.
+        VolumeError::NoRoomOnThisComputer {
+            required, available, ..
+        } => WriteOperationError::NoRoomOnThisComputer {
+            path: context_path.to_string(),
+            required,
+            available,
+        },
         // A pause the server outlasted gets here only when the per-file retry
         // didn't run the file again (the work stopped): the connection WAS cut.
         VolumeError::ConnectionTimeout(_) | VolumeError::PauseOutlasted(_) => {

@@ -1616,6 +1616,13 @@ export const commands = {
        *  being written when it happened, for the technical details.
        */
       | { type: 'destination_full'; path: string }
+      /**
+       *  A copy within one phone passes each file through this computer's disk (the
+       *  phone can't read and write at once), and the disk has no room for `path`.
+       *  The phone itself may have plenty, so ❌ never
+       *  [`DestinationFull`](Self::DestinationFull). Both numbers are measured.
+       */
+      | { type: 'no_room_on_this_computer'; path: string; required: number; available: number }
       // Would cause infinite recursion.
       | { type: 'destination_inside_source'; source: string; destination: string }
       /**
@@ -2428,6 +2435,13 @@ export const commands = {
        *  being written when it happened, for the technical details.
        */
       | { type: 'destination_full'; path: string }
+      /**
+       *  A copy within one phone passes each file through this computer's disk (the
+       *  phone can't read and write at once), and the disk has no room for `path`.
+       *  The phone itself may have plenty, so ❌ never
+       *  [`DestinationFull`](Self::DestinationFull). Both numbers are measured.
+       */
+      | { type: 'no_room_on_this_computer'; path: string; required: number; available: number }
       // Would cause infinite recursion.
       | { type: 'destination_inside_source'; source: string; destination: string }
       /**
@@ -35372,6 +35386,23 @@ export type VolumeError =
       }
     }
   /**
+   *  A copy that has to pass through this computer's own disk (a phone copying
+   *  to itself, which can't read and write at once) found too little free space
+   *  there. Neither the source nor the destination is short of room, so ❌ never
+   *  [`StorageFull`](Self::StorageFull), which blames the destination.
+   */
+  | {
+      type: 'noRoomOnThisComputer'
+      data: {
+        // The item being written.
+        path: string
+        // Its size, which is what the disk has to hold for a moment.
+        required: number
+        // What the disk has to spare.
+        available: number
+      }
+    }
+  /**
    *  A later part of a multi-part archive (a RAR set's `name.part2.rar`, or
    *  `name.r00`) isn't beside the first one, so the archive can't be listed
    *  whole, or a file stored partly in that part can't be read. Carries the
@@ -36783,6 +36814,13 @@ export type WriteOperationError =
    *  being written when it happened, for the technical details.
    */
   | { type: 'destination_full'; path: string }
+  /**
+   *  A copy within one phone passes each file through this computer's disk (the
+   *  phone can't read and write at once), and the disk has no room for `path`.
+   *  The phone itself may have plenty, so ❌ never
+   *  [`DestinationFull`](Self::DestinationFull). Both numbers are measured.
+   */
+  | { type: 'no_room_on_this_computer'; path: string; required: number; available: number }
   // Would cause infinite recursion.
   | { type: 'destination_inside_source'; source: string; destination: string }
   /**

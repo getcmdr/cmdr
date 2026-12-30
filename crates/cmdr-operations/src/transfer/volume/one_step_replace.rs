@@ -229,6 +229,7 @@ fn may_be_about_replacing(refusal: &VolumeError) -> bool {
         refusal,
         VolumeError::NotFound(_)
             | VolumeError::StorageFull { .. }
+            | VolumeError::NoRoomOnThisComputer { .. }
             | VolumeError::ReadOnly(_)
             | VolumeError::Cancelled(_)
             | VolumeError::IsADirectory(_)

@@ -83,6 +83,7 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   deviceSessionReset: () => raw('errors.volume.deviceSessionReset'),
   readOnly: () => raw('errors.volume.readOnly'),
   storageFull: () => raw('errors.volume.storageFull'),
+  noRoomOnThisComputer: (e) => raw('errors.volume.noRoomOnThisComputer', { path: e.data.path }),
   connectionTimeout: () => raw('errors.volume.connectionTimeout'),
   // The engine resends these itself; one reaches a person only as the timeout it was.
   pauseOutlasted: () => raw('errors.volume.connectionTimeout'),

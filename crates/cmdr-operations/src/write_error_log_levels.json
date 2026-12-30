@@ -77,6 +77,15 @@
     {
       "level": "warn",
       "error": {
+        "type": "no_room_on_this_computer",
+        "path": "/DCIM/Camera/holiday.mp4",
+        "required": 6442450944,
+        "available": 1073741824
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "nested_archive_too_large",
         "path": "/Users/test_user_11/Downloads/outer.zip/inner.zip"
       }

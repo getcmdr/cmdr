@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "На цьому компʼютері недостатньо вільного місця",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Копіювання в межах одного телефона спершу йде через цей компʼютер. Для {path} потрібно {required}, а Cmdr може використати тут {available}.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Звільніть трохи місця на цьому компʼютері, а тоді спробуйте ще раз.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Цей архів завеликий, щоб відкрити його тут",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "Архів «{path}» вкладено в забагато архівів, тому Cmdr не може його відкрити.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "На цьому компʼютері недостатньо вільного місця, щоб скопіювати «{path}» у межах телефона. Звільніть трохи місця, а тоді спробуйте ще раз.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "Архів «{path}» завеликий, щоб відкрити його всередині іншого архіву. Спершу скопіюйте його звідти, а тоді спробуйте ще раз.",
   "@errors.volume.nestedArchiveTooLarge": {

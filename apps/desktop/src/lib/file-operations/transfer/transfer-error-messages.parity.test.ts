@@ -511,6 +511,20 @@ const cases: Case[] = [
     },
   },
   {
+    name: 'no_room_on_this_computer (escapes HTML)',
+    error: {
+      type: 'no_room_on_this_computer',
+      path: '/DCIM/a&b.mp4',
+      required: REQUIRED,
+      available: AVAILABLE,
+    },
+    expected: {
+      title: 'Not enough free space on this computer',
+      message: `A copy within one phone passes through this computer first. /DCIM/a&amp;b.mp4 needs ${requiredSize}, and Cmdr can use ${availableSize} here.`,
+      suggestion: 'Free up some space on this computer, then try again.',
+    },
+  },
+  {
     name: 'nested_archive_too_large (escapes HTML)',
     error: { type: 'nested_archive_too_large', path: '/tmp/outer.zip/a&b.zip' },
     op: 'copy',

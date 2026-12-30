@@ -221,17 +221,29 @@ pub struct CollectorEventSink {
     /// may: the slot is armed before the question goes out. `None` leaves the
     /// move parked until something else answers or cancels it.
     locked_responder: std::sync::Mutex<Option<LockedResponder>>,
+    /// Runs on each progress event, from inside its emit.
+    progress_responder: std::sync::Mutex<Option<ProgressResponder>>,
 }
 
 /// What [`CollectorEventSink::answer_locked_with`] runs on each Locked-items question.
 #[cfg(any(test, feature = "testing"))]
 type LockedResponder = Box<dyn Fn(&WriteLockedSourcesEvent) + Send>;
 
+/// What [`CollectorEventSink::on_progress`] runs on each progress event.
+#[cfg(any(test, feature = "testing"))]
+type ProgressResponder = Box<dyn Fn(&WriteProgressEvent) + Send>;
+
 #[cfg(any(test, feature = "testing"))]
 impl CollectorEventSink {
     /// Answers every Locked-items question this sink hears with `respond`.
     pub fn answer_locked_with(&self, respond: impl Fn(&WriteLockedSourcesEvent) + Send + 'static) {
         *self.locked_responder.lock_ignore_poison() = Some(Box::new(respond));
+    }
+
+    /// Runs `respond` on every progress event before the write goes on, so a test can stop an
+    /// operation at a point it has surely reached.
+    pub fn on_progress(&self, respond: impl Fn(&WriteProgressEvent) + Send + 'static) {
+        *self.progress_responder.lock_ignore_poison() = Some(Box::new(respond));
     }
 }
 
@@ -260,6 +272,7 @@ impl CollectorEventSink {
             unopenable_archives: std::sync::Mutex::new(Vec::new()),
             landed_clean: std::sync::Mutex::new(Vec::new()),
             locked_responder: std::sync::Mutex::new(None),
+            progress_responder: std::sync::Mutex::new(None),
         }
     }
 }
@@ -267,6 +280,9 @@ impl CollectorEventSink {
 #[cfg(any(test, feature = "testing"))]
 impl OperationEventSink for CollectorEventSink {
     fn emit_progress(&self, event: WriteProgressEvent) {
+        if let Some(respond) = self.progress_responder.lock_ignore_poison().as_ref() {
+            respond(&event);
+        }
         self.progress.lock_ignore_poison().push(event);
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {

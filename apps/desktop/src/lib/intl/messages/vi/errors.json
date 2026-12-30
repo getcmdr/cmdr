@@ -2373,6 +2373,18 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
+  "errors.write.noRoomOnThisComputer.title": "Máy tính này không đủ dung lượng trống",
+  "@errors.write.noRoomOnThisComputer.title": {
+    "sourceHash": "dd38ddb"
+  },
+  "errors.write.noRoomOnThisComputer.message": "Khi sao chép trong cùng một điện thoại, dữ liệu đi qua máy tính này trước. {path} cần {required}, và Cmdr có thể dùng {available} ở đây.",
+  "@errors.write.noRoomOnThisComputer.message": {
+    "sourceHash": "2a00be3"
+  },
+  "errors.write.noRoomOnThisComputer.suggestion": "Hãy giải phóng dung lượng trên máy tính này, rồi thử lại.",
+  "@errors.write.noRoomOnThisComputer.suggestion": {
+    "sourceHash": "368c75c"
+  },
   "errors.write.nestedArchiveTooLarge.title": "Tệp nén này quá lớn để mở ở đây",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "c5468b2"
@@ -3064,6 +3076,10 @@
   "errors.volume.nestedArchive": "“{path}” nằm trong quá nhiều tệp nén nên Cmdr không mở được.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
+  },
+  "errors.volume.noRoomOnThisComputer": "Máy tính này không đủ dung lượng trống để sao chép “{path}” trong điện thoại của bạn. Hãy giải phóng dung lượng, rồi thử lại.",
+  "@errors.volume.noRoomOnThisComputer": {
+    "sourceHash": "e05216a"
   },
   "errors.volume.nestedArchiveTooLarge": "“{path}” quá lớn để mở bên trong một tệp nén khác. Hãy sao chép nó ra ngoài trước, rồi thử lại.",
   "@errors.volume.nestedArchiveTooLarge": {

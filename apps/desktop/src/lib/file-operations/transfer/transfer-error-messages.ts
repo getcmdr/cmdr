@@ -734,6 +734,16 @@ function friendlyMessageFor(
         }),
         suggestion: w('insufficientSpace.suggestion'),
       }
+    case 'no_room_on_this_computer':
+      return {
+        title: w('noRoomOnThisComputer.title'),
+        message: w('noRoomOnThisComputer.message', {
+          path: pathHtml(error.path),
+          required: colorizeSize(formatByteSizeTiered(error.required)),
+          available: colorizeSize(formatByteSizeTiered(error.available)),
+        }),
+        suggestion: w('noRoomOnThisComputer.suggestion'),
+      }
     case 'invalid_name':
       // The destination refused the NAME, so it never looked the file up and a
       // retry re-sends the same impossible request. One transfer can descend a

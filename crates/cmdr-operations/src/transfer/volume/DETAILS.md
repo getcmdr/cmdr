@@ -505,6 +505,11 @@ both have a `local_path` to the local engine, which reads the disk itself; only 
 source's `supports_export`. Checked first, the gate refused every local copy on Windows, whose local volume has no
 export streams yet (2026-11-21, on Mami). Pinned by `copy_native_delegation_tests.rs`.
 
+**A stream says which lane it reads through** (`VolumeReadStream::reads_through`), for a destination that holds that
+lane while it writes: an MTP upload fed by a read from the same phone would wait for itself. ❗ A stream that wraps
+another forwards it, ❌ or the phone can't tell. `CheckpointStream` answers for its source volume, so every pipeline
+read has an answer.
+
 **Decision**: Cross-volume rollback records per-file destinations for a directory source, never the directory root.
 **Why**: A directory source merges into an existing dest directory ("Overwrite means merge for dirs"), so dest-only
 files the user already had legitimately coexist in the merged tree. Recording the top-level dest directory in
@@ -813,7 +818,7 @@ specific to volumes:
   folder asked about a clash with itself, "Keep both" renamed a moved file, and a folder copied into itself nested until
   the phone refused. A transfer between two volumes keeps its destination's `mtp://`, which is how a refusal is known to
   be the phone's (`refuser_of_path`). Pinned by `../../two_spellings_tests.rs` and, over a virtual phone,
-  `mtp_same_folder_test.rs`.
+  `mtp_same_folder_test.rs` and `mtp_within_phone_test.rs`.
 - **One folder behind TWO volumes is the server's to answer** (`same_place.rs`): a share Finder mounted beside Cmdr's
   own connection, or two connections to one server. `Arc::ptr_eq` says "different", so a cut pasted where it already was
   met itself as a clash, and an Overwrite landed the copy over the original and then swept "the original", the only one
@@ -1929,6 +1934,8 @@ protocol that can copy for itself (SFTP's `copy-data`, S3's `CopyObject`) skips 
 `try_server_side_copy`). It answers what a streamed write does (`StreamWritten`), so a backend reports the copy's landed
 modified time the same way (`crates/cmdr-operation-log/DETAILS.md` § "What a volume leaf's snapshot carries"). It's also
 the byte path of a same-volume move whose renames copy (§ "A same-volume move whose renames copy").
+
+A phone over MTP has such a command and ❌ doesn't offer it: `crates/cmdr-mtp/DETAILS.md` § "A copy within one phone".
 
 **Which sources a backend copies from is the BACKEND's decision**, from `source`'s concrete type and identity: the trait
 default answers only for the very same instance (through `copy_within`, so SFTP and ADB are unchanged), S3 copies
