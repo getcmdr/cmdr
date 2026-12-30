@@ -6625,8 +6625,9 @@ export const commands = {
   /**
    *  The places a typed folder NAME offers, best first: the recent with that number, what the
    *  text names in `base_dir` (`named_here`, [`resolve_go_to_path`]'s answer, once the dialog has
-   *  it), and visited folders. Answers within about 100 ms, saying `visitsPending` when the
-   *  visits weren't readable by then; `wait` asks for them however long they take.
+   *  it), visited folders, and the folders on screen in `pane`, from memory alone. Answers within
+   *  about 100 ms, saying `visitsPending` when the visits weren't readable by then; `wait` asks for
+   *  them however long they take.
    */
   findFoldersByName: (
     input: string,
@@ -6680,8 +6681,9 @@ export const commands = {
           reason: string
         }
       | null,
+    pane: PaneRows | null,
     wait: boolean,
-  ) => __TAURI_INVOKE<FoundPlaces>('find_folders_by_name', { input, baseDir, namedHere, wait }),
+  ) => __TAURI_INVOKE<FoundPlaces>('find_folders_by_name', { input, baseDir, namedHere, pane, wait }),
   /**
    *  Forgets how often the person opened the folder at `path`: a visited row's ×, and nothing an
    *  agent can reach. False when it couldn't, so the row stays and can be tried again.
@@ -24289,6 +24291,14 @@ export type PauseOutcome =
    *  over, or unknown.
    */
   | 'not_applicable'
+
+// The rows a pane shows: its listing, and its hidden-files setting.
+export type PaneRows = {
+  // The pane's listing.
+  listingId: string
+  // Whether the pane shows hidden files.
+  includeHidden: boolean
+}
 
 /**
  *  What a permission refusal's errno says about whether administrator rights

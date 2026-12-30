@@ -1,0 +1,68 @@
+/** The "Go to folder" list's rows, each built from what it stands for. The dialog adds what a click does. */
+
+import type { FoundPlace, PlaceKind, RecentPathEntry, TextPart } from '#lib/ipc/bindings.js'
+import { nameAndParent, shownWithTilde } from './place-text'
+
+/** What a row shows. */
+export interface RowFace {
+  key: string
+  name: TextPart[]
+  parent: TextPart[]
+  /** A recent shows its whole path instead of a name and a folder. */
+  whole: boolean
+  icon: PlaceKind | null
+  digit: string | null
+  visited: boolean
+  here: boolean
+}
+
+export interface Row extends RowFace {
+  /** What this row's × does and is called, `null` without one. */
+  remove: { label: string; run: () => Promise<unknown> } | null
+  go: () => void
+}
+
+const plain = (text: string): TextPart[] => (text === '' ? [] : [{ text, matched: false }])
+
+/** The recent at `index`, newest first, as the empty box lists it. */
+export function recentFace(recent: RecentPathEntry, index: number, home: string): RowFace {
+  return {
+    key: recent.id,
+    name: plain(shownWithTilde(recent.path, home)),
+    parent: [],
+    whole: true,
+    icon: null,
+    digit: index === 9 ? '0' : String(index + 1),
+    visited: false,
+    here: false,
+  }
+}
+
+/** The one place a typed path leads to. */
+export function pathFace(target: { path: string; kind: PlaceKind }, here: string, home: string): RowFace {
+  const { name, parent } = nameAndParent(target.path, home)
+  return {
+    key: target.path,
+    name: plain(name),
+    parent: plain(parent),
+    whole: false,
+    icon: target.kind,
+    digit: null,
+    visited: false,
+    here: target.path === (here === '~' ? home : here),
+  }
+}
+
+/** A place a typed name offers, as the backend ranked it. */
+export function foundFace(place: FoundPlace): RowFace {
+  return {
+    key: `${place.kind}:${place.path}`,
+    name: place.name,
+    parent: place.parent,
+    whole: false,
+    icon: place.digit === null ? place.kind : null,
+    digit: place.digit === null ? null : String(place.digit),
+    visited: place.visited,
+    here: place.here,
+  }
+}

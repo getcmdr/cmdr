@@ -167,3 +167,30 @@ async fn a_name_offers_the_recent_with_its_number_and_what_the_folder_holds() {
     assert_eq!(rows[0]["path"], "/Users/you/Downloads");
     assert_eq!(rows[0]["parent"], json!([{ "text": "~", "matched": false }]));
 }
+
+/// The page's pane finds its folders by part of their name, as the app's does.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_offers_the_folders_on_screen() {
+    let demo = demo();
+    let started = json!({
+        "volumeId": "root", "path": "/Users/you", "includeHidden": false,
+        "sortBy": "name", "sortOrder": "ascending", "listingId": "pane-1",
+    });
+    call(&demo, "list_directory_start_streaming", started).await;
+    let args = json!({
+        "input": "load", "baseDir": "/Users/you", "namedHere": null, "wait": false,
+        "pane": { "listingId": "pane-1", "includeHidden": false },
+    });
+    // The listing lands on a task of its own.
+    let found = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        loop {
+            let rows = call(&demo, "find_folders_by_name", args.clone()).await["rows"].clone();
+            if rows != json!([]) {
+                return rows;
+            }
+            tokio::task::yield_now().await;
+        }
+    });
+    let rows = found.await.expect("the listing lands");
+    assert_eq!(rows[0]["path"], "/Users/you/Downloads");
+}

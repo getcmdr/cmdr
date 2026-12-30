@@ -4,9 +4,12 @@
 use std::fs;
 use std::path::Path;
 
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_listing::testing::TestListing;
 
 use super::*;
+use crate::listing_host::listings;
 use crate::test_support::{TestDir, native_app_path};
 
 const BOOT_ROOT: &str = if cfg!(windows) { "C:/" } else { "/" };
@@ -26,6 +29,7 @@ fn drive(id: &str, root: &str, connected: bool) -> Drive {
         id: test_volume_id(id),
         root: AppPathBuf::from_wire(root).expect("a root"),
         connected,
+        lists_shares: false,
     }
 }
 
@@ -49,6 +53,7 @@ fn asked(input: &str) -> Asked {
         input: input.into(),
         base_dir: under(BOOT_ROOT, "nowhere"),
         named_here: None,
+        pane: None,
         recents: Vec::new(),
     }
 }
@@ -68,7 +73,14 @@ async fn connected_drives_offer_their_visited_folders_as_app_paths() {
     );
     let drives = vec![drive("share", SHARE_ROOT, true), drive("away", GONE_SHARE_ROOT, false)];
 
-    let found = find_over(Some(store), drives, Duration::from_secs(30), asked("lantern")).await;
+    let found = find_over(
+        Some(store),
+        drives,
+        listings().clone(),
+        Duration::from_secs(30),
+        asked("lantern"),
+    )
+    .await;
 
     assert_eq!(paths(&found), [under(SHARE_ROOT, "lantern trip")]);
     assert!(!found.visits_pending);
@@ -93,6 +105,7 @@ async fn an_answer_that_could_not_wait_for_the_visits_says_so() {
     let found = find_over(
         Some(store),
         vec![drive("share", SHARE_ROOT, true)],
+        listings().clone(),
         Duration::ZERO,
         asked,
     )
@@ -112,7 +125,7 @@ async fn a_name_the_current_folder_does_not_hold_is_no_row() {
         }),
         ..asked("x")
     };
-    let found = find_over(None, Vec::new(), Duration::from_secs(30), asked).await;
+    let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
     assert_eq!(paths(&found), [""; 0]);
     assert!(!found.visits_pending);
 }
@@ -126,7 +139,7 @@ async fn a_pane_on_the_tilde_is_in_the_home_folder() {
         base_dir: "~".into(),
         ..asked(name)
     };
-    let found = find_over(None, Vec::new(), Duration::from_secs(30), asked).await;
+    let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
     assert_eq!(paths(&found), [home.as_str()]);
     assert!(found.rows[0].here);
 }
@@ -138,7 +151,7 @@ async fn a_search_results_pane_is_no_folder_to_be_in() {
         base_dir: "search-results://sr-1/".into(),
         ..asked("sr")
     };
-    let found = find_over(None, Vec::new(), Duration::from_secs(30), asked).await;
+    let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
     assert_eq!(paths(&found), [""; 0]);
 }
 
@@ -196,7 +209,14 @@ async fn a_folder_missing_from_the_boot_disk_is_left_out_and_another_drives_is_n
     let cloud_root = under(&root, "cloud");
     let drives = vec![boot, drive("cloud", &cloud_root, true)];
 
-    let found = find_over(Some(store), drives, Duration::from_secs(30), asked("lantern")).await;
+    let found = find_over(
+        Some(store),
+        drives,
+        listings().clone(),
+        Duration::from_secs(30),
+        asked("lantern"),
+    )
+    .await;
 
     assert_eq!(
         paths(&found),
@@ -210,4 +230,94 @@ fn looking_for_gone_folders_stops_when_its_time_is_up() {
     let path = AppPathBuf::from_wire(&under(BOOT_ROOT, "gone")).expect("a path");
     assert!(while_time_lasts(Duration::from_secs(60), |_| true)(&path));
     assert!(!while_time_lasts(Duration::ZERO, |_| panic!("looked"))(&path));
+}
+
+/// A pane on `folder` with these rows, `/` after a folder's name.
+fn pane_on(folder: &str, rows: &[&str]) -> cmdr_listing::testing::TestListingGuard {
+    let entries = rows.iter().map(|row| {
+        let (name, is_folder) = row.strip_suffix('/').map_or((*row, false), |name| (name, true));
+        FileEntry::test_row(name, under(folder, name), is_folder, false)
+    });
+    TestListing::new()
+        .path(folder)
+        .entries(entries.collect())
+        .insert(listings(), "go-to-name")
+}
+
+async fn found_on_screen(
+    folder: &str,
+    rows: &[&str],
+    text: &str,
+    include_hidden: bool,
+    drives: &[Drive],
+) -> Vec<String> {
+    let listing = pane_on(folder, rows);
+    let asked = Asked {
+        base_dir: folder.into(),
+        pane: Some(PaneRows {
+            listing_id: listing.id().to_string(),
+            include_hidden,
+        }),
+        ..asked(text)
+    };
+    let found = find_over(
+        None,
+        drives.to_vec(),
+        listings().clone(),
+        Duration::from_secs(30),
+        asked,
+    )
+    .await;
+    paths(&found).into_iter().map(str::to_owned).collect()
+}
+
+#[tokio::test]
+async fn folders_on_screen_are_offered_and_files_are_not_and_hidden_ones_follow_the_pane() {
+    let folder = under(BOOT_ROOT, "nowhere");
+    let rows = ["Documents/", "document.txt", ".docu/", "Music/"];
+    let find = async |include_hidden| found_on_screen(&folder, &rows, "docu", include_hidden, &[]).await;
+    assert_eq!(find(false).await, [under(&folder, "Documents")]);
+    assert_eq!(find(true).await, [under(&folder, "Documents"), under(&folder, ".docu")]);
+}
+
+/// The drive is never asked, so a phone's or a server's folders are found like a disk's. A
+/// server's shares are no folders to go to by path.
+#[tokio::test]
+async fn folders_on_screen_are_offered_on_a_phone_and_shares_are_not() {
+    let phone = "mtp://testphone/65537";
+    let folder = under(phone, "DCIM");
+    let found = found_on_screen(&folder, &["Burst/"], "burst", false, &[drive("phone", phone, true)]).await;
+    assert_eq!(found, [under(&folder, "Burst")]);
+
+    let shares = Drive {
+        lists_shares: true,
+        ..drive("network", "smb://testnas/", true)
+    };
+    let found = found_on_screen("smb://testnas/", &["photos/"], "photos", false, &[shares]).await;
+    assert_eq!(found, [""; 0]);
+}
+
+/// The rows of a repo's `.git` view aren't on the disk, and neither is what an archive holds.
+#[tokio::test]
+async fn folders_that_no_path_leads_to_are_not_offered() {
+    let git = under(BOOT_ROOT, "repo/.git");
+    assert_eq!(
+        found_on_screen(&git, &["branches/", "brand-hooks/"], "bran", false, &[]).await,
+        [under(&git, "brand-hooks")]
+    );
+    let zip = under(BOOT_ROOT, "trips.zip");
+    assert_eq!(found_on_screen(&zip, &["lake/"], "lake", false, &[]).await, [""; 0]);
+}
+
+#[tokio::test]
+async fn a_pane_whose_rows_are_gone_offers_none() {
+    let asked = Asked {
+        pane: Some(PaneRows {
+            listing_id: "long-gone".into(),
+            include_hidden: true,
+        }),
+        ..asked("x")
+    };
+    let found = find_over(None, Vec::new(), listings().clone(), Duration::from_secs(30), asked).await;
+    assert_eq!(paths(&found), [""; 0]);
 }

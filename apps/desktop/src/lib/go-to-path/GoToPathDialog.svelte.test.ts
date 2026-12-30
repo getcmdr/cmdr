@@ -75,6 +75,7 @@ function goMock(resolution: GoToPathResolution): ReturnType<typeof vi.fn<GoFn>> 
 function setup(
   overrides: {
     baseDir?: string
+    getPaneRows?: DialogProps['getPaneRows']
     onGo?: ReturnType<typeof vi.fn<GoFn>>
     onCancel?: () => void
     onSearchFiles?: (text: string) => void
@@ -85,7 +86,13 @@ function setup(
   const target = document.createElement('div')
   document.body.appendChild(target)
   const onSearchFiles = overrides.onSearchFiles ?? vi.fn()
-  const props: DialogProps = { baseDir: overrides.baseDir ?? '/home/me', onGo, onCancel, onSearchFiles }
+  const props: DialogProps = {
+    baseDir: overrides.baseDir ?? '/home/me',
+    getPaneRows: overrides.getPaneRows ?? (() => null),
+    onGo,
+    onCancel,
+    onSearchFiles,
+  }
   mount(GoToPathDialog, { target, props })
   return {
     target,
@@ -251,14 +258,30 @@ describe('GoToPathDialog', () => {
       const { target, cleanup } = setup({ baseDir: '/a/b' })
       type(target, ' lant ')
       await flush()
-      expect(findFoldersByNameMock).toHaveBeenCalledExactlyOnceWith(
-        'lant',
-        '/a/b',
-        { kind: 'invalid', reason: 'empty' },
-        false,
-      )
+      expect(findFoldersByNameMock).toHaveBeenCalledExactlyOnceWith({
+        input: 'lant',
+        baseDir: '/a/b',
+        namedHere: { kind: 'invalid', reason: 'empty' },
+        pane: null,
+        wait: false,
+      })
       expect(shown(target)).toEqual(['>lantern /a', 'b /a You’re here', 'Search files for “lant”…'])
       expect(target.querySelector('.name b')?.textContent).toBe('lant')
+      cleanup()
+    })
+
+    it('asks about the rows the pane shows at that letter', async () => {
+      let listingId = 'first'
+      const { target, cleanup } = setup({ getPaneRows: () => ({ listingId, includeHidden: true }) })
+      type(target, 'l')
+      await flush()
+      listingId = 'second'
+      type(target, 'la')
+      await flush()
+      expect(findFoldersByNameMock.mock.calls.map(([asked]) => (asked as { pane: unknown }).pane)).toEqual([
+        { listingId: 'first', includeHidden: true },
+        { listingId: 'second', includeHidden: true },
+      ])
       cleanup()
     })
 
@@ -734,6 +757,7 @@ describe('GoToPathDialog', () => {
       resolveGoToPathMock.mockResolvedValue({ status: 'ok', data: { kind: 'directory', path, crossedLink: false } })
     const props = $state<DialogProps>({
       baseDir: '/one',
+      getPaneRows: () => null,
       onGo: goMock({ kind: 'invalid', reason: '' }),
       onCancel: vi.fn(),
       onSearchFiles: vi.fn(),

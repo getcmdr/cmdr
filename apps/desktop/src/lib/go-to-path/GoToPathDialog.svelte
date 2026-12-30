@@ -28,11 +28,12 @@
         readClipboardText,
         resolveGoToPath,
     } from '#lib/tauri-commands/index.js'
-    import type { GoToPathResolution, GoToText, PlaceKind, TextPart } from '#lib/ipc/bindings.js'
+    import type { GoToPathResolution, GoToText, PaneRows, PlaceKind, TextPart } from '#lib/ipc/bindings.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { shouldPrefillClipboard } from './go-to-path'
     import { createFolderLookup, SEARCH_ROW, type Pick } from './folder-lookup.svelte'
-    import { cutBeforeLastFolder, isPathText, nameAndParent, shownWithTilde } from './place-text'
+    import { cutBeforeLastFolder, isPathText, shownWithTilde } from './place-text'
+    import { foundFace, pathFace, recentFace, type Row } from './list-rows'
     import { previewSchemeInput, readSchemeInput, type GoToPathOutcome } from './scheme-intercept'
     import {
         getRecentPathsList,
@@ -44,6 +45,8 @@
     interface Props {
         /** The focused pane's current path; relative input resolves against it. */
         baseDir: string
+        /** The rows the focused pane shows right now, `null` while it has none. Asked with every letter. */
+        getPaneRows: () => PaneRows | null
         /**
          * Jump handler. Closes the dialog on a successful (non-invalid) jump. `readAs`: the box's own
          * text (`path`), or a row's exact place (`listed`).
@@ -54,7 +57,7 @@
         onSearchFiles: (text: string) => void
     }
 
-    const { baseDir, onGo, onCancel, onSearchFiles }: Props = $props()
+    const { baseDir, getPaneRows, onGo, onCancel, onSearchFiles }: Props = $props()
 
     const log = getAppLogger('go-to-path')
 
@@ -94,7 +97,8 @@
             if (leadsPastLink && text === inputValue.trim()) hint = hintFor(resolution)
             return resolution
         },
-        find: (text, namedHere, wait) => findFoldersByName(text, baseDir, namedHere, wait),
+        find: (text, namedHere, wait) => 
+            findFoldersByName({ input: text, baseDir, namedHere, pane: getPaneRows(), wait }),
         onPick: (pick) => { openPick(pick) },
     })
 
@@ -102,37 +106,13 @@
     const mode = $derived(typed === '' ? 'recents' : isPathText(typed) ? 'path' : 'name')
     const recents = $derived(getRecentPathsList().slice(0, 10))
 
-    interface Row {
-        key: string
-        name: TextPart[]
-        parent: TextPart[]
-        /** A recent shows its whole path instead of a name and a folder. */
-        whole: boolean
-        icon: 'folder' | 'file' | null
-        digit: string | null
-        visited: boolean
-        here: boolean
-        /** What this row's × does and is called, `null` without one. */
-        remove: { label: string; run: () => Promise<unknown> } | null
-        go: () => void
-    }
-
     /** The whole text of a cell, for its tooltip once the row shortens it. */
     const wholeOf = (parts: TextPart[]) => ({ text: parts.map((part) => part.text).join(''), overflowOnly: true })
-
-    const plain = (text: string): TextPart[] => (text === '' ? [] : [{ text, matched: false }])
 
     const rows = $derived.by((): Row[] => {
         if (mode === 'recents') {
             return recents.map((recent, index) => ({
-                key: recent.id,
-                name: plain(shownWithTilde(recent.path, home)),
-                parent: [],
-                whole: true,
-                icon: null,
-                digit: index === 9 ? '0' : String(index + 1),
-                visited: false,
-                here: false,
+                ...recentFace(recent, index, home),
                 remove: {
                     label: tString('goToPath.dialog.removeFromList'),
                     run: () => removeRecentPathFromState(recent.id),
@@ -142,32 +122,11 @@
         }
         if (mode === 'path') {
             if (!pathTarget) return []
-            const { path, kind, text } = pathTarget
-            const { name, parent } = nameAndParent(path, home)
-            return [
-                {
-                    key: path,
-                    name: plain(name),
-                    parent: plain(parent),
-                    whole: false,
-                    icon: kind,
-                    digit: null,
-                    visited: false,
-                    here: path === (baseDir === '~' ? home : baseDir),
-                    remove: null,
-                    go: () => void goTo(text, 'path'),
-                },
-            ]
+            const { text } = pathTarget
+            return [{ ...pathFace(pathTarget, baseDir, home), remove: null, go: () => void goTo(text, 'path') }]
         }
         return lookup.rows.map((place, index) => ({
-            key: `${place.kind}:${place.path}`,
-            name: place.name,
-            parent: place.parent,
-            whole: false,
-            icon: place.digit === null ? place.kind : null,
-            digit: place.digit === null ? null : String(place.digit),
-            visited: place.visited,
-            here: place.here,
+            ...foundFace(place),
             remove:
                 place.visited && lookup.selection === index
                     ? { label: tString('goToPath.dialog.forgetVisits'), run: () => forgetFolderVisits(place.path) }

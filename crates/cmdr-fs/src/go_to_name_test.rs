@@ -206,6 +206,7 @@ fn the_groups_come_in_order_and_no_folder_twice() {
             named_here: Some(&named),
             recents: &recents,
             visited: &visits,
+            on_screen: &[path("/a/2 here/2"), path("/a/2 here/2023")],
             now_secs: NOW,
         },
         |_| false,
@@ -223,6 +224,7 @@ fn the_groups_come_in_order_and_no_folder_twice() {
             ("/a/2 here/2", None, PlaceKind::File, true, false),
             ("/v/2", None, PlaceKind::Folder, true, false),
             ("/v/12x", None, PlaceKind::Folder, true, false),
+            ("/a/2 here/2023", None, PlaceKind::Folder, false, false),
             ("/a/2 here", None, PlaceKind::Folder, true, true),
         ]
     );
@@ -397,4 +399,148 @@ fn a_windows_folder_reads_with_backslashes() {
     let ranked = rank("lant", &known, |_| false);
     assert_eq!(ranked.rows[0].path, "C:/Users/test_user_1/code/lantern");
     assert_eq!(marked(&ranked.rows[0].parent), "~\\code");
+}
+
+/// What `text` keeps of the folders on screen in `/a/pane`.
+fn on_screen(text: &str, names: &[&str]) -> Vec<String> {
+    let folders: Vec<AppPathBuf> = names.iter().map(|name| path(&format!("/a/pane/{name}"))).collect();
+    let rows = folders
+        .iter()
+        .map(|folder| (folder.shown_name().expect("a name"), &**folder));
+    matching_on_screen(text, rows, None, |_| true)
+        .iter()
+        .map(|folder| folder.shown_name().expect("a name").into_owned())
+        .collect()
+}
+
+#[test]
+fn folders_on_screen_are_found_by_part_of_their_name_the_best_match_first() {
+    let cases: &[(&str, &[&str], &[&str])] = &[
+        ("docu", &["Music", "Documents"], &["Documents"]),
+        ("burst", &["Burst"], &["Burst"]),
+        (
+            "tern",
+            &["lantern", "my tern", "tern-b", "tern-a", "tern"],
+            &["tern", "tern-a", "tern-b", "my tern", "lantern"],
+        ),
+        ("resume", &["R\u{e9}sum\u{e9}s", "result"], &["R\u{e9}sum\u{e9}s"]),
+        ("\u{e9}t\u{e9}", &["ete", "\u{c9}t\u{e9}"], &["ete", "\u{c9}t\u{e9}"]),
+        ("trip road", &["road trip", "road"], &["road trip"]),
+        // The folder the pane shows counts as the one above, as for a visited folder.
+        ("pane src", &["src", "lib"], &["src"]),
+        ("pane", &["src"], &[]),
+        ("", &["src"], &[]),
+        ("/", &["src"], &[]),
+    ];
+    for (text, names, expected) in cases {
+        assert_eq!(on_screen(text, names), *expected, "{text:?}");
+    }
+}
+
+/// Copying every match of one letter is what a full folder can't afford.
+#[test]
+fn a_full_folder_keeps_only_as_many_as_can_show_and_asks_only_about_those() {
+    let names: Vec<String> = (0..5_000).map(|n| format!("x{n:04}")).collect();
+    let folders: Vec<AppPathBuf> = names.iter().map(|name| path(&format!("/a/{name}"))).collect();
+    let rows = names
+        .iter()
+        .zip(&folders)
+        .map(|(name, folder)| (name.as_str().into(), &**folder));
+    let asked = std::cell::Cell::new(0);
+    let kept = matching_on_screen("x", rows, None, |folder| {
+        asked.set(asked.get() + 1);
+        folder.wire() != "/a/x0000"
+    });
+    assert_eq!(kept.len(), MOST_ON_SCREEN);
+    assert_eq!(kept[0].wire(), "/a/x0001");
+    assert_eq!(asked.get(), MOST_ON_SCREEN + 1);
+
+    let ranked = rank(
+        "x",
+        &Known {
+            on_screen: &kept,
+            ..Known::default()
+        },
+        |_| panic!("looked"),
+    );
+    assert_eq!(ranked.rows.len(), MAX_ROWS);
+    assert!(ranked.more);
+}
+
+/// Visited, typed, and on screen is one folder, and it's one row.
+#[test]
+fn a_folder_on_screen_shows_up_once_below_the_visited_ones() {
+    let named = NamedHere {
+        path: path("/a/x"),
+        kind: PlaceKind::Folder,
+    };
+    let known = Known {
+        named_here: Some(&named),
+        visited: &[visited("/v/lax", 1, 60), visited("/a/x-ray", 1, 60)],
+        on_screen: &[path("/a/x"), path("/a/x-ray"), path("/a/x-axis")],
+        now_secs: NOW,
+        ..Known::default()
+    };
+    assert_eq!(
+        paths(&rank("x", &known, |_| false)),
+        ["/a/x", "/a/x-ray", "/v/lax", "/a/x-axis"]
+    );
+}
+
+/// The pane knows how a folder is spelled where the disk answers for any case.
+#[test]
+fn a_folder_typed_in_another_case_shows_as_the_pane_spells_it() {
+    let known = Known {
+        named_here: Some(&NamedHere {
+            path: path("/a/downloads"),
+            kind: PlaceKind::Folder,
+        }),
+        on_screen: &[path("/a/Downloads")],
+        ..Known::default()
+    };
+    let one_folder = normalize_for_comparison("/a/D") == normalize_for_comparison("/a/d");
+    let expected: &[&str] = if one_folder {
+        &["/a/Downloads"]
+    } else {
+        &["/a/downloads", "/a/Downloads"]
+    };
+    assert_eq!(paths(&rank("downloads", &known, |_| false)), expected);
+}
+
+/// A server can hold both, and each has to be reachable.
+#[test]
+fn two_folders_on_screen_that_differ_only_in_case_are_two_rows() {
+    let named = NamedHere {
+        path: path("/a/burst"),
+        kind: PlaceKind::Folder,
+    };
+    let known = Known {
+        named_here: Some(&named),
+        on_screen: &[path("/a/Burst"), path("/a/burst")],
+        ..Known::default()
+    };
+    assert_eq!(paths(&rank("burst", &known, |_| false)), ["/a/burst", "/a/Burst"]);
+}
+
+/// What a keystroke costs over a full folder:
+/// `cargo test --release -p cmdr-fs --lib go_to_name -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, for a release build"]
+fn time_a_letter_over_a_full_folder() {
+    for (what, stem) in [
+        ("plain names", "Trip to a lake"),
+        ("accents", "Kir\u{e1}ndul\u{e1}s a t\u{f3}hoz"),
+    ] {
+        let names: Vec<String> = (0..100_000).map(|n| format!("{stem} {n}")).collect();
+        let folders: Vec<AppPathBuf> = names.iter().map(|name| path(&format!("/a/{name}"))).collect();
+        for text in ["a", "t", "zzz", "a 99", "99999"] {
+            let rows = names
+                .iter()
+                .zip(&folders)
+                .map(|(name, folder)| (name.as_str().into(), &**folder));
+            let started = std::time::Instant::now();
+            let kept = matching_on_screen(text, rows, None, |_| true);
+            println!("{what}, {text:?}: {} kept in {:?}", kept.len(), started.elapsed());
+        }
+    }
 }

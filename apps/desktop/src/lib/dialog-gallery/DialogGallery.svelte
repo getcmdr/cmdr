@@ -542,7 +542,7 @@
         {:else if shown.kind === 'mkfile'}
             <NewFileDialog {...shown.props} initiator="user" onCreated={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'go-to-path'}
-            <GoToPathDialog {...shown.props} onGo={closeGoToPathPreview} onCancel={closeGalleryDialog} onSearchFiles={closeGalleryDialog} />
+            <GoToPathDialog {...shown.props} getPaneRows={() => null} onGo={closeGoToPathPreview} onCancel={closeGalleryDialog} onSearchFiles={closeGalleryDialog} />
         {:else if shown.kind === 'transfer-progress'}
             <!-- Starts a real copy on mount, like the app's own: every outcome only closes the preview.
                  With "Keep the progress window open…" on, a completion stays on its done state until closed. -->

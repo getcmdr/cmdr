@@ -15,13 +15,15 @@ use std::time::{Duration, Instant};
 use cmdr_agent_tools::place::{from_store_path, to_store_path};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathKind};
 use cmdr_fs::deadline::timeout_detached_typed;
-use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Visited, rank};
-use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeId};
+use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Visited, matching_on_screen, rank};
+use cmdr_fs::volume::{BackendKind, DEFAULT_VOLUME_ID, Volume, VolumeId};
+use cmdr_listing::{ListingId, Listings};
 use cmdr_visits::{VisitStore, VisitStoreError};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::GoToPathResolution;
 use crate::about::place::{Mounts, is_gone};
+use crate::volume_registry::app_path_routes_over_its_parent;
 
 /// How long the first answer waits for the visits: they're a few small files on the boot disk,
 /// so this only runs out while a save holds a busy disk, or older visits still move over.
@@ -53,6 +55,18 @@ struct Drive {
     id: VolumeId,
     root: AppPathBuf,
     connected: bool,
+    /// Whether its rows are servers and shares, which are no folders to go to by their path.
+    lists_shares: bool,
+}
+
+/// The rows a pane shows: its listing, and its hidden-files setting.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PaneRows {
+    /// The pane's listing.
+    pub listing_id: String,
+    /// Whether the pane shows hidden files.
+    pub include_hidden: bool,
 }
 
 /// The registry's rows, as [`find`] and [`forget_visits`] take them.
@@ -67,6 +81,7 @@ fn drives(volumes: Volumes) -> Vec<Drive> {
             id,
             root: volume.root().to_owned(),
             connected: volume.connection_state().is_none_or(|state| state.is_live()),
+            lists_shares: volume.backend_kind() == BackendKind::ShareList,
         })
         .collect()
 }
@@ -79,20 +94,29 @@ pub struct Asked {
     pub base_dir: String,
     /// What [`super::resolve`] said about the same text, if the dialog has heard.
     pub named_here: Option<GoToPathResolution>,
+    /// The focused pane's rows, once it has some.
+    pub pane: Option<PaneRows>,
     /// The dialog's recents, newest first.
     pub recents: Vec<String>,
 }
 
-/// What `asked` offers, over the app's visit store and its registered `volumes`. `wait` asks
+/// What `asked` offers, over the app's visit store, its registered `volumes`, and its panes' `listings`. `wait` asks
 /// for the visits however long they take.
-pub async fn find(store: Option<Arc<VisitStore>>, volumes: Volumes, asked: Asked, wait: bool) -> FoundPlaces {
+pub async fn find(
+    store: Option<Arc<VisitStore>>,
+    volumes: Volumes,
+    listings: Listings,
+    asked: Asked,
+    wait: bool,
+) -> FoundPlaces {
     let budget = if wait { PATIENT_VISITS_BUDGET } else { VISITS_BUDGET };
-    find_over(store, drives(volumes), budget, asked).await
+    find_over(store, drives(volumes), listings, budget, asked).await
 }
 
 async fn find_over(
     store: Option<Arc<VisitStore>>,
     drives: Vec<Drive>,
+    listings: Listings,
     visits_budget: Duration,
     asked: Asked,
 ) -> FoundPlaces {
@@ -108,7 +132,7 @@ async fn find_over(
     let visits_pending = visited.is_err();
     let visited = visited.unwrap_or_default();
 
-    let ranked = tokio::task::spawn_blocking(move || rank_over(asked, &drives, &visited))
+    let ranked = tokio::task::spawn_blocking(move || rank_over(asked, &drives, &listings, &visited))
         .await
         .unwrap_or_else(|e| {
             log::warn!(target: "go_to_path", "ranking folders by name panicked: {e}");
@@ -121,7 +145,7 @@ async fn find_over(
     }
 }
 
-fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
+fn rank_over(asked: Asked, drives: &[Drive], listings: &Listings, visited: &[Visited]) -> Ranked {
     let parse = |text: &str| AppPathBuf::from_wire(text).ok();
     // A list of search results is no folder to go to.
     let here = super::pane_folder(&asked.base_dir)
@@ -130,12 +154,15 @@ fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
     // One that's no app path ends the list: skipping it would shift every number after it.
     let recents: Vec<AppPathBuf> = asked.recents.iter().map_while(|path| parse(path)).collect();
     let named_here = asked.named_here.and_then(as_named_here);
+    let pane = asked.pane.as_ref();
+    let on_screen = pane.map(|pane| folders_on_screen(listings, pane, &asked.input, home.as_deref(), drives));
     let known = Known {
         here: here.as_deref(),
         home: home.as_deref(),
         named_here: named_here.as_ref(),
         recents: &recents,
         visited,
+        on_screen: on_screen.as_deref().unwrap_or_default(),
         now_secs: now_secs(),
     };
     // Read once, and only when a visited folder matches.
@@ -147,6 +174,32 @@ fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
         !elsewhere && boot_disk.as_ref().is_some_and(|mounts| is_gone(&path.wire(), mounts))
     };
     rank(&asked.input, &known, while_time_lasts(GONE_BUDGET, look))
+}
+
+/// The folders `pane` shows that `text` matches. From the rows it has in memory: ❌ never a listing,
+/// and nothing is asked of its drive.
+///
+/// Left out: what going by its path doesn't reach. That's a server's list of shares, and anything
+/// inside a `.git` view, a snapshot, or an archive.
+fn folders_on_screen(
+    listings: &Listings,
+    pane: &PaneRows,
+    text: &str,
+    home: Option<&AppPath>,
+    drives: &[Drive],
+) -> Vec<AppPathBuf> {
+    let leads_there = |path: &AppPath| {
+        let holds_it = |drive: &Drive| !drive.lists_shares && path.is_on_volume(&drive.root);
+        (path.kind() != PathKind::Scheme || drives.iter().any(holds_it)) && !app_path_routes_over_its_parent(path)
+    };
+    let id = ListingId::from_wire(pane.listing_id.as_str());
+    let found = listings.with_rows(&id, pane.include_hidden, |rows| {
+        let folders = rows.iter().filter(|entry| entry.is_directory);
+        let named = folders.map(|entry| (entry.name.shown(), &*entry.path));
+        matching_on_screen(text, named, home, leads_there)
+    });
+    // The pane has moved on, and its next listing isn't in yet.
+    found.unwrap_or_default()
 }
 
 /// `look`, and "not gone" without looking once `budget` has run out, from the first look on.

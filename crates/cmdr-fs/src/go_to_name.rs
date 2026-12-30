@@ -1,7 +1,7 @@
 //! "Go to folder" (⌘G) by name: which folders a typed name offers, and in what order.
 //!
-//! Pure: the visits, the recents, what the text names in the current folder, and the time
-//! all come in as arguments ([`Known`]), so the whole ranking is one table test
+//! Pure: the visits, the recents, what the text names in the current folder, the folders on
+//! screen, and the time all come in as arguments ([`Known`]), so the whole ranking is one table test
 //! (`go_to_name_test.rs`). Two hosts call [`rank`]: the desktop
 //! (`apps/desktop/src-tauri/src/go_to_path/by_name.rs`) and the browser demo
 //! (`crates/cmdr-demo/src/go_to.rs`). A PATH never comes here; `crate::go_to_path` has those.
@@ -12,12 +12,13 @@
 //! words, every word somewhere in the name or the path above it, at least one of them in the
 //! name. Case and accents don't count.
 
-use std::collections::HashSet;
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::ops::Range;
 
 use serde::Serialize;
-use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 
 use crate::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use crate::name_fold::normalize_for_comparison;
@@ -44,12 +45,18 @@ enum Tier {
     Visited,
     /// Visited, and matching only mid-word.
     VisitedMidWord,
+    /// In the focused pane, and matching.
+    OnScreen,
     /// The folder the person is already in.
     Here,
 }
 
 /// The most rows an answer holds.
 pub const MAX_ROWS: usize = 60;
+
+/// The most folders on screen a ranking is handed: enough to fill the list and know of one more,
+/// also when every row above them is one of theirs.
+pub const MOST_ON_SCREEN: usize = 2 * MAX_ROWS + 1;
 
 /// One folder the person opened before.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +92,8 @@ pub struct Known<'a> {
     pub recents: &'a [AppPathBuf],
     /// The visited folders on drives that are connected now.
     pub visited: &'a [Visited],
+    /// The folders in the focused pane the text matches ([`matching_on_screen`]).
+    pub on_screen: &'a [AppPathBuf],
     /// The time, in Unix seconds.
     pub now_secs: u64,
 }
@@ -158,11 +167,15 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
     });
 
     let here_key = known.here.map(key);
-    let mut seen = HashSet::new();
+    let mut seen: HashMap<String, &AppPath> = HashMap::new();
     let mut ranked = Ranked::default();
     for candidate in candidates {
         let key = key(candidate.path);
-        if seen.contains(&key) {
+        // One folder is one row, but a server can hold `Burst` and `burst`, and the pane shows both.
+        let two_of_the_panes = |shown: &AppPath| {
+            candidate.tier == Tier::OnScreen && *shown != *candidate.path && is_listed(shown, known.on_screen)
+        };
+        if seen.get(&key).is_some_and(|shown| !two_of_the_panes(shown)) {
             continue;
         }
         let only_visited = matches!(candidate.tier, Tier::Visited | Tier::VisitedMidWord);
@@ -173,12 +186,54 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
         if only_visited && is_gone(candidate.path) {
             continue;
         }
+        seen.entry(key.clone()).or_insert(candidate.path);
         ranked
             .rows
             .push(candidate.row(here_key.as_ref() == Some(&key), known.home));
-        seen.insert(key);
     }
     ranked
+}
+
+/// The best of `folders` (each one's name as a person reads it, and its path) for `text`: what a
+/// host hands [`rank`] as [`Known::on_screen`]. One pass that copies only what it keeps, so a pane
+/// of 100,000 folders costs a keystroke a few milliseconds.
+///
+/// `leads_there` says whether going to a folder by its path works. It's asked only of the ones
+/// that would be kept.
+pub fn matching_on_screen<'a>(
+    text: &str,
+    folders: impl Iterator<Item = (Cow<'a, str>, &'a AppPath)>,
+    home: Option<&AppPath>,
+    leads_there: impl Fn(&AppPath) -> bool,
+) -> Vec<AppPathBuf> {
+    let query = Query::parse(text);
+    if query.phrase.is_empty() {
+        return Vec::new();
+    }
+    // The same few accented letters come up in every name, and folding one costs more than the match.
+    let mut folds: HashMap<char, char> = HashMap::new();
+    let mut fold_once = |c: char| match c {
+        _ if c.is_ascii() => fold(c),
+        _ => *folds.entry(c).or_insert_with(|| fold(c)),
+    };
+    let mut best: Vec<(Quality, Cow<'a, str>, &'a AppPath)> = Vec::with_capacity(MOST_ON_SCREEN + 1);
+    for (name, path) in folders {
+        if !query.can_match(&name) {
+            continue;
+        }
+        let Some(matched) = query.matches(&Text::folded_with(&name, &mut fold_once), || shown_parent(path, home))
+        else {
+            continue;
+        };
+        let place = (matched.quality, name, path);
+        let better = |kept: &(Quality, Cow<'a, str>, &AppPath)| (kept.0, &kept.1) <= (place.0, &place.1);
+        let at = best.partition_point(better);
+        if at < MOST_ON_SCREEN && leads_there(path) {
+            best.insert(at, place);
+            best.truncate(MOST_ON_SCREEN);
+        }
+    }
+    best.into_iter().map(|(_, _, path)| path.to_owned()).collect()
 }
 
 /// How much a folder's visits count for now.
@@ -201,6 +256,11 @@ fn is_same(a: &AppPath, b: &AppPath) -> bool {
         return false;
     }
     one == other || normalize_for_comparison(&one) == normalize_for_comparison(&other)
+}
+
+/// Whether `folders` holds `path`, spelled exactly so.
+fn is_listed(path: &AppPath, folders: &[AppPathBuf]) -> bool {
+    folders.iter().any(|folder| **folder == *path)
 }
 
 /// A row before the order is known.
@@ -264,8 +324,16 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
     if let Some(named) = named_here {
         let visit = visit_to(&named.path);
         // Typed text keeps its own case, so a disk that ignores case answers `downloads` for
-        // `Downloads`: a visit knows how the folder is really spelled.
-        let path = visit.map_or(&named.path, |visited| &visited.path);
+        // `Downloads`: a visit or the pane knows how the folder is really spelled.
+        let respelled = || {
+            let on_screen = || known.on_screen.iter().find(|folder| is_same(folder, &named.path));
+            visit.map(|visited| &visited.path).or_else(on_screen)
+        };
+        let path = if is_listed(&named.path, known.on_screen) {
+            &named.path
+        } else {
+            respelled().unwrap_or(&named.path)
+        };
         found.push(Candidate {
             kind: named.kind,
             visited: visit.is_some(),
@@ -297,6 +365,8 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
             visited: true,
         });
     }
+
+    found.extend(known.on_screen.iter().map(|folder| place(folder, Tier::OnScreen)));
 
     if let Some(path) = known.here {
         let row = place(path, Tier::Here);
@@ -378,6 +448,17 @@ impl Query {
                 .collect(),
             phrase: folded,
         }
+    }
+
+    /// Whether a name could match, asked before anything is copied: most names in a full folder
+    /// don't, and an ASCII one says so at once.
+    fn can_match(&self, name: &str) -> bool {
+        !name.is_ascii()
+            || self.words.iter().any(|word| {
+                name.as_bytes()
+                    .windows(word.len())
+                    .any(|window| window.iter().zip(word).all(|(byte, c)| fold(char::from(*byte)) == *c))
+            })
     }
 
     /// Matches a folder's `name`, and `parent` (the folder it's in) only when words are left over:
@@ -463,7 +544,12 @@ struct Text {
 
 impl Text {
     fn new(text: &str) -> Self {
-        let shown: Vec<char> = if text.is_ascii() {
+        Self::folded_with(text, fold)
+    }
+
+    /// [`Self::new`], over a `fold` the caller can speed up.
+    fn folded_with(text: &str, mut fold: impl FnMut(char) -> char) -> Self {
+        let shown: Vec<char> = if text.is_ascii() || is_nfc_quick(text.chars()) == IsNormalized::Yes {
             text.chars().collect()
         } else {
             text.nfc().collect()

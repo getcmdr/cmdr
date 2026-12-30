@@ -8,10 +8,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
-use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, rank};
+use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, matching_on_screen, rank};
 use cmdr_fs::go_to_path::{FoundKind, GoToHost, GoToPathResolution, resolve as resolve_go_to};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_listing::{ListingId, Listings};
 use cmdr_recents::RecentItem;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -36,15 +37,17 @@ const MAX_RECENTS: usize = 10;
 /// The go-to dialog's backend over one in-memory volume.
 pub struct DemoGoTo {
     paths: DemoTypedPaths<InMemoryVolume>,
+    listings: Listings,
     recents: Mutex<Vec<RecentPathEntry>>,
     minted_ids: AtomicU64,
 }
 
 impl DemoGoTo {
-    /// The dialog over `store`, expanding `~` to `home`.
-    pub fn new(store: Arc<InMemoryVolume>, home: Option<String>) -> Self {
+    /// The dialog over `store` and the panes' `listings`, expanding `~` to `home`.
+    pub fn new(store: Arc<InMemoryVolume>, listings: Listings, home: Option<String>) -> Self {
         Self {
             paths: DemoTypedPaths { volume: store, home },
+            listings,
             recents: Mutex::new(Vec::new()),
             minted_ids: AtomicU64::new(0),
         }
@@ -105,7 +108,8 @@ impl DemoGoTo {
     }
 
     /// The desktop's ranking (`cmdr_fs::go_to_name`) without visits: the recent with that
-    /// number, what the text names in the pane's folder, and that folder itself.
+    /// number, what the text names in the pane's folder, the folders the pane shows, and the
+    /// pane's own.
     fn find_by_name(&self, asked: &FindArgs) -> FoundPlaces {
         let parse = |text: &str| AppPathBuf::parse(text, PathFlavor::Posix).ok();
         let here = self.pane_folder(&asked.base_dir);
@@ -122,11 +126,21 @@ impl DemoGoTo {
             _ => None,
         }
         .map(|(path, kind)| NamedHere { path, kind });
+        let on_screen = asked.pane.as_ref().map(|pane| {
+            let id = ListingId::from_wire(pane.listing_id.as_str());
+            let found = self.listings.with_rows(&id, pane.include_hidden, |rows| {
+                let folders = rows.iter().filter(|entry| entry.is_directory);
+                let named = folders.map(|entry| (entry.name.shown(), &*entry.path));
+                matching_on_screen(&asked.input, named, home.as_deref(), |_| true)
+            });
+            found.unwrap_or_default()
+        });
         let known = Known {
             here: here.as_deref(),
             home: home.as_deref(),
             named_here: named_here.as_ref(),
             recents: &recents,
+            on_screen: on_screen.as_deref().unwrap_or_default(),
             ..Known::default()
         };
         let ranked = rank(&asked.input, &known, |_| false);
@@ -194,6 +208,15 @@ struct FindArgs {
     input: String,
     base_dir: String,
     named_here: Option<GoToPathResolution>,
+    pane: Option<PaneRows>,
+}
+
+/// `PaneRows` in the app (`go_to_path/by_name.rs`, which lives in the app crate).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PaneRows {
+    listing_id: String,
+    include_hidden: bool,
 }
 
 /// `FoundPlaces` in the app (`go_to_path/by_name.rs`, which lives in the app crate).

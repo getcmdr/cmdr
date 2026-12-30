@@ -67,6 +67,8 @@ row's × only.
 `folder-lookup.svelte.ts` asks two things per text: what it names in the current folder (`resolveGoToPath`), and the
 ranked rows (`findFoldersByName`), which takes the first answer along.
 
+- **Every question names the pane's rows** (`getPaneRows`), so folders on screen match by part of their name on any
+  drive.
 - **The first row's place is held for the current folder's answer** for `NAMED_HERE_HOLD_MS`. Later than that, the rows
   show without it, and it's appended when it comes.
 - **Visits that couldn't be read in time** (`visitsPending`) are asked for again with `wait`, and appended.

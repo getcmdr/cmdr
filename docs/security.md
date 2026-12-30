@@ -267,10 +267,10 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
   one would give the count away.
 - **On screen in one place.** "Go to folder" (⌘G) lists visited folders whose names match what's typed, most visited
   first, each with a clock. So someone looking at the screen, or at a recording of it, can see that a folder was opened
-  and roughly how it ranks, never a count or a time. Only the app's own window asks for that list
-  (`find_folders_by_name`); no agent's tool does. The × (`forget_folder_visits`) deletes the folder's row, overwrites it
-  in the file (`secure_delete`), and takes it out of an older build's store too. Recents are a list of their own, with
-  their own ×.
+  and roughly how it ranks, never a count or a time. (Folders on screen in the pane match too, without a clock.) Only
+  the app's own window asks for that list (`find_folders_by_name`); no agent's tool does. The × (`forget_folder_visits`)
+  deletes the folder's row, overwrites it in the file (`secure_delete`), and takes it out of an older build's store too.
+  Recents are a list of their own, with their own ×.
 - **What an agent does see of folders being opened.** What's open right now: both panes, their tabs, and the folders
   Cmdr holds a list of, never since when. In a chat, that's kept for each message of it, with the message's time. On a
   turn the user started, it can also work a pane's Back. In the log lines and the recent errors it reads, a path that

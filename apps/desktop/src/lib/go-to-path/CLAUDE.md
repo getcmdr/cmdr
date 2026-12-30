@@ -8,7 +8,7 @@ custom shortcuts key on it.
 ## Module map
 
 - `GoToPathDialog.svelte`: box, list, line below it. `folder-lookup.svelte.ts`: a typed name's rows, highlight, and
-  Enter. `place-text.ts`: `isPathText` (path or name) and how a place reads.
+  Enter. `list-rows.ts`: what each row shows. `place-text.ts`: `isPathText` (path or name) and how a place reads.
 - `go-to-path.ts`: the `goToPath(explorer, input)` handler, `shouldPrefillClipboard`. `scheme-intercept.ts`: what a
   `<scheme>://` input means.
 - `GoToPathAncestorToastContent.svelte`, `recent-paths-state.svelte.ts` (`$state` mirror of the backend recents store),

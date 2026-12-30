@@ -145,8 +145,7 @@ impl Demo {
         );
         // The drive index's stand-in, for the panes, the dialogs, the status bar, and ⌘F.
         let sizes = Arc::new(FolderSizes::new(Arc::clone(&store)));
-        let searched = Arc::clone(&store);
-        let go_to = Arc::new(DemoGoTo::new(Arc::clone(&store), home.clone()));
+        let (searched, gone_to) = (Arc::clone(&store), Arc::clone(&store));
         let imports = Arc::new(DemoImports::new(Arc::clone(&store), IMPORT_BUDGET_BYTES));
         let volume: Arc<dyn Volume> = store;
         let viewer = DemoViewer::new(
@@ -163,6 +162,7 @@ impl Demo {
         let listings = Listings::builder(volumes, Arc::clone(&events) as _)
             .index(Arc::clone(&sizes) as _)
             .build();
+        let go_to = Arc::new(DemoGoTo::new(gone_to, listings.clone(), home.clone()));
         panes.attach(&listings);
         panes.attach_sizes(Arc::clone(&sizes), Arc::clone(&sink), page_runtime());
         listings.start_orphan_reaper();

@@ -14,7 +14,7 @@
     import AboutWindow from '#lib/licensing/AboutWindow.svelte'
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import CommandPalette from '#lib/command-palette/CommandPalette.svelte'
-    import type { GoToText } from '#lib/ipc/bindings.js'
+    import type { GoToText, PaneRows } from '#lib/ipc/bindings.js'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
     import { applySearchPrefill, clearSearchState, resetSearchAfterCrash } from '#lib/search/search-state.svelte.js'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
@@ -551,6 +551,12 @@
         return goToPath(explorerRef, input, readAs)
     }
 
+    /** What the focused pane shows, for the Go-to-path dialog to match a name against. */
+    function getFocusedPaneRows(): PaneRows | null {
+        const listingId = explorerRef?.getPaneListingId(explorerRef.getFocusedPane())
+        return listingId ? { listingId, includeHidden: getShowHiddenFiles() } : null
+    }
+
     /**
      * "Search files for…" in the Go-to-path dialog: a fresh file search for `text` over the whole
      * drive. ❗ With the drive's root as its scope: an empty one means the current folder.
@@ -887,6 +893,7 @@
             {#if showGoToPathDialog}
                 <GoToPathDialog
                     baseDir={getFocusedPanePath()}
+                    getPaneRows={getFocusedPaneRows}
                     onGo={handleGoToPath}
                     onCancel={handleGoToPathDialogClose}
                     onSearchFiles={handleGoToPathSearchFiles}
