@@ -1,5 +1,6 @@
 //! Copies out of images `hdiutil` made a moment ago, in every way it packs one: a small
-//! signed app comes out whole, and macOS still accepts its signature. And copies out of discs.
+//! signed app comes out whole, and macOS still accepts its signature. And copies out of discs,
+//! and of installer packages.
 //!
 //! `#[ignore]`d: `hdiutil` attaches an image of its own while it makes one. Run by
 //! `pnpm check disk-images`, serialized in the `disk-image` nextest group and machine-wide by
@@ -271,5 +272,64 @@ async fn everything_comes_out_of_every_disc() {
             .await
             .unwrap_or_else(|failure| panic!("{kinds:?}: {:?}", failure.error));
         assert!(contents(&folder) == contents(&out), "{kinds:?}");
+    }
+}
+
+/// The same app out of a package, in each of the ways `pkgbuild` packs one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "makes real installer packages"]
+async fn a_signed_app_comes_out_whole_of_every_package() {
+    let _session = DiskImageSession::acquire();
+    let engine = TestOperations::new();
+    let dir = TestDir::new("real-pkg");
+    let folder = folder_with_an_app(&dir);
+    let want = everything_in(&folder);
+    for (payload, options) in [
+        ("Payload", &["--compression", "legacy"][..]),
+        ("Payload", &["--compression", "latest", "--min-os-version", "12.0"]),
+        (
+            "LargeSegmentedPayload",
+            &["--large-payload", "--min-os-version", "12.0"],
+        ),
+    ] {
+        let package = dir.join(format!("made{}.pkg", options.concat()));
+        let made = Command::new("/usr/bin/pkgbuild")
+            .args([
+                "--quiet",
+                "--identifier",
+                "com.example.tiny",
+                "--version",
+                "1",
+                "--root",
+            ])
+            .arg(&folder)
+            .args(options)
+            .arg(&package)
+            .status()
+            .expect("pkgbuild runs");
+        assert!(made.success(), "{options:?}");
+        let parent = InMemoryVolume::new("Parent").with_local_fs_access();
+        let source = opened(Arc::new(parent), &crate::testing::app_path_of(&package));
+        let out = TestDir::new("real-pkg-out");
+        let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+            "Dest",
+            out.to_str().expect("a text path"),
+            crate::host::testing::pane_order_host(),
+        ));
+        let events = Arc::new(CollectorEventSink::new());
+        copy(&events, &make_state(&engine), &source, &[payload], dest)
+            .await
+            .unwrap_or_else(|failure| panic!("{options:?}: {:?}", failure.error));
+        let landed = out.join(payload);
+        assert_eq!(
+            differing(&want, &everything_in(&landed)),
+            Vec::<PathBuf>::new(),
+            "{options:?}"
+        );
+        codesign(&["--verify", "--deep", "--strict"], &landed.join("Tiny.app"));
+        assert!(
+            !unchecked(&events),
+            "{options:?}: a package's sums were compared as it opened"
+        );
     }
 }

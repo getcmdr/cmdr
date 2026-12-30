@@ -48,11 +48,13 @@
   WRITE and COMMIT answers, which no capture has.
 - `archive_index`: `ArchiveIndex::parse` over in-memory zip, tar (plain, gzip, bzip2, xz, zstd, LZ4, brotli,
   `compress`), 7z, LZH, a cabinet (stored, MSZIP, LZX, Quantum), RAR (selector 12; formats only ever append to
-  `FORMATS`, so a seed keeps its format), and a single compressed file under every codec; walks the tree asserting every
-  listed path is safe, consistent, and within the length limit, then reads up to 256 KiB from each of the first three
-  files. A tar goes through its one-pass extract as well, and both reads have to agree: the same bytes, and as many as
-  the listing says. Links, in every format: none is a folder or holds anything, none opens or comes out of the one-pass
-  extract as a file, and a target that reads is one a link can hold (`links.*` seeds, one per format, and
+  `FORMATS`, so a seed keeps its format), an installer package (selector 13, seeds `*.pkg.bin`: xar, gzip and pbzx, and
+  cpio in one parse; without `xar!` in front it's the list's text, a zero byte, and the heap, so a changed byte gets
+  past the list's own checksum), and a single compressed file under every codec; walks the tree asserting every listed
+  path is safe, consistent, and within the length limit, then reads up to 256 KiB from each of the first three files. A
+  tar or a package goes through its one-pass extract as well, and both reads have to agree: the same bytes, and as many
+  as the listing says. Links, in every format: none is a folder or holds anything, none opens or comes out of the
+  one-pass extract as a file, and a target that reads is one a link can hold (`links.*` seeds, one per format, and
   `hard-links-to-links.tar`). Tar seeds for what its headers can say: `hard-links`, `pax-records`, and `sparse`. RAR
   seeds: `seeds/archive_index/` `*.rar.bin`, the RAR fixtures behind a `0x0c` byte, plus three made by
   `rar3_streams.rs`: `rar4_ppmd_over_limit` and `rar4_ppmd_over_limit_mid_member` (a 256 MiB PPMd model asked for in a

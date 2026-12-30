@@ -193,8 +193,8 @@ impl ArchiveFormat {
     /// Whether extracting from this format is inherently SEQUENTIAL: the whole
     /// stream (or a solid block) must be decoded front-to-back, so there's no
     /// cheap random access to an arbitrary entry. A plain `.tar` and a `.zip` are
-    /// random-access, and so is an LZH; a compressed tar, 7z, a cabinet, and a
-    /// single compressed file are sequential.
+    /// random-access, and so is an LZH; a compressed tar, 7z, a cabinet, an
+    /// installer package, and a single compressed file are sequential.
     ///
     /// Drives the copy planner's one-pass strategy (the O(n²) trap: a per-entry
     /// random read of a sequential archive re-decodes the prefix every time).
@@ -220,8 +220,8 @@ impl ArchiveFormat {
             ArchiveFormat::Rar => true,
             // Every chunk unpacks on its own.
             ArchiveFormat::DiskImage(_) => false,
-            // Every file sits in the package on its own.
-            ArchiveFormat::Pkg => false,
+            // The files it installs are one packed stream.
+            ArchiveFormat::Pkg => true,
         }
     }
 

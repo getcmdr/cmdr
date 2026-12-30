@@ -37,8 +37,8 @@ write path here.
 - **Zip Slip: `sanitize_entry_name` is the choke point every entry passes before the tree.** ❌ No bypass.
 - **We drive rc-zip's sans-IO fsm, ❌ `rc-zip-tokio`.**
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`, in chunks.
-- **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain
-  `.tar`, zip, and LZH are random.
+- **Compressed tar, 7z, cab, RAR, `.pkg`, and a single compressed file are SEQUENTIAL** (`is_sequential`); plain `.tar`,
+  zip, and LZH are random.
 - **A size is listed only where the format records one, and a read declares only an exact one**, else `Unknown` with its
   `stored_progress`. ❌ Never a guessed or measured size. DETAILS § "Single compressed files".
 - **Encryption: browsing usually works; extraction decrypts with a per-archive password.** Zip decrypts through the

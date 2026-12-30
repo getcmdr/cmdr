@@ -308,6 +308,7 @@ fn a_disk_image_routes_by_its_suffix_and_never_by_a_format_cmdr_cant_read() {
 fn an_installer_package_routes_by_its_suffix() {
     assert_eq!(format_for_name("Cmdr.PKG"), Some(ArchiveFormat::Pkg));
     assert_eq!(format_for_name(".pkg"), None);
+    assert!(ArchiveFormat::Pkg.is_sequential());
     assert_eq!(ArchiveFormat::Pkg.namer(), crate::app_path::Namer::Bytes);
 }
 

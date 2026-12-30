@@ -93,7 +93,7 @@ async fn every_sequential_format_yields_in_stream_position_order() {
         "/test-fixtures/rar/cmdr5_solid.rar"
     ))
     .expect("the RAR fixture");
-    let cases: [(&str, Vec<u8>, ArchiveFormat, Vec<&str>); 4] = [
+    let cases: [(&str, Vec<u8>, ArchiveFormat, Vec<&str>); 5] = [
         (
             "tar.gz",
             targz(FILES),
@@ -107,6 +107,19 @@ async fn every_sequential_format_yields_in_stream_position_order() {
             solid_rar,
             ArchiveFormat::Rar,
             vec!["story.txt", "docs/guide.txt", "docs/extra.txt"],
+        ),
+        (
+            "package",
+            include_bytes!("pkg/fixtures/product.pkg").to_vec(),
+            ArchiveFormat::Pkg,
+            // Parts of the package, of one payload, and of another one.
+            vec![
+                "Distribution",
+                "tiny.pkg/PackageInfo",
+                "tiny-pbzx.pkg/Payload/usr/local/bin/tool",
+                "tiny-pbzx.pkg/Payload/Applications/Tiny.app/Contents/data.bin",
+                "tiny.pkg/Payload/empty.bin",
+            ],
         ),
     ];
     for (label, bytes, format, wanted) in cases {

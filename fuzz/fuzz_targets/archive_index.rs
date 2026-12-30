@@ -1,9 +1,9 @@
 //! Archive browsing and reading: `ArchiveIndex::parse_named` over an in-memory archive in
-//! each format (zip via rc-zip, tar under every codec, 7z, LZH, a cabinet, RAR, a single
+//! each format (zip via rc-zip, tar under every codec, 7z, LZH, a cabinet, RAR, a package, a single
 //! compressed file under every codec), the synthetic-tree walk,
 //! and a bounded read of the first few files (every decoder, RAR's compcol ones
 //! included, which the compressed and solid RAR seeds reach). Checks the index-level Zip Slip
-//! guarantee and the path length limit on every node the tree lists. A tar's files are read by the
+//! guarantee and the path length limit on every node the tree lists. A tar's and a package's files are read by the
 //! one-pass extract too, and both reads must agree, bytes and listed size. A link has no bytes
 //! by any route, nothing under it, and a target a link can hold, or none. A RAR whose selector carries
 //! [`PASSWORD_BIT`] parses and reads with a password, through the crate's cheap
@@ -38,7 +38,7 @@ const MAX_PATH_BYTES: usize = u16::MAX as usize;
 /// the end, a [`COMPRESSED_NAMES`] entry), so an insertion re-routes every
 /// committed seed after it. An append shifts only the compressed names, which no
 /// committed seed picks.
-const FORMATS: [ArchiveFormat; 13] = [
+const FORMATS: [ArchiveFormat; 14] = [
     ArchiveFormat::Zip,
     ArchiveFormat::Tar(TarCodec::Plain),
     ArchiveFormat::Tar(TarCodec::Gzip),
@@ -52,6 +52,7 @@ const FORMATS: [ArchiveFormat; 13] = [
     ArchiveFormat::Lha,
     ArchiveFormat::Cab,
     ArchiveFormat::Rar,
+    ArchiveFormat::Pkg,
 ];
 
 /// A single compressed file under every codec, picked by name as the app picks
@@ -90,7 +91,12 @@ libfuzzer_sys::fuzz_target!(
         }
     };
     let password = (selector & PASSWORD_BIT != 0 && format == ArchiveFormat::Rar).then_some(PASSWORD);
-    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(archive.to_vec()));
+    let archive = if format == ArchiveFormat::Pkg && !archive.starts_with(b"xar!") {
+        cmdr_archive::fuzzing::package(archive)
+    } else {
+        archive.to_vec()
+    };
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(archive));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .expect("a current-thread runtime with no drivers always builds");
@@ -153,7 +159,8 @@ libfuzzer_sys::fuzz_target!(
                 Ok(Some(LinkPointsAt::Unreadable)) | Err(_) => {}
             }
         }
-        let is_tar = matches!(format, ArchiveFormat::Tar(_));
+        // The formats with parsers of ours around every byte.
+        let is_ours = matches!(format, ArchiveFormat::Tar(_) | ArchiveFormat::Pkg);
         let mut read_alone = HashMap::new();
         for path in files.into_iter().take(FILES_READ) {
             let Ok(mut reader) = index.open_read(&path, Arc::clone(&source), password, runtime.handle()) else {
@@ -171,18 +178,18 @@ libfuzzer_sys::fuzz_target!(
                     }
                 }
             }
-            if is_tar && ended {
+            if is_ours && ended {
                 assert_eq!(
                     index.get(&path).and_then(|node| node.size),
                     Some(bytes.len() as u64),
-                    "a tar's file read to its end isn't as long as it's listed: {path:?}"
+                    "a file read to its end isn't as long as it's listed: {path:?}"
                 );
             }
             read_alone.insert(path, bytes);
         }
         // A format read out of order (a zip) has no one-pass extract: it's empty.
         let mut extract = index.open_members_extract(&[""], source, password, runtime.handle());
-        for _ in 0..if is_tar { FILES_EXTRACTED } else { FILES_READ } {
+        for _ in 0..if is_ours { FILES_EXTRACTED } else { FILES_READ } {
             let Ok(Some(member)) = extract.next_member().await else {
                 break;
             };
@@ -199,11 +206,11 @@ libfuzzer_sys::fuzz_target!(
             {
                 bytes.extend_from_slice(&chunk);
             }
-            if is_tar && let Some(alone) = read_alone.get(&member.inner_path) {
+            if is_ours && let Some(alone) = read_alone.get(&member.inner_path) {
                 let both = alone.len().min(bytes.len());
                 assert!(
                     alone[..both] == bytes[..both],
-                    "the one-pass extract gives a tar's file other bytes than reading it: {:?}",
+                    "the one-pass extract gives a file other bytes than reading it: {:?}",
                     member.inner_path
                 );
             }

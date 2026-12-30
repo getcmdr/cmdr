@@ -99,3 +99,16 @@ put on a disc five ways. Every path, size, SHA-256, and date compared, both dire
   the target is missing; macOS answers an error, Cmdr says it can't be read.
 - Listing took 15–41 ms, listing and hashing everything 0.3–0.35 s (one run each).
 - Modes: macOS invents 0755 on a disc that records none, Cmdr gives none.
+
+## Packages (`.pkg`, 2026-12-30)
+
+Compared on macOS 27.0.1, by script: our one-pass extract against `pkgutil --expand-full`, for a folder of about 2,755
+items (153 MB, names in several scripts, links, empty files, deep folders) packed in each way Apple's tools have.
+
+- `pkgbuild` with gzip, with `--compression latest` (pbzx), and with `--large-payload`: 2,758 to 2,760 items each, none
+  missing, none extra, every file's size and SHA-256 the same. Against the folder they were made from: the same.
+- `productbuild` with two of them: 5,521 items, the same.
+- An 8,300 MiB file in a `--large-payload` package, in pieces of 1 GiB: the same SHA-256.
+- Different on purpose: we list no mode for folders, as in every archive, and none for the few files whose package
+  records none. Dates differ where `pkgutil` puts its own (links, and the folders it makes).
+- Time on an M1, listing plus hashing every file: 0.35 s for the gzip one, 2.1 s for the pbzx one.

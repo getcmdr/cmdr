@@ -84,11 +84,10 @@ impl EntryStore {
             EntryStore::Rar(store) => {
                 each(&|inner| store.stream_position(inner).map(|at| StreamPosition(0, widen(at))))
             }
-            EntryStore::Zip(_)
-            | EntryStore::Compressed(_)
-            | EntryStore::Lha(_)
-            | EntryStore::DiskImage(_)
-            | EntryStore::Pkg(_) => {
+            EntryStore::Pkg(store) => {
+                each(&|inner| store.stream_position(inner).map(|(part, at)| StreamPosition(part, at)))
+            }
+            EntryStore::Zip(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) | EntryStore::DiskImage(_) => {
                 vec![None; files.len()]
             }
         }
@@ -180,14 +179,16 @@ impl EntryStore {
                 drop(runtime.spawn_blocking(move || super::super::cab::stream_subtree(source, job, &sink)));
             }
             EntryStore::Rar(store) => store.spawn_subtree_extract(source, wanted, password, sink, runtime),
+            EntryStore::Pkg(store) => {
+                let job = store.subtree_job(wanted);
+                drop(runtime.spawn_blocking(move || super::super::pkg::stream_subtree(&source, job, &sink)));
+            }
             // Random-access, or a single compressed file (one member, whose
             // per-entry read is already the one pass): no one-pass producer.
             // Dropping `sink` closes the channel, so the reader yields no members.
-            EntryStore::Zip(_)
-            | EntryStore::Lha(_)
-            | EntryStore::Compressed(_)
-            | EntryStore::DiskImage(_)
-            | EntryStore::Pkg(_) => drop(sink),
+            EntryStore::Zip(_) | EntryStore::Lha(_) | EntryStore::Compressed(_) | EntryStore::DiskImage(_) => {
+                drop(sink)
+            }
         }
         reader
     }

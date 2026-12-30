@@ -201,9 +201,9 @@ impl ArchiveIndex {
             }
             ArchiveFormat::DiskImage(_) => Self::from_disk_image(source),
             ArchiveFormat::Pkg => {
-                let (entries, heap) = super::pkg::parse(source.as_ref())?;
-                Ok(build_index(entries, SidecarLayout::None)?
-                    .into_index(|members| EntryStore::Pkg(super::pkg::PkgStore::new(heap, members))))
+                let (entries, contents) = super::pkg::parse(&source)?;
+                Ok(build_index(entries, SidecarLayout::Siblings)?
+                    .into_index(|members| EntryStore::Pkg(super::pkg::PkgStore::new(contents, members))))
             }
             // A multi-volume set's later parts are named after the first.
             ArchiveFormat::Rar => Self::from_rar(super::rar::parse(source.as_ref(), archive_name, password)?),

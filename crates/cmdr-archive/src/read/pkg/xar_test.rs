@@ -49,8 +49,10 @@ async fn a_package_lists_its_parts_and_they_read() {
     let text = read(PRODUCT, &index, "Distribution").await.expect("reads");
     assert_eq!(text.len(), 1214);
     assert!(text.starts_with(b"<?xml"));
+    // Its list says 1970.
+    assert_eq!(index.get("tiny.pkg").expect("there").modified, None);
     // What the package has of its own on the outer files doesn't stand in for theirs.
-    let info = index.get("tiny.pkg/Payload").expect("there");
+    let info = index.get("tiny.pkg/Bom").expect("there");
     assert_eq!((info.mode, info.modified.is_some()), (Some(0o644), true));
 }
 

@@ -15,6 +15,13 @@ pub fn disk_image(data: &[u8]) {
     crate::read::fuzz_disk_image(data);
 }
 
+/// An installer package out of `data`: the text of its contents list, a zero byte, then the
+/// bytes its files are in. In a whole one the list is packed under a checksum, so a changed
+/// byte would hardly ever reach the parsers behind it.
+pub fn package(data: &[u8]) -> Vec<u8> {
+    crate::read::fuzz_package(data)
+}
+
 /// Makes RAR key derivation cheap for the rest of the process, so a target that
 /// passes a password fuzzes header decryption at a useful rate: real keys,
 /// memoized across operations, and a RAR 5 cost past 2^15 refused `TooLarge`.

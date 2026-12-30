@@ -257,7 +257,8 @@ impl Draft {
             Field::Mode => self.mode = u32::from_str_radix(text.trim(), 8).ok().map(|mode| mode & 0o777),
             Field::Modified => {
                 let date = text.trim().parse::<jiff::Timestamp>();
-                self.modified = date.ok().map(|date| date.as_second());
+                // `productbuild` writes 1970 for the packages it puts in one: it has no date.
+                self.modified = date.ok().map(|date| date.as_second()).filter(|date| *date != 0);
             }
             Field::Offset => self.data().offset = number()?,
             Field::Len => self.data().len = number()?,

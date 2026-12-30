@@ -103,6 +103,8 @@ pub(crate) use cab_header::starts_a_cab_header;
 #[cfg(feature = "fuzzing")]
 pub(crate) use disk_image::fuzz as fuzz_disk_image;
 pub(crate) use format::{DecodedHead, decode_head};
+#[cfg(feature = "fuzzing")]
+pub(crate) use pkg::of_parts as fuzz_package;
 // The RAR header fuzzing body and the cheap KDF's switch, for the crate-root
 // `fuzzing` seam.
 #[cfg(feature = "fuzzing")]

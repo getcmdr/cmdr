@@ -15,9 +15,10 @@ use crate::testing::TestOperations;
 #[cfg(target_os = "macos")]
 use cmdr_archive::test_fixtures::DISK_IMAGE_APFS;
 use cmdr_archive::test_fixtures::DISK_IMAGE_HFS;
-use cmdr_archive::{ArchiveFormat, ArchiveVolume};
+use cmdr_archive::{ArchiveFormat, ArchiveVolume, format_for_name};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppNameBuf, PathArithmetic};
+use cmdr_fs::archive_format::DiskImageKind;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{Answering, DiskImageFault, InMemoryVolume, SourceCheckProgress};
@@ -35,7 +36,8 @@ fn opened(parent: Arc<dyn Volume>, at: &AppPath) -> Arc<dyn Volume> {
     Arc::new(ArchiveVolume::new_at(
         parent,
         at.to_owned(),
-        ArchiveFormat::DiskImage(cmdr_fs::archive_format::DiskImageKind::Dmg),
+        // A sparse image has a name of its own, which no format goes by.
+        format_for_name(&at.wire()).unwrap_or(ArchiveFormat::DiskImage(DiskImageKind::Dmg)),
         VolumeHost::detached(),
     ))
 }

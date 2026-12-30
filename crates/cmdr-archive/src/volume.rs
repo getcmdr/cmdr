@@ -52,7 +52,6 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
-use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, PasswordLocked, ScanBoundary,
@@ -250,7 +249,7 @@ impl ArchiveVolume {
 
     /// `source` as this volume's archive: shifted past a self-extracting stub, else as is.
     pub(super) fn shifted(&self, source: Arc<dyn ArchiveByteSource>) -> Arc<dyn ArchiveByteSource> {
-        shifted_by(self.sfx_offset, source)
+        load::shifted_by(self.sfx_offset, source)
     }
 
     /// Drops the parsed index, so the next read re-parses the archive. The host
@@ -1042,39 +1041,6 @@ impl Volume for ArchiveVolume {
     }
 }
 
-/// `source` read from `offset` on when there is one, else as is.
-pub(super) fn shifted_by(offset: Option<u64>, source: Arc<dyn ArchiveByteSource>) -> Arc<dyn ArchiveByteSource> {
-    match offset {
-        Some(offset) => Arc::new(crate::sfx::OffsetSource::new(source, offset)),
-        None => source,
-    }
-}
-
-/// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the
-/// host's, never an ambient one), mapping a `JoinError` — a PANIC inside the
-/// closure — to a typed [`VolumeError`] instead of `expect`-aborting the whole
-/// process.
-///
-/// This DELIBERATELY differs from the repo's usual expect-on-join idiom
-/// (`spawn_blocking(...).await.expect("…the task is uncancelable")`): every path
-/// here parses UNTRUSTED bytes, and a malformed archive can panic deep in the
-/// zip decoder. That must surface as a handled error on the one path being read,
-/// never take the app down. The closure is uncancelable, so the only `JoinError`
-/// is a panic.
-async fn parse_blocking<T, F>(runtime: &Runtime, closure: F) -> Result<T, VolumeError>
-where
-    F: FnOnce() -> Result<T, VolumeError> + Send + 'static,
-    T: Send + 'static,
-{
-    match runtime.spawn_blocking(closure).await {
-        Ok(result) => result,
-        Err(join_err) => Err(VolumeError::IoError {
-            message: join_err.to_string().into(),
-            raw_os_error: None,
-        }),
-    }
-}
-
 /// Fills `row` (made by `ArchiveVolume::node_row`) with the rest of what
 /// `node` says.
 fn with_node_facts(row: FileEntry, node: &ArchiveNode) -> FileEntry {
@@ -1117,6 +1083,9 @@ mod volume_lha_test;
 #[cfg(test)]
 #[path = "volume_cab_test.rs"]
 mod volume_cab_test;
+#[cfg(test)]
+#[path = "volume_pkg_test.rs"]
+mod volume_pkg_test;
 
 #[cfg(test)]
 #[path = "volume_rar_test.rs"]

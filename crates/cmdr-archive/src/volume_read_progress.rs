@@ -80,7 +80,7 @@ impl ReadMeter {
 }
 
 /// Whether finding out what an archive of `format` holds means reading all of it: only a
-/// compressed tar's does. Every other format's contents list sits in one place (a zip's, a
+/// compressed tar's and an installer package's does. Every other format's contents list sits in one place (a zip's, a
 /// 7z's), or in headers the parse hops between (a plain tar's, a RAR's).
 pub(super) fn reads_whole_file(format: ArchiveFormat) -> bool {
     match format {
@@ -92,8 +92,9 @@ pub(super) fn reads_whole_file(format: ArchiveFormat) -> bool {
         | ArchiveFormat::Cab
         | ArchiveFormat::Compressed(_)
         | ArchiveFormat::Rar
-        | ArchiveFormat::DiskImage(_)
-        | ArchiveFormat::Pkg => false,
+        | ArchiveFormat::DiskImage(_) => false,
+        // Its payloads are packed streams.
+        ArchiveFormat::Pkg => true,
     }
 }
 

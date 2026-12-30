@@ -973,19 +973,41 @@ six rules `facts.rs` and `check.rs` implement: `docs/notes/disk-image-proof-2026
 ## Installer packages (`pkg/`)
 
 A `.pkg` is a xar archive: a short header, a zlib-packed XML document that lists the files, and a heap they sit in, each
-on its own. An old-style package is a folder already and never gets here.
+on its own. Its payloads (`Payload`, `Scripts`, `LargeSegmentedPayload`) each hold a packed list of the files that get
+installed, and show as folders of them, as `pkgutil --expand-full` lays them out. An old-style package is a folder
+already and never gets here.
 
-- **`xar.rs` is the only file that knows xar.** The document is a stranger's, so it's held to 64 MiB (packed and
-  unpacked), 300 levels, and the shared node and path caps, and a document type (where an XML bomb hides) is refused.
-  Which element a value belongs to goes by where it stands: an extended attribute has a name and an offset too, and they
-  aren't the file's.
-- **Decision: `quick-xml` plus our own reading, ❌ no xar crate.** `quick-xml` was in the tree; the xar crates are weeks
-  old or bring signing and an HTTP client (`docs/specs/disk-image-plan.md`).
-- **A file is held to its listed size and its checksum** (SHA-1, 256, or 512) as it's read (`Checked`), and one that
-  doesn't match is `Corrupt`, ❌ never short.
+- **One file per format**: `xar.rs`, `payload.rs` (gzip, bzip2, xz, pbzx), `cpio.rs`, and `extract.rs` for the one-pass
+  extract.
+- **Decision: `quick-xml` plus our own reading, ❌ no xar, pbzx, or cpio crate.** `quick-xml` was in the tree; the
+  crates are weeks old or bring signing and an HTTP client (`docs/specs/disk-image-plan.md`).
+- **Sequential** (`is_sequential`). A payload is one packed stream, and the package's `Bom` lists names without offsets,
+  so listing a package reads all of it, from a server too, like a `.tar.gz`. A file out of a payload costs unpacking
+  what's before it; the one-pass extract goes through each payload once (`StreamPosition`: the package's own files
+  first, then payload by payload).
+- **Which file is a payload**: by its name, then by its first bytes, then by a list in the old portable cpio form
+  (`070707`), the one macOS installs from. Packed in any other way (Apple's `aa`), it stays a plain file.
+- **`LargeSegmentedPayload` cuts a file over 8 GiB into pieces of 1 GiB**, each with a header of its own under the same
+  name (verified on macOS 27.0.1, an 8,300 MiB file through `pkgbuild --large-payload`, 2026-12-30). `Pieces` joins
+  them. In a `Payload`, a name held twice is its later file, as in a tar.
+- **What a list says**: `._name` siblings are the files' extended attributes (`SidecarLayout::Siblings`), hard links
+  each carry the whole content, and pipes and devices are left out. Names that aren't UTF-8 go through `name_decode.rs`.
+- **Checks**: a file in the xar is held to its listed size and checksum (SHA-1, 256, or 512) as it's read (`Checked`).
+  The parse reads each payload to its end, so gzip's, xz's, and xar's own checksums are all compared before the first
+  listing. Damage anywhere refuses the whole package (`Corrupt`), ❌ never a list with files missing.
 - **The signature isn't checked**: what's shown is what's in the package, whoever signed it. The Installer app does
   that.
+- **Limits**: 64 MiB of document (packed and unpacked), 300 levels in it, and no document type (where an XML bomb
+  hides); 64 MiB a pbzx chunk, which is held in memory whole; the shared node, path, xattr, and link-target caps over
+  every payload together, records that show nowhere included. Payloads can't add up to more bytes than the package has,
+  or a small one could name the same payload thousands of times.
+- In the document, an element is known by where it stands: an extended attribute has a name and an offset too, and they
+  aren't the file's. `productbuild` dates the packages inside one 1970, which is no date.
 - **Bytes say `Pkg` for any xar** (`xar!`), so an extension a person added (`.xar`, `.xip`) opens too.
+- **Tests**: `fixtures/` holds packages from `pkgbuild` and `productbuild` in each packing, `test_packages.rs` a writer
+  whose every field a test can get wrong. A signed app out of fresh packages, which has to pass `codesign`:
+  `copy_disk_image_real_image_tests.rs` in `cmdr-operations` (`pnpm check disk-images`). Fuzzed by `archive_index`. How
+  it compares with `pkgutil`: `docs/notes/disk-image-proof-2026-12.md` § "Packages (`.pkg`, 2026-12-30)".
 
 ## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
 

@@ -10,6 +10,7 @@ use crate::test_fixtures::{DISK_IMAGE_APFS as APFS, DISK_IMAGE_HFS as HFS};
 use crate::testing::at;
 use cmdr_fs::app_path;
 use cmdr_fs::metadata::{MetadataAsk, MetadataClasses};
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::testing::{AppTestDir, holds_within};
 use cmdr_fs::volume::{DiskImageFault, InMemoryVolume, StreamLength, Volume, VolumeError, VolumeReadStream};
 
