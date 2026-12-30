@@ -1,7 +1,8 @@
 /**
- * Whether a finished BACKGROUND job says so with a toast. Nobody watched it, so the plain "Copied 3
- * files" stays unsaid (the queue and the chip showed it), but nothing else on screen would say that
- * originals stayed behind, or that the files may not be on the disk yet.
+ * Whether a finished BACKGROUND job says so with a toast. The plain "Copied 3 files" only takes the
+ * place of the job's own "Sent to the background" while that's still up, since that would be stale;
+ * an ordinary ending is worth no new toast. But nothing else on screen would say that originals
+ * stayed behind, or that the files may not be on the disk yet.
  */
 
 import { itemsDone } from '#lib/file-operations/transfer/transfer-complete-toast.js'
@@ -10,6 +11,7 @@ import { lockedKeptSentences } from '#lib/file-operations/transfer/locked-kept.j
 import { skipReasonSentences } from '#lib/file-operations/transfer/skip-reasons.js'
 import { leftBesidesUndated } from '#lib/file-operations/undated-originals-said.js'
 import { getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
+import { isQueueHandoffToastUp } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { extractLandedNothing } from '../file-operations/extract-starts'
 import type { TransferCompletePayload, TransferProgressPropsData } from './dialog-props'
 
@@ -41,7 +43,8 @@ function madeSomethingToKnowAbout(payload: TransferCompletePayload): boolean {
  * - **A trash** always speaks, since its toast is how it's undone, unless it moved nothing: then the
  *   sources-gone toast has said why (`#lib/file-operations/sources-gone.svelte.ts`). One that kept a
  *   compress's originals because nothing could vouch for them still says so.
- * - **Any other** speaks when it ended with more than its counts. A view opened on it with Show says
+ * - **Any other** speaks when it ended with more than its counts, or while its handoff toast is up
+ *   (unless it found nothing left to do, which the sources-gone toast has said). A view opened on it with Show says
  *   all that itself (`adopted-operation.svelte.ts`), so then this doesn't.
  */
 export function backgroundEndingSpeaks(
@@ -51,5 +54,7 @@ export function backgroundEndingSpeaks(
 ): boolean {
   if (props.operationType === 'trash') return itemsDone(payload) > 0 || payload.appearedDuringMove !== null
   if (getForegroundOperationId() === operationId) return false
-  return leftSomethingOut(payload) || madeSomethingToKnowAbout(payload) || extractLandedNothing(props, payload)
+  if (leftSomethingOut(payload) || madeSomethingToKnowAbout(payload) || extractLandedNothing(props, payload))
+    return true
+  return !payload.nothingLeft && isQueueHandoffToastUp(operationId)
 }

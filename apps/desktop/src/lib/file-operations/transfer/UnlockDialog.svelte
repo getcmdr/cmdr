@@ -9,7 +9,7 @@
     import Trans from '#lib/intl/Trans.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
-    import type { UnlockContainer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
+    import type { UnlockArrival, UnlockContainer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
     interface Props {
         /** What's locked: picks the wording, and whether the Keychain box shows. */
@@ -24,6 +24,8 @@
         unreachable?: boolean
         /** How many times the repo refused a password in this prompt. Each bump says so again: note, shake, selected field. */
         rejections?: number
+        /** How a background job's prompt came up (`UnlockPromptPropsData.arrival`). */
+        arrival?: UnlockArrival
         /** Called with the entered password (and the Keychain choice) when the user confirms. */
         onSubmit: (answer: { password: string; remember: boolean }) => void
         /** Called when the user cancels (Esc, ×, or the Cancel button), checking or not. */
@@ -37,6 +39,7 @@
         checking = false,
         unreachable = false,
         rejections = 0,
+        arrival,
         onSubmit,
         onCancel,
     }: Props = $props()
@@ -96,8 +99,11 @@
         })
     })
 
-    /** Read once, before this takes focus: chat text mustn't land here as a password. */
-    const toolRaised = mayBeToolRaised()
+    /**
+     * Read once, before this takes focus: chat text mustn't land here as a password, and neither
+     * may what someone types elsewhere when a background job asks by itself.
+     */
+    const catchesNoKeys = untrack(() => (arrival === undefined ? mayBeToolRaised() : arrival === 'byItself'))
 
     function handleSubmit() {
         if (!canSubmit) return
@@ -119,7 +125,7 @@
     dialogId="archive-password"
     onclose={onCancel}
     containerStyle="width: 400px"
-    opensOnItsOwn={toolRaised}
+    opensOnItsOwn={catchesNoKeys}
 >
     {#snippet title()}{tString(titleKey)}{/snippet}
 

@@ -193,7 +193,7 @@ describe('starting in the background', () => {
 
     await background.start(props)
 
-    expect(deps.onStartRefused).toHaveBeenCalledWith(props, refusal)
+    expect(deps.onStartRefused).toHaveBeenCalledWith(props, refusal, null)
     expect(openQueueWindow).not.toHaveBeenCalled()
     expect(addToast).not.toHaveBeenCalled()
     expect(left.spies.clearSelection).not.toHaveBeenCalled()
@@ -210,7 +210,7 @@ describe('watching a background job', () => {
     listeners.error?.({ operationId: 'op-1', operationType: 'copy', error: needsPassword, progressAtStop: null })
     await settle()
 
-    expect(deps.onNeedsPassword).toHaveBeenCalledWith(props, needsPassword, 'op-1')
+    expect(deps.onNeedsPassword).toHaveBeenCalledWith(props, needsPassword, 'op-1', null)
   })
 
   it('catches a password stop that landed before the watch began', async () => {
@@ -222,7 +222,7 @@ describe('watching a background job', () => {
     background.watch(props, 'op-1')
     await settle()
 
-    expect(deps.onNeedsPassword).toHaveBeenCalledWith(props, needsPassword, 'op-1')
+    expect(deps.onNeedsPassword).toHaveBeenCalledWith(props, needsPassword, 'op-1', null)
   })
 
   it('leaves every other ending to its ambient surface', async () => {

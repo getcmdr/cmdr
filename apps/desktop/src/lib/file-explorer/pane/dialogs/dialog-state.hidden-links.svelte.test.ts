@@ -29,7 +29,9 @@ vi.mock('../file-operations/background-operations.svelte', async (importOriginal
   const original = await importOriginal<typeof import('../file-operations/background-operations.svelte')>()
   return {
     createBackgroundOperations: (deps: Parameters<typeof original.createBackgroundOperations>[0]) => {
-      onStartRefused = deps.onStartRefused
+      onStartRefused = (props, error) => {
+        deps.onStartRefused(props, error, null)
+      }
       return { ...original.createBackgroundOperations(deps), start: startInBackground }
     },
   }

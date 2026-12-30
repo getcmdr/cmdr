@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick } from 'svelte'
 import UnlockDialog from './UnlockDialog.svelte'
+import { noteToolNavigation } from '#lib/ui/tool-raised.js'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
@@ -53,6 +54,31 @@ describe('raised while someone types in the rail', () => {
     ;(document.activeElement ?? document.body).dispatchEvent(stray)
     expect(onSubmit).not.toHaveBeenCalled()
     page.remove()
+  })
+})
+
+describe('after a background start', () => {
+  it('takes keys at once when the person had just started the job, even after a tool navigated', async () => {
+    noteToolNavigation()
+    onTestFinished(() => {
+      // Long ago, so no later test opens in its shadow.
+      const now = vi.spyOn(Date, 'now').mockReturnValue(0)
+      noteToolNavigation()
+      now.mockRestore()
+    })
+    mount(UnlockDialog, { target, props: archiveProps({ arrival: 'ownPress' }) })
+    await settle()
+
+    expect(document.activeElement).toBe(passwordInput(target))
+    expect(target.querySelector('[data-armed]')).toBeNull()
+  })
+
+  it('catches no keys when it came by itself', async () => {
+    mount(UnlockDialog, { target, props: archiveProps({ arrival: 'byItself' }) })
+    await settle()
+
+    expect(document.activeElement).not.toBe(passwordInput(target))
+    expect(target.querySelector('[data-armed="false"]')).not.toBeNull()
   })
 })
 

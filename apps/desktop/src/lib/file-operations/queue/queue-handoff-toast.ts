@@ -5,10 +5,11 @@
  *
  * Keyed to its job, so whatever later speaks for the job's ending (a trash's
  * Undo toast, the failure toast) replaces it via {@link dismissQueueHandoffToast}:
- * one keypress, one toast. A job that ends quietly (a copy) keeps it.
+ * one keypress, one toast. A clean copy's result speaks only while this is up
+ * ({@link isQueueHandoffToastUp}).
  */
 
-import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { addToast, dismissToast, getToasts } from '#lib/ui/toast/index.js'
 import { getMainWindowOperationRows } from './main-window-operations.svelte'
 import QueueHandoffToastContent from './QueueHandoffToastContent.svelte'
 
@@ -43,6 +44,11 @@ export function showQueueBatchHandoffToast(message: string, firstOperationId: st
     toastGroup: 'transfer-queue',
     props: { message },
   })
+}
+
+/** Whether `operationId`'s own handoff toast is still up. */
+export function isQueueHandoffToastUp(operationId: string): boolean {
+  return getToasts().some((toast) => toast.id === queueHandoffToastId(operationId))
 }
 
 /** Takes `operationId`'s handoff toast down, if it's up. Called by the toast that replaces it. */

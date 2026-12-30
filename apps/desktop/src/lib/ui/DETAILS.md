@@ -22,6 +22,7 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`MenuBar.svelte`** / **`ContextMenu.svelte`** over **`command-menu/`**: the command menus, `cmdr-menu`'s rows drawn
   in the page (the in-window bar with its flyouts, Windows' right-click menus, the browser demo's macOS bar and menus).
   § Command menus
+- **`own-press.ts`**: whether what comes up now still answers the person's own press. § The started-elsewhere guard
 - **`dialog-registry.ts`**: `SOFT_DIALOG_REGISTRY` array: single source of truth for all dialog IDs
 - **`markdown-link-click.ts`**: `handleMarkdownLinkClick`, the click delegate every `{@html}`-rendered markdown block
   hangs on its container (`ErrorPane`, the What's new popup). Tauri blocks raw `<a>` navigation, so without it a link in
@@ -560,7 +561,9 @@ the gesture rule: the quiet window still applies.
 `tool-raised.ts` decides `opensOnItsOwn` for a sheet a tool only raises indirectly, several async steps away, like
 `SignInSheet`, `UnlockDialog`, and `BulkRenameReviewDialog`: the rail holds focus, or a tool navigated in the last 30 s.
 Decision/Why: this reads two facts over threading an initiator through navigation and connecting, since both are wrong
-only in the safe direction (a person's own sheet takes one click or Tab before it takes text).
+only in the safe direction (a person's own sheet takes one click or Tab before it takes text). A background job's
+password prompt knows better, so there `UnlockDialog`'s `arrival` decides instead: `own-press.ts` tells whether the
+person started that job a moment ago and has pressed nothing since.
 
 - **It starts unarmed.** It arms once `ARM_QUIET_MS` (800) have passed with no key activity anywhere and no key down.
   Every keydown and keyup restarts the clock, repeats and IME composition included, since a modifier sends no repeats

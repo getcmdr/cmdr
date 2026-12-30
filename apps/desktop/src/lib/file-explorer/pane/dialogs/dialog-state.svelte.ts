@@ -75,6 +75,7 @@ import { announceOperationBlocked } from '../file-operations/operation-start-gat
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { createCompletionAnnouncer } from './completion-announcer'
+import { isStillOwnPress, type OwnPress } from '#lib/ui/own-press.js'
 import { backgroundEndingSpeaks } from './background-ending'
 import { createConfirmDialogs } from './confirm-dialogs.svelte'
 import { createNewItemDialogs } from './new-item-dialogs.svelte'
@@ -215,12 +216,14 @@ export function createDialogState(deps: DialogStateDeps) {
    * A background job stopped for its archive's password. The prompt needs the
    * birth slot (the submit re-dispatches from it), so it borrows the slot for as
    * long as the prompt is up, with nothing mounted. It asks once the window is
-   * free; held, a quiet toast says so, so the wait is never silent.
+   * free; held, a quiet toast says so, so the wait is never silent. It takes the
+   * keyboard at once only right after `press`, the person's own start.
    */
   function promptBackgroundPassword(
     props: TransferProgressPropsData,
     error: ArchiveNeedsPasswordError,
     operationId: string | null,
+    press: OwnPress | null,
   ): void {
     // The prompt's submit re-dispatches from `props`, which would mean keeping the zip's
     // password for it. A protected compress is never re-dispatched: say what stopped it,
@@ -243,6 +246,7 @@ export function createDialogState(deps: DialogStateDeps) {
         container: error.container,
         wrongAttempt: error.wrongAttempt,
         operationId,
+        arrival: isStillOwnPress(press) ? 'ownPress' : 'byItself',
       })
     })
     if (!askedNow) {
@@ -261,9 +265,9 @@ export function createDialogState(deps: DialogStateDeps) {
   const background = createBackgroundOperations({
     getLeftPaneRef: deps.getLeftPaneRef,
     getRightPaneRef: deps.getRightPaneRef,
-    onStartRefused: (props, error) => {
+    onStartRefused: (props, error, press) => {
       if (error.type === 'archive_needs_password') {
-        promptBackgroundPassword(props, error, null)
+        promptBackgroundPassword(props, error, null, press)
         return
       }
       // `startTransferOperation` already logged the refusal itself, at the level
