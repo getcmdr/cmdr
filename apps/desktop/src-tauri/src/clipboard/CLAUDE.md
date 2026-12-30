@@ -30,6 +30,8 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
 - ❗ **When a cut's move ends, the clipboard holds the rest of it** (`terminal_effects` settles). ❌ Never an item the
   move reported gone, whatever has its name now; ❌ never over a newer clipboard. `DETAILS.md` § "What a stopped move
   leaves".
+- ❗ **What a stopped paste brought stays with that very cut** (`first_try`), ❌ never another: `DETAILS.md` § "Pasting it
+  again".
 - **A whole marked cut tells its source** `Performed DropEffect` = NONE and `Paste Succeeded` = MOVE (❌ never `Performed
   DropEffect` = MOVE: that asks Explorer to delete).
 - **A marked cut whose files are all gone is used up** (Explorer pasted it). Gone needs the parent folder still there: a

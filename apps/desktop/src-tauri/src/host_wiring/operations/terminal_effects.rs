@@ -48,6 +48,9 @@ pub(crate) trait TerminalEffects {
     fn expect_space_change(&self);
     /// A promised drop's folder the operation read from goes (`drop_in/folders.rs`).
     fn release_drop_folder(&self, operation_id: &OperationId);
+    /// The operation was stopped, by `error` or a Cancel, with what it brought still there: a cut it was
+    /// pasted from knows that for its next paste. ❗ Right before [`Self::settle_clipboard_cut`].
+    fn note_first_try(&self, operation_id: &OperationId, error: Option<&WriteOperationError>);
     /// A paste of a cut settles: the clipboard then holds what the move left of it
     /// (`clipboard/cut_paste.rs`).
     fn settle_clipboard_cut(&self, operation_id: &OperationId, ending: MoveEnding);
@@ -143,6 +146,12 @@ impl TerminalEffects for AppTerminalEffects<'_> {
 
     fn release_drop_folder(&self, operation_id: &OperationId) {
         crate::drop_in::folders::release_for_operation(operation_id);
+    }
+
+    fn note_first_try(&self, operation_id: &OperationId, error: Option<&WriteOperationError>) {
+        if let Some(operations) = self.operations {
+            crate::clipboard::cut_paste::note_first_try(operation_id, || operations.first_try(operation_id, error));
+        }
     }
 
     fn settle_clipboard_cut(&self, operation_id: &OperationId, ending: MoveEnding) {
@@ -253,6 +262,10 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
     } else {
         MoveEnding::LeftSome
     };
+    // ❗ Once a rollback took anything back, what's left there says nothing about the next paste.
+    if event.rollback.took_nothing_back() {
+        fx.note_first_try(&operation_id, None);
+    }
     fx.settle_clipboard_cut(&operation_id, ending);
     emit(event);
 }
@@ -277,6 +290,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
             not_transferred: event.not_transferred.as_ref().map(|list| list.for_the_log()),
         },
     );
+    fx.note_first_try(&operation_id, Some(&event.error));
     fx.settle_clipboard_cut(&operation_id, MoveEnding::LeftSome);
     fx.warn_failure(&event);
     fx.note_volume_gone(&event);

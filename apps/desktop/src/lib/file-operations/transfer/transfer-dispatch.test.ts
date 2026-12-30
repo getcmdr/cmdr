@@ -99,6 +99,7 @@ describe('dispatchTransferOperation: routing', () => {
         osJunkFiles: 'include',
         warnedOfLostStreams: false,
         firstStartedByAgent: false,
+        pastesCut: false,
       },
       'user',
     )
@@ -401,6 +402,16 @@ describe('dispatchTransferOperation: a Retry of an agent’s move (#2552)', () =
   it('tells the backend that an agent started it first', async () => {
     const sent = () => vi.mocked(moveBetweenVolumes).mock.lastCall?.[4]?.firstStartedByAgent
     await dispatchTransferOperation(makeConfig({ operationType: 'move', firstStartedByAgent: true }))
+    expect(sent()).toBe(true)
+    await dispatchTransferOperation(makeConfig({ operationType: 'move' }))
+    expect(sent()).toBe(false)
+  })
+})
+
+describe('dispatchTransferOperation: a paste of cut files (#2681)', () => {
+  it('tells the backend, which goes on from what a stopped one brought', async () => {
+    const sent = () => vi.mocked(moveBetweenVolumes).mock.lastCall?.[4]?.pastesCut
+    await dispatchTransferOperation(makeConfig({ operationType: 'move', pastesCut: true }))
     expect(sent()).toBe(true)
     await dispatchTransferOperation(makeConfig({ operationType: 'move' }))
     expect(sent()).toBe(false)

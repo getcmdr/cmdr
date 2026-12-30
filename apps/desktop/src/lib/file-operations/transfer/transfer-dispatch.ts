@@ -80,6 +80,8 @@ export interface TransferDispatchConfig {
   /** Move only: a Retry of a move that an agent started. The backend then asks about undated originals
    *  whatever the setting says. */
   firstStartedByAgent?: boolean
+  /** Move only: ⌘V of cut files. After a stopped one, the backend goes on from what that brought. */
+  pastesCut?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the password the new zip is locked with; absent means unencrypted.
@@ -301,6 +303,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       osJunkFiles,
       warnedOfLostStreams: config.warnedOfLostStreams ?? false,
       firstStartedByAgent: config.firstStartedByAgent ?? false,
+      pastesCut: config.pastesCut ?? false,
       acceptHiddenLinks: config.acceptHiddenLinks,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.

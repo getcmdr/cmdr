@@ -82,6 +82,20 @@ describe('the "ready to move" message of a cut', () => {
 })
 
 describe('pasteFromClipboard', () => {
+  // Only such a paste goes on from what a stopped one of the same cut brought (`clipboard/cut_paste.rs`).
+  it.each([
+    { what: 'a cut', isCut: true, forceMove: false, pastesCut: true },
+    { what: 'a copy', isCut: false, forceMove: false, pastesCut: false },
+    { what: 'a copy with "move here"', isCut: false, forceMove: true, pastesCut: false },
+  ])('says whether it pastes a cut: $what', async ({ isCut, forceMove, pastesCut }) => {
+    readClipboardFilesSpy.mockResolvedValue({ paths: ['/x/a.txt'], isCut })
+    getCommonParentPathSpy.mockReturnValue('/x')
+
+    await createClipboardOperations(buildAccess({ path: '/dest' }), buildDialogs()).pasteFromClipboard(forceMove)
+
+    expect(dialogsStub.startTransferProgress.mock.calls[0][0]).toMatchObject({ pastesCut })
+  })
+
   it('allows pasting into a zip destination and starts a transfer', async () => {
     // A zip is a writable destination now: ⌘V into it passes the shared guard and
     // starts a transfer (the backend routes it into the archive-edit flow).

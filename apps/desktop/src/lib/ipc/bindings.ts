@@ -3487,6 +3487,11 @@ export const commands = {
        *  the person's word for such a move's originals, so they're asked.
        */
       firstStartedByAgent?: boolean
+      /**
+       *  Move only: a paste of the files that the clipboard holds as a cut, started with no dialog. Such a
+       *  paste leaves alone what an earlier one of the same cut brought here already, and finishes it.
+       */
+      pastesCut?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -3583,6 +3588,11 @@ export const commands = {
        *  the person's word for such a move's originals, so they're asked.
        */
       firstStartedByAgent?: boolean
+      /**
+       *  Move only: a paste of the files that the clipboard holds as a cut, started with no dialog. Such a
+       *  paste leaves alone what an earlier one of the same cut brought here already, and finishes it.
+       */
+      pastesCut?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -3679,6 +3689,11 @@ export const commands = {
        *  the person's word for such a move's originals, so they're asked.
        */
       firstStartedByAgent?: boolean
+      /**
+       *  Move only: a paste of the files that the clipboard holds as a cut, started with no dialog. Such a
+       *  paste leaves alone what an earlier one of the same cut brought here already, and finishes it.
+       */
+      pastesCut?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -3771,6 +3786,11 @@ export const commands = {
        *  the person's word for such a move's originals, so they're asked.
        */
       firstStartedByAgent?: boolean
+      /**
+       *  Move only: a paste of the files that the clipboard holds as a cut, started with no dialog. Such a
+       *  paste leaves alone what an earlier one of the same cut brought here already, and finishes it.
+       */
+      pastesCut?: boolean
     } | null,
     encryption: {
       // Encrypts every entry with AES-256 (WinZip AES in a zip, 7-Zip's own in a 7z). Never empty.
@@ -3878,6 +3898,11 @@ export const commands = {
        *  the person's word for such a move's originals, so they're asked.
        */
       firstStartedByAgent?: boolean
+      /**
+       *  Move only: a paste of the files that the clipboard holds as a cut, started with no dialog. Such a
+       *  paste leaves alone what an earlier one of the same cut brought here already, and finishes it.
+       */
+      pastesCut?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -35695,6 +35720,11 @@ export type VolumeCopyConfig = {
    *  the person's word for such a move's originals, so they're asked.
    */
   firstStartedByAgent?: boolean
+  /**
+   *  Move only: a paste of the files that the clipboard holds as a cut, started with no dialog. Such a
+   *  paste leaves alone what an earlier one of the same cut brought here already, and finishes it.
+   */
+  pastesCut?: boolean
 }
 
 /**

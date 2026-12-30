@@ -737,6 +737,9 @@ async fn a_newer_copy_leaves_no_remote_rest_to_tell_of() {
     assert_eq!(times_told(&paste), 0);
 }
 
+#[path = "clipboard_remote_again_test.rs"]
+mod clipboard_remote_again_test;
+
 // A phone as the app meets it: its rows are `/Documents/x`, and the cut names them `mtp://…`.
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "virtual-mtp"))]
 #[path = "clipboard_phone_cut_test.rs"]

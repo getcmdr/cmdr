@@ -753,6 +753,11 @@ impl CancelRollback {
         self.outcome == CancelRollbackOutcome::RolledBack && self.recovered.is_empty()
     }
 
+    /// Whether all that the operation landed is still where it put it.
+    pub fn took_nothing_back(&self) -> bool {
+        self.outcome == CancelRollbackOutcome::NotRolledBack
+    }
+
     /// Account for the originals a landed cross-FS move hadn't cleared yet, so
     /// the summary the user reads says where their files actually are.
     #[must_use]

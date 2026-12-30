@@ -285,7 +285,7 @@ async fn read_remote_for_paste(
     tell: clipboard_rest::TellRestLeft,
 ) -> Result<ClipboardReadResult, ClipboardFilesError> {
     // Whatever cut was read before, this isn't it.
-    clipboard::cut_paste::note_read(&[], None);
+    clipboard::cut_paste::note_read(&[], None, None);
     let HeldEntry { bytes, write_count } = held;
     let (mark, facts, read) = off_runtime(move || {
         let key = key();
@@ -327,7 +327,9 @@ async fn read_remote_for_paste(
             return Ok(no_files());
         }
         let (cut, placed_paths) = (placed.paths.len(), placed.paths.clone());
-        let owed: Owed = Box::new(move |operation_id, end| {
+        // ❗ Where the person is asked first, everything is.
+        let first_try = clipboard::first_try_of_entry(&mark).filter(|_| move_doubt.is_none());
+        let owed: Owed = Box::new(move |operation_id, mut end| {
             clipboard::cut_paste::take_off(&mark, on_volume.taken(&end));
             if end == CutEnd::UsedUp {
                 if let Some(held) = clipboard::cut_paste::entry_now(&mark)
@@ -341,6 +343,9 @@ async fn read_remote_for_paste(
             let operation_id = operation_id.clone();
             if let Some(held) = clipboard::cut_paste::entry_now(&mark) {
                 clipboard::entry_is_asked_about(&held);
+                if let Some(first_try) = end.take_first_try() {
+                    clipboard::note_first_try_of_entry(&held, first_try);
+                }
             }
             tauri::async_runtime::spawn(async move {
                 let left = on_volume.left(end).await;
@@ -382,7 +387,7 @@ async fn read_remote_for_paste(
                 .await;
             });
         });
-        clipboard::cut_paste::note_read(&placed.paths, Some(owed));
+        clipboard::cut_paste::note_read(&placed.paths, Some(owed), first_try);
     }
     Ok(ClipboardReadResult {
         is_cut,
@@ -465,22 +470,28 @@ async fn read_for_paste(
         return Ok(used_up_cut(clipboard_paths, cut_by_cmdr).await);
     }
     let is_cut = marked_cut || cut_by_cmdr;
+    let mut first_try = None;
     if is_cut && let Some(cut) = own_cut {
         clipboard_paths = clipboard_rest::keep(clipboard_paths, &cut.stays);
         if clipboard_paths.is_empty() {
             log::info!(target: "clipboard", "Every cut item moved or went another way since, so the cut is over");
-            clipboard::cut_paste::note_read(&[], None);
+            clipboard::cut_paste::note_read(&[], None, None);
             clipboard::clear_cut_state();
             end_cut(held, CutLeft::Files(Vec::new()), Box::new(|| {}));
             return Ok(no_files());
         }
+        first_try = cut.first_try;
     }
 
     let paths = app_texts(&clipboard_paths, clipboard::platform::app_text)?;
     let owed = is_cut.then(|| -> Owed {
         let (paths, natives) = (paths.clone(), clipboard_paths.clone());
-        Box::new(move |operation_id, end| {
+        Box::new(move |operation_id, mut end| {
             let operation_id = operation_id.clone();
+            // ❗ While the cut is still that move's, so the rest it leaves has it from the start.
+            if let Some(first_try) = end.take_first_try() {
+                clipboard::note_first_try_of_cut(&operation_id, first_try);
+            }
             tauri::async_runtime::spawn_blocking(move || {
                 let left = clipboard_rest::of_local(natives, &paths, end);
                 // A move that took nothing left no "rest": the cut is what it was.
@@ -501,7 +512,7 @@ async fn read_for_paste(
             });
         })
     });
-    clipboard::cut_paste::note_read(&paths, owed);
+    clipboard::cut_paste::note_read(&paths, owed, first_try);
 
     // Resolve each path's top-level kind so the paste completion toast can split
     // files vs. folders. One batched stat off the main thread (the pasteboard
@@ -554,7 +565,7 @@ async fn used_up_cut(natives: Vec<PathBuf>, cut_by_cmdr: bool) -> ClipboardReadR
         "The clipboard's cut of {} item(s) was already pasted elsewhere: its files are gone",
         natives.len()
     );
-    clipboard::cut_paste::note_read(&[], None);
+    clipboard::cut_paste::note_read(&[], None, None);
     if cut_by_cmdr {
         clipboard::clear_cut_state();
         if let Err(error) = off_runtime(move || clipboard::platform::drop_cut_mark(natives)).await {

@@ -17,7 +17,7 @@ use crate::routing::{
 };
 use crate::transfer::volume::{SourcesAtTurn, failed_path_text};
 use crate::types::{
-    ExtractLanding, ItemKinds, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
+    ExtractLanding, ItemKinds, Served, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
 };
 use crate::wire_paths::text_without_trailing_separators;
 
@@ -77,6 +77,7 @@ impl Operations {
             config: config.clone(),
             initiator,
             stayed: None,
+            served: Served::default(),
         };
         let ResolvedDestination {
             volume: dest_volume,

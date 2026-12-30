@@ -36,6 +36,10 @@ pub(crate) use trash_cleanup::note_trashed;
 // A real queued operation, parked on the engine a cell names.
 pub use super::test_support::QueuedOperationFixture;
 
+// The app's side effects at a terminal event, in a cell's collector.
+mod terminal_events;
+pub use terminal_events::{HeardEvent, WithEffects};
+
 // Driving one operation's state and sink by hand.
 pub use super::event_sinks::CollectorEventSink;
 pub use super::state::{OperationIntent, WriteOperationState};

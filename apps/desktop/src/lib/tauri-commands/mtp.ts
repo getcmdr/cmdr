@@ -138,6 +138,8 @@ export interface VolumeCopyConfig {
   /** Move only: this repeats a start that an agent made, so the backend asks about undated originals
    *  whatever the setting says. */
   firstStartedByAgent?: boolean
+  /** Move only: a paste of cut files, which goes on from what a stopped one of the same cut brought. */
+  pastesCut?: boolean
   /** The person was told folders here may be links to other folders, and chose to go on. */
   acceptHiddenLinks?: boolean
 }

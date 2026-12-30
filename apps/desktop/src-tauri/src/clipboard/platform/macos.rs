@@ -286,7 +286,7 @@ mod tests {
         let count = clipboard::write_file_urls_to_clipboard(mtm(), paths).expect("a cut");
         state::set_cut_state(paths.to_vec(), Some(count));
         let texts: Vec<String> = paths.iter().filter_map(|path| app_text(path)).collect();
-        cut_paste::note_read(&texts, Some(Box::new(|_, _| {})));
+        cut_paste::note_read(&texts, Some(Box::new(|_, _| {})), None);
         let sources: Vec<AppPathBuf> = texts
             .iter()
             .map(|text| AppPathBuf::from_wire(text).expect("an app path"))

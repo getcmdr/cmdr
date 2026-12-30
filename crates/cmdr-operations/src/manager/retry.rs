@@ -11,7 +11,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::super::Operations;
-use super::super::types::{LifecycleStatus, RetryOf, RetryOutcome, WriteOperationError, WriteOperationStartResult};
+use super::super::types::{
+    FirstTry, LifecycleStatus, RetryOf, RetryOutcome, WriteOperationError, WriteOperationStartResult,
+};
 use crate::stayed::WhatStayed;
 
 use super::{OperationManager, OperationSnapshot};
@@ -35,6 +37,12 @@ pub(crate) trait StartAgain: Send + Sync {
     /// The whole start again, for an operation that failed, kept from replacing what that one landed.
     /// `None` where this start as it is never would, and there is nothing it could leave alone.
     fn sparing_what_landed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>>;
+
+    /// What [`Self::sparing_what_landed`] goes by, for the same job asked for again without its row
+    /// (`first_try.rs`). `None` for a start nobody asks for that way.
+    fn first_try(&self, _stayed: &WhatStayed) -> Option<FirstTry> {
+        None
+    }
 }
 
 /// How an operation that ended as `status` starts again, from its own start. ❗ A partly done one takes only
@@ -110,6 +118,12 @@ fn first_job_of(row: &OperationSnapshot) -> Option<RetryOf> {
 }
 
 impl OperationManager {
+    /// How the running `operation_id` starts again, once its start said so.
+    pub(crate) fn start_of(&self, operation_id: &OperationId) -> Option<Arc<dyn StartAgain>> {
+        let inner = self.inner.lock_ignore_poison();
+        inner.records.get(operation_id).and_then(|record| record.retry.clone())
+    }
+
     /// Gives `operation_id` a way to start again if it fails. Called by the
     /// routing that started it, right after the start returned the id.
     ///

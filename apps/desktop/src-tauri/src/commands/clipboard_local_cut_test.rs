@@ -251,12 +251,12 @@ fn a_move_that_spells_the_cut_another_way_still_takes_it_over() {
     let operation_id = OperationId::from_wire("op-respelled");
     let sources = [cmdr_fs::app_path::AppPathBuf::from_wire(composed).expect("an app path")];
     let mut ledger = CutPastes::default();
-    ledger.note_read(&[decomposed.to_string()], Some(()));
+    ledger.note_read(&[decomposed.to_string()], Some(()), None);
     assert_eq!(ledger.claim(&operation_id, &sources), Claimed::Pending);
 
     ledger.note_gone(&operation_id, composed);
     let (_, end) = ledger.settle(&operation_id, MoveEnding::LeftSome).expect("claimed");
-    let CutEnd::Stopped { gone } = &end else {
+    let CutEnd::Stopped { gone, .. } = &end else {
         panic!("{end:?}");
     };
     assert_eq!(gone.len(), 1);
@@ -282,7 +282,7 @@ async fn a_respelled_move_leaves_no_cut_state() {
         cmdr_fs::app_path::AppPathBuf::from_wire(&cmdr_fs::name_fold::composed(&native.wire())).expect("an app path");
     let paths = vec![native.to_native_plain().expect("native")];
     clipboard::set_cut_state(paths, None);
-    clipboard::cut_paste::note_read(&[native.wire().into_owned()], Some(Box::new(|_, _| {})));
+    clipboard::cut_paste::note_read(&[native.wire().into_owned()], Some(Box::new(|_, _| {})), None);
     assert!(clipboard::cut_paste::claim_for_operation(
         &OperationId::from_wire("op-respelled-state"),
         &[composed]
@@ -771,3 +771,6 @@ async fn a_newer_cut_isnt_taken_for_the_rest() {
     clipboard::set_cut_state(vec![PathBuf::from("/nowhere/other.txt")], Some(3));
     assert!(!clipboard::cut_waits(&rest));
 }
+
+#[path = "clipboard_paste_again_test.rs"]
+pub(super) mod clipboard_paste_again_test;

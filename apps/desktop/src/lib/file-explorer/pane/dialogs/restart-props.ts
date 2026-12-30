@@ -9,7 +9,7 @@ import type { TransferProgressPropsData } from './dialog-props'
  * Three fields can't carry over. `previewId`: the backend refuses a second claim
  * on one preview. `preKnownConflicts`: the failed run may have landed files, so
  * the old pre-flight's list is stale, and the backend finds conflicts itself
- * without one. `mcpRequestId` and `initiator`: the click is the user's, and an
+ * without one. (`pastesCut` goes for the clipboard's sake: the click is no paste.) `mcpRequestId` and `initiator`: the click is the user's, and an
  * MCP round-trip that already got its answer mustn't get a second one. What an
  * agent started stays marked `firstStartedByAgent`, though: a Retry isn't the
  * person's word for deleting undated originals.
@@ -26,6 +26,7 @@ export function retryPropsFrom(props: TransferProgressPropsData): TransferProgre
     preKnownConflicts: undefined,
     warnedOfLostStreams: undefined,
     mcpRequestId: undefined,
+    pastesCut: undefined,
     initiator: 'user',
     firstStartedByAgent: props.initiator !== 'user' || props.firstStartedByAgent === true,
   }

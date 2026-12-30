@@ -557,6 +557,8 @@ export function createClipboardOperations(
       // the rename editor: the user just directed this copy here, so naming the
       // copy is one keystroke sequence away and Esc keeps the generated name.
       duplicateFollowUp: 'openRenameEditor',
+      // Pasted again after a stop, the cut goes on from there, asking nothing about what arrived (Rust knows).
+      pastesCut: operationType === 'move' && result.isCut,
       // Paste is arg-less and only ever bound to a person's gesture.
       initiator: 'user',
     })

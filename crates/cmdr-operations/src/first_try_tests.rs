@@ -1,0 +1,471 @@
+//! ⌘V again after a stopped or canceled paste of a cut (#2681): it goes on from what the first try brought,
+//! as "Move the rest" does. ❗ Every cell but the first two is a doubt, where the person is asked instead and
+//! both files stay.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+
+use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
+use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_operation_log::types::{Initiator, OperationId};
+
+use crate::carry_on_retry_tests::{put, stands};
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
+use crate::host::SinkDecorator;
+use crate::testing::{app_path_buf, app_path_of};
+use crate::transfer::volume::{FaultyOp, FaultyVolume};
+use crate::types::{
+    ConflictResolution, FirstTry, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
+    WriteOperationError,
+};
+use crate::undo_test_support::Journaled;
+
+const BUDGET: Duration = Duration::from_secs(5);
+const BEFORE: u64 = 1_735_689_600;
+
+/// Asks what a move brought where the app's sink does: at its terminal event.
+struct Remembers {
+    inner: Arc<CollectorEventSink>,
+    engine: crate::Operations,
+    first: Mutex<Option<FirstTry>>,
+    /// What to say stopped it, in place of a Cancel.
+    stopped_by: Option<WriteOperationError>,
+}
+
+impl SinkDecorator for Remembers {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.inner
+    }
+    fn emit_cancelled(&self, event: WriteCancelledEvent) {
+        let id = OperationId::from_wire(event.operation_id.as_str());
+        *self.first.lock_ignore_poison() = self.engine.first_try(&id, self.stopped_by.as_ref());
+        self.inner.emit_cancelled(event);
+    }
+    fn emit_error(&self, event: WriteErrorEvent) {
+        let id = OperationId::from_wire(event.operation_id.as_str());
+        *self.first.lock_ignore_poison() = self.engine.first_try(&id, Some(&event.error));
+        self.inner.emit_error(event);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Between {
+    Disks,
+    /// From one server to another.
+    Servers,
+}
+
+const BOTH: [Between; 2] = [Between::Disks, Between::Servers];
+
+/// `cut/a.txt`, `cut/b.txt`, and `cut/c.txt`, on their way into `to`, which has a `b.txt` of its own, and
+/// beside it `other`, as empty as `to` was.
+struct Rig {
+    journaled: Journaled,
+    between: Between,
+    dir: TestDir,
+    src: Arc<InMemoryVolume>,
+    dst: Arc<InMemoryVolume>,
+    /// `cut` itself was cut, ❌ not the files in it.
+    whole_folder: bool,
+}
+
+/// What the person does when a paste asks. ❗ After the start returned, as a person's press is.
+#[derive(Clone)]
+enum OnAsk {
+    Cancels,
+    /// And that stopped it because of this, as far as the record hears.
+    StopsBecauseOf(WriteOperationError),
+    Skips,
+}
+
+/// How one paste ended.
+struct Pasted {
+    /// The names it asked about, in order.
+    asked: Vec<String>,
+    /// `None` when it was canceled at its first question.
+    done: Option<WriteCompleteEvent>,
+    first: Option<FirstTry>,
+}
+
+impl Rig {
+    async fn new(between: Between) -> Self {
+        let journaled = match between {
+            Between::Disks => Journaled::between_disks(),
+            Between::Servers => Journaled::with(|engine| engine),
+        };
+        let make = |name: &str| Arc::new(InMemoryVolume::new(name).with_space_info(10_000_000, 10_000_000));
+        let rig = Self {
+            journaled,
+            between,
+            dir: TestDir::new("paste-again"),
+            src: make("src"),
+            dst: make("dst"),
+            whole_folder: false,
+        };
+        for name in ["a", "b", "c"] {
+            rig.write(&format!("cut/{name}.txt"), "mine", BEFORE).await;
+        }
+        rig.write("to/b.txt", "theirs", BEFORE).await;
+        rig.write("other/b.txt", "theirs", BEFORE).await;
+        rig.serve();
+        rig
+    }
+
+    /// Registers the two servers, as they connect. ❗ Again: another volume under the same id.
+    fn serve(&self) {
+        let volumes = self.journaled.engine.volumes();
+        // One at a time, so `a` is there before `b` asks.
+        let one_by_one = FaultyVolume::wrapping(Arc::clone(&self.src)).with_max_concurrent_ops(1);
+        volumes.register(&test_volume_id("src"), one_by_one.arc() as Arc<dyn Volume>);
+        self.serve_the_destination();
+    }
+
+    fn serve_the_destination(&self) {
+        let one_by_one = FaultyVolume::wrapping(Arc::clone(&self.dst)).with_max_concurrent_ops(1);
+        let volumes = self.journaled.engine.volumes();
+        volumes.register(&test_volume_id("dst"), one_by_one.arc() as Arc<dyn Volume>);
+    }
+
+    fn server_of(&self, path: &str) -> &Arc<InMemoryVolume> {
+        match path.starts_with("cut") {
+            true => &self.src,
+            false => &self.dst,
+        }
+    }
+
+    fn native(&self, path: &str) -> PathBuf {
+        self.dir.join(path)
+    }
+
+    fn app(&self, path: &str) -> AppPathBuf {
+        match self.between {
+            Between::Disks => app_path_of(&self.native(path)),
+            Between::Servers => app_path_buf(&format!("/{path}")),
+        }
+    }
+
+    async fn write(&self, path: &str, text: &str, date: u64) {
+        match self.between {
+            Between::Disks => {
+                let native = self.native(path);
+                std::fs::create_dir_all(native.parent().expect("a folder")).expect("mkdir");
+                std::fs::write(&native, text).expect("write");
+                let file = std::fs::File::options().write(true).open(&native).expect("it opens");
+                let date = SystemTime::UNIX_EPOCH + Duration::from_secs(date);
+                file.set_modified(date).expect("a date");
+            }
+            Between::Servers => {
+                let (server, at) = (self.server_of(path), format!("/{path}"));
+                if !stands(server, &at).await {
+                    put(server, &at).await;
+                }
+                server.replace_file_from_outside(&app_path_buf(&at), text.as_bytes().to_vec(), date);
+            }
+        }
+    }
+
+    async fn read(&self, path: &str) -> Option<String> {
+        if self.between == Between::Disks {
+            return std::fs::read_to_string(self.native(path)).ok();
+        }
+        let mut stream = self.server_of(path).open_read_stream(&self.app(path)).await.ok()?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next_chunk().await {
+            bytes.extend_from_slice(&chunk.expect("bytes"));
+        }
+        Some(String::from_utf8(bytes).expect("text"))
+    }
+
+    async fn remove(&self, path: &str) {
+        match self.between {
+            Between::Disks => std::fs::remove_file(self.native(path)).expect("it goes"),
+            Between::Servers => self.server_of(path).delete(&self.app(path)).await.expect("it goes"),
+        }
+    }
+
+    /// The first paste, canceled when it asks about `b`: `a` is in both places by then.
+    async fn canceled(&self) -> Option<FirstTry> {
+        self.stopped_by(None).await
+    }
+
+    async fn stopped_by(&self, why: Option<WriteOperationError>) -> Option<FirstTry> {
+        let on_ask = why.map_or(OnAsk::Cancels, OnAsk::StopsBecauseOf);
+        let pasted = self.paste_with("to", None, on_ask).await;
+        assert_eq!(pasted.asked, ["b.txt"], "{:?}", self.between);
+        assert!(self.a_is_in_both().await, "{:?}", self.between);
+        // Nothing is in the way of the next one but what the first one brought.
+        self.remove("to/b.txt").await;
+        pasted.first
+    }
+
+    async fn a_is_in_both(&self) -> bool {
+        self.read("cut/a.txt").await.is_some() && self.read("to/a.txt").await.is_some()
+    }
+
+    /// ⌘V of what's still in `cut`, into `folder`. It's canceled at its first question.
+    async fn paste(&self, folder: &str, first: Option<FirstTry>) -> Pasted {
+        self.paste_with(folder, first, OnAsk::Cancels).await
+    }
+
+    async fn paste_with(&self, folder: &str, first: Option<FirstTry>, on_ask: OnAsk) -> Pasted {
+        let mut sources = Vec::new();
+        for path in ["cut/a.txt", "cut/b.txt", "cut/c.txt"] {
+            if self.read(path).await.is_some() {
+                sources.push(self.app(path));
+            }
+        }
+        if self.whole_folder {
+            sources = vec![self.app("cut")];
+        }
+        let events = Arc::new(CollectorEventSink::new());
+        let sink = Arc::new(Remembers {
+            inner: Arc::clone(&events),
+            engine: self.journaled.engine.clone(),
+            first: Mutex::default(),
+            stopped_by: match &on_ask {
+                OnAsk::StopsBecauseOf(why) => Some(why.clone()),
+                OnAsk::Cancels | OnAsk::Skips => None,
+            },
+        });
+        let (from, to) = match self.between {
+            Between::Disks => ("root", "root"),
+            Between::Servers => ("src", "dst"),
+        };
+        let config = VolumeCopyConfig {
+            conflict_resolution: ConflictResolution::Stop,
+            goes_on_from: first,
+            ..VolumeCopyConfig::default()
+        };
+        let started = self
+            .journaled
+            .engine
+            .start_volume_move(
+                Arc::clone(&sink) as Arc<dyn OperationEventSink>,
+                test_volume_id(from),
+                sources,
+                test_volume_id(to),
+                self.app(folder).wire().into_owned(),
+                config,
+                Initiator::User,
+                None,
+            )
+            .await
+            .expect("the paste starts");
+        let is_over = || !events.settled.lock_ignore_poison().is_empty();
+        wait_until_async(BUDGET, "the paste asks or ends", || {
+            is_over() || !events.conflicts.lock_ignore_poison().is_empty()
+        })
+        .await;
+        if !is_over() {
+            let id = OperationId::from_wire(started.operation_id.as_str());
+            let engine = &self.journaled.engine;
+            if matches!(on_ask, OnAsk::Skips) {
+                let conflict_id = events.conflicts.lock_ignore_poison()[0].conflict_id;
+                let _ = engine.resolve_write_conflict(&id, conflict_id, ConflictResolution::Skip, false);
+            } else {
+                engine.cancel_write_operation(&id, false);
+            }
+            wait_until_async(BUDGET, "the paste settles", is_over).await;
+        }
+        let conflicts = events.conflicts.lock_ignore_poison();
+        let name = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+        let pasted = Pasted {
+            asked: conflicts.iter().map(|clash| name(&clash.destination_path)).collect(),
+            done: events.complete.lock_ignore_poison().first().cloned(),
+            first: sink.first.lock_ignore_poison().clone(),
+        };
+        pasted
+    }
+
+    /// The next paste asks about `a`, and leaves both files as they were.
+    async fn assert_asks(&self, folder: &str, first: Option<FirstTry>, cell: &str) {
+        let before = (
+            self.read("cut/a.txt").await,
+            self.read(&format!("{folder}/a.txt")).await,
+        );
+        let pasted = self.paste(folder, first).await;
+        assert_eq!(pasted.asked, ["a.txt"], "❗ {cell}, {:?}", self.between);
+        let after = (
+            self.read("cut/a.txt").await,
+            self.read(&format!("{folder}/a.txt")).await,
+        );
+        assert!(before == after && before.0.is_some(), "❗ {cell}: {after:?}");
+    }
+}
+
+/// The issue's first box.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_paste_asks_nothing_and_every_file_ends_up_in_one_place() {
+    for between in BOTH {
+        let rig = Rig::new(between).await;
+        let first = rig.canceled().await;
+        assert!(first.is_some(), "❗ {between:?}: it knows what it brought");
+
+        let pasted = rig.paste("to", first).await;
+
+        assert!(
+            pasted.asked.is_empty(),
+            "❗ {between:?}: asked about {:?}",
+            pasted.asked
+        );
+        let done = pasted.done.expect("it goes through");
+        assert_eq!((done.files_skipped, done.files_brought_before), (0, 0), "{done:?}");
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            assert_eq!(rig.read(&format!("cut/{name}")).await, None, "❗ {between:?}: {name}");
+            let landed = rig.read(&format!("to/{name}")).await;
+            assert_eq!(landed.as_deref(), Some("mine"), "❗ {between:?}: {name}");
+        }
+    }
+}
+
+/// A file in a folder that can't be read stopped it, so nobody pressed Cancel.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_whose_paste_an_error_stopped_goes_on_the_same_way() {
+    let mut rig = Rig::new(Between::Servers).await;
+    rig.whole_folder = true;
+    rig.write("to/cut/b.txt", "theirs", BEFORE).await;
+    let gone_bad = VolumeError::PermissionDenied {
+        path: "/cut/c.txt".to_owned(),
+        raw_os_error: None,
+    };
+    let src = FaultyVolume::wrapping(Arc::clone(&rig.src)).with_max_concurrent_ops(1);
+    let src = src.failing_call_at(FaultyOp::OpenReadStream, "/cut/c.txt", 1, gone_bad);
+    let volumes = rig.journaled.engine.volumes();
+    volumes.register(&test_volume_id("src"), src.arc() as Arc<dyn Volume>);
+    let stopped = rig.paste_with("to", None, OnAsk::Skips).await;
+    assert!(stopped.done.is_none(), "it stopped at c: {:?}", stopped.done);
+    let (cut, landed) = (rig.read("cut/a.txt").await, rig.read("to/cut/a.txt").await);
+    assert!(cut.is_some() && landed.is_some(), "a is in both: {cut:?}, {landed:?}");
+    rig.remove("to/cut/b.txt").await;
+
+    let pasted = rig.paste("to", stopped.first).await;
+
+    assert!(pasted.asked.is_empty(), "❗ asked about {:?}", pasted.asked);
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        assert_eq!(rig.read(&format!("cut/{name}")).await, None, "❗ {name}");
+        let landed = rig.read(&format!("to/cut/{name}")).await;
+        assert_eq!(landed.as_deref(), Some("mine"), "❗ {name}");
+    }
+}
+
+/// A try that goes on from another hands on what both brought.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_third_paste_knows_what_the_first_one_brought() {
+    for between in BOTH {
+        let rig = Rig::new(between).await;
+        let first = rig.canceled().await;
+        rig.write("to/c.txt", "theirs", BEFORE).await;
+        let second = rig.paste("to", first).await;
+        assert_eq!(second.asked, ["c.txt"], "{between:?}");
+        rig.remove("to/c.txt").await;
+
+        let third = rig.paste("to", second.first).await;
+
+        assert!(third.asked.is_empty(), "❗ {between:?}: {:?}", third.asked);
+        assert_eq!(rig.read("cut/a.txt").await, None, "❗ {between:?}");
+    }
+}
+
+/// The issue's second box, on either side.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_that_changed_on_either_side_is_asked_about() {
+    for between in BOTH {
+        for path in ["cut/a.txt", "to/a.txt"] {
+            // Another size, and the same one with another date.
+            for (text, date) in [("longer", BEFORE), ("mine", BEFORE + 500)] {
+                let rig = Rig::new(between).await;
+                let first = rig.canceled().await;
+                rig.write(path, text, date).await;
+                rig.assert_asks("to", first, &format!("{path} is {text} of {date}"))
+                    .await;
+            }
+        }
+    }
+}
+
+/// Nothing but the bytes tells, so nobody asks, and ❗ the comparison keeps both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn other_bytes_of_the_same_size_and_date_keep_both_files() {
+    for between in BOTH {
+        let rig = Rig::new(between).await;
+        let first = rig.canceled().await;
+        rig.write("to/a.txt", "else", BEFORE).await;
+
+        let pasted = rig.paste("to", first).await;
+
+        assert_eq!(rig.read("cut/a.txt").await.as_deref(), Some("mine"), "❗ {between:?}");
+        assert_eq!(rig.read("to/a.txt").await.as_deref(), Some("else"), "❗ {between:?}");
+        assert_eq!(pasted.done.expect("it goes through").files_brought_before, 1);
+    }
+}
+
+/// ❗ One the first try never brought is somebody else's, however much it looks like the original.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_look_alike_the_first_try_did_not_bring_is_asked_about() {
+    for between in BOTH {
+        let rig = Rig::new(between).await;
+        let first = rig.canceled().await;
+        rig.write("to/c.txt", "mine", BEFORE).await;
+
+        let pasted = rig.paste("to", first).await;
+
+        assert_eq!(pasted.asked, ["c.txt"], "❗ {between:?}");
+        assert!(rig.read("cut/c.txt").await.is_some(), "❗ {between:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paste_into_another_folder_is_a_new_job() {
+    for between in BOTH {
+        let rig = Rig::new(between).await;
+        let first = rig.canceled().await;
+        rig.write("other/a.txt", "mine", BEFORE).await;
+        rig.assert_asks("other", first, "another folder").await;
+    }
+}
+
+/// A pulled drive can have lost bytes under a name, a size, and a date that look right.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pulled_drive_or_an_unconfirmed_write_leaves_no_record() {
+    for between in BOTH {
+        let path = || "x".to_owned();
+        for why in [
+            WriteOperationError::DeviceDisconnected {
+                path: path(),
+                side: None,
+            },
+            WriteOperationError::WriteNotConfirmed { path: path() },
+        ] {
+            let cell = format!("{between:?}, {why:?}");
+            let rig = Rig::new(between).await;
+            assert!(rig.stopped_by(Some(why)).await.is_none(), "❗ {cell}");
+        }
+    }
+}
+
+/// Unplugged after the Cancel, and back: the same id, served by another volume.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drive_that_went_and_came_back_since_is_asked_about() {
+    let rig = Rig::new(Between::Servers).await;
+    let first = rig.canceled().await;
+    rig.serve_the_destination();
+    rig.assert_asks("to", first, "it came back").await;
+
+    let rig = Rig::new(Between::Disks).await;
+    let first = rig.canceled().await;
+    rig.journaled.engine.register_local_root();
+    rig.assert_asks("to", first, "it came back").await;
+}
+
+/// What a restart leaves: nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_a_record_it_asks_as_ever() {
+    for between in BOTH {
+        let rig = Rig::new(between).await;
+        rig.canceled().await;
+        rig.assert_asks("to", None, "no record").await;
+    }
+}

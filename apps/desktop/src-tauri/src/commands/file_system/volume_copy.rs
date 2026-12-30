@@ -146,6 +146,11 @@ pub(crate) async fn move_between_volumes_on(
     let sources = wire_path::start_paths(source_paths.iter().map(String::as_str))?;
     let dest_path = wire_path::transfer_destination(&dest_volume_id, dest_path).await?;
     log::debug!("move command: paths read in {:.1?}", received.elapsed());
+    let mut config = config.unwrap_or_default();
+    if config.pastes_cut {
+        // The same cut again after a stop: it goes on from there, as "Move the rest" does.
+        config.goes_on_from = crate::clipboard::cut_paste::goes_on_from(&sources);
+    }
     let started = engine
         .start_volume_move(
             events,
@@ -153,7 +158,7 @@ pub(crate) async fn move_between_volumes_on(
             sources.clone(),
             dest_volume_id,
             dest_path,
-            config.unwrap_or_default(),
+            config,
             initiator,
             // No source binding: the user picked these in the pane they are looking at.
             None,

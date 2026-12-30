@@ -273,21 +273,22 @@ The full top-level inventory is here:
   `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
   "An item the batch itself placed"), `both_places.rs` (which of those files a move finishes; how the comparison reports
   itself: `comparing_progress.rs`, § "Files in both places"), `one_file.rs` (whether two paths lead to one file, for an
-  undo and for that), `brought_before.rs` (what the stopped job this one repeats had brought over, § "The rest of a
-  stopped job"), `picked_items.rs` (what the person picked for the run, which no other item of it replaces: same
-  section), `same_places.rs` (which folders a move runs between turned out to be one: `src/transfer/volume/DETAILS.md`),
-  `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`), `conflict_compare.rs` (comparing a
-  clash's two files while its question is up, § "Comparing a clash's files"), `conflict_policy_cell.rs` (the policy a
-  running copy or move reports, § "The live policy and the start time a row reports"), `overwrite.rs` (tests in
-  `overwrite_tests.rs`; when one rename replaces a file, `overwrite_one_step.rs`), `unanswered_rename.rs` (a local
-  rename whose answer never came: `src/transfer/DETAILS.md`), `look_alike.rs` (a name a byte-exact volume holds in
-  another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
-  (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
-  `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), `protected_check.rs` (judging one entry, and a
-  check nobody could make), and `reversibility.rs` (`plan_reversibility`). `removal.rs` (questions asked right before a
-  person's own entry goes; `removal/replace.rs`: whether an Overwrite would destroy what the incoming link leads to;
-  rule in `src/transfer/DETAILS.md` § "A link never replaces what it leads to"; `removal/placeholder.rs`: whether the
-  file holding a name for "Keep both" is still Cmdr's own empty one, and clearing it; same doc, "One rule clears a held
+  undo and for that), `first_try.rs` (that record for a paste, § "Pasting a cut again"), `brought_before.rs` (what the
+  stopped job this one repeats had brought over, § "The rest of a stopped job"), `picked_items.rs` (what the person
+  picked for the run, which no other item of it replaces: same section), `same_places.rs` (which folders a move runs
+  between turned out to be one: `src/transfer/volume/DETAILS.md`), `conflict_slot.rs` (the one-answer-wins slot behind
+  `resolve_write_conflict`), `conflict_compare.rs` (comparing a clash's two files while its question is up, § "Comparing
+  a clash's files"), `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the
+  start time a row reports"), `overwrite.rs` (tests in `overwrite_tests.rs`; when one rename replaces a file,
+  `overwrite_one_step.rs`), `unanswered_rename.rs` (a local rename whose answer never came: `src/transfer/DETAILS.md`),
+  `look_alike.rs` (a name a byte-exact volume holds in another Unicode spelling, and where a new folder, file, or rename
+  target goes; § "Look-alike names"). An agent's write (§ "An agent's write: answers at start"):
+  `src/types/start_answers.rs` (`StartAnswers` and the skip list's types), `src/state/answers.rs`, `skip_list.rs` (the
+  per-operation collector), `protected_check.rs` (judging one entry, and a check nobody could make), and
+  `reversibility.rs` (`plan_reversibility`). `removal.rs` (questions asked right before a person's own entry goes;
+  `removal/replace.rs`: whether an Overwrite would destroy what the incoming link leads to; rule in
+  `src/transfer/DETAILS.md` § "A link never replaces what it leads to"; `removal/placeholder.rs`: whether the file
+  holding a name for "Keep both" is still Cmdr's own empty one, and clearing it; same doc, "One rule clears a held
   name"; `removal/stamp.rs`: whether a file is still the one somebody looked at before, § "One answer to 'is this still
   the same file?'"; `removal/same_connection.rs`: whether the numbers a phone gave its files still count, same section;
   `removal/side_by_side.rs`: how many files go together on a server, and what their turns add up to,
@@ -2882,6 +2883,29 @@ compares nothing.
   every local copy.
 - Pinned by `both_places_tests.rs` (both engines), `src/transfer/move_op/move_both_places_tests.rs` (folders, and
   undoing both moves), and `src/transfer/volume/both_places_tests.rs` (one file by two routes).
+
+### Pasting a cut again
+
+⌘V after a canceled or stopped paste of cut files goes on as "Move the rest" does (#2681), through the same record and
+the same comparison. A canceled job has no row to Retry, so the app keeps the record with the clipboard's cut instead.
+
+- **The record is `FirstTry`** (`first_try.rs`): the `LandedBefore` that a stopped row's Retry would start with
+  (`RetryRecipe::landed_before`), plus between which places the job ran. The app asks `Operations::first_try` for it at
+  the terminal event, and hands it to `start_volume_move` as `VolumeCopyConfig::goes_on_from`. From there on it's
+  `landed_before`, and nothing else knows it was a paste.
+- **❗ It only counts for the same job**: the same two volume ids and the same folder, by its text, once each path is at
+  its share's root. Anything else starts with nothing, so every clash asks.
+- **No record** after a pulled drive or an unconfirmed write (`landed_whole`, and for a Cancel, which can hide either,
+  `is_in_doubt_about_what_landed`). Nor when either volume was registered anew since (`Served`): a drive that was pulled
+  out after the Cancel and came back is another one. A server that reconnects in place stays the same volume.
+- **A start that ended before its recipe was attached** (`attach_retry`) has no record either, so its next paste asks.
+- **Which paste is the same cut's** is the app's to say: `apps/desktop/src-tauri/src/clipboard/DETAILS.md` § "Pasting it
+  again".
+- **A copy has none**: nothing follows ⌘C'd files from one paste to the next, so pasting them again after a Cancel asks
+  about each that arrived.
+- **Known limit**: a volume is told apart by its registration. A drive reached under another volume's id (a mount no one
+  listed) can leave and come back unnoticed. The comparison still reads both files whole before an original goes.
+- Pinned by `first_try_tests.rs`, between disks and between servers.
 
 **Decision: retention lives in the manager, not the frontend. Why.** The failure has to reach two separate webviews, and
 it can land while either is closed. A store in the queue window misses it outright (that window is closed in the exact

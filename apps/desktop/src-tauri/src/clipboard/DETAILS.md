@@ -161,6 +161,26 @@ first (`entry_is_asked_about`): a phone can take minutes, and nobody knows yet w
 have no deadline (dropping a phone's answer wedges the phone); a late one finds the clipboard moved on and changes
 nothing.
 
+### Pasting it again
+
+A stopped paste to another drive or a server leaves files in both places, since originals go late. The next ⌘V finishes
+them as "Move the rest" does (#2681): it asks about none that arrived unchanged. How, and what the engine checks:
+`crates/cmdr-operations/DETAILS.md` § "Pasting a cut again". Here it's decided which paste is that one:
+
+- **At the stop** `terminal_effects.rs` asks the engine what the move brought (`cut_paste.rs::note_first_try`), right
+  before the settle. ❌ Not once a rollback took anything back.
+- **It's kept with the last write** (`state.rs`, `first_try`), ❗ only if that move is the one that took over the very
+  cut that's there. So a new ⌘X of the same files, any newer write, and a restart start without it. The rest that goes
+  back on the clipboard keeps it.
+- **The read hands it to the noted cut**, and `move_between_volumes` takes it from there when the frontend says the start
+  is a paste of a cut (`VolumeCopyConfig::pastes_cut`): F6 on the same files goes through that command too. ❌ Not for a
+  read with a `MoveDoubt`.
+- **One paste uses it up**: the claim forgets it, and that paste's own stop leaves the next, which holds both. So after a
+  paste into another folder, one into the first folder asks.
+- **Not for an Explorer cut** on Windows until Cmdr put its rest on the clipboard, since `state.rs` knows no write of
+  it. And Explorer's new cut of the very same files looks like Cmdr's there (§ "The newest press wins").
+- **What a Retry of the stopped row brought isn't in it**: when that one stops too, the next ⌘V asks about those files.
+
 ## Windows
 
 What goes on the clipboard (`platform/windows.rs`, the bytes in `platform/shell_formats.rs`):

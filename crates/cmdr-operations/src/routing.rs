@@ -33,8 +33,8 @@ use super::target_names::TargetNames;
 use super::transfer::volume::{PathRole, SourcesAtTurn, failed_path_text, label_of, unregistered_volume_error};
 use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
-    CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
-    WriteOperationStartResult,
+    CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, Served, VolumeCopyConfig,
+    WriteOperationError, WriteOperationStartResult,
 };
 use super::wire_paths::{distinct_sources, start_key};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
@@ -515,6 +515,7 @@ impl crate::Operations {
             config: config.clone(),
             initiator,
             stayed: None,
+            served: Served::default(),
         };
         let started = self
             .route_volume_copy(
@@ -566,6 +567,7 @@ impl crate::Operations {
                 expected_sources,
             )
             .await;
+        let config = self.going_on(config, &source_volume_id, &dest_volume_id, &dest_path);
         let recipe = RetryRecipe {
             start: RetryStart::Move,
             events: Arc::clone(&events),
@@ -576,6 +578,7 @@ impl crate::Operations {
             config: config.clone(),
             initiator,
             stayed: None,
+            served: Served::default(),
         };
         #[cfg(not(target_family = "wasm"))]
         clock.lap("collapsing repeats and the retry recipe");

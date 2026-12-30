@@ -59,8 +59,8 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
 use super::super::stayed::{Stayed, WhatStayed};
 use super::super::types::{
-    ExtractLanding, Headed, LandedBefore, TransferLeaves, VolumeCopyConfig, WriteOperationError,
-    WriteOperationStartResult,
+    Ends, ExtractLanding, FirstTry, Headed, LandedBefore, Served, TransferLeaves, VolumeCopyConfig,
+    WriteOperationError, WriteOperationStartResult,
 };
 use crate::transfer::volume::{TopLevel, lands_at};
 use crate::wire_paths::app_below;
@@ -96,6 +96,8 @@ pub(crate) struct RetryRecipe {
     pub initiator: Initiator,
     /// Where each of `source_paths` is headed, on a start [narrowed to what stayed](Self::narrowed_to).
     pub stayed: Option<Vec<Headed>>,
+    /// The volumes that serve it, for [`FirstTry`]. Filled in by [`attach`].
+    pub served: Served,
 }
 
 impl std::fmt::Debug for RetryRecipe {
@@ -227,7 +229,8 @@ impl RetryRecipe {
 }
 
 /// Hands `recipe` to `engine`'s manager as `operation_id`'s way to start again.
-pub(crate) fn attach(engine: &Operations, operation_id: &OperationId, recipe: RetryRecipe) {
+pub(crate) fn attach(engine: &Operations, operation_id: &OperationId, mut recipe: RetryRecipe) {
+    recipe.served = Served::now(engine, &recipe.ends());
     engine.manager().attach_retry(operation_id, Arc::new(recipe));
 }
 
@@ -366,6 +369,30 @@ impl<'a> Own<'a> {
     }
 }
 
+impl RetryRecipe {
+    fn ends(&self) -> Ends {
+        Ends {
+            source: self.source_volume_id.clone(),
+            destination: self.dest_volume_id.clone(),
+            folder: self.dest_path.clone(),
+        }
+    }
+
+    /// What this run landed, for the one that goes on from there.
+    fn landed_before(&self, stayed: &WhatStayed) -> LandedBefore {
+        // An extract started again lands in a folder of its own, or meets its own files as any copy does.
+        let never_replaced = match self.start {
+            RetryStart::Extract(_) => Vec::new(),
+            RetryStart::Copy | RetryStart::Move => stayed.landed.at_or_in(&self.may_meet_its_own(stayed)),
+        };
+        LandedBefore {
+            is_another_run: true,
+            never_replaced,
+            all: stayed.landed_whole.then(|| stayed.landed.all_so_far()),
+        }
+    }
+}
+
 impl StartAgain for RetryRecipe {
     fn of_what_stayed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
         let narrowed = self.narrowed_to(stayed)?;
@@ -373,20 +400,15 @@ impl StartAgain for RetryRecipe {
     }
 
     fn sparing_what_landed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
-        // An extract started again lands in a folder of its own, or meets its own files as any copy does.
-        let never_replaced = match self.start {
-            RetryStart::Extract(_) => Vec::new(),
-            RetryStart::Copy | RetryStart::Move => stayed.landed.at_or_in(&self.may_meet_its_own(stayed)),
-        };
         let config = VolumeCopyConfig {
-            landed_before: LandedBefore {
-                is_another_run: true,
-                never_replaced,
-                all: stayed.landed_whole.then(|| stayed.landed.all_so_far()),
-            },
+            landed_before: self.landed_before(stayed),
             ..self.config.clone()
         };
         Some(Arc::new(Self { config, ..self.clone() }))
+    }
+
+    fn first_try(&self, stayed: &WhatStayed) -> Option<FirstTry> {
+        FirstTry::new(self.ends(), self.served.clone(), self.landed_before(stayed))
     }
 
     fn start_again<'a>(
@@ -431,6 +453,7 @@ mod tests {
             config: original,
             initiator: Initiator::User,
             stayed: None,
+            served: Served::default(),
         };
 
         let retry = recipe.retry_config();
@@ -481,6 +504,7 @@ mod tests {
             },
             initiator: Initiator::User,
             stayed: None,
+            served: Served::default(),
         };
 
         assert_eq!(recipe.retry_config().leaves, leaves);
@@ -505,6 +529,7 @@ mod tests {
             },
             initiator: Initiator::User,
             stayed: None,
+            served: Served::default(),
         }
     }
 

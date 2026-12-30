@@ -6,7 +6,9 @@
 //!   tell an entry this very process wrote last from an earlier run's, or an old one another app put
 //!   back.
 //!
-//! Both know which of their files Cmdr itself took away since (`left_places.rs`).
+//! Both know which of their files Cmdr itself took away since (`left_places.rs`), and what the last paste of
+//! them brought when it was stopped (`FirstTry`), for the next one to go on from. ❗ That one goes with the
+//! write: a new cut of the same files starts without it.
 //!
 //! One value, so each write replaces the other kind, as on the clipboard itself.
 
@@ -17,6 +19,7 @@ use std::sync::{LazyLock, RwLock};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::name_fold::composed;
 use cmdr_operation_log::types::OperationId;
+use cmdr_operations::FirstTry;
 
 use super::left_places::LeftPlaces;
 use super::remote::EntryMark;
@@ -29,6 +32,9 @@ struct CutFiles {
     /// A move took the cut over: until its end puts the rest back, a paste copies. The places are still
     /// watched, since a Retry can move the rest before the rest is back on the clipboard.
     handed_over: bool,
+    /// The move that did, whose end alone says what it brought.
+    taken_over_by: Option<OperationId>,
+    first_try: Option<FirstTry>,
     places: LeftPlaces,
 }
 
@@ -39,6 +45,7 @@ struct Entry {
     unsure: bool,
     /// How many ended moves of it still ask the source what stayed. Until they know, a paste asks too.
     asking: usize,
+    first_try: Option<FirstTry>,
     places: LeftPlaces,
 }
 
@@ -98,6 +105,8 @@ impl CutFiles {
             paths,
             write_count,
             handed_over: false,
+            taken_over_by: None,
+            first_try: None,
         }
     }
 
@@ -132,15 +141,18 @@ pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
     let places = match written.last.take() {
         Some(LastWrite::CutFiles(cut)) => {
             let known: HashSet<&PathBuf> = cut.paths.iter().collect();
-            rest.iter().all(|path| known.contains(path)).then_some(cut.places)
+            let is_its_rest = rest.iter().all(|path| known.contains(path));
+            is_its_rest.then_some((cut.places, cut.first_try))
         }
         _ => None,
     };
     let cut = match places {
-        Some(places) => CutFiles {
+        Some((places, first_try)) => CutFiles {
             paths: rest,
             write_count,
             handed_over: false,
+            taken_over_by: None,
+            first_try,
             places,
         },
         None => CutFiles::new(rest, write_count),
@@ -226,6 +238,8 @@ pub(crate) struct HeldCut {
     /// Index-aligned with the paths read: whether the file is still the one that was cut, as far as
     /// Cmdr's own operations go.
     pub(crate) stays: Vec<bool>,
+    /// What the last paste of it brought, if that one was stopped.
+    pub(crate) first_try: Option<FirstTry>,
 }
 
 /// What was read off the clipboard may be gone from it: Cmdr's last write changed since.
@@ -257,6 +271,7 @@ pub(crate) fn held_cut(held: &ClipboardFiles, before: u64) -> Result<Option<Held
                 .iter()
                 .map(|path| !cut.places.has_left(&place_of(path)))
                 .collect(),
+            first_try: cut.first_try.clone(),
         }));
     }
     if !cut.handed_over {
@@ -265,9 +280,9 @@ pub(crate) fn held_cut(held: &ClipboardFiles, before: u64) -> Result<Option<Held
     Ok(None)
 }
 
-/// A move of `sources` took over the cut of exactly those files: while it runs, another paste copies
-/// them. A cut of other files stays. In either Unicode form, as `cut_paste.rs` claims it.
-pub(super) fn hand_over_cut_files(sources: &[AppPathBuf]) {
+/// The move `operation_id` of `sources` took over the cut of exactly those files: while it runs, another
+/// paste copies them. A cut of other files stays. In either Unicode form, as `cut_paste.rs` claims it.
+pub(super) fn hand_over_cut_files(operation_id: &OperationId, sources: &[AppPathBuf]) {
     let last = &mut LAST_WRITE.write_ignore_poison().last;
     if let Some(LastWrite::CutFiles(cut)) = last {
         let taken: HashSet<String> = sources.iter().map(|path| composed(&path.wire()).into_owned()).collect();
@@ -283,7 +298,45 @@ pub(super) fn hand_over_cut_files(sources: &[AppPathBuf]) {
                 .all(|place| taken.contains(place) || cut.places.has_left(place))
         {
             cut.handed_over = true;
+            cut.taken_over_by = Some(operation_id.clone());
         }
+    }
+}
+
+/// A paste of the last write started: what an earlier one brought is that one's to go on from, and no other's.
+pub(super) fn forget_first_try() {
+    match &mut LAST_WRITE.write_ignore_poison().last {
+        Some(LastWrite::CutFiles(cut)) => cut.first_try = None,
+        Some(LastWrite::Entry(entry)) => entry.first_try = None,
+        None => {}
+    }
+}
+
+/// The move `operation_id`, which took the cut of local files over, was stopped, and brought `first_try`.
+/// ❗ Before its rest is back on the clipboard. A newer cut isn't that move's, the same files included.
+pub(crate) fn note_first_try_of_cut(operation_id: &OperationId, first_try: FirstTry) {
+    if let Some(LastWrite::CutFiles(cut)) = &mut LAST_WRITE.write_ignore_poison().last
+        && cut.handed_over
+        && cut.taken_over_by.as_ref() == Some(operation_id)
+    {
+        cut.first_try = Some(first_try);
+    }
+}
+
+/// [`note_first_try_of_cut`] for a move of the entry `mark` names.
+pub(crate) fn note_first_try_of_entry(mark: &EntryMark, first_try: FirstTry) {
+    if let Some(LastWrite::Entry(ours)) = &mut LAST_WRITE.write_ignore_poison().last
+        && ours.mark == *mark
+    {
+        ours.first_try = Some(first_try);
+    }
+}
+
+/// What the last paste of the entry `mark` names brought, if that one was stopped.
+pub(crate) fn first_try_of_entry(mark: &EntryMark) -> Option<FirstTry> {
+    match &LAST_WRITE.read_ignore_poison().last {
+        Some(LastWrite::Entry(ours)) if ours.mark == *mark => ours.first_try.clone(),
+        _ => None,
     }
 }
 
@@ -358,6 +411,7 @@ pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[
         write_count,
         unsure: false,
         asking: 0,
+        first_try: None,
         places: LeftPlaces::watching_remote(cut_places.iter().map(String::as_str)),
     })));
 }

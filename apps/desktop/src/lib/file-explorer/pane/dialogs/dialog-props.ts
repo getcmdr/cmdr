@@ -294,6 +294,9 @@ export interface TransferProgressPropsData {
   /** Move only, set by a Retry: an agent made the first start (`restart-props.ts::retryPropsFrom`), so the
    *  person's "Delete" setting for undated originals isn't their word for this move. */
   firstStartedByAgent?: boolean
+  /** Move only: ⌘V of cut files. After a stopped one, the backend goes on from what that brought.
+   *  ❌ Never reaches a retry (`restart-props.ts::retryPropsFrom`): a click on it is no paste. */
+  pastesCut?: boolean
   /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
    *  id. Both then keep every original that changed since it was packed. */
   packedBy?: string

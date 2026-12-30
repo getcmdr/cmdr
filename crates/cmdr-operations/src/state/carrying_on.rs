@@ -109,6 +109,16 @@ impl WriteOperationState {
         })
     }
 
+    /// Whether nobody can vouch for all that landed: a landing wasn't confirmed, or a drive left. A Cancel
+    /// can hide either.
+    pub(crate) fn is_in_doubt_about_what_landed(&self) -> bool {
+        self.landing_in_doubt.load(Ordering::Relaxed)
+            || self
+                .sides
+                .as_ref()
+                .is_some_and(|sides| sides.vanished_side(None).is_some())
+    }
+
     /// Nobody can tell whether what was to land at `place` did.
     pub(crate) fn note_landing_in_doubt(&self, place: &AppPath) {
         self.landing_in_doubt.store(true, Ordering::Relaxed);

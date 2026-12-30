@@ -131,6 +131,11 @@ describe('retry props for a move', () => {
     expect(retry?.warnedOfLostStreams).toBeUndefined()
   })
 
+  it('are no paste of a cut, though the first run was', () => {
+    const retry = retryPropsFrom(compressProps({ operationType: 'move', pastesCut: true }))
+    expect(retry?.pastesCut).toBeUndefined()
+  })
+
   it('say that an agent started it first, on a second Retry too', () => {
     const own = retryPropsFrom(compressProps({ operationType: 'move', initiator: 'user' }))
     expect(own?.firstStartedByAgent).toBe(false)

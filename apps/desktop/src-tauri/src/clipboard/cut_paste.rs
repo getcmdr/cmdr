@@ -24,6 +24,7 @@ use std::sync::{LazyLock, Mutex};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::name_fold::composed;
 use cmdr_operation_log::types::OperationId;
+use cmdr_operations::FirstTry;
 
 use super::remote::EntryMark;
 use crate::ignore_poison::IgnorePoison;
@@ -36,6 +37,16 @@ struct MarkedCut<T> {
     /// Their names, for [`CutPastes::note_gone`].
     names: HashSet<String>,
     owed: T,
+    /// What the last paste of this very cut brought, if that one was stopped.
+    first_try: Option<FirstTry>,
+}
+
+impl<T> MarkedCut<T> {
+    /// Whether `sources` are exactly its files, in any order.
+    fn is_of(&self, sources: &[AppPathBuf]) -> bool {
+        let got: HashSet<String> = sources.iter().map(|s| composed(&s.wire()).into_owned()).collect();
+        self.app == got
+    }
 }
 
 /// How an operation ended, as far as a cut needs it.
@@ -60,6 +71,9 @@ pub(crate) enum CutEnd {
         /// ask through [`CutEnd::took`]. ❗ What has such a name now is somebody else's file, ❌ never
         /// part of the cut.
         gone: HashSet<String>,
+        /// What it brought, when it was stopped and somebody vouches for that: the next paste of the same
+        /// cut goes on from there.
+        first_try: Option<FirstTry>,
     },
 }
 
@@ -68,7 +82,15 @@ impl CutEnd {
     pub(crate) fn took(&self, path: &str) -> bool {
         match self {
             Self::UsedUp => true,
-            Self::Stopped { gone } => gone.contains(&*composed(path)),
+            Self::Stopped { gone, .. } => gone.contains(&*composed(path)),
+        }
+    }
+
+    /// Takes what the move brought, for the cut to keep.
+    pub(crate) fn take_first_try(&mut self) -> Option<FirstTry> {
+        match self {
+            Self::UsedUp => None,
+            Self::Stopped { first_try, .. } => first_try.take(),
         }
     }
 }
@@ -101,6 +123,8 @@ pub(crate) struct CutPastes<T> {
     claimed: HashMap<OperationId, T>,
     /// Operation id → the sources it reported gone.
     gone: HashMap<OperationId, HashSet<String>>,
+    /// Operation id → what it brought, from its stop to its settle right after.
+    tries: HashMap<OperationId, FirstTry>,
     /// The last few operations that ended before anything claimed for them, and how: the claim
     /// lands after the start returns, and a one-file rename can finish first (as
     /// `drop_in/folders.rs` meets it).
@@ -129,6 +153,7 @@ impl<T> Default for CutPastes<T> {
             marked: None,
             claimed: HashMap::new(),
             gone: HashMap::new(),
+            tries: HashMap::new(),
             ended_unclaimed: VecDeque::new(),
             lines: VecDeque::new(),
         }
@@ -142,13 +167,25 @@ fn name_of(path: &str) -> &str {
 
 impl<T> CutPastes<T> {
     /// A clipboard read: remembers its paths when they're cut (`owed`), else
-    /// forgets any earlier cut (the clipboard moved on).
-    pub(crate) fn note_read(&mut self, app: &[String], owed: Option<T>) {
+    /// forgets any earlier cut (the clipboard moved on). `first_try` is what the cut's last paste brought.
+    pub(crate) fn note_read(&mut self, app: &[String], owed: Option<T>, first_try: Option<FirstTry>) {
         self.marked = owed.filter(|_| !app.is_empty()).map(|owed| MarkedCut {
             app: app.iter().map(|path| composed(path).into_owned()).collect(),
             names: app.iter().map(|path| composed(name_of(path)).into_owned()).collect(),
             owed,
+            first_try,
         });
+    }
+
+    /// What a paste of `sources` that's about to start goes on from: they're exactly the noted cut.
+    pub(crate) fn goes_on_from(&self, sources: &[AppPathBuf]) -> Option<FirstTry> {
+        let marked = self.marked.as_ref().filter(|marked| marked.is_of(sources))?;
+        marked.first_try.clone()
+    }
+
+    /// Whether `operation_id` is or may be a move of a cut, so what it brought matters.
+    fn may_be_of_a_cut(&self, operation_id: &OperationId) -> bool {
+        self.claimed.contains_key(operation_id) || self.marked.is_some()
     }
 
     /// A move started on `sources`: it claims the noted cut when it moves exactly those paths
@@ -157,8 +194,7 @@ impl<T> CutPastes<T> {
         let Some(marked) = &self.marked else {
             return Claimed::No;
         };
-        let got: HashSet<String> = sources.iter().map(|s| composed(&s.wire()).into_owned()).collect();
-        if marked.app != got {
+        if !marked.is_of(sources) {
             return Claimed::No;
         }
         let Some(marked) = self.marked.take() else {
@@ -195,10 +231,14 @@ impl<T> CutPastes<T> {
     /// nothing claimed yet is remembered for a claim still on its way.
     pub(crate) fn settle(&mut self, operation_id: &OperationId, ending: MoveEnding) -> Option<(T, CutEnd)> {
         let gone = self.gone.remove(operation_id).unwrap_or_default();
+        let first_try = self.tries.remove(operation_id);
         let end = match ending {
             MoveEnding::TookEverything => CutEnd::UsedUp,
-            MoveEnding::LeftSome => CutEnd::Stopped { gone },
-            MoveEnding::PutBack => CutEnd::Stopped { gone: HashSet::new() },
+            MoveEnding::LeftSome => CutEnd::Stopped { gone, first_try },
+            MoveEnding::PutBack => CutEnd::Stopped {
+                gone: HashSet::new(),
+                first_try: None,
+            },
         };
         let Some(owed) = self.claimed.remove(operation_id) else {
             if self.ended_unclaimed.len() == ENDED_MEMORY {
@@ -288,8 +328,27 @@ pub(crate) type Owed = Box<dyn FnOnce(&OperationId, CutEnd) + Send>;
 static CUT_PASTES: LazyLock<Mutex<CutPastes<Owed>>> = LazyLock::new(|| Mutex::new(CutPastes::default()));
 
 /// [`CutPastes::note_read`] on the process-wide ledger.
-pub(crate) fn note_read(app: &[String], owed: Option<Owed>) {
-    CUT_PASTES.lock_ignore_poison().note_read(app, owed);
+pub(crate) fn note_read(app: &[String], owed: Option<Owed>, first_try: Option<FirstTry>) {
+    CUT_PASTES.lock_ignore_poison().note_read(app, owed, first_try);
+}
+
+/// [`CutPastes::goes_on_from`] on the process-wide ledger.
+pub(crate) fn goes_on_from(sources: &[AppPathBuf]) -> Option<FirstTry> {
+    CUT_PASTES.lock_ignore_poison().goes_on_from(sources)
+}
+
+/// The operation was stopped, and [`settle_for_operation`] follows at once: `brought` answers what it
+/// brought, which costs it a walk over all of that, so it's asked only for a move that may be a cut's.
+pub(crate) fn note_first_try(operation_id: &OperationId, brought: impl FnOnce() -> Option<FirstTry>) {
+    if !CUT_PASTES.lock_ignore_poison().may_be_of_a_cut(operation_id) {
+        return;
+    }
+    if let Some(first_try) = brought() {
+        CUT_PASTES
+            .lock_ignore_poison()
+            .tries
+            .insert(operation_id.clone(), first_try);
+    }
 }
 
 /// [`CutPastes::claim`] on the process-wide ledger; a move that already ended settles here.
@@ -300,7 +359,8 @@ pub(crate) fn claim_for_operation(operation_id: &OperationId, sources: &[AppPath
         return false;
     }
     // ❗ Before the end can put the rest back as a cut.
-    super::state::hand_over_cut_files(sources);
+    super::state::hand_over_cut_files(operation_id, sources);
+    super::state::forget_first_try();
     if let Claimed::AlreadyEnded(owed, end) = claimed {
         owed(operation_id, end);
     }
@@ -403,7 +463,7 @@ mod tests {
 
     fn noted(paths: &[&str]) -> CutPastes<&'static str> {
         let mut ledger = CutPastes::default();
-        ledger.note_read(&texts(paths), Some(OWED));
+        ledger.note_read(&texts(paths), Some(OWED), None);
         ledger
     }
 
@@ -414,6 +474,7 @@ mod tests {
     fn stopped(gone: &[&str]) -> CutEnd {
         CutEnd::Stopped {
             gone: texts(gone).into_iter().collect(),
+            first_try: None,
         }
     }
 
@@ -449,7 +510,7 @@ mod tests {
     #[test]
     fn a_copy_on_the_clipboard_is_nothing_to_claim() {
         let mut ledger = noted(&["/a/x"]);
-        ledger.note_read(&texts(&["/a/x"]), None);
+        ledger.note_read(&texts(&["/a/x"]), None, None);
         assert_eq!(
             ledger.claim(&OperationId::from_wire("op-1"), &app(&["/a/x"])),
             Claimed::No
