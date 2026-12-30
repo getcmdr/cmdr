@@ -18,6 +18,7 @@ import { getKeptOperation, type OperationSnapshot } from '#lib/tauri-commands/in
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { OperationRow } from './queue/operations-store.svelte'
 import { keptEndingOf } from './partly-done/kept-operation'
+import { folderNames } from './queue/row-items'
 import { takeStartedRetry } from './partly-done/started-retries'
 
 /**
@@ -58,6 +59,7 @@ export function adoptedOperationFor(rows: OperationRow[], operationId: string): 
     operationType,
     sourcePath: snapshot.source,
     destinationPath: snapshot.destination,
+    names: folderNames(snapshot),
     reverses: snapshot.reverses,
     zipEdit: snapshot.items?.zipEdit ?? null,
   }

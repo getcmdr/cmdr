@@ -18,6 +18,8 @@ import {
 import TransferProgressDialog from './TransferProgressDialog.svelte'
 import type { RetryOf } from '#lib/ipc/bindings.js'
 import { DECISION_KEYS_ARM_MS } from '../decision-keys'
+import { takeStartedRetry } from '../partly-done/started-retries'
+import type { FolderNames } from '../queue/row-items'
 import { keptEndingOf, type KeptEnding } from '../partly-done/kept-operation'
 import { completed, FOUR, keptRow, leftItem, leftList, tally } from '../partly-done/test-left-behind'
 
@@ -144,7 +146,17 @@ afterEach(() => {
 /** The dialog on a copy that just ended with files left behind, or opened on one the queue kept. */
 async function showSummary(
   event = completed(),
-  { retryOf = null, kept = null }: { retryOf?: RetryOf | null; kept?: KeptEnding | null } = {},
+  {
+    retryOf = null,
+    kept = null,
+    destinationPath = '/disk/backup',
+    names,
+  }: {
+    retryOf?: RetryOf | null
+    kept?: KeptEnding | null
+    destinationPath?: string
+    names?: FolderNames
+  } = {},
 ) {
   let closed = false
   const calls = {
@@ -168,11 +180,11 @@ async function showSummary(
       },
       sourcePaths: ['/card/photos'],
       sourceFolderPath: '/card/photos',
-      destinationPath: '/disk/backup',
+      destinationPath,
       sourceVolumeId: 'root',
       destVolumeId: 'root',
       initiator: 'user',
-      ...(adopts ? { adoptOperationId: 'op-1', retryOf, kept } : {}),
+      ...(adopts ? { adoptOperationId: 'op-1', retryOf, kept, names } : {}),
       ...calls,
     },
   })
@@ -329,6 +341,21 @@ describe('after a Retry', () => {
     expect(dialog.querySelector('[role="tree"]')).toBeNull()
     expect(button('Undo')).toBeUndefined()
     expect(button('Close')).toBeDefined()
+    await close()
+  })
+})
+
+describe('a Retry into the top folder of a server or phone', () => {
+  it('names the server, in the Retry’s own summary too', async () => {
+    const named = { source: 'photos', destination: 'testnas' }
+    const { dialog, button, close } = await showSummary(
+      completed({ filesProcessed: 4, filesSkipped: 1, notTransferred: leftList([leftItem('/card/photos/a.raw')]) }),
+      { retryOf: { total: 700, done: 696 }, destinationPath: '/', names: named },
+    )
+    expect(dialog.textContent).toContain('699 of 700 files are now in “testnas”.')
+    button('Retry')?.click()
+    await flushPromises()
+    expect(takeStartedRetry('op-2')).toMatchObject({ destinationPath: '/', names: named })
     await close()
   })
 })

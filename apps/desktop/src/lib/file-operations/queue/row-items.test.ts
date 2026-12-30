@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import type { OperationItems } from '#lib/ipc/bindings.js'
-import { itemsPhrase, operationVerb, itemsTooltip, locationName, shownLocation } from './row-items'
+import type { OperationItems, OperationSnapshot } from '#lib/ipc/bindings.js'
+import { keptRow } from '../partly-done/test-left-behind'
+import { folderNames, itemsPhrase, operationVerb, itemsTooltip, locationName, shownLocation } from './row-items'
 
 function items(over: Partial<OperationItems> = {}): OperationItems {
   return {
@@ -75,6 +76,21 @@ describe('locationName', () => {
     expect(locationName('~')).toBe('~')
     expect(locationName('/')).toBe('/')
     expect(locationName('cmdr-s3-test')).toBe('cmdr-s3-test')
+  })
+})
+
+describe('folderNames', () => {
+  const row = (from: string | null, to: string | null, over: Partial<OperationSnapshot> = {}) =>
+    keptRow({ items: { ...items(), from, to }, ...over })
+
+  it('calls a server’s or phone’s top folder by its name', () => {
+    expect(folderNames(row('~/photos', 'testnas'))).toEqual({ source: 'photos', destination: 'testnas' })
+    expect(folderNames(row('Test phone', 'testnas/backup'))).toEqual({ source: 'Test phone', destination: 'backup' })
+  })
+
+  it('has none where the row names no folders of a copy or move', () => {
+    expect(folderNames(keptRow({ items: null }))).toBeUndefined()
+    expect(folderNames(row('~/photos', null, { operationType: 'delete' }))).toBeUndefined()
   })
 })
 

@@ -28,6 +28,8 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
   arrives, and the operation's session replays the ending.
 - **Decision/Why not adopt it in place**: the dialog is a view of one operation for its whole life, and its teardown
   releases the first one's tree and foreground slot. Reopening is one event round trip.
+- The started Retry takes the names of the two folders along (`AdoptedOperationData.names`): a server's or phone's top
+  folder is `/` by path. A job opened from the queue has them from its row (`folderNames`).
 - "Copy the rest" after a stop starts the whole job again and leaves alone what the first run brought over, unless it
   changed since: then it follows the job's own policy, and with "Ask" it asks. It never replaces what a move landed.
   `crates/cmdr-operations/DETAILS.md` § "The rest of a stopped job".

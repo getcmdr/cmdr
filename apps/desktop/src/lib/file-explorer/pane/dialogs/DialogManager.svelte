@@ -240,6 +240,7 @@
             kept={adoptedProgressProps.kept}
             sourceFolderPath={adoptedProgressProps.sourcePath ?? ''}
             destinationPath={adoptedProgressProps.destinationPath ?? undefined}
+            names={adoptedProgressProps.names}
             onComplete={onAdoptedComplete}
             onDoneClosed={onAdoptedDoneClosed}
             onCancelled={onAdoptedCancelled}

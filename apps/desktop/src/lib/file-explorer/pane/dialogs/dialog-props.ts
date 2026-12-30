@@ -9,6 +9,7 @@
  */
 
 import type { KeptEnding } from '#lib/file-operations/partly-done/kept-operation.js'
+import type { FolderNames } from '#lib/file-operations/queue/row-items.js'
 import type { StoppedOperation } from '#lib/file-operations/partly-done/stopped-operation.js'
 import type { RetryOf } from '#lib/ipc/bindings.js'
 import type { QueuedConfirmKey } from '#lib/file-operations/write-operation-types.js'
@@ -357,6 +358,8 @@ export interface AdoptedOperationData {
   sourcePath: string | null
   /** The operation's destination, from its registry row. Display only. */
   destinationPath: string | null
+  /** What the two folders are called, for a path that says nothing to a person: a server's top folder is `/`. */
+  names?: FolderNames
   /** Set when this operation IS the reversal of a finished one, to the kind of
    *  the operation it reverses, straight off the registry row. The dialog titles
    *  itself by what the reversal will DO rather than by `operationType`, which

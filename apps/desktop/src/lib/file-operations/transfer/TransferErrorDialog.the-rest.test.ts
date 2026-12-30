@@ -8,6 +8,7 @@ import type { WriteOperationError } from '#lib/file-explorer/types.js'
 import { ARM_QUIET_MS } from '#lib/ui/started-elsewhere-guard.js'
 import { DECISION_KEYS_ARM_MS } from '../decision-keys'
 import { FOUR, keptRow, tally } from '../partly-done/test-left-behind'
+import { takeStartedRetry } from '../partly-done/started-retries'
 import TransferErrorDialog from './TransferErrorDialog.svelte'
 
 const hooks = vi.hoisted(() => ({
@@ -126,6 +127,7 @@ describe('a copy that had to stop', () => {
     expect(onRetry).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(hooks.show).toHaveBeenCalledWith('op-2')
+    expect(takeStartedRetry('op-2')?.names).toEqual({ source: 'photos', destination: 'backup' })
   })
 
   it('answers R with the rest and Return with Close', async () => {

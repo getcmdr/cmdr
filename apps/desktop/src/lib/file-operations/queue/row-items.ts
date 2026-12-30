@@ -61,6 +61,22 @@ export function sideName(operationType: OperationSnapshot['operationType'], side
   return operationType === 'sync' ? shownLocation(side) : locationName(side)
 }
 
+/** What the two folders of a copy or move are called, where its row says. */
+export interface FolderNames {
+  source?: string
+  destination?: string
+}
+
+/**
+ * The two folders of a copy or move as a sentence names them ("now in “backup”"). A drive's, server's, or
+ * phone's top folder goes by its name, ❌ never "/".
+ */
+export function folderNames({ operationType, items }: OperationSnapshot): FolderNames | undefined {
+  if (items === null || (operationType !== 'copy' && operationType !== 'move')) return undefined
+  const name = (location: string | null) => (location === null ? undefined : shownLocation(locationName(location)))
+  return { source: name(items.from), destination: name(items.to) }
+}
+
 /** The last folder of a display path (`~/Dropbox` → `Dropbox`), or the whole of
  *  one with nothing past its root (`~`, `/`, a volume's own name). */
 export function locationName(location: string): string {

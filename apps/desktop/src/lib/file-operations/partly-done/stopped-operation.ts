@@ -4,6 +4,7 @@ import type { TransferProgressPropsData } from '#lib/file-explorer/pane/dialogs/
 import type { TransferTally } from '#lib/ipc/bindings.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { getMainWindowOperationRows } from '../queue/main-window-operations.svelte'
+import { folderNames } from '../queue/row-items'
 import { deriveTransferLabel } from '../transfer/transfer-dialog-utils'
 
 export interface StoppedOperation {
@@ -27,6 +28,7 @@ export function stoppedOperation(
   const row = rowOf(operationId)
   const sourcePath = birth?.sourceFolderPath ?? row?.source ?? null
   const destinationPath = birth?.destinationPath ?? row?.destination ?? null
+  const known = birth === null && row !== undefined ? folderNames(row) : undefined
   const name = (path: string | null, volumeId: string | undefined): string => {
     const volume = getVolumes().find((candidate) => candidate.id === volumeId)
     return path === null ? '' : deriveTransferLabel(path, volume?.path ?? '/', volume?.name ?? '')
@@ -35,8 +37,8 @@ export function stoppedOperation(
     operationId,
     sourcePath,
     destinationPath,
-    sourceName: name(sourcePath, birth?.sourceVolumeId),
-    destinationName: name(destinationPath, birth?.destVolumeId),
+    sourceName: known?.source ?? name(sourcePath, birth?.sourceVolumeId),
+    destinationName: known?.destination ?? name(destinationPath, birth?.destVolumeId),
   }
 }
 

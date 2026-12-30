@@ -68,6 +68,14 @@ describe('adoptedOperationFor', () => {
     expect(adoptedOperationFor([reversal], 'op-3')?.reverses).toBe('move')
   })
 
+  it('calls a server’s top folder by the server’s name, whose path is “/”', () => {
+    const copy = row('op-4')
+    copy.snapshot.destination = '/'
+    copy.snapshot.items = { count: 1, kinds: null, names: ['a'], from: '~/photos', to: 'testnas', zipEdit: null }
+
+    expect(adoptedOperationFor([copy], 'op-4')?.names).toEqual({ source: 'photos', destination: 'testnas' })
+  })
+
   it('has nothing for an operation this window no longer lists', () => {
     // Ordinary, not defensive: an operation that ended between the click and the
     // delivery has left the snapshot, and its queue row went with it.

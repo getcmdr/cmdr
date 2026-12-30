@@ -63,6 +63,7 @@
     import { conflictPolicyCaption } from './conflict-policy-labels'
     import { opKindForTransferType } from '../op-kind'
     import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
+    import type { FolderNames } from '#lib/file-operations/queue/row-items.js'
     import { hasOtherQueuedWork } from '#lib/file-operations/queue/queue-backlog.js'
     import { loadProgressDialogHeight, saveProgressDialogHeight } from '#lib/app-status-store.js'
 
@@ -80,6 +81,8 @@
          *  runs as a delete). ❌ Never inferred from the `rolling_back` phase:
          *  a CANCELLED copy wears that phase too, and it really is deleting. */
         reverses?: OpKind | null
+        /** Adopted only: what the two folders are called, where a path says nothing to a person. */
+        names?: FolderNames
         /** What an adopted edit of a zip does to its entries, for the title. */
         zipEdit?: WriteOperationType | null
         /** Adopted only: a Retry of what another job left behind. */
@@ -175,6 +178,7 @@
     const {
         adoptOperationId,
         reverses = null,
+        names,
         zipEdit = null,
         retryOf = null,
         kept = null,
@@ -259,10 +263,13 @@
     const sourceVolume = $derived(volumes.find((v) => v.id === sourceVolumeId))
     const destVolume = $derived(volumes.find((v) => v.id === destVolumeId))
     const sourceLabel = $derived(
-        sourceDisplay ?? deriveTransferLabel(sourceFolderPath, sourceVolume?.path ?? '/', sourceVolume?.name ?? ''),
+        names?.source ??
+            sourceDisplay ??
+            deriveTransferLabel(sourceFolderPath, sourceVolume?.path ?? '/', sourceVolume?.name ?? ''),
     )
     const destinationLabel = $derived(
-        deriveTransferLabel(destinationPath ?? '/', destVolume?.path ?? '/', destVolume?.name ?? ''),
+        names?.destination ??
+            deriveTransferLabel(destinationPath ?? '/', destVolume?.path ?? '/', destVolume?.name ?? ''),
     )
 
     /** A move where source and destination are the SAME non-default volume (one
@@ -385,6 +392,7 @@
         done: () => done,
         retryOf: () => retryOf,
         paths: () => ({ source: sourceFolderPath, destination: destinationPath ?? null }),
+        names: () => ({ source: sourceLabel, destination: destinationLabel }),
         close: () => { progress.closeDone(); },
     })
     const undoState = $derived(doneUndo.state)

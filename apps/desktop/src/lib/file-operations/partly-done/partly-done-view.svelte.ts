@@ -7,6 +7,7 @@ import type { RetryOf, WriteCompleteEvent } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import { openOperationLog } from '#lib/operation-log/operation-log-trigger.svelte.js'
 import { getMainWindowOperationRows } from '../queue/main-window-operations.svelte'
+import type { FolderNames } from '../queue/row-items'
 import { noteSummaryRead } from '../foreground-operation.svelte'
 import { answerDecisionKey, DECISION_KEYS_ARM_MS, ERROR_KEYS } from '../decision-keys'
 import { factsOfEvent } from './partly-done-wording'
@@ -20,6 +21,8 @@ export interface PartlyDoneViewInputs {
   /** Set when the operation is a Retry itself: then its end shows even with nothing left. */
   retryOf: () => RetryOf | null
   paths: () => { source: string; destination: string | null }
+  /** What the dialog calls the two folders, for the Retry's own dialog. */
+  names: () => FolderNames
   close: () => void
 }
 
@@ -32,6 +35,7 @@ export function createPartlyDoneView(inputs: PartlyDoneViewInputs) {
     operationType: inputs.operationType,
     onStarted: (operationId) => {
       const { source, destination } = inputs.paths()
+      const names = inputs.names()
       // An extract's Retry is a copy of the entries that stayed, and both say "copy".
       const operationType = inputs.operationType()
       const retryOf = wholeJob()
@@ -43,6 +47,7 @@ export function createPartlyDoneView(inputs: PartlyDoneViewInputs) {
         operationType,
         sourcePath: source,
         destinationPath: destination,
+        names,
         reverses: null,
         zipEdit: null,
         retryOf,
