@@ -11,15 +11,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { OperationSnapshot } from '#lib/ipc/bindings.js'
 import type { OperationRow } from '#lib/file-operations/queue/operations-store.svelte.js'
+import { keptRow } from '#lib/file-operations/partly-done/test-left-behind.js'
 import { clearAllToasts, getToasts } from '#lib/ui/toast/index.js'
 
 let foregroundOperationId: string | null = null
 let foregroundFailureId: string | null = null
 let claimPending = false
+let summaryRead: string | null = null
 vi.mock('#lib/file-operations/foreground-operation.svelte.js', () => ({
   getForegroundOperationId: () => foregroundOperationId,
   getForegroundFailureId: () => foregroundFailureId,
   isForegroundClaimPending: () => claimPending,
+  wasSummaryRead: (id: string) => id === summaryRead,
 }))
 
 // The queue-window opener drags in `@tauri-apps/api/webviewWindow`; the toast
@@ -37,6 +40,8 @@ import {
   announceFailures,
   FAILURE_SUMMARY_TOAST_ID,
   FAILURE_TOAST_GROUP,
+  PARTLY_DONE_SUMMARY_TOAST_ID,
+  PARTLY_DONE_TOAST_GROUP,
   MAX_FAILURE_TOASTS,
   resetAnnouncedFailures,
 } from './operation-failure-watch.svelte'
@@ -65,6 +70,12 @@ function runningRow(operationId: string): OperationRow {
   return { ...failed, snapshot: { ...failed.snapshot, status: 'running', error: null } }
 }
 
+function partlyDoneRow(operationId: string): OperationRow {
+  return { snapshot: keptRow({ operationId }), progress: null }
+}
+
+const partlyDoneToasts = () => getToasts().filter((toast) => toast.toastGroup === PARTLY_DONE_TOAST_GROUP)
+
 function failureToasts() {
   return getToasts().filter((t) => t.toastGroup === FAILURE_TOAST_GROUP)
 }
@@ -75,10 +86,35 @@ beforeEach(() => {
   foregroundOperationId = null
   foregroundFailureId = null
   claimPending = false
+  summaryRead = null
 })
 
 afterEach(() => {
   clearAllToasts()
+})
+
+describe('a job that left files behind', () => {
+  it('gets an amber notice that stays, in place of its handoff toast', () => {
+    showQueueHandoffToast('Sent to the background.', 'a')
+    announceFailures([partlyDoneRow('a')])
+    announceFailures([partlyDoneRow('a')])
+
+    expect(getToasts()).toHaveLength(1)
+    expect(getToasts()[0]).toMatchObject({ level: 'warn', dismissal: 'persistent' })
+  })
+
+  it('gets none while its dialog has it, or once its summary was on screen', () => {
+    foregroundOperationId = 'a'
+    summaryRead = 'b'
+    announceFailures([partlyDoneRow('a'), partlyDoneRow('b')])
+    expect(getToasts()).toHaveLength(0)
+  })
+
+  it('collapses with others of its kind, and leaves the failures’ notices alone', () => {
+    announceFailures([failedRow('f'), ...['a', 'b', 'c', 'd'].map(partlyDoneRow)])
+    expect(partlyDoneToasts().map(({ id }) => id)).toEqual([PARTLY_DONE_SUMMARY_TOAST_ID])
+    expect(failureToasts()).toHaveLength(1)
+  })
 })
 
 describe('announceFailures', () => {

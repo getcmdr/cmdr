@@ -28,6 +28,7 @@ import {
   getForegroundFailureId,
   getForegroundOperationId,
   isForegroundClaimPending,
+  wasSummaryRead,
 } from '#lib/file-operations/foreground-operation.svelte.js'
 import { dismissQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { failureIncidentFor } from '#lib/file-operations/queue/failure-reason.js'
@@ -35,6 +36,8 @@ import { addToast, dismissToast, getToasts } from '#lib/ui/toast/index.js'
 import { isFollowedElsewhere } from './operation-chip'
 import OperationFailedToastContent from './OperationFailedToastContent.svelte'
 import OperationFailuresToastContent from './OperationFailuresToastContent.svelte'
+import PartlyDoneManyToastContent from './PartlyDoneManyToastContent.svelte'
+import PartlyDoneToastContent from './PartlyDoneToastContent.svelte'
 
 /** Keeps a burst of failures from pushing unrelated toasts off the screen: the
  *  group's own cap bites before the global one. */
@@ -79,6 +82,33 @@ function currentFailureToasts(): { id: string }[] {
   return getToasts().filter((toast) => toast.toastGroup === FAILURE_TOAST_GROUP)
 }
 
+/** The notices about files left behind have a group and a cap of their own: they're amber, and neither
+ *  kind may push the other out. */
+export const PARTLY_DONE_TOAST_GROUP = 'operation-partly-done'
+export const PARTLY_DONE_SUMMARY_TOAST_ID = 'operation-partly-done-summary'
+
+function raisePartlyDoneToast(row: OperationRow): void {
+  dismissQueueHandoffToast(row.snapshot.operationId)
+  const live = getToasts().filter((toast) => toast.toastGroup === PARTLY_DONE_TOAST_GROUP)
+  if (live.some((toast) => toast.id === PARTLY_DONE_SUMMARY_TOAST_ID)) return
+  const shared = {
+    level: 'warn',
+    dismissal: 'persistent',
+    toastGroup: PARTLY_DONE_TOAST_GROUP,
+    maxInGroup: MAX_IN_GROUP,
+  } as const
+  if (live.length < MAX_FAILURE_TOASTS) {
+    addToast(PartlyDoneToastContent, {
+      ...shared,
+      id: `operation-partly-done:${row.snapshot.operationId}`,
+      props: { snapshot: row.snapshot },
+    })
+    return
+  }
+  for (const toast of live) dismissToast(toast.id)
+  addToast(PartlyDoneManyToastContent, { ...shared, id: PARTLY_DONE_SUMMARY_TOAST_ID })
+}
+
 function raiseToast(row: OperationRow, failureCount: number): void {
   // The failure is the job's last word, so it replaces the job's handoff toast.
   dismissQueueHandoffToast(row.snapshot.operationId)
@@ -115,16 +145,20 @@ function raiseToast(row: OperationRow, failureCount: number): void {
 
 /**
  * One pass over the current rows: toast whatever failed that hasn't been spoken
- * for yet. Idempotent, so the effect can run it on every snapshot tick.
+ * for yet, a job that left files behind too. Idempotent, so the effect can run it on every snapshot tick.
  */
 export function announceFailures(rows: OperationRow[]): void {
-  const failures = rows.filter((row) => row.snapshot.status === 'failed' && !isFollowedElsewhere(row.snapshot))
+  const unfinished = rows.filter(
+    ({ snapshot }) =>
+      (snapshot.status === 'failed' || snapshot.status === 'partly_done') && !isFollowedElsewhere(snapshot),
+  )
+  const failureCount = unfinished.filter((row) => row.snapshot.status === 'failed').length
 
   // Forget failures that left the snapshot, so the set can't grow for the life
   // of the process. An operation id is never reused, so a forgotten failure can
   // never come back and toast a second time.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient local, not reactive state
-  const present = new Set(failures.map((row) => row.snapshot.operationId))
+  const present = new Set(unfinished.map((row) => row.snapshot.operationId))
   for (const id of announced) {
     if (!present.has(id)) announced.delete(id)
   }
@@ -136,7 +170,7 @@ export function announceFailures(rows: OperationRow[]): void {
   // here re-runs the effect when it does, and the slots then decide.
   const claimPending = isForegroundClaimPending()
 
-  for (const row of failures) {
+  for (const row of unfinished) {
     const id = row.snapshot.operationId
     if (announced.has(id)) continue
     if (claimPending) continue
@@ -146,7 +180,8 @@ export function announceFailures(rows: OperationRow[]): void {
     // still appears in the queue: that window is the operation-status surface,
     // and honesty beats tidiness.
     if (id === getForegroundOperationId() || id === getForegroundFailureId()) continue
-    raiseToast(row, failures.length)
+    if (row.snapshot.status === 'failed') raiseToast(row, failureCount)
+    else if (!wasSummaryRead(id)) raisePartlyDoneToast(row)
   }
 }
 

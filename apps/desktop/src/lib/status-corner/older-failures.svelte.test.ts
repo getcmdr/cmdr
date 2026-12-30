@@ -50,6 +50,7 @@ function row(operationId: string, status: OperationSnapshot['status'], operation
       canRetry: false,
       conflictPolicy: null,
       startedAt: null,
+      notTransferred: null,
       items: null,
     },
     progress: null,

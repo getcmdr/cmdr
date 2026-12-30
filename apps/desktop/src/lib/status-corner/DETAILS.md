@@ -261,6 +261,10 @@ the bar inside is wrapped in `aria-hidden`, since announcing the same percentage
 `operation-failure-watch.svelte.ts` watches the main window's store for rows entering `failed` and raises a toast per
 new one. It's a reaction to the snapshot the window already subscribes to: no new event, no listener, no polling.
 
+- **A job that left files behind gets one of its own** (`PartlyDoneToastContent.svelte`): amber, the count, why, and
+  "Show the files", which opens the summary. ❌ No Retry, since what's in the way usually comes first. It has a group
+  and a cap of its own, so it and the failures can't push each other out, and it's left out once the summary was on
+  screen (`wasSummaryRead`).
 - **Persistent, never a timer.** The person this is for was away from the keyboard when it happened. A modal was
   considered and rejected: the user pressed Queue precisely to stop being blocked, a settled failure asks for no
   decision, and a modal would steal the keystroke they were mid-way through.
