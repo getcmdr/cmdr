@@ -11,11 +11,11 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
 - `platform/`: each OS's seam. `macos.rs` (main-thread hop), `windows.rs` (`CF_HDROP` + drop effect),
   `linux.rs`/`unsupported.rs`, `arboard_text.rs` (plain text on Linux and Windows), and `shell_formats.rs` (pure bytes
   of the Windows formats; tested on every OS).
-- `remote.rs`: files on a server or a phone, in Cmdr's own format.
-- `cut_paste.rs`: follows a cut's paste to its end; `commands/clipboard_rest.rs`: what it left.
+- `remote.rs`: server and phone files, in Cmdr's own format.
+- `cut_paste.rs`: follows a cut's paste; `commands/clipboard_rest.rs`: what it left.
 - `pasteboard.rs` / `mock.rs` / `store.rs`: macOS FFI, E2E mock, statics.
-- `own_files.rs`: text beside files. `payload.rs` / `paste_file.rs`: paste content (text, image, PDF) as a new file. `state.rs`: what this process wrote
-  last. `left_places.rs`: which cut files Cmdr itself took since.
+- `own_files.rs`: text beside files. `payload.rs` / `paste_file.rs`: paste content (text, image, PDF) as a file.
+  `state.rs`: what this process wrote last. `left_places.rs`: which cut files Cmdr took since.
 
 ## Gotchas
 
@@ -26,9 +26,8 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
   whose plain form names another file (long path, trailing dot, `CON`) refuses the whole set as `NoPlainPath`.
 - **Paths come back as app paths** (`C:\x` → `C:/x`) in `read_clipboard_files`, so the move the paste starts names
   what `cut_paste.rs` noted. ❌ No native text to the frontend.
-- ❗ **When a cut's move ends, the clipboard holds the rest of it**. ❌ Never an item the
-  move reported gone, whatever has its name now; ❌ never over a newer clipboard. `DETAILS.md` § "What a stopped move
-  leaves".
+- ❗ **When a cut's move ends, the clipboard holds the rest**. ❌ Never an item the move reported gone, whatever has its
+  name now; ❌ never over a newer clipboard. `DETAILS.md` § "What a stopped move leaves".
 - ❗ **A cut's `last_paste` is that cut's alone**: `DETAILS.md` § "Pasting it again".
 - **A whole marked cut tells its source** `Performed DropEffect` = NONE and `Paste Succeeded` = MOVE (❌ never `Performed
   DropEffect` = MOVE: that asks Explorer to delete).
