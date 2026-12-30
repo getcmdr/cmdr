@@ -4,15 +4,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cmdr_operation_log::types::{OperationId, RollbackState};
+use cmdr_operation_log::types::RollbackState;
 
 use super::journal_tests::MoveLoop;
 use super::move_stopped_count_tests::CancelsAfterTheFirstOriginal;
-use crate::ArmedConflict;
-use crate::event_sinks::{CollectorEventSink, OperationEventSink};
-use crate::host::SinkDecorator;
-use crate::testing::TestOperations;
+use crate::event_sinks::CollectorEventSink;
 use crate::types::{Brought, WriteOperationError};
+#[cfg(target_os = "macos")]
+use crate::{ArmedConflict, event_sinks::OperationEventSink, host::SinkDecorator, testing::TestOperations};
+#[cfg(target_os = "macos")]
+use cmdr_operation_log::types::OperationId;
 
 /// Moves `sources` into `dst` and stops once the first of them is gone. What it brought.
 fn stopped(fixture: &MoveLoop, sources: &[PathBuf]) -> Arc<Brought> {
@@ -125,11 +126,13 @@ fn the_rest_of_a_folder_finishes_the_files_in_it() {
 }
 
 /// Presses Cancel at the first clash.
+#[cfg(target_os = "macos")]
 struct CancelsAtAClash<'a> {
     inner: CollectorEventSink,
     engine: &'a TestOperations,
 }
 
+#[cfg(target_os = "macos")]
 impl SinkDecorator for CancelsAtAClash<'_> {
     fn inner(&self) -> &dyn OperationEventSink {
         &self.inner
