@@ -3,11 +3,11 @@
 What a script may rely on ([#1995](https://github.com/getcmdr/cmdr/issues/1995)), and how commands come out of the tool
 table. The plan around it: `docs/specs/agent-access-plan.md`.
 
-**Status**: written 2026-12-28 against `main` at `58b16dc1fc`; no verb is built. David decided two things on 2026-12-28:
-the verbs are short (`cmdr copy`, not `cmdr copy-items`), and a change waits until it's done unless `--no-wait` says not
-to. G6a, G9a, and G10 are milestones of `docs/specs/agent-grants-plan.md`, not on `main` yet. Until G6a, an agent with
-no grant keeps today's rule: reads of names and sizes run, and a person confirms each transfer, trash, rename, compress,
-extract, and rollback.
+**Status**: written 2026-12-28 against `main` at `58b16dc1fc`; the verbs are named in the table, and none runs yet.
+David decided two things on 2026-12-28: the verbs are short (`cmdr copy`, not `cmdr copy-items`), and a change waits
+until it's done unless `--no-wait` says not to. G6a, G9a, and G10 are milestones of `docs/specs/agent-grants-plan.md`,
+not on `main` yet. Until G6a, an agent with no grant keeps today's rule: reads of names and sizes run, and a person
+confirms each transfer, trash, rename, compress, extract, and rollback.
 
 ## The promise
 
@@ -20,45 +20,107 @@ parse**: plain output, stderr, `--help`, JSON key order, and the fields `message
 
 ## From the table to a command
 
-One new required column in `crates/cmdr-tools/src/table.rs`, like `reach`: an entry without it doesn't compile.
+One required column in `crates/cmdr-tools/src/table.rs`, like `reach`: an entry without it doesn't compile.
 
 ```rust
-cli: Cli::Verbs(&[Verb { name: "copy", args: &["paths", "destination"], sets: &[], rows: None }]),
+cli: Cli::Verbs(&[Verb::new("copy", &["paths", "destination"])]),
+cli: Cli::Reserved("rollback"),
+cli: Cli::Not("moves a pane"),
 ```
 
-- **Verb**: `name`. One tool can have several, each fixing a param through `sets`: `queue` becomes `pause`, `resume`,
-  `cancel`, `start-now`, `skip-missing` (`continue_without_gone`), `skip-locked`, `pause-all`, and `resume-all`.
-- **Arguments**: `args` names the schema fields taken by position (`rename`: `renames/0/path`, `renames/0/newName`); an
-  array takes the rest.
+- **Verb**: its name, and the schema fields it takes by position. One tool can have several, each fixing a param
+  (`setting`): `queue` has eight.
+- **Arguments**: a list takes every word the others leave. `renames/0/path` is a place in a list's first row.
+  `creating("parent", "name")` takes one path for both fields: its last part is the name, so `cmdr mkdir ~/docs/new`
+  works as people type it.
 - **Flags**: every other field, camelCase to kebab-case (`onConflict` → `--on-conflict keepBoth`), values as in the
-  schema. A nested field joins its path (`--left-volume-id`), an array repeats its flag. A bare flag means true;
-  `=false` says false.
+  schema. A nested field joins its path (`--find-query`), an array repeats its flag. A bare flag means true; `=false`
+  says false. A field that means nothing to a verb is left out by name (`hiding`), so a new one always shows up.
 - **`--params '<json>'`**, or `--params -` for stdin, gives the whole params object instead (many renames, say).
 - **On every verb**: `--json`, `--jsonl`, `--help`. On changes that start a job: `--no-wait`. On `job`, a read that
   answers at once: `--wait`. Wherever something waits (those, `cancel`, `request-access`): `--timeout <seconds>`. A tool
   field with one of these names fails the check.
 - **Paths**: tools refuse relative ones (`pathRelative`), so `cmdr` puts the shell's folder in front of a path that
   doesn't start with `/`, `~`, a scheme (`mtp://`), or a Windows drive or `\\`. It leaves every `..` for Cmdr to answer.
-  Beside `--volume-id`, a relative path is a wrong command line. Which fields are paths: `agent_path.rs` `fields`.
+  Beside `--volume-id`, a relative path is a wrong command line. The file marks which fields are paths (`holds`), from
+  `agent_path.rs` `fields`.
 - **Help**: usage from `args`, the tool's `brief`, and each field's schema description. Descriptions name other tools
-  (`list_volumes`), so the generator writes the verb instead, and the same swap runs over `message`.
+  (`list_volumes`), so the file says the verb instead (`cmdr volumes`), and the same swap runs over `message`.
 
-The generator writes `crates/cmdr-cli/src/verbs.json`, which the binary embeds, so parsing and help work with Cmdr
-closed. A test regenerates and compares it, so no tool ships without its command, and a list of shipped verbs and flags
-may only grow.
+`crates/cmdr-cli/src/verbs.json` is written from the column and the schemas, for the binary to embed, so parsing and
+help work with Cmdr closed. `crates/cmdr-tools/src/cli/tests.rs` fails for a tool with neither a verb nor a reason, two
+tools with one verb, a verb its schema doesn't fit, an action no verb asks for, and a file that's out of date. With the
+first release that has verbs comes one more: the list of shipped verbs and flags may only grow.
 
-The verbs are the words people already type, not the tools' names. Each with its tool (`cmdr`'s own have none: `mcp`,
-`status`, `help`, `completions`, and #1996's `setup`):
+### The verbs
 
-- **Reads**: `list` (`list_dir`), `search`, `sizes` (`folder_sizes`), `inspect` (`inspect_file`), `volumes`
-  (`list_volumes`), `connect` (`connect_volume`).
-- **Changes**: `copy`, `move`, `trash`, `rename`, `compress` (each `…_items`), `extract` (`extract_archive`),
-  `create-folder`, `create-file`, `tag` (`tag_items`).
-- **Jobs**: `jobs` (`operations_list`), `job` (`operation_status`), `job-items` (`operations_get`), `queue`'s eight.
-- **Reserved until their tool is ready**: `request-access` (G6a), `rollback` (`operations_rollback`, G10), `about`
-  (`about_item`), `compare` (`compare_folders`), `find-copies`. A `Reach::Unscoped` tool refuses every agent with a
-  grant, so it says `Cli::Not` until it keeps to one (a cell checks).
+The words people already type, where there is one, not the tools' names. **What only reads names the thing it shows**
+(`volumes`, `jobs`, `size`), or is `list`, `search`, or `read`. **Every other verb changes something**, and `does` in
+the file says which it is, from the tool's `access`, for help to group by.
+
+- **Reads**: `list` (`list_dir`), `search`, `size` (`folder_sizes`), `read` (`inspect_file`), `ocr` (`image_facts`),
+  `importance` (`folder_importance`), `volumes` (`list_volumes`), `jobs` (`operations_list`), `job`
+  (`operation_status`), `job-items` (`operations_get`).
+- **Changes to files**: `copy`, `move`, `trash`, `rename`, `compress` (each `…_items`), `extract` (`extract_archive`),
+  `mkdir` (`create_folder`), `create-file`, `tag` and `untag` (`tag_items`).
+- **Changes to jobs**, all `queue`: `pause`, `resume`, `cancel`, `start-now`, `skip-missing` (`continue_without_gone`),
+  `skip-locked`, `pause-all`, `resume-all`.
+- **Changes to connections**: `connect` (`connect_volume`), `eject`.
+- **`cmdr`'s own**, with no tool: `mcp`, `status`, `help`, `completions`, and #1996's `setup`.
+- **Reserved until their tool is ready** (`Cli::Reserved`, and `request-access` until G6a adds its tool): `rollback`
+  (`operations_rollback`, G10), `about` (`about_item`), `compare` (`compare_folders`), `find-copies`, `photos`
+  (`search_photos`). A `Reach::Unscoped` tool refuses every agent with a grant, so it gets no verb until it keeps to
+  one, and the test asks for the verb once it does.
 - **`Cli::Not("why")`**: every other tool (panes, windows, settings, proposals, diagnostics).
+
+Why these words, where another was close:
+
+- **`copy`, `move`, `list`, not `cp`, `mv`, `ls`**: those come with flags people know by heart (`cp -r`, `ls -la`), and
+  none of them would work.
+- **`mkdir`, but `create-file`**: `mkdir` does what people expect of it, a taken name refused included. `touch` doesn't:
+  on a file that's there it succeeds, and ours refuses.
+- **`read`, not `inspect` or `cat`**: it says it changes nothing, and the answer is more than the bytes.
+- **`tag` sets the colors to exactly those given, `untag` clears every tag.** `toggle` has no verb: a script would get
+  another answer each time it ran.
+
+### Renaming the MCP tools
+
+Proposed, and nothing is renamed yet. `copy` opens a dialog on a pane today, while `cmdr copy` runs `copy_items`. After
+this, a name means one thing on both sides, and what a tool needs from a person shows in its name.
+
+- **Opens a dialog or an editor, so it gets `initiate_`**: `copy` → `initiate_copy`, `move` → `initiate_move`,
+  `compress` → `initiate_compress`, `rename` → `initiate_rename`, `delete` → `initiate_delete`, `change_attributes` →
+  `initiate_change_attributes`.
+- **Acts at once, but on a pane, so it gets `_in_pane`**: `tag` → `tag_in_pane`, `mkdir` → `create_folder_in_pane`,
+  `mkfile` → `create_file_in_pane`.
+- **Takes paths, so it gets the short name**: `copy_items` → `copy`, `move_items` → `move`, `compress_items` →
+  `compress`, `rename_items` → `rename`, `tag_items` → `tag`, `trash_items` → `trash`.
+- **Everything else keeps its name.** No other pair can be mixed up, and each rename costs the people below something.
+
+**An old client's call is refused, never read as the other tool.** All 15 change in one release.
+
+- **Five names change hands**: `copy`, `move`, `compress`, `rename`, and `tag`. Every old call to them has `pane`, which
+  the new tool doesn't take, and lacks `paths` (`renames` for `rename`), which it requires. So the schema gate refuses
+  twice over (`invalidParams`), before anyone is asked and before anything is read. The other way round, a new call to
+  an older Cmdr has no `pane` and is refused the same way. A test has to hold both, since a `pane` added to a path tool
+  would end it.
+- **The other ten old names mean nothing afterwards.** Today that's "Unknown tool" with no token. A list of old names
+  answers `toolRenamed` (new, exit code 7) with the new name in `renamedTo`, and nothing runs. A `pane` call to one of
+  the five adds `renamedTo` to its refusal too. ❌ No alias that runs the new tool: the caller has to ask again by the
+  new name.
+
+**What breaks for people who use Cmdr's MCP server:**
+
+- **A client's own rules go by name, and nothing refuses here.** "Always allow `copy`" was a yes to opening a dialog.
+  Afterwards it's a yes to copying by path. A rule that blocks or asks about `copy_items` matches nothing any more.
+  Cmdr's own gate still applies: a person's yes today, and the grant's folders once there are grants, where a change
+  inside them runs unasked. The release notes have to say to check these rules.
+- **Prompts, scripts, and agent instructions** with an old name get a refusal that says the new one. A conversation
+  that's open during the update may keep its old tool list until the client asks again.
+- **Ask Cmdr's saved chats** keep each call under its tool's name, so an old `copy` would show and replay as the new
+  one. One migration of `main.db` renames the stored calls first.
+- **Ours, in the same commit**: Ask Cmdr's system prompt and its evals, the tool labels, the hand-written lists of
+  tests, the E2E specs, and `docs/tooling/mcp.md`.
 
 ### A path or a verb
 
@@ -102,9 +164,9 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
   `request-access` answering `notAllowed`, `notRaised`, or `off`.
 - **5**: it takes a person's yes, and none came. `declined`, `expired`, `cancelled`, `changedWhileAsking`,
   `needsPerson`, `noWindow`, `dialogOpen`, and `request-access` answering `declined` or `pending`.
-- **6**: it isn't there, or can't be read. `miss` (`sizes` and `inspect`: on every row), a job in `state: "unknown"`,
+- **6**: it isn't there, or can't be read. `miss` (`size` and `read`: on every row), a job in `state: "unknown"`,
   `sourceUnavailable`, `parentNotFound`, `volumeNotFound`, `unknownOperation`, `notControllable`.
-- **7**: Cmdr can't be reached, or is too old. The eight `Unreachable` tokens, and new `unknownTool`.
+- **7**: Cmdr can't be reached, or is too old. The eight `Unreachable` tokens, and new `unknownTool` and `toolRenamed`.
 - **8**: **queued for a person, and nothing has changed.** `state: "queued"` with a `proposalId`.
 - **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
   skipped, too); a partial rollback or tag.
@@ -191,15 +253,13 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
 
 1. **`queue` answers `{ action, operationIds, changed }` (S).** Done: `crates/cmdr-agent-tools/DETAILS.md` § What
    `queue` answers.
-2. **The `cli` column, `verbs.json`, and its test (M).** Free. Think the MCP tools' names through here too, since a verb
-   and its tool are better off with one name, and `copy` means two things until then: today's `copy`, which opens a
-   dialog, to `initiate-copy`, and `copy-items` to `copy` (in today's spelling, `initiate_copy` and `copy_items`).
-   `move`, `compress`, and `rename` are the same pair. `tag` isn't: it acts at once on a pane, so it needs a name of its
-   own. Both halves of a pair have to change in one release, and an old client's call must be refused, never read as the
-   other tool. Nothing is renamed yet.
+2. **The `cli` column, `verbs.json`, and its test (M).** Done: § From the table to a command. The renames it proposes (§
+   Renaming the MCP tools) are a piece of their own (M), best done before the first release with verbs.
 3. **Run a verb (M)**: the parser, paths, the forward, `--json`, exit codes with their two sources, and the script
    handing verbs to the binary for old links. At most 5 ms over `cmdr mcp`'s start. Blocked by 1 and 2.
-4. **Plain output and help (S).** Blocked by 3.
+4. **Plain output and help (S).** Blocked by 3. Two things the column doesn't have yet: the list and columns plain
+   output shows (`rows`), and words of its own for a verb that shares its tool, since `cmdr pause` gets `queue`'s
+   `brief`. Some descriptions still point at `cmdr://state`, which no verb reads.
 5. **Waiting (M)**: the wait every change has, `--no-wait`, `job --wait`, `--timeout`, `--jsonl`, and `untilProgress`,
    MCP progress included. The tool half is free; the rest needs 3.
 6. **The sandbox: `socketBlocked` and its sentence (S).** Done, and helps `cmdr mcp` today.
