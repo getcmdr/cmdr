@@ -120,7 +120,7 @@
         sourceFolderPath: string
         /** The pick is everything in `sourceFolderPath` (`TransferDialogPropsData`). */
         isWholeFolder?: boolean
-        /** Shown in place of `sourceFolderPath` when that path means nothing to the user (a drop from another app). */
+        /** Shown in place of `sourceFolderPath` when that path means nothing to the user (a drop from another app, a phone's `mtp://…`). */
         sourceDisplay?: string
         /**
          * Why this asks when the press that led here usually opens no dialog: nobody picked these items in a
@@ -722,7 +722,7 @@
     const targetRefusal = $derived(pathError || !destExists.refusal ? null : tString(REFUSAL_KEY[destExists.refusal]))
 
     /** Synchronize folders on the same two folders, for a copy that merges (`transfer-sync-offer.ts`).
-     *  Never for files another app handed over, whose folder goes away with the drop. */
+     *  Never for files another app handed over, whose folder goes away with the drop, nor for a pasted move. */
     const syncOffer = $derived(
         pathError || targetRefusal || isRenameMode || sourceDisplay !== undefined
             ? null

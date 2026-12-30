@@ -72,7 +72,8 @@ export interface TransferDialogPropsData {
    * What the dialog's source line says in place of `sourceFolderPath`: a drop from
    * another app (a browser image) arrives in a drop folder whose path means
    * nothing to anyone, so it reads "cat.jpg from Google Chrome" instead
-   * (`promise-drop.ts::dropSourceLabel`). Carried on to the progress dialog.
+   * (`promise-drop.ts::dropSourceLabel`). A pasted move that asks (`doubt`) names the phone or server
+   * and the folder. Carried on to the progress dialog.
    */
   sourceDisplay?: string
   /** The drop folder a promised drop's files sit in, released if this dialog is cancelled. */

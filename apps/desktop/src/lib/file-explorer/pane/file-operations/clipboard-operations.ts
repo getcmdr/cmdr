@@ -16,6 +16,8 @@ import { getSnapshot, resolveSnapshotPaths, snapshotIdFromPanePath } from '#lib/
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getMtpDisplayPath } from '#lib/mtp/mtp-path-utils.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
+import { deviceVolumeLabel } from '#lib/adb/adb-volume-label.js'
+import { formatUnitList } from '#lib/intl/list-format.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import type { ClipboardReadResult, MoveDoubt } from '#lib/tauri-commands/index.js'
@@ -24,6 +26,7 @@ import { buildTransferPropsFromDroppedPaths, getCommonParentPath } from './trans
 import { checkTransferDestinationGuard, checkTransferSourceGuard, sourceVolumeIdOrToast } from './transfer-entry'
 import { operationStartIsBlocked } from './operation-start-gate'
 import { readPressedRows } from '../listing/pressed-rows'
+import { breadcrumbDisplayPath } from '../chrome/breadcrumb-bar'
 import { capabilitiesFor, capabilitiesForPane } from '../volume/volume-capabilities'
 import { rowIsOnPhoneOrServer } from '../volume/row-capabilities'
 import { pasteClipboardContentAsFile } from './paste-clipboard-as-file'
@@ -399,6 +402,27 @@ export function createClipboardOperations(
   }
 
   /**
+   * A folder on a server or a phone as the dialog names it: the volume as the switcher does, then the folder
+   * as the location bar reads it ("Virtual Pixel 9, Cut"). ❌ Never its address, which spells a phone's
+   * serial or a server's account. `undefined` for a volume that left the list meanwhile.
+   */
+  function shownSourceFolder(folder: string, volumeId: string): string | undefined {
+    const volumes = access.getVolumes()
+    const volume = volumes.find((one) => one.id === volumeId)
+    if (!volume) return undefined
+    const path = breadcrumbDisplayPath({
+      currentPath: folder,
+      volumeId,
+      volumePath: volume.path,
+      userHomePath: '',
+      isSearchResultsView: false,
+      searchLabel: undefined,
+    }).replace(/^\/+/, '')
+    const name = deviceVolumeLabel(volume, volumes)
+    return path === '' ? name : formatUnitList([name, path])
+  }
+
+  /**
    * Opens the move's confirmation on `paths`, even with confirmations skipped. Answers whether it
    * opened. ❗ An Enter pressed while the clipboard was read is dropped with the rest of what was
    * held: it would confirm a move nobody has seen. One pressed as the dialog comes up is the dialog's
@@ -416,8 +440,10 @@ export function createClipboardOperations(
     if (!(await passesHomeFolderGuard(dialogs, request))) return false
     if (!waiting.goOn()) return false
     retireNextStepToast(PASTE_TOAST_ID)
+    const props = buildTransferPropsFromDroppedPaths('move', paths, dest.path, dest.pane, dest.volumeId, sourceVolumeId)
     dialogs.showTransfer({
-      ...buildTransferPropsFromDroppedPaths('move', paths, dest.path, dest.pane, dest.volumeId, sourceVolumeId),
+      ...props,
+      sourceDisplay: shownSourceFolder(props.sourceFolderPath, sourceVolumeId),
       // Nobody asked the server which of them are folders, and "Move 1 file" over a folder would be untrue.
       fileCount: 0,
       folderCount: 0,

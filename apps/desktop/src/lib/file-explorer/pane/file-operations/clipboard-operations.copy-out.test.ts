@@ -141,6 +141,33 @@ describe.each(REMOTE_PANES)('a $kind pane', ({ kind, id, root, category }) => {
   })
 })
 
+describe('where a move that asks says the files are', () => {
+  /** What the dialog's "From" says for a cut of `file` on `kind`'s volume, or in its root. */
+  async function saysFrom(kind: string, folder: string, name = 'photos'): Promise<string | undefined> {
+    const pane = REMOTE_PANES.find((one) => one.kind === kind)
+    if (!pane) throw new Error(`no ${kind}`)
+    const volume = { id: pane.id, name, path: pane.root, fsType: kind, category: pane.category }
+    readClipboardFilesSpy.mockResolvedValue({
+      paths: [`${pane.root}${folder}/a.jpg`],
+      isCut: true,
+      remoteSource: { volumeId: pane.id, moveDoubt: 'earlierRun' },
+    })
+    await createClipboardOperations(buildAccess({ volumes: [volume] }), buildDialogs()).pasteFromClipboard(false)
+    const props = dialogsStub.showTransfer.mock.calls[0][0]
+    // What the move works with stays the real path.
+    expect(props.sourceFolderPath).toBe(`${pane.root}${folder}`)
+    return props.sourceDisplay
+  }
+
+  it.each(REMOTE_PANES)('names the $kind volume as the app does, then the folder', async ({ kind }) => {
+    expect(await saysFrom(kind, '/DCIM/Cut', 'Virtual Pixel 9')).toBe('Virtual Pixel 9, DCIM/Cut')
+  })
+
+  it.each(REMOTE_PANES)('names the $kind volume alone at its root', async ({ kind }) => {
+    expect(await saysFrom(kind, '', 'Virtual Pixel 9')).toBe('Virtual Pixel 9')
+  })
+})
+
 describe('a move this run did not write', () => {
   const cut = {
     paths: ['sftp://test_user_1@testnas.local:22/a.jpg'],
