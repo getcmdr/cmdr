@@ -2720,5 +2720,65 @@
   "fileOperations.partlyDone.hint.other": "Нова спроба може допомогти.",
   "@fileOperations.partlyDone.hint.other": {
     "sourceHash": "56f3e71"
+  },
+  "fileOperations.partlyDone.logHint.sourceGone": "Переміщено, перейменовано або видалено після початку.",
+  "@fileOperations.partlyDone.logHint.sourceGone": {
+    "sourceHash": "1d7b9b8"
+  },
+  "fileOperations.partlyDone.logHint.sourceDamaged": "Можливо, диск у цьому місці пошкоджено. Спершу збережіть копію важливого.",
+  "@fileOperations.partlyDone.logHint.sourceDamaged": {
+    "sourceHash": "86ec753"
+  },
+  "fileOperations.partlyDone.logHint.permissionDenied": "Перевірте, чи маєте доступ тут і в місці призначення.",
+  "@fileOperations.partlyDone.logHint.permissionDenied": {
+    "sourceHash": "0081296"
+  },
+  "fileOperations.partlyDone.logHint.locked": "Відімкніть файли.",
+  "@fileOperations.partlyDone.logHint.locked": {
+    "sourceHash": "e79d6ef"
+  },
+  "fileOperations.partlyDone.logHint.inUse": "Закрийте там файли.",
+  "@fileOperations.partlyDone.logHint.inUse": {
+    "sourceHash": "d588872"
+  },
+  "fileOperations.partlyDone.logHint.nameTooLong": "Скоротіть назви й скопіюйте файли знову.",
+  "@fileOperations.partlyDone.logHint.nameTooLong": {
+    "sourceHash": "6895953"
+  },
+  "fileOperations.partlyDone.logHint.nameRefused": "Перейменуйте файли й скопіюйте їх знову.",
+  "@fileOperations.partlyDone.logHint.nameRefused": {
+    "sourceHash": "2516209"
+  },
+  "fileOperations.partlyDone.logHint.placeTaken": "Те, що там уже було, не зачеплено. Приберіть його з дороги.",
+  "@fileOperations.partlyDone.logHint.placeTaken": {
+    "sourceHash": "0f16aa5"
+  },
+  "fileOperations.partlyDone.logHint.sourceChanged": "Скопіюйте або перемістіть файли знову, щоб отримати їх такими, якими вони є зараз.",
+  "@fileOperations.partlyDone.logHint.sourceChanged": {
+    "sourceHash": "dcb4635"
+  },
+  "fileOperations.partlyDone.logHint.inColdStorage": "Спершу відновіть файли у свого хмарного постачальника.",
+  "@fileOperations.partlyDone.logHint.inColdStorage": {
+    "sourceHash": "0833a2e"
+  },
+  "fileOperations.partlyDone.logHint.linkRefused": "Система не дала Cmdr створити там посилання. Дозвольте це або виберіть інше місце.",
+  "@fileOperations.partlyDone.logHint.linkRefused": {
+    "sourceHash": "0d8f14c"
+  },
+  "fileOperations.partlyDone.logHint.linkLoop": "Виправте або видаліть посилання.",
+  "@fileOperations.partlyDone.logHint.linkLoop": {
+    "sourceHash": "03d8bc0"
+  },
+  "fileOperations.partlyDone.logHint.damagedInArchive": "Архів у цьому місці пошкоджено. Пошукайте іншу копію.",
+  "@fileOperations.partlyDone.logHint.damagedInArchive": {
+    "sourceHash": "1ec770e"
+  },
+  "fileOperations.partlyDone.logHint.folderGone": "Поверніть папку туди, де вона була.",
+  "@fileOperations.partlyDone.logHint.folderGone": {
+    "sourceHash": "5d58de8"
+  },
+  "fileOperations.partlyDone.logHint.other": "Нова спроба може допомогти.",
+  "@fileOperations.partlyDone.logHint.other": {
+    "sourceHash": "2cb2484"
   }
 }

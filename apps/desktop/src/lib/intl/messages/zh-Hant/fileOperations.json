@@ -2717,5 +2717,65 @@
   "fileOperations.partlyDone.hint.other": "再試一次可能會有幫助。",
   "@fileOperations.partlyDone.hint.other": {
     "sourceHash": "56f3e71"
+  },
+  "fileOperations.partlyDone.logHint.sourceGone": "開始後被移動、重新命名或刪除了。",
+  "@fileOperations.partlyDone.logHint.sourceGone": {
+    "sourceHash": "1d7b9b8"
+  },
+  "fileOperations.partlyDone.logHint.sourceDamaged": "磁碟的那個位置可能已損毀。請先備份重要內容。",
+  "@fileOperations.partlyDone.logHint.sourceDamaged": {
+    "sourceHash": "86ec753"
+  },
+  "fileOperations.partlyDone.logHint.permissionDenied": "請確認你在這裡和目標位置都有取用權限。",
+  "@fileOperations.partlyDone.logHint.permissionDenied": {
+    "sourceHash": "0081296"
+  },
+  "fileOperations.partlyDone.logHint.locked": "請解鎖這些檔案。",
+  "@fileOperations.partlyDone.logHint.locked": {
+    "sourceHash": "e79d6ef"
+  },
+  "fileOperations.partlyDone.logHint.inUse": "請在那裡關閉這些檔案。",
+  "@fileOperations.partlyDone.logHint.inUse": {
+    "sourceHash": "d588872"
+  },
+  "fileOperations.partlyDone.logHint.nameTooLong": "請縮短名稱，然後重新複製這些檔案。",
+  "@fileOperations.partlyDone.logHint.nameTooLong": {
+    "sourceHash": "6895953"
+  },
+  "fileOperations.partlyDone.logHint.nameRefused": "請重新命名這些檔案，然後重新複製。",
+  "@fileOperations.partlyDone.logHint.nameRefused": {
+    "sourceHash": "2516209"
+  },
+  "fileOperations.partlyDone.logHint.placeTaken": "原本就在那裡的內容沒有變動。請將它移開。",
+  "@fileOperations.partlyDone.logHint.placeTaken": {
+    "sourceHash": "0f16aa5"
+  },
+  "fileOperations.partlyDone.logHint.sourceChanged": "請重新複製或移動這些檔案，以取得它們現在的樣子。",
+  "@fileOperations.partlyDone.logHint.sourceChanged": {
+    "sourceHash": "dcb4635"
+  },
+  "fileOperations.partlyDone.logHint.inColdStorage": "請先在你的雲端服務供應商回復這些檔案。",
+  "@fileOperations.partlyDone.logHint.inColdStorage": {
+    "sourceHash": "0833a2e"
+  },
+  "fileOperations.partlyDone.logHint.linkRefused": "系統不允許 Cmdr 在那裡建立連結。請允許這項操作或選擇其他位置。",
+  "@fileOperations.partlyDone.logHint.linkRefused": {
+    "sourceHash": "0d8f14c"
+  },
+  "fileOperations.partlyDone.logHint.linkLoop": "請修正或刪除該連結。",
+  "@fileOperations.partlyDone.logHint.linkLoop": {
+    "sourceHash": "03d8bc0"
+  },
+  "fileOperations.partlyDone.logHint.damagedInArchive": "壓縮檔的那個位置已損毀。請尋找另一份副本。",
+  "@fileOperations.partlyDone.logHint.damagedInArchive": {
+    "sourceHash": "1ec770e"
+  },
+  "fileOperations.partlyDone.logHint.folderGone": "請將資料夾放回原處。",
+  "@fileOperations.partlyDone.logHint.folderGone": {
+    "sourceHash": "5d58de8"
+  },
+  "fileOperations.partlyDone.logHint.other": "再試一次可能會有幫助。",
+  "@fileOperations.partlyDone.logHint.other": {
+    "sourceHash": "2cb2484"
   }
 }

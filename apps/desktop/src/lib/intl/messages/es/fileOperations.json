@@ -2722,5 +2722,65 @@
   "fileOperations.partlyDone.hint.other": "Puede que reintentar ayude.",
   "@fileOperations.partlyDone.hint.other": {
     "sourceHash": "56f3e71"
+  },
+  "fileOperations.partlyDone.logHint.sourceGone": "Se ha movido, renombrado o eliminado desde que empezaste.",
+  "@fileOperations.partlyDone.logHint.sourceGone": {
+    "sourceHash": "1d7b9b8"
+  },
+  "fileOperations.partlyDone.logHint.sourceDamaged": "Puede que el disco esté dañado ahí. Haz primero una copia de lo importante.",
+  "@fileOperations.partlyDone.logHint.sourceDamaged": {
+    "sourceHash": "86ec753"
+  },
+  "fileOperations.partlyDone.logHint.permissionDenied": "Comprueba que tienes acceso aquí y en el destino.",
+  "@fileOperations.partlyDone.logHint.permissionDenied": {
+    "sourceHash": "0081296"
+  },
+  "fileOperations.partlyDone.logHint.locked": "Desbloquea los archivos.",
+  "@fileOperations.partlyDone.logHint.locked": {
+    "sourceHash": "e79d6ef"
+  },
+  "fileOperations.partlyDone.logHint.inUse": "Cierra los archivos allí.",
+  "@fileOperations.partlyDone.logHint.inUse": {
+    "sourceHash": "d588872"
+  },
+  "fileOperations.partlyDone.logHint.nameTooLong": "Acorta los nombres y copia los archivos de nuevo.",
+  "@fileOperations.partlyDone.logHint.nameTooLong": {
+    "sourceHash": "6895953"
+  },
+  "fileOperations.partlyDone.logHint.nameRefused": "Renombra los archivos y cópialos de nuevo.",
+  "@fileOperations.partlyDone.logHint.nameRefused": {
+    "sourceHash": "2516209"
+  },
+  "fileOperations.partlyDone.logHint.placeTaken": "Lo que ya estaba allí sigue intacto. Apártalo.",
+  "@fileOperations.partlyDone.logHint.placeTaken": {
+    "sourceHash": "0f16aa5"
+  },
+  "fileOperations.partlyDone.logHint.sourceChanged": "Copia o mueve los archivos de nuevo para tenerlos tal como están ahora.",
+  "@fileOperations.partlyDone.logHint.sourceChanged": {
+    "sourceHash": "dcb4635"
+  },
+  "fileOperations.partlyDone.logHint.inColdStorage": "Restaura primero los archivos en tu proveedor de la nube.",
+  "@fileOperations.partlyDone.logHint.inColdStorage": {
+    "sourceHash": "0833a2e"
+  },
+  "fileOperations.partlyDone.logHint.linkRefused": "El sistema no ha dejado que Cmdr creara un enlace ahí. Permítelo o elige otro sitio.",
+  "@fileOperations.partlyDone.logHint.linkRefused": {
+    "sourceHash": "0d8f14c"
+  },
+  "fileOperations.partlyDone.logHint.linkLoop": "Arregla o elimina el enlace.",
+  "@fileOperations.partlyDone.logHint.linkLoop": {
+    "sourceHash": "03d8bc0"
+  },
+  "fileOperations.partlyDone.logHint.damagedInArchive": "El archivo comprimido está dañado ahí. Busca otra copia.",
+  "@fileOperations.partlyDone.logHint.damagedInArchive": {
+    "sourceHash": "1ec770e"
+  },
+  "fileOperations.partlyDone.logHint.folderGone": "Vuelve a poner la carpeta donde estaba.",
+  "@fileOperations.partlyDone.logHint.folderGone": {
+    "sourceHash": "5d58de8"
+  },
+  "fileOperations.partlyDone.logHint.other": "Puede que reintentar ayude.",
+  "@fileOperations.partlyDone.logHint.other": {
+    "sourceHash": "2cb2484"
   }
 }

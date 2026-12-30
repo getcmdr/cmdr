@@ -115,6 +115,31 @@ export function reasonHint(reason: NotTransferredReason): string {
   return tString(REASON[reason].hint)
 }
 
+/** The same for the operation log, which has no Retry to speak of. */
+const LOG_HINT: Record<NotTransferredReason, MessageKey> = {
+  sourceGone: 'fileOperations.partlyDone.logHint.sourceGone',
+  sourceDamaged: 'fileOperations.partlyDone.logHint.sourceDamaged',
+  permissionDenied: 'fileOperations.partlyDone.logHint.permissionDenied',
+  locked: 'fileOperations.partlyDone.logHint.locked',
+  inUse: 'fileOperations.partlyDone.logHint.inUse',
+  nameTooLong: 'fileOperations.partlyDone.logHint.nameTooLong',
+  nameRefused: 'fileOperations.partlyDone.logHint.nameRefused',
+  placeTaken: 'fileOperations.partlyDone.logHint.placeTaken',
+  // It never speaks of a Retry.
+  cantTellIfSameFile: 'fileOperations.partlyDone.hint.cantTellIfSameFile',
+  sourceChanged: 'fileOperations.partlyDone.logHint.sourceChanged',
+  inColdStorage: 'fileOperations.partlyDone.logHint.inColdStorage',
+  linkRefused: 'fileOperations.partlyDone.logHint.linkRefused',
+  linkLoop: 'fileOperations.partlyDone.logHint.linkLoop',
+  damagedInArchive: 'fileOperations.partlyDone.logHint.damagedInArchive',
+  folderGone: 'fileOperations.partlyDone.logHint.folderGone',
+  other: 'fileOperations.partlyDone.logHint.other',
+}
+
+export function reasonLogHint(reason: NotTransferredReason): string {
+  return tString(LOG_HINT[reason])
+}
+
 /** The one reason, or how many there are, for a place with no room for the list. */
 export function reasonsInShort(reasons: readonly { reason: NotTransferredReason }[]): string | null {
   if (reasons.length === 0) return null

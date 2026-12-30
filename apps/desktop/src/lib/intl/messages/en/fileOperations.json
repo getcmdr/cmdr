@@ -4216,5 +4216,65 @@
   "fileOperations.partlyDone.hint.other": "Retry may help.",
   "@fileOperations.partlyDone.hint.other": {
     "description": "What to do about it, right under the heading for this reason: any other reason. “Retry” is the button’s name."
+  },
+  "fileOperations.partlyDone.logHint.sourceGone": "Moved, renamed, or deleted since the job started.",
+  "@fileOperations.partlyDone.logHint.sourceGone": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the file was gone when its turn came. Like fileOperations.partlyDone.hint.sourceGone, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.sourceDamaged": "The drive may be damaged there. Back up what matters first.",
+  "@fileOperations.partlyDone.logHint.sourceDamaged": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the drive couldn’t read the file. Like fileOperations.partlyDone.hint.sourceDamaged, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.permissionDenied": "Check that you have access here and at the destination.",
+  "@fileOperations.partlyDone.logHint.permissionDenied": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the person has no rights to read the file or to write at the destination. Like fileOperations.partlyDone.hint.permissionDenied, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.locked": "Unlock the files.",
+  "@fileOperations.partlyDone.logHint.locked": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the file is locked. Like fileOperations.partlyDone.hint.locked, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.inUse": "Close the files there.",
+  "@fileOperations.partlyDone.logHint.inUse": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: another app has the file open. Like fileOperations.partlyDone.hint.inUse, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.nameTooLong": "Shorten the names, then copy the files again.",
+  "@fileOperations.partlyDone.logHint.nameTooLong": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the destination can’t hold a name this long. Like fileOperations.partlyDone.hint.nameTooLong, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.nameRefused": "Rename the files, then copy them again.",
+  "@fileOperations.partlyDone.logHint.nameRefused": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the destination doesn’t allow the name. Like fileOperations.partlyDone.hint.nameRefused, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.placeTaken": "What was already there is untouched. Move it out of the way.",
+  "@fileOperations.partlyDone.logHint.placeTaken": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the file at the destination couldn’t be replaced. Like fileOperations.partlyDone.hint.placeTaken, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.sourceChanged": "Copy or move the files again to get them as they are now.",
+  "@fileOperations.partlyDone.logHint.sourceChanged": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the file changed while Cmdr was reading it. Like fileOperations.partlyDone.hint.sourceChanged, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.inColdStorage": "Restore the files at your cloud provider first.",
+  "@fileOperations.partlyDone.logHint.inColdStorage": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the file is in the cloud provider’s cold storage. Like fileOperations.partlyDone.hint.inColdStorage, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.linkRefused": "The system didn’t let Cmdr create a link there. Allow it or pick another place.",
+  "@fileOperations.partlyDone.logHint.linkRefused": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the system refused a symbolic link at the destination. Like fileOperations.partlyDone.hint.linkRefused, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.linkLoop": "Fix or delete the link.",
+  "@fileOperations.partlyDone.logHint.linkLoop": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the link leads back to itself. Like fileOperations.partlyDone.hint.linkLoop, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.damagedInArchive": "The archive is broken there. Look for another copy of it.",
+  "@fileOperations.partlyDone.logHint.damagedInArchive": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the file is damaged inside the archive. Like fileOperations.partlyDone.hint.damagedInArchive, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.folderGone": "Put the folder back where it was.",
+  "@fileOperations.partlyDone.logHint.folderGone": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: the destination folder is gone. Like fileOperations.partlyDone.hint.folderGone, but the log has no Retry button, so name none."
+  },
+  "fileOperations.partlyDone.logHint.other": "Trying again may help.",
+  "@fileOperations.partlyDone.logHint.other": {
+    "description": "What to do about it, in the operation log, under the heading for this reason: none of the other reasons. Like fileOperations.partlyDone.hint.other, but the log has no Retry button, so name none."
   }
 }

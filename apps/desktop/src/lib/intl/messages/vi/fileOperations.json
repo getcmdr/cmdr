@@ -2719,5 +2719,65 @@
   "fileOperations.partlyDone.hint.other": "Thử lại có thể giúp được.",
   "@fileOperations.partlyDone.hint.other": {
     "sourceHash": "56f3e71"
+  },
+  "fileOperations.partlyDone.logHint.sourceGone": "Đã bị di chuyển, đổi tên hoặc xóa từ lúc bắt đầu.",
+  "@fileOperations.partlyDone.logHint.sourceGone": {
+    "sourceHash": "1d7b9b8"
+  },
+  "fileOperations.partlyDone.logHint.sourceDamaged": "Ổ đĩa có thể bị hỏng ở chỗ đó. Hãy sao lưu những gì quan trọng trước.",
+  "@fileOperations.partlyDone.logHint.sourceDamaged": {
+    "sourceHash": "86ec753"
+  },
+  "fileOperations.partlyDone.logHint.permissionDenied": "Hãy kiểm tra quyền truy cập ở đây và ở đích.",
+  "@fileOperations.partlyDone.logHint.permissionDenied": {
+    "sourceHash": "0081296"
+  },
+  "fileOperations.partlyDone.logHint.locked": "Hãy mở khóa các tệp.",
+  "@fileOperations.partlyDone.logHint.locked": {
+    "sourceHash": "e79d6ef"
+  },
+  "fileOperations.partlyDone.logHint.inUse": "Hãy đóng các tệp ở đó.",
+  "@fileOperations.partlyDone.logHint.inUse": {
+    "sourceHash": "d588872"
+  },
+  "fileOperations.partlyDone.logHint.nameTooLong": "Hãy rút ngắn tên rồi sao chép lại các tệp.",
+  "@fileOperations.partlyDone.logHint.nameTooLong": {
+    "sourceHash": "6895953"
+  },
+  "fileOperations.partlyDone.logHint.nameRefused": "Hãy đổi tên các tệp rồi sao chép lại.",
+  "@fileOperations.partlyDone.logHint.nameRefused": {
+    "sourceHash": "2516209"
+  },
+  "fileOperations.partlyDone.logHint.placeTaken": "Thứ đã có ở đó vẫn nguyên vẹn. Hãy dời nó đi.",
+  "@fileOperations.partlyDone.logHint.placeTaken": {
+    "sourceHash": "0f16aa5"
+  },
+  "fileOperations.partlyDone.logHint.sourceChanged": "Hãy sao chép hoặc di chuyển lại các tệp để có chúng như hiện tại.",
+  "@fileOperations.partlyDone.logHint.sourceChanged": {
+    "sourceHash": "dcb4635"
+  },
+  "fileOperations.partlyDone.logHint.inColdStorage": "Hãy khôi phục các tệp ở nhà cung cấp đám mây trước.",
+  "@fileOperations.partlyDone.logHint.inColdStorage": {
+    "sourceHash": "0833a2e"
+  },
+  "fileOperations.partlyDone.logHint.linkRefused": "Hệ thống không cho Cmdr tạo liên kết ở đó. Hãy cho phép hoặc chọn nơi khác.",
+  "@fileOperations.partlyDone.logHint.linkRefused": {
+    "sourceHash": "0d8f14c"
+  },
+  "fileOperations.partlyDone.logHint.linkLoop": "Hãy sửa hoặc xóa liên kết.",
+  "@fileOperations.partlyDone.logHint.linkLoop": {
+    "sourceHash": "03d8bc0"
+  },
+  "fileOperations.partlyDone.logHint.damagedInArchive": "Tệp nén bị hỏng ở chỗ đó. Hãy tìm một bản khác.",
+  "@fileOperations.partlyDone.logHint.damagedInArchive": {
+    "sourceHash": "1ec770e"
+  },
+  "fileOperations.partlyDone.logHint.folderGone": "Hãy đặt thư mục về chỗ cũ.",
+  "@fileOperations.partlyDone.logHint.folderGone": {
+    "sourceHash": "5d58de8"
+  },
+  "fileOperations.partlyDone.logHint.other": "Thử lại có thể giúp được.",
+  "@fileOperations.partlyDone.logHint.other": {
+    "sourceHash": "2cb2484"
   }
 }

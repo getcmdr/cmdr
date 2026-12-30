@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import type { NotTransferredReason } from '#lib/ipc/bindings.js'
 import {
   factsOfEvent,
   factsOfRow,
   leftBehindSoFar,
   partlyDoneSentences,
   partlyDoneTitle,
+  reasonHint,
+  reasonLogHint,
   reasonsInShort,
   tallyLines,
   type PartlyDoneFacts,
 } from './partly-done-wording'
+import messages from '#lib/intl/messages/en/fileOperations.json'
 import { completed, FOUR, keptRow, tally } from './test-left-behind'
 
 const names = { source: 'photos', destination: 'backup' }
@@ -77,6 +81,24 @@ it('names the one reason in short, or says how many there are', () => {
   expect(reasonsInShort([{ reason: 'permissionDenied' }])).toBe('No permission')
   expect(reasonsInShort([{ reason: 'permissionDenied' }, { reason: 'inUse' }])).toBe('2 different reasons')
 })
+
+it('never sends anybody from the operation log to a Retry it doesn’t have', () => {
+  const reasons = Object.keys(enPartlyDone())
+  expect(reasons).toHaveLength(16)
+  for (const reason of reasons as NotTransferredReason[]) {
+    expect(reasonLogHint(reason)).not.toMatch(/retry/i)
+    expect(reasonLogHint(reason)).not.toBe('')
+  }
+  expect(reasonHint('permissionDenied')).toContain('then retry')
+  expect(reasonLogHint('permissionDenied')).toBe('Check that you have access here and at the destination.')
+})
+
+/** Every reason, by its label's key. */
+function enPartlyDone(): Record<string, string> {
+  const prefix = 'fileOperations.partlyDone.reason.'
+  const labels = Object.entries(messages as Record<string, unknown>).filter(([key]) => key.startsWith(prefix))
+  return Object.fromEntries(labels.map(([key, label]) => [key.slice(prefix.length), String(label)]))
+}
 
 it('says nothing while a running job has all its files', () => {
   expect(leftBehindSoFar(false, 0)).toBeNull()

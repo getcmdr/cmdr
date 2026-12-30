@@ -54,7 +54,7 @@
 {#if list !== null && list.files > 0}
     <div class="left-behind">
         <p class="heading type-caption">{heading}</p>
-        {#key opId}<LeftFilesTree left={leftFilesInLog(list)} />{/key}
+        {#key opId}<LeftFilesTree left={leftFilesInLog(list)} inLog />{/key}
     </div>
 {/if}
 

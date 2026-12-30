@@ -678,5 +678,13 @@
   "fileOperations.partlyDone.reason.other": "Algo más se interpuso",
   "@fileOperations.partlyDone.reason.other": {
     "sourceHash": "9adafac"
+  },
+  "fileOperations.partlyDone.logHint.sourceGone": "Se movió, renombró o eliminó desde que empezaste.",
+  "@fileOperations.partlyDone.logHint.sourceGone": {
+    "sourceHash": "8f88333"
+  },
+  "fileOperations.partlyDone.logHint.linkRefused": "El sistema no dejó que Cmdr creara un enlace ahí. Permítelo o elige otro lugar.",
+  "@fileOperations.partlyDone.logHint.linkRefused": {
+    "sourceHash": "62cd9ef"
   }
 }

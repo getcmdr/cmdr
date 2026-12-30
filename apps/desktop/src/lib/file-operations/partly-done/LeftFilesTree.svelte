@@ -12,15 +12,17 @@
     import { pathRelativeTo, shownPath } from '#lib/path/grammar.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { groupLeftFiles, startsShut, visibleRows, type LeftFiles, type LeftRow } from './left-files'
-    import { reasonHint, reasonLabel } from './partly-done-wording'
+    import { reasonHint, reasonLabel, reasonLogHint } from './partly-done-wording'
     import { untrack } from 'svelte'
     import { SvelteSet } from 'svelte/reactivity'
 
     interface Props {
         left: LeftFiles
+        /** In the operation log, whose hints can't send anybody to a Retry. */
+        inLog?: boolean
     }
 
-    const { left }: Props = $props()
+    const { left, inLog = false }: Props = $props()
 
     const domId = $props.id()
     /** A server's or phone's name, for its top folder. */
@@ -157,7 +159,7 @@
             {#if count !== null}<span class="count">{count}</span>{/if}
         </div>
         {#if node.kind === 'reason' && row.open !== false}
-            <p class="hint" id="{rowId(index)}-hint">{reasonHint(node.reason)}</p>
+            <p class="hint" id="{rowId(index)}-hint">{inLog ? reasonLogHint(node.reason) : reasonHint(node.reason)}</p>
         {/if}
     {/each}
 </div>

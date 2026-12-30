@@ -41,6 +41,7 @@ it('lists what a partly done copy left behind, by reason, without a Retry', asyn
   expect(target.textContent).toContain('1 file stayed where it was:')
   expect(target.querySelector('[role="tree"]')?.textContent).toContain('In use by another app')
   expect(target.querySelector('button')).toBeNull()
+  expect(target.querySelector('.hint')?.textContent).toBe('Close the files there.')
   vi.useRealTimers()
   await expectNoA11yViolations(target)
 })

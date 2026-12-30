@@ -47,6 +47,7 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
 - The labels leave out the folder every file is in. A folder with one file is that file's row. An only file says its
   folder ("february/IMG_1.raw"), a server's or phone's top folder by its name. Past `OPEN_ROWS` rows the folders start
   shut, and so does a long flat reason beside others.
+- The operation log's hints name no Retry (`reasonLogHint`): it has none.
 - An ARIA tree with one tab stop and `aria-activedescendant`. Return and letters pass through to the dialog.
 - ❌ No sizes: the backend's list has none.
 
