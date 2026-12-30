@@ -10,10 +10,10 @@
 
 use std::cell::LazyCell;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cmdr_agent_tools::place::{from_store_path, to_store_path};
-use cmdr_fs::app_path::{AppPathBuf, PathKind};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathKind};
 use cmdr_fs::deadline::timeout_detached_typed;
 use cmdr_fs::go_to_name::{FoundPlace, Known, NamedHere, PlaceKind, Ranked, Visited, rank};
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeId};
@@ -29,6 +29,10 @@ const VISITS_BUDGET: Duration = Duration::from_millis(100);
 
 /// How long an answer asked to `wait` does: past the store's own 30 s cap on that move.
 const PATIENT_VISITS_BUDGET: Duration = Duration::from_secs(35);
+
+/// How long one answer looks for folders that are gone, all of them together. A folder nobody
+/// got to stays in the list, as one on another drive does.
+const GONE_BUDGET: Duration = Duration::from_millis(50);
 
 /// What a typed name offers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
@@ -136,12 +140,22 @@ fn rank_over(asked: Asked, drives: &[Drive], visited: &[Visited]) -> Ranked {
     };
     // Read once, and only when a visited folder matches.
     let boot_disk = LazyCell::new(Mounts::of_the_boot_disk);
-    rank(&asked.input, &known, |path| {
+    let look = |path: &AppPath| {
         let elsewhere = drives
             .iter()
             .any(|drive| drive.id.as_str() != DEFAULT_VOLUME_ID && path.is_on_volume(&drive.root));
         !elsewhere && boot_disk.as_ref().is_some_and(|mounts| is_gone(&path.wire(), mounts))
-    })
+    };
+    rank(&asked.input, &known, while_time_lasts(GONE_BUDGET, look))
+}
+
+/// `look`, and "not gone" without looking once `budget` has run out, from the first look on.
+fn while_time_lasts(budget: Duration, look: impl Fn(&AppPath) -> bool) -> impl FnMut(&AppPath) -> bool {
+    let mut started = None;
+    move |path| {
+        let started = *started.get_or_insert_with(Instant::now);
+        started.elapsed() < budget && look(path)
+    }
 }
 
 /// Forgets every visit to the folder at the app path `path`, on each of `volumes` that holds it:

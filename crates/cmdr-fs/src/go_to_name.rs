@@ -13,6 +13,7 @@
 //! name. Case and accents don't count.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
@@ -172,7 +173,9 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
         if only_visited && is_gone(candidate.path) {
             continue;
         }
-        ranked.rows.push(candidate.row(here_key.as_ref() == Some(&key)));
+        ranked
+            .rows
+            .push(candidate.row(here_key.as_ref() == Some(&key), known.home));
         seen.insert(key);
     }
     ranked
@@ -190,6 +193,16 @@ fn key(path: &AppPath) -> String {
     normalize_for_comparison(&path.wire())
 }
 
+/// Whether two paths are one row. Folding is the slow part, and asked of every visited folder,
+/// so plain text of another length answers without it.
+fn is_same(a: &AppPath, b: &AppPath) -> bool {
+    let (one, other) = (a.wire(), b.wire());
+    if one.is_ascii() && other.is_ascii() && one.len() != other.len() {
+        return false;
+    }
+    one == other || normalize_for_comparison(&one) == normalize_for_comparison(&other)
+}
+
 /// A row before the order is known.
 struct Candidate<'a> {
     path: &'a AppPath,
@@ -197,19 +210,19 @@ struct Candidate<'a> {
     tier: Tier,
     score: f64,
     quality: Quality,
-    shown: Shown,
+    name: Text,
     matched: Matched,
     digit: Option<u8>,
     visited: bool,
 }
 
 impl Candidate<'_> {
-    fn row(self, here: bool) -> FoundPlace {
+    fn row(self, here: bool, home: Option<&AppPath>) -> FoundPlace {
         FoundPlace {
             path: self.path.wire().into_owned(),
             kind: self.kind,
-            name: self.shown.name.parts(&self.matched.in_name),
-            parent: self.shown.parent.parts(&self.matched.in_parent),
+            name: self.name.parts(&self.matched.in_name),
+            parent: shown_parent(self.path, home).parts(&self.matched.in_parent),
             digit: self.digit,
             visited: self.visited,
             here,
@@ -220,15 +233,17 @@ impl Candidate<'_> {
 fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate<'a>> {
     let mut found = Vec::new();
     let place = |path: &'a AppPath, tier: Tier| {
-        let shown = Shown::of(path, known.home);
-        let matched = query.matches(&shown).unwrap_or_default();
+        let name = shown_name(path);
+        let matched = query
+            .matches(&name, || shown_parent(path, known.home))
+            .unwrap_or_default();
         Candidate {
             path,
             kind: PlaceKind::Folder,
             tier,
             score: 0.0,
             quality: matched.quality,
-            shown,
+            name,
             matched,
             digit: None,
             visited: false,
@@ -242,17 +257,12 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
         });
     }
 
-    let here = known.here.map(key);
-    let named_here = known.named_here.filter(|named| Some(key(&named.path)) != here);
-    let named_key = named_here.map(|named| key(&named.path));
-    let visit_to = |key: Option<&String>| {
-        known
-            .visited
-            .iter()
-            .find(|visited| Some(&self::key(&visited.path)) == key)
-    };
+    let named_here = known
+        .named_here
+        .filter(|named| known.here.is_none_or(|here| !is_same(&named.path, here)));
+    let visit_to = |path: &AppPath| known.visited.iter().find(|visited| is_same(&visited.path, path));
     if let Some(named) = named_here {
-        let visit = visit_to(named_key.as_ref());
+        let visit = visit_to(&named.path);
         // Typed text keeps its own case, so a disk that ignores case answers `downloads` for
         // `Downloads`: a visit knows how the folder is really spelled.
         let path = visit.map_or(&named.path, |visited| &visited.path);
@@ -264,13 +274,13 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
     }
 
     for visited in known.visited {
-        if Some(key(&visited.path)) == here {
-            continue;
-        }
-        let shown = Shown::of(&visited.path, known.home);
-        let Some(matched) = query.matches(&shown) else {
+        let name = shown_name(&visited.path);
+        let Some(matched) = query.matches(&name, || shown_parent(&visited.path, known.home)) else {
             continue;
         };
+        if known.here.is_some_and(|here| is_same(&visited.path, here)) {
+            continue;
+        }
         found.push(Candidate {
             path: &visited.path,
             kind: PlaceKind::Folder,
@@ -281,7 +291,7 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
             },
             score: score(visited, known.now_secs),
             quality: matched.quality,
-            shown,
+            name,
             matched,
             digit: None,
             visited: true,
@@ -292,7 +302,7 @@ fn candidates<'a>(text: &str, query: &Query, known: &Known<'a>) -> Vec<Candidate
         let row = place(path, Tier::Here);
         if row.quality != Quality::None {
             found.push(Candidate {
-                visited: visit_to(here.as_ref()).is_some(),
+                visited: visit_to(path).is_some(),
                 ..row
             });
         }
@@ -338,8 +348,8 @@ enum Quality {
 struct Matched {
     quality: Quality,
     starts_a_word: bool,
-    in_name: HashSet<usize>,
-    in_parent: HashSet<usize>,
+    in_name: Vec<Range<usize>>,
+    in_parent: Vec<Range<usize>>,
 }
 
 /// The typed text, folded.
@@ -370,8 +380,9 @@ impl Query {
         }
     }
 
-    fn matches(&self, shown: &Shown) -> Option<Matched> {
-        let name = &shown.name;
+    /// Matches a folder's `name`, and `parent` (the folder it's in) only when words are left over:
+    /// most names don't match at all, and making the parent's text costs more than looking.
+    fn matches(&self, name: &Text, parent: impl FnOnce() -> Text) -> Option<Matched> {
         let mut spots = name.find_all(&self.phrase).peekable();
         if let Some(first) = spots.peek().copied() {
             let at_a_word = spots.find(|at| name.starts_a_word(*at));
@@ -384,26 +395,33 @@ impl Query {
                     None => Quality::MidWord,
                 },
                 starts_a_word: at_a_word.is_some(),
-                in_name: (at..at + self.phrase.len()).collect(),
-                in_parent: HashSet::new(),
+                in_name: std::iter::once(at..at + self.phrase.len()).collect(),
+                in_parent: Vec::new(),
             });
         }
         if self.words.len() < 2 {
             return None;
         }
         let mut matched = Matched::default();
+        let mut left_over = Vec::new();
         for word in &self.words {
             if let Some(at) = name.find_all(word).next() {
                 matched.starts_a_word |= name.starts_a_word(at);
-                matched.in_name.extend(at..at + word.len());
+                matched.in_name.push(at..at + word.len());
             } else {
-                // The last spot: the closest folder above is the one a person means.
-                let at = shown.parent.find_all(word).last()?;
-                matched.in_parent.extend(at..at + word.len());
+                left_over.push(word);
             }
         }
         if matched.in_name.is_empty() {
             return None;
+        }
+        if !left_over.is_empty() {
+            let parent = parent();
+            for word in left_over {
+                // The last spot: the closest folder above is the one a person means.
+                let at = parent.find_all(word).last()?;
+                matched.in_parent.push(at..at + word.len());
+            }
         }
         matched.quality = if matched.in_parent.is_empty() {
             Quality::WordsApart
@@ -414,22 +432,14 @@ impl Query {
     }
 }
 
-/// A place's two texts, as the row shows them.
-struct Shown {
-    name: Text,
-    parent: Text,
+/// A place's own name, as its row shows it. A root has none, so it goes by its path.
+fn shown_name(path: &AppPath) -> Text {
+    Text::new(&path.shown_name().unwrap_or_else(|| path.shown()))
 }
 
-impl Shown {
-    fn of(path: &AppPath, home: Option<&AppPath>) -> Self {
-        // A root has no name of its own, so it goes by its path.
-        let name = path.shown_name().unwrap_or_else(|| path.shown());
-        let parent = path.parent().map(|parent| with_tilde(parent, home)).unwrap_or_default();
-        Self {
-            name: Text::new(&name),
-            parent: Text::new(&parent),
-        }
-    }
+/// The folder a place is in, as its row shows it.
+fn shown_parent(path: &AppPath, home: Option<&AppPath>) -> Text {
+    Text::new(&path.parent().map(|parent| with_tilde(parent, home)).unwrap_or_default())
 }
 
 /// `path` as a person reads it, a leading home folder as `~`.
@@ -453,7 +463,11 @@ struct Text {
 
 impl Text {
     fn new(text: &str) -> Self {
-        let shown: Vec<char> = text.nfc().collect();
+        let shown: Vec<char> = if text.is_ascii() {
+            text.chars().collect()
+        } else {
+            text.nfc().collect()
+        };
         let folded = shown.iter().map(|c| fold(*c)).collect();
         Self { shown, folded }
     }
@@ -479,10 +493,10 @@ impl Text {
             || before.is_numeric() != first.is_numeric()
     }
 
-    fn parts(&self, matched: &HashSet<usize>) -> Vec<TextPart> {
+    fn parts(&self, matched: &[Range<usize>]) -> Vec<TextPart> {
         let mut parts: Vec<TextPart> = Vec::new();
         for (at, c) in self.shown.iter().enumerate() {
-            let matched = matched.contains(&at);
+            let matched = matched.iter().any(|spot| spot.contains(&at));
             match parts.last_mut() {
                 Some(part) if part.matched == matched => part.text.push(*c),
                 _ => parts.push(TextPart {
@@ -497,6 +511,9 @@ impl Text {
 
 /// `c` without its accent and in lowercase, when that's still one character.
 fn fold(c: char) -> char {
+    if c.is_ascii() {
+        return c.to_ascii_lowercase();
+    }
     let mut bare = std::iter::once(c)
         .nfd()
         .filter(|part| !is_combining_mark(*part))

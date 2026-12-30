@@ -203,3 +203,11 @@ async fn a_folder_missing_from_the_boot_disk_is_left_out_and_another_drives_is_n
         [under(&cloud_root, "lantern-gone"), under(&root, "lantern-kept")]
     );
 }
+
+/// Years of folders that are all gone can't hold up a keystroke.
+#[test]
+fn looking_for_gone_folders_stops_when_its_time_is_up() {
+    let path = AppPathBuf::from_wire(&under(BOOT_ROOT, "gone")).expect("a path");
+    assert!(while_time_lasts(Duration::from_secs(60), |_| true)(&path));
+    assert!(!while_time_lasts(Duration::ZERO, |_| panic!("looked"))(&path));
+}
