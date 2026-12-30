@@ -31,6 +31,7 @@ mod cli;
 mod clock;
 pub mod connect;
 pub mod error_codes;
+mod exit_code;
 pub mod from_app;
 mod granted;
 pub mod hosted;

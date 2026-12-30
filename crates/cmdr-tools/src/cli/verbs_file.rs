@@ -5,7 +5,8 @@ use serde_json::{Map, Value, json};
 
 use super::rules::OWN_WORDS;
 use super::{Cli, Entry, Verb};
-use crate::agent_path;
+use crate::exit_code::ExitCode;
+use crate::{agent_path, refusal_tokens};
 
 /// One thing a schema lets a caller say. A nested object is its fields, and a list of rows is its first
 /// row's.
@@ -85,13 +86,23 @@ pub(super) fn write(table: &[Entry]) -> String {
     }
     reserved.sort_unstable();
     let file = json!({
-        "about": "Generated from crates/cmdr-tools/src/table.rs. UPDATE_SNAPSHOT=1 over cmdr-tools' `verbs_json_is_up_to_date` writes it.",
+        "about": "Generated from crates/cmdr-tools/src/table.rs and refusal_tokens.rs. UPDATE_SNAPSHOT=1 over cmdr-tools' `verbs_json_is_up_to_date` writes it.",
         "reserved": reserved,
+        "exitCodes": exit_codes(),
         "verbs": verbs,
     });
     let mut text = serde_json::to_string_pretty(&file).expect("it's plain JSON");
     text.push('\n');
     text
+}
+
+/// Each refusal token whose code isn't the one every other token has, with that code.
+fn exit_codes() -> Map<String, Value> {
+    refusal_tokens::ALL
+        .iter()
+        .filter(|token| token.exit_code() != ExitCode::Refused)
+        .map(|token| (token.as_str().to_string(), json!(token.exit_code().code())))
+        .collect()
 }
 
 fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
@@ -134,8 +145,13 @@ fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
     for at in verb.args {
         let name = flag_name(at.rsplit('/').next().unwrap_or(at));
         // A schema can't require what only one `action` takes, so a verb that fixes the action does.
-        let required = field(at).required || !verb.sets.is_empty();
-        args.push(field_json(entry, &name, field(at), required, words));
+        let or_here = verb.here == Some(*at);
+        let required = !or_here && (field(at).required || !verb.sets.is_empty());
+        let mut arg = field_json(entry, &name, field(at), required, words);
+        if or_here {
+            arg["orHere"] = json!(true);
+        }
+        args.push(arg);
     }
     out.insert("args".into(), json!(args));
 

@@ -1,5 +1,5 @@
 {
-  "about": "Generated from crates/cmdr-tools/src/table.rs. UPDATE_SNAPSHOT=1 over cmdr-tools' `verbs_json_is_up_to_date` writes it.",
+  "about": "Generated from crates/cmdr-tools/src/table.rs and refusal_tokens.rs. UPDATE_SNAPSHOT=1 over cmdr-tools' `verbs_json_is_up_to_date` writes it.",
   "reserved": [
     "about",
     "compare",
@@ -13,6 +13,36 @@
     "setup",
     "status"
   ],
+  "exitCodes": {
+    "agentNotAllowed": 4,
+    "badDate": 2,
+    "badSize": 2,
+    "cancelled": 5,
+    "changedWhileAsking": 5,
+    "contentsNotGranted": 4,
+    "declined": 5,
+    "dialogOpen": 5,
+    "expired": 5,
+    "invalidParams": 2,
+    "invalidValue": 2,
+    "needsGrant": 4,
+    "needsPerson": 5,
+    "noWindow": 5,
+    "notControllable": 6,
+    "outsideGrant": 4,
+    "parentNotFound": 6,
+    "pathEmpty": 2,
+    "pathNotAPath": 2,
+    "pathOffRoot": 2,
+    "pathRelative": 2,
+    "queryRefused": 2,
+    "scopeSpansVolumes": 2,
+    "sourceUnavailable": 6,
+    "sourcesSpanVolumes": 2,
+    "unknownOperation": 6,
+    "unknownTool": 7,
+    "volumeNotFound": 6
+  },
   "verbs": [
     {
       "name": "search",
@@ -579,9 +609,9 @@
           "name": "path",
           "field": "path",
           "type": "string",
-          "required": true,
           "holds": "path",
-          "help": "Absolute or ~-relative folder to list. Relay the coverage block and any lower-bound size rather than a total the index can't back."
+          "help": "Absolute or ~-relative folder to list. Relay the coverage block and any lower-bound size rather than a total the index can't back.",
+          "orHere": true
         }
       ],
       "flags": [

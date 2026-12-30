@@ -852,7 +852,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("list", &["path"])]),
+        cli: Cli::Verbs(&[Verb::new("list", &["path"]).or_here("path")]),
         load: Load::Core,
         run: host_params cmdr_agent_tools::read::list_dir
     },

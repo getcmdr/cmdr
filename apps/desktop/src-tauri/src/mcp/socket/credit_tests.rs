@@ -22,7 +22,7 @@ impl PeerPin for Unchanged {
 }
 
 /// The app with its journal open in a scratch data dir and the disk registered.
-fn app(label: &str) -> (tauri::App<tauri::test::MockRuntime>, TestDir) {
+pub(super) fn app(label: &str) -> (tauri::App<tauri::test::MockRuntime>, TestDir) {
     let dir = TestDir::new(label);
     // SAFETY: `set_var` is unsound only under concurrent env access. nextest runs each test in its
     // own process, and this runs first in the cell, before anything reads the environment.
@@ -47,6 +47,21 @@ fn app(label: &str) -> (tauri::App<tauri::test::MockRuntime>, TestDir) {
 /// One `create_folder` call over a connection of the program at `exe`, calling itself `declared`.
 /// Answers the tool's result.
 async fn create_as(app: &tauri::App<tauri::test::MockRuntime>, exe: &str, declared: &str, params: Value) -> Value {
+    let [_, reply] = call_as(app, exe, declared, "create_folder", params).await;
+    let text = reply["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("the create didn't go through: {reply}"));
+    serde_json::from_str(text).unwrap_or_else(|_| panic!("not JSON: {text}"))
+}
+
+/// The replies to `initialize` and to one call of `tool`, over a connection of the program at `exe`.
+pub(super) async fn call_as(
+    app: &tauri::App<tauri::test::MockRuntime>,
+    exe: &str,
+    declared: &str,
+    tool: &str,
+    params: Value,
+) -> [Value; 2] {
     let peer = SocketPeer::from_facts(
         true,
         &AgentFacts {
@@ -77,23 +92,20 @@ async fn create_as(app: &tauri::App<tauri::test::MockRuntime>, exe: &str, declar
         json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
         json!({
             "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {"name": "create_folder", "arguments": params},
+            "params": {"name": tool, "arguments": params},
         }),
     ];
-    let mut reply = Value::Null;
+    let mut replies = Vec::new();
     for message in messages {
         write.write_all(format!("{message}\n").as_bytes()).await.expect("write");
         if message.get("id").is_some() {
             let line = lines.next_line().await.expect("read").expect("a reply");
-            reply = serde_json::from_str(&line).expect("JSON");
+            replies.push(serde_json::from_str(&line).expect("JSON"));
         }
     }
     stop.cancel();
     let _ = serving.await;
-    let text = reply["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap_or_else(|| panic!("the create didn't go through: {reply}"));
-    serde_json::from_str(text).unwrap_or_else(|_| panic!("not JSON: {text}"))
+    replies.try_into().expect("a reply each")
 }
 
 /// The operation as a client on the debug HTTP door reads it.

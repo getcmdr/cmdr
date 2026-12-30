@@ -114,6 +114,18 @@ fn verb_problems(entry: &Entry, verb: &Verb) -> Vec<String> {
             "`{name}` takes two lists by position, so nobody can tell where one ends"
         ));
     }
+    if let Some(field) = verb.here {
+        if !verb.args.contains(&field) {
+            out.push(format!(
+                "`{name}` falls back to this folder for `{field}`, which it doesn't take"
+            ));
+        }
+        if !entry.reads {
+            out.push(format!(
+                "`{name}` changes things, so a path left out has to be refused, not read as this folder"
+            ));
+        }
+    }
     for (field, value) in verb.sets {
         let offered = fields.iter().find(|f| f.at == *field).and_then(|f| f.values.as_ref());
         if !offered.is_some_and(|values| values.contains(&Value::from(*value))) {

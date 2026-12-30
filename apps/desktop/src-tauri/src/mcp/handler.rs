@@ -5,12 +5,15 @@
 //! same-named twin's pick out of what it shows ([`show_strings`]).
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use cmdr_cli::answer_code;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode, Implementation,
-    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse,
-    ReadResourceResult, Resource, ResourceContents, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode, Implementation, JsonObject,
+    ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams, ReadResourceRequestParams,
+    ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities, ServerConfig, Tool,
+    ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -91,6 +94,11 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
             resources.list_changed = Some(false);
             resources.subscribe = Some(false);
         }
+        // `cmdr <verb>` runs nothing on a Cmdr that doesn't say this.
+        capabilities.experimental = Some(BTreeMap::from([(
+            answer_code::CAPABILITY.to_string(),
+            JsonObject::new(),
+        )]));
         ServerConfig::new(capabilities)
             // `rmcp` names itself otherwise: its default comes from its own build env.
             .with_server_info(Implementation::new("cmdr", env!("CARGO_PKG_VERSION")))
@@ -147,10 +155,13 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
 
         match outcome {
             Ok(value) => {
+                let meta = exit_code_meta(&name, &value);
                 let text = rendered_for_a_client(value);
                 // allowed-log-private: a name from the tool table
                 log::debug!("MCP: tool {logged_name} succeeded, response length={}", text.len());
-                Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into())
+                let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+                result.meta = meta;
+                Ok(result.into())
             }
             Err(e) => {
                 log_failed_call(&name, &e);
@@ -197,6 +208,15 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
         };
         Ok(ReadResourceResult::new(vec![contents]).into())
     }
+}
+
+/// The exit code a `cmdr <verb>` ends with after `answer`, in the result's `_meta`
+/// (`ToolId::exit_code_after`). `None` for a tool no verb runs.
+fn exit_code_meta(name: &str, answer: &Value) -> Option<MetaObject> {
+    let exit = ToolId::from_wire_name(name).exit_code_after(answer)?;
+    let mut meta = MetaObject::default();
+    meta.0.insert(answer_code::META_KEY.to_string(), exit.into());
+    Some(meta)
 }
 
 fn wire_tool(tool: cmdr_tools::Tool) -> Tool {

@@ -173,6 +173,53 @@ fn a_verb_that_disagrees_with_its_schema_is_a_problem() {
     );
 }
 
+/// `cmdr trash` with its path forgotten must never mean "this folder".
+#[test]
+fn a_verb_that_changes_things_and_falls_back_to_this_folder_is_a_problem() {
+    const HERE: Cli = Cli::Verbs(&[Verb::new("frob", &["paths"]).or_here("paths")]);
+    let mut reads = entry("frob_items", HERE);
+    reads.reads = true;
+    assert_eq!(problems(&[reads]), Vec::<String>::new());
+    assert_one_problem(
+        &[entry("frob_items", HERE)],
+        "`frob` changes things, so a path left out has to be refused, not read as this folder",
+    );
+}
+
+/// `cmdr` needs a code for every answer, and a tool no verb runs has none to send.
+#[test]
+fn exactly_the_tools_with_a_verb_have_an_exit_code_for_their_answers() {
+    for entry in table() {
+        let has_a_verb = matches!(entry.cli, Cli::Verbs(_));
+        let code = crate::exit_code::of_answer(&entry.tool, &json!({}));
+        assert_eq!(code.is_some(), has_a_verb, "`{}`", entry.tool);
+    }
+}
+
+/// A new tool that changes things has to say what "done" looks like before a script reads 0.
+#[test]
+fn an_answer_nobody_listed_is_never_a_done_change() {
+    for entry in table().iter().filter(|entry| !entry.reads) {
+        for answer in [
+            json!({}),
+            json!("OK: done."),
+            json!({ "state": "queued", "proposalId": 12 }),
+        ] {
+            // An eject has one kind of answer, and refuses every other way.
+            if entry.tool == "eject" {
+                continue;
+            }
+            let code = crate::exit_code::of_answer(&entry.tool, &answer);
+            assert_ne!(
+                code,
+                Some(crate::exit_code::ExitCode::Done),
+                "`{}`: {answer}",
+                entry.tool
+            );
+        }
+    }
+}
+
 #[test]
 fn a_value_no_verb_fixes_is_a_problem() {
     const ON: Cli = Cli::Verbs(&[Verb::new("frob", &["paths"]).setting(&[("action", "on")])]);

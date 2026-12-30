@@ -5,8 +5,8 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
 
 ## Module map
 
-- `registry.rs` + `table.rs`: the `mcp_tools!` mechanism and the one table behind `tools/list`, `ToolId`, and the
-  dispatch. `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `budget.rs`: a result's ceiling.
+- `registry.rs` + `table.rs`: `mcp_tools!` and the one table behind `tools/list`, `ToolId`, and the dispatch.
+  `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `budget.rs`: a result's ceiling.
 - `actions/CLAUDE.md`: the handlers shared with outside clients. `resources/CLAUDE.md`: the `cmdr://` views.
 - `read/`: the agent's reads (`state`, `importance`, `inspect/`, …).
 - `propose/CLAUDE.md`, `suggestions/CLAUDE.md`: staged plans.
@@ -23,7 +23,8 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
   or Refuse. **The agent can start anything. A person finishes anything sensitive.** ❌ No per-caller list: both callers
   reach every tool, or its entry says why not (`DevOnly`, `AskCmdrOnly`, `Load::Meta`). `DETAILS.md` § The rule.
 - **Every class but `Read` and `AppState` is hand-allowlisted** (`EXPECTED_*_TOOL_NAMES`).
-- **Every entry declares `reach`** (hand-listed in the app's `reach.rs`) **and `cli`** (`cli.rs`).
+- **Every entry declares `reach`** (hand-listed in the app's `reach.rs`) **and `cli`** (`cli.rs`). ❗ Exit 0 means done:
+  `exit_code.rs`.
 - **`dialog_confirm` is the only way past a person** (`DevOnly`), and `dialog` has no `confirm`.
 - **A handler needing the caller takes `ctx_params`** (a sealed `ToolCtx`). A dialog opener's payload goes through
   `ctx.stamp`: it records who started it, and a guarded caller's dialog must arm.

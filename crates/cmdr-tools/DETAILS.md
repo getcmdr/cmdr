@@ -140,7 +140,8 @@ tools with a need.
 - `cli`: the tool's `cmdr <verb>`, or why it has none, REQUIRED like `reach` (`src/cli.rs`). A verb names what it takes
   by position, and the schema gives it the rest, so a new field is a new flag with no edit. Only test builds read the
   column: `src/cli/verbs_file.rs` writes `crates/cmdr-cli/src/verbs.json` from it, and `src/cli/rules.rs` lists what a
-  table can get wrong. The verbs and why they're called that: `docs/specs/cli-output-contract.md` § The verbs.
+  table can get wrong. `or_here` lets a verb that only reads fall back to the shell's folder. The verbs and why they're
+  called that: `docs/specs/cli-output-contract.md` § The verbs.
 - `load`: how the agent gets the schema. `Core` is declared in full on every call: the tools the everyday flows and the
   system prompt name, capped by a test. `Deferred` is one line in the prompt and the schema on request. `Meta` is a tool
   about tools, for the in-process agent only. § Lazy loading.
@@ -193,7 +194,8 @@ exists; the agent's one line in the prompt, and `tool_details` and `use_tool` re
    also joins `EXPECTED_TOOL_NAMES` (`tests/tool_registry_tests/mod.rs`).
 4. **The wire fixture**: `UPDATE_SNAPSHOT=1` over `tests/tool_snapshot_tests.rs`, then read the diff.
 5. **The command line**: a verb or a reason in `cli`. A verb needs `verbs.json` written again (`UPDATE_SNAPSHOT=1` over
-   `src/cli/tests.rs`), and so does a change to its tool's schema, `brief`, or a field's description.
+   `src/cli/tests.rs`), and so does a change to its tool's schema, `brief`, or a field's description. It also needs its
+   answers in `src/exit_code.rs`.
 
 **Only when the tool does more:**
 
@@ -305,6 +307,17 @@ generated line per other tool it can reach (`deferred_tool_lines`). An outside c
 - **What a sentence can't fix:** a model that answers in words without a tool call. The prompt's "never say you read
   something unless a tool result shows it" lowers it and doesn't end it; Ministral 3B also invents details around a real
   result.
+
+## Exit codes (`exit_code.rs`)
+
+What a `cmdr <verb>` ends with; the codes: `docs/specs/cli-output-contract.md` § Exit codes. A refusal's stands beside
+its token (`refusal(…).exits(…)`, 3 when it says nothing) and reaches `cmdr` in `verbs.json`. An answer's is read off
+the shaped answer by `ToolId::exit_code_after`, which the app's `mcp/handler.rs` puts in the result's `_meta`.
+
+- **One module, not a method per tool**: five of the tools aren't typed `Tool`s, and a script leans on every 0
+  (`cmdr copy a b && rm a`), so they're reviewed side by side.
+- ❗ **A tool that changes things earns its 0 with a shape that says "done"** (`created`, `renamed`, `tagged`, a dry
+  run). `started` is 10. Anything unlisted is 11, so a new answer can't pass for a finished change.
 
 ## Refusal tokens (`refusal_tokens.rs`)
 

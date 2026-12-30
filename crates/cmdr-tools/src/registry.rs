@@ -215,6 +215,11 @@ impl Access {
 /// (`list_ssh_hosts`): the property would tell it they're there to ask about.
 const ASK_CMDR_ONLY_PROPERTIES: &[(&str, &str)] = &[("propose_server", "sshHost")];
 
+/// The refusal of a name that's no tool to this caller, whatever the reason.
+pub(super) fn unknown_tool(name: &str) -> crate::ToolError {
+    crate::ToolError::refused(crate::refusal_tokens::UNKNOWN_TOOL, format!("Unknown tool: {name}"))
+}
+
 /// `name`'s schema as an outside client may see it.
 pub(super) fn outside_schema(name: &str, mut schema: Value) -> Value {
     for (_, property) in ASK_CMDR_ONLY_PROPERTIES.iter().filter(|(tool, _)| *tool == name) {
@@ -499,7 +504,7 @@ macro_rules! mcp_tools {
 
         /// The dispatch, for both callers. [`admit`](super::policy::admit) decides first, so a refused
         /// call never reaches a schema check, a person, or a handler. A name outside the table refuses
-        /// as `INVALID_PARAMS` "Unknown tool". Generic over `Runtime`.
+        /// as `unknownTool`. Generic over `Runtime`.
         pub async fn execute_tool<R: tauri::Runtime>(
             app: &tauri::AppHandle<R>,
             ctx: &ToolCtx,
@@ -507,11 +512,11 @@ macro_rules! mcp_tools {
             params: &Value,
         ) -> ToolResult {
             let Some(access) = tool_access(name) else {
-                return Err(ToolError::invalid_params(format!("Unknown tool: {name}")));
+                return Err(super::registry::unknown_tool(name));
             };
             // Not a tool on this OS, for either caller: its handler has nothing to call.
             if !tool_offered(name) {
-                return Err(ToolError::invalid_params(format!("Unknown tool: {name}")));
+                return Err(super::registry::unknown_tool(name));
             }
             // Not on an outside client's list, so to that client it isn't a tool at all.
             if matches!(
@@ -519,7 +524,7 @@ macro_rules! mcp_tools {
                 super::policy::Caller::External { .. } | super::policy::Caller::Socket { .. }
             ) && ask_cmdr_alone(name)
             {
-                return Err(ToolError::invalid_params(format!("Unknown tool: {name}")));
+                return Err(super::registry::unknown_tool(name));
             }
             let mut facts = super::policy::CallFacts {
                 access,
@@ -596,7 +601,7 @@ macro_rules! mcp_tools {
             };
             let answer = match name {
                 $( $name => mcp_tools!(@call $shape $path, $name, app, ctx, params), )*
-                _ => Err(ToolError::invalid_params(format!("Unknown tool: {name}"))),
+                _ => Err(super::registry::unknown_tool(name)),
             };
             if answer.is_ok() {
                 super::policy::note_content_read(ctx.caller(), name, access);

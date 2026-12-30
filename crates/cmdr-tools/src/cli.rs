@@ -32,6 +32,7 @@ pub(crate) struct Verb {
     new_item: Option<NewItem>,
     sets: &'static [(&'static str, &'static str)],
     hides: &'static [&'static str],
+    here: Option<&'static str>,
 }
 
 /// Two fields one path fills: the folder it names, and its last part.
@@ -51,7 +52,15 @@ impl Verb {
             new_item: None,
             sets: &[],
             hides: &[],
+            here: None,
         }
+    }
+
+    /// Reads the shell's own folder when `field`, a path, isn't given. ❌ Never on a verb that changes
+    /// something: a forgotten word would change the wrong place.
+    pub(crate) const fn or_here(mut self, field: &'static str) -> Self {
+        self.here = Some(field);
+        self
     }
 
     /// Takes the path of something to create, for a tool that asks for its `folder` and `name` apart.
