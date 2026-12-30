@@ -36,7 +36,7 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
 - **Paths coming IN pass the plain-form rule too**: a plain `C:\x\a.` or `C:\x\CON` from another app refuses the whole
   paste (`UnreadablePath`), ❌ never a subset. A refused cut disarms the earlier one.
 - ❗ **The newest press wins**: a cut moves only from the very write that made it (`state.rs`: macOS' `changeCount`,
-  Windows' cut mark). ❌ Never by paths alone. In doubt a paste copies or asks.
+  Windows' cut mark). ❌ Never by paths alone. In doubt, copy or ask.
 - ❗ **What Cmdr moves or deletes another way comes off a waiting cut** (F6, F8, F2, a Retry). A new mutation that reports no
   sources calls `note_moved_away`.
 - **A scheme path never becomes a file URL**: `native_rows` refuses it. A server's or a phone's rows go through
@@ -44,7 +44,7 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
 - ❗ **An entry of `remote.rs` is outside input**, seal or no seal: any app can put an old one back. ❌ Never let it
   spell a volume or root, ❌ never put more in it than the pane shows. A move of any but this process's last asks first
   (`written_by_this_run`). `DETAILS.md` § "Files on a server or a phone".
-- **Paste-content-as-file has its OWN `ClipboardData` static**: merged, it would clobber a file copy.
+- **Paste-content-as-file has its OWN static** (`ClipboardData`), or it would clobber a file copy.
 - **Runtime `CMDR_CLIPBOARD_BACKEND=mock`** lives in `pasteboard.rs` (macOS): `docs/tooling/instance-isolation.md`.
 
-Full details and decisions: `DETAILS.md`.
+Full details: `DETAILS.md`.
