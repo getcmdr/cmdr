@@ -247,6 +247,7 @@ var rustEmbeddedInputs = []string{
 	"Cargo.toml", // `tauri_builder.rs` embeds it: no profile may turn `debug-assertions` on in a release
 	"apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts",
 	"crates/cmdr-tools/src/tests/fixtures/tools_list_snapshot.json", // the app's transport tests embed the `tools/list` wire bytes
+	"crates/cmdr-cli/src/verbs.json",                                // written from the tool table, and compared there (`cmdr-tools/src/cli/tests.rs`)
 	"apps/desktop/src/lib/commands/command-ids.ts",
 	"apps/desktop/src/lib/demo/engine-command-names.ts",
 	"apps/desktop/src/lib/intl/messages/**",

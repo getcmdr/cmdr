@@ -137,6 +137,10 @@ tools with a need.
   fails until listed), `Filters` in ONE list, `EXPECTED_SCOPE_FILTERING_TOOLS` (each filter `Pending` until the commit
   that implements it names the cell that proves it), and `Unscoped` with a reason per name. `admit` reads it for a
   caller with a grant, and for nobody else (§ Scopes).
+- `cli`: the tool's `cmdr <verb>`, or why it has none, REQUIRED like `reach` (`src/cli.rs`). A verb names what it takes
+  by position, and the schema gives it the rest, so a new field is a new flag with no edit. Only test builds read the
+  column: `src/cli/verbs_file.rs` writes `crates/cmdr-cli/src/verbs.json` from it, and `src/cli/rules.rs` lists what a
+  table can get wrong. The verbs and why they're called that: `docs/specs/cli-output-contract.md` § The verbs.
 - `load`: how the agent gets the schema. `Core` is declared in full on every call: the tools the everyday flows and the
   system prompt name, capped by a test. `Deferred` is one line in the prompt and the schema on request. `Meta` is a tool
   about tools, for the in-process agent only. § Lazy loading.
@@ -169,6 +173,7 @@ exists; the agent's one line in the prompt, and `tool_details` and `use_tool` re
     subject: SubjectSpec::None,
     access: Access::Read,
     reach: Reach::Inputs,
+    cli: Cli::Reserved("compare"),
     load: Load::Deferred,
     run: ctx_params compare::execute_compare_folders
 },
@@ -187,6 +192,8 @@ exists; the agent's one line in the prompt, and `tool_details` and `use_tool` re
    handler. **The reach's list**, for every tool: the matching list in `tests/tool_registry_tests/reach.rs`. Every tool
    also joins `EXPECTED_TOOL_NAMES` (`tests/tool_registry_tests/mod.rs`).
 4. **The wire fixture**: `UPDATE_SNAPSHOT=1` over `tests/tool_snapshot_tests.rs`, then read the diff.
+5. **The command line**: a verb or a reason in `cli`. A verb needs `verbs.json` written again (`UPDATE_SNAPSHOT=1` over
+   `src/cli/tests.rs`), and so does a change to its tool's schema, `brief`, or a field's description.
 
 **Only when the tool does more:**
 

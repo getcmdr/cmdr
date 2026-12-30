@@ -304,6 +304,8 @@ var rustTestScopeRules = []rustScopeRule{
 		Why: "the app embeds the menu bar's definition and ids (`menu/menu_items_test.rs`, `menu/macos_appkit.rs`, `menu/context_menu_icons_test.rs`), and the native-strings test walks the whole crate's sources for message keys (`intl/native_strings.rs`)"},
 	{Glob: "crates/cmdr-tools/src/**", Effect: scopeReaders, Readers: []string{"cmdr"},
 		Why: "the app's tests scan the tools' sources for events, the GUID probe, and the visit signal (`agent_cells/chat/capability_tests.rs`, `network_cells/guid_probe_reach_test.rs`, `tool_cells/visit_signal_tests.rs`), and embed the `tools/list` fixture (`mcp/tests/`)"},
+	{Glob: "crates/cmdr-cli/src/verbs.json", Effect: scopeReaders, Readers: []string{"cmdr-tools"},
+		Why: "`cmdr-tools` writes it from the tool table, and its test compares the two (`cli/tests.rs`)"},
 	{Glob: "crates/cmdr-agent/src/**", Effect: scopeReaders, Readers: []string{"cmdr"},
 		Why: "the app's tests scan the assistant's sources for the GUID probe and the visit signal (`network_cells/guid_probe_reach_test.rs`, `tool_cells/visit_signal_tests.rs`)"},
 	{Glob: "crates/cmdr-fs/src/archive_format.rs", Effect: scopeReaders, Readers: []string{"cmdr-about"},

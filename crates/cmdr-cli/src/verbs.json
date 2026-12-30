@@ -1,0 +1,1175 @@
+{
+  "about": "Generated from crates/cmdr-tools/src/table.rs. UPDATE_SNAPSHOT=1 over cmdr-tools' `verbs_json_is_up_to_date` writes it.",
+  "reserved": [
+    "about",
+    "compare",
+    "completions",
+    "find-copies",
+    "help",
+    "mcp",
+    "photos",
+    "request-access",
+    "rollback",
+    "setup",
+    "status"
+  ],
+  "verbs": [
+    {
+      "name": "search",
+      "tool": "search",
+      "does": "reads",
+      "brief": "Find files and folders across one drive by name, size, date, or type.",
+      "args": [
+        {
+          "name": "pattern",
+          "field": "pattern",
+          "type": "string",
+          "help": "Glob or regex filename pattern (for example, \"*.pdf\", \"report*\")"
+        }
+      ],
+      "flags": [
+        {
+          "name": "pattern-type",
+          "field": "patternType",
+          "type": "string",
+          "values": [
+            "glob",
+            "regex"
+          ],
+          "help": "Pattern type. Default: glob"
+        },
+        {
+          "name": "size-min",
+          "field": "sizeMin",
+          "type": "string",
+          "help": "Minimum file size, human-readable (for example, \"1 MB\", \"500 KiB\")"
+        },
+        {
+          "name": "size-max",
+          "field": "sizeMax",
+          "type": "string",
+          "help": "Maximum file size, human-readable"
+        },
+        {
+          "name": "modified-after",
+          "field": "modifiedAfter",
+          "type": "string",
+          "help": "ISO date, for example \"2025-01-01\": files modified on or after the start of that day in the user's local time zone"
+        },
+        {
+          "name": "modified-before",
+          "field": "modifiedBefore",
+          "type": "string",
+          "help": "ISO date: files modified before the start of that day in the user's local time zone"
+        },
+        {
+          "name": "type",
+          "field": "type",
+          "type": "string",
+          "values": [
+            "file",
+            "dir"
+          ],
+          "help": "Filter by type. Omit for both."
+        },
+        {
+          "name": "tags",
+          "field": "tags",
+          "type": "string",
+          "many": true,
+          "help": "Finder tags by name (for example \"Red\"): a match carries any of them. Mac drives only."
+        },
+        {
+          "name": "scope",
+          "field": "scope",
+          "type": "string",
+          "holds": "scope",
+          "help": "Scope string: comma-separated paths, ! for excludes (for example, \"~/projects, !node_modules\"). A search covers ONE volume, so every include path must be on the same drive; omit to search the boot volume."
+        },
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes: search its whole root, or the scope's paths on it. Works when not connected, from its index."
+        },
+        {
+          "name": "case-sensitive",
+          "field": "caseSensitive",
+          "type": "boolean",
+          "help": "Case-sensitive matching. Default: false on macOS and Windows, true on Linux"
+        },
+        {
+          "name": "exclude-system-dirs",
+          "field": "excludeSystemDirs",
+          "type": "boolean",
+          "help": "Skip system, cache, and build folders (node_modules, .git, Caches). Default: true."
+        },
+        {
+          "name": "sort-by",
+          "field": "sortBy",
+          "type": "string",
+          "values": [
+            "relevance",
+            "size",
+            "modified"
+          ],
+          "help": "relevance (default), size (biggest first, a folder by its recursive total), or modified (newest first)."
+        },
+        {
+          "name": "count-only",
+          "field": "countOnly",
+          "type": "boolean",
+          "help": "Answer with the counts and coverage alone, no entries. Default: false."
+        },
+        {
+          "name": "limit",
+          "field": "limit",
+          "type": "integer",
+          "help": "Max entries. Default 30, max 200; a page may come back shorter to fit one result."
+        },
+        {
+          "name": "max-wait-seconds",
+          "field": "maxWaitSeconds",
+          "type": "integer",
+          "help": "Seconds to wait for the walk, 1-120. Default: 20."
+        },
+        {
+          "name": "exact",
+          "field": "exact",
+          "type": "boolean",
+          "help": "true adds exact bytes and timestamps to rounded sizes and dates."
+        }
+      ]
+    },
+    {
+      "name": "pause",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "pause"
+      },
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "resume",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "resume"
+      },
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "cancel",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "cancel"
+      },
+      "args": [
+        {
+          "name": "operation-ids",
+          "field": "operationIds",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "help": "For cancel only: several operations to cancel at once."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "start-now",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "start_now"
+      },
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "skip-missing",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "continue_without_gone"
+      },
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "skip-locked",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "skip_locked"
+      },
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "Operation to act on (required for pause / resume / cancel / start_now / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "pause-all",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "pause_all"
+      },
+      "args": [],
+      "flags": []
+    },
+    {
+      "name": "resume-all",
+      "tool": "queue",
+      "does": "changes",
+      "brief": "Pause, resume, or cancel operations, start a queued one now, or answer what they wait on.",
+      "sets": {
+        "action": "resume_all"
+      },
+      "args": [],
+      "flags": []
+    },
+    {
+      "name": "eject",
+      "tool": "eject",
+      "does": "changes",
+      "brief": "Eject a disk, unmount a share, or disconnect a phone or server.",
+      "args": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "required": true,
+          "help": "Volume ID to detach (for example 'vol-…', 'smb-…', 'mtp-…:1', or 'sftp-…'). See cmdr://state volumes."
+        }
+      ],
+      "flags": [
+        {
+          "name": "scope",
+          "field": "scope",
+          "type": "string",
+          "values": [
+            "volume",
+            "disk"
+          ],
+          "help": "How much of a physical disk to take down. 'volume' (the default) takes this volume alone while its disk keeps others mounted, and the disk with the last one. 'disk' takes every volume on the disk and the disk, refusing first with outcome 'heldBeforeEject' when someone is holding one."
+        }
+      ]
+    },
+    {
+      "name": "jobs",
+      "tool": "operations_list",
+      "does": "reads",
+      "brief": "List past file operations, newest first, with filters.",
+      "args": [],
+      "flags": [
+        {
+          "name": "since",
+          "field": "since",
+          "type": "integer",
+          "help": "Start time at or after this (Unix seconds, as startedAt is)."
+        },
+        {
+          "name": "until",
+          "field": "until",
+          "type": "integer",
+          "help": "Start time at or before this (Unix seconds, as startedAt is)."
+        },
+        {
+          "name": "name",
+          "field": "name",
+          "type": "string",
+          "help": "Item name to match (case- and Unicode-folded), exact or prefix per nameMatch; not a substring search."
+        },
+        {
+          "name": "name-match",
+          "field": "nameMatch",
+          "type": "string",
+          "values": [
+            "exact",
+            "prefix"
+          ],
+          "help": "Default prefix."
+        },
+        {
+          "name": "kind",
+          "field": "kind",
+          "type": "string",
+          "values": [
+            "copy",
+            "move",
+            "delete",
+            "trash",
+            "rename",
+            "createFolder",
+            "createFile",
+            "archiveEdit",
+            "tag",
+            "attributes",
+            "edit"
+          ]
+        },
+        {
+          "name": "initiator",
+          "field": "initiator",
+          "type": "string",
+          "values": [
+            "user",
+            "aiClient",
+            "agent",
+            "agentEdited"
+          ]
+        },
+        {
+          "name": "execution-status",
+          "field": "executionStatus",
+          "type": "string",
+          "values": [
+            "queued",
+            "running",
+            "done",
+            "partlyDone",
+            "failed",
+            "canceled"
+          ]
+        },
+        {
+          "name": "rollback-state",
+          "field": "rollbackState",
+          "type": "string",
+          "values": [
+            "notRollbackable",
+            "rollbackable",
+            "rollingBack",
+            "rolledBack",
+            "partiallyRolledBack"
+          ]
+        },
+        {
+          "name": "limit",
+          "field": "limit",
+          "type": "integer",
+          "help": "Default 50, max 1000; a page may come back shorter, with returned, total, and truncated; use offset for the rest."
+        },
+        {
+          "name": "offset",
+          "field": "offset",
+          "type": "integer",
+          "help": "Operations to skip."
+        },
+        {
+          "name": "exact",
+          "field": "exact",
+          "type": "boolean",
+          "help": "true adds exact bytes and timestamps to rounded sizes and dates."
+        }
+      ]
+    },
+    {
+      "name": "job-items",
+      "tool": "operations_get",
+      "does": "reads",
+      "brief": "Read one past operation's header and a page of its items.",
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "The operation's id, as given by cmdr jobs, a copy/move/delete response, cmdr://state operations, or the queue tool."
+        }
+      ],
+      "flags": [
+        {
+          "name": "limit",
+          "field": "limit",
+          "type": "integer",
+          "help": "Default 200, max 1000; a page may come back shorter, with returned, total, and truncated; use offset for the rest."
+        },
+        {
+          "name": "offset",
+          "field": "offset",
+          "type": "integer",
+          "help": "Item rows to skip."
+        }
+      ]
+    },
+    {
+      "name": "ocr",
+      "tool": "image_facts",
+      "does": "reads",
+      "brief": "Read the recognized text and tags for given images.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "Absolute image paths, at most 200. A page may hold fewer than asked: check returned, total, and truncated, then ask for the rest."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "One volume id (see cmdr volumes); omit for every indexed local and SMB volume."
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "tool": "inspect_file",
+      "does": "reads",
+      "brief": "Read inside files: metadata, text windows, PDF text, spreadsheet rows, archive entries, image facts.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "Absolute file paths (~ ok), at most 200; check returned, total, truncated, and unanswered."
+        }
+      ],
+      "flags": [
+        {
+          "name": "start-line",
+          "field": "startLine",
+          "type": "integer",
+          "help": "Text: first window line; spreadsheet: first row (1-based, default 1)."
+        },
+        {
+          "name": "start-char",
+          "field": "startChar",
+          "type": "integer",
+          "help": "Text: first character within startLine, to read on in a cut line from cutAt (default 1)."
+        },
+        {
+          "name": "max-lines",
+          "field": "maxLines",
+          "type": "integer",
+          "help": "Text: window lines; spreadsheet: rows (default 200)."
+        },
+        {
+          "name": "sheet",
+          "field": "sheet",
+          "type": "string",
+          "help": "Spreadsheet: the sheet to read or search, from its sheets (default: the first one, or all for find)."
+        },
+        {
+          "name": "find-query",
+          "field": "find/query",
+          "type": "string"
+        },
+        {
+          "name": "find-regex",
+          "field": "find/regex",
+          "type": "boolean"
+        },
+        {
+          "name": "find-case-sensitive",
+          "field": "find/caseSensitive",
+          "type": "boolean"
+        },
+        {
+          "name": "page-start",
+          "field": "pageStart",
+          "type": "integer",
+          "help": "PDF: first page to read (default 1)."
+        },
+        {
+          "name": "max-pages",
+          "field": "maxPages",
+          "type": "integer",
+          "help": "PDF: pages to read (default 3)."
+        },
+        {
+          "name": "fields",
+          "field": "fields",
+          "type": "string",
+          "many": true,
+          "values": [
+            "dateTaken",
+            "cameraMake",
+            "cameraModel",
+            "lens",
+            "orientation",
+            "exposureTime",
+            "fNumber",
+            "iso",
+            "focalLength",
+            "gps"
+          ],
+          "help": "Images and photoDates entries: keep only these EXIF keys (default: all on an image, the date alone on an entry)."
+        },
+        {
+          "name": "offset",
+          "field": "offset",
+          "type": "integer",
+          "help": "Archive: entries or name matches to skip; resume with offset + returned."
+        },
+        {
+          "name": "photo-dates",
+          "field": "photoDates",
+          "type": "boolean",
+          "help": "An archive, or a folder inside one: date every photo and video under it in one call: a camera name's date and time, else its EXIF, else a messaging app's day-only name (the day it arrived), with a count per day. Never GPS unless fields names it."
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "tool": "list_dir",
+      "does": "reads",
+      "brief": "List a folder's children and recursive size from the drive index.",
+      "args": [
+        {
+          "name": "path",
+          "field": "path",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "Absolute or ~-relative folder to list. Relay the coverage block and any lower-bound size rather than a total the index can't back."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for a path on a connected volume."
+        },
+        {
+          "name": "sort-by",
+          "field": "sortBy",
+          "type": "string",
+          "values": [
+            "name",
+            "size",
+            "modified"
+          ],
+          "help": "size ranks files and folders together by space used (a folder by its recursive total). Default name."
+        },
+        {
+          "name": "order",
+          "field": "order",
+          "type": "string",
+          "values": [
+            "asc",
+            "desc"
+          ],
+          "help": "Default desc for size and modified, asc for name."
+        },
+        {
+          "name": "limit",
+          "field": "limit",
+          "type": "integer",
+          "help": "Default 50, max 1000; a page may come back shorter to fit one result."
+        },
+        {
+          "name": "offset",
+          "field": "offset",
+          "type": "integer",
+          "help": "Children to skip; resume with offset + returned."
+        },
+        {
+          "name": "type",
+          "field": "type",
+          "type": "string",
+          "values": [
+            "file",
+            "dir"
+          ],
+          "help": "Only files or only folders; omit for both."
+        },
+        {
+          "name": "exact",
+          "field": "exact",
+          "type": "boolean",
+          "help": "true adds exact bytes and timestamps to rounded sizes and dates."
+        }
+      ]
+    },
+    {
+      "name": "size",
+      "tool": "folder_sizes",
+      "does": "reads",
+      "brief": "Size many files and folders at once from the drive index.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "Files and folders to size: absolute or ~-relative, 1 to 200. A folder's size is its recursive total from the drive index; Cmdr never walks a folder live to measure it. Relay each row's coverage and any qualified size (≥, ~), never a bare number."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on connected volumes."
+        }
+      ]
+    },
+    {
+      "name": "importance",
+      "tool": "folder_importance",
+      "does": "reads",
+      "brief": "Explain one folder's importance score.",
+      "args": [
+        {
+          "name": "path",
+          "field": "path",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "Absolute or ~-relative folder to explain."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for a path on a connected volume."
+        }
+      ]
+    },
+    {
+      "name": "volumes",
+      "tool": "list_volumes",
+      "does": "reads",
+      "brief": "List every volume with its kind, root, index freshness, and connection state.",
+      "args": [],
+      "flags": []
+    },
+    {
+      "name": "connect",
+      "tool": "connect_volume",
+      "does": "changes",
+      "brief": "Connect a saved server or share with its stored credentials.",
+      "args": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "job",
+      "tool": "operation_status",
+      "does": "reads",
+      "brief": "Check an operation by id, or wait for it.",
+      "args": [
+        {
+          "name": "operation-id",
+          "field": "operationId",
+          "type": "string",
+          "required": true,
+          "help": "The operation's id, as a write tool, cmdr jobs, or cmdr://state operations gives it."
+        }
+      ],
+      "flags": []
+    },
+    {
+      "name": "mkdir",
+      "tool": "create_folder",
+      "does": "changes",
+      "brief": "Create a folder by path.",
+      "args": [
+        {
+          "name": "path",
+          "field": "parent",
+          "lastPartField": "name",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The new folder's name: one name, not a path."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for a path on a connected volume."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers where the folder would land and whether undo could reverse it, and creates nothing."
+        }
+      ]
+    },
+    {
+      "name": "create-file",
+      "tool": "create_file",
+      "does": "changes",
+      "brief": "Create an empty file by path.",
+      "args": [
+        {
+          "name": "path",
+          "field": "parent",
+          "lastPartField": "name",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The new file's name: one name, not a path. The file starts empty."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for a path on a connected volume."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers where the file would land and whether undo could reverse it, and creates nothing."
+        }
+      ]
+    },
+    {
+      "name": "tag",
+      "tool": "tag_items",
+      "does": "changes",
+      "brief": "Set, flip, or clear Finder color tags by path.",
+      "needs": "colorTags",
+      "sets": {
+        "action": "set"
+      },
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "The files to tag: absolute or ~-relative paths, all on one volume."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "colors",
+          "field": "colors",
+          "type": "string",
+          "many": true,
+          "values": [
+            "red",
+            "orange",
+            "yellow",
+            "green",
+            "blue",
+            "purple",
+            "gray"
+          ],
+          "help": "The Finder colors to set or flip (at least one). Leave out for clear."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers which files it would tag and whether undo could reverse it, and changes nothing."
+        }
+      ]
+    },
+    {
+      "name": "untag",
+      "tool": "tag_items",
+      "does": "changes",
+      "brief": "Set, flip, or clear Finder color tags by path.",
+      "needs": "colorTags",
+      "sets": {
+        "action": "clear"
+      },
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "The files to tag: absolute or ~-relative paths, all on one volume."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers which files it would tag and whether undo could reverse it, and changes nothing."
+        }
+      ]
+    },
+    {
+      "name": "copy",
+      "tool": "copy_items",
+      "does": "changes",
+      "brief": "Copy items into a folder by path; a person confirms.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "The items to transfer: absolute or ~-relative paths, all on one volume."
+        },
+        {
+          "name": "destination",
+          "field": "destination",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The folder the items land in: an absolute or ~-relative path."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "destination-volume-id",
+          "field": "destinationVolumeId",
+          "type": "string",
+          "help": "The destination's volume, when it isn't the sources' own."
+        },
+        {
+          "name": "on-conflict",
+          "field": "onConflict",
+          "type": "string",
+          "values": [
+            "skip",
+            "keepBoth"
+          ],
+          "help": "What a name already taken in the destination gets. Default skip. skip: leave the item where it is; the one already at the destination stays (the default). keepBoth: land it under a free \" (1)\" name beside the one already there."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers what would happen (where each item lands, what undo could reverse, any protected ground a person would be asked about) and starts nothing."
+        }
+      ]
+    },
+    {
+      "name": "rename",
+      "tool": "rename_items",
+      "does": "changes",
+      "brief": "Rename items by path; a person confirms.",
+      "args": [
+        {
+          "name": "path",
+          "field": "renames/0/path",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The item to rename: an absolute or ~-relative path."
+        },
+        {
+          "name": "new-name",
+          "field": "renames/0/newName",
+          "type": "string",
+          "required": true,
+          "help": "Its new name: one plain name in the same folder, not a path."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers what each rename would do and what undo could reverse, and renames nothing."
+        }
+      ]
+    },
+    {
+      "name": "compress",
+      "tool": "compress_items",
+      "does": "changes",
+      "brief": "Compress items into a zip or 7z by path; a person confirms.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "The items to compress: absolute or ~-relative paths, all on one volume."
+        },
+        {
+          "name": "destination",
+          "field": "destination",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The new archive's own path (ending in .zip or .7z), not a folder. Nothing may be there yet."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "destination-volume-id",
+          "field": "destinationVolumeId",
+          "type": "string",
+          "help": "The archive's volume, when it isn't the sources' own."
+        },
+        {
+          "name": "format",
+          "field": "format",
+          "type": "string",
+          "values": [
+            "zip",
+            "7z"
+          ],
+          "help": "zip or 7z. Needed only when destination has no .zip or .7z ending: it adds one. zip: A zip archive. 7z: A 7z archive."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers where the archive would land and what would stay out, and writes nothing."
+        }
+      ]
+    },
+    {
+      "name": "move",
+      "tool": "move_items",
+      "does": "changes",
+      "brief": "Move items into a folder by path; a person confirms.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "The items to transfer: absolute or ~-relative paths, all on one volume."
+        },
+        {
+          "name": "destination",
+          "field": "destination",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The folder the items land in: an absolute or ~-relative path."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "destination-volume-id",
+          "field": "destinationVolumeId",
+          "type": "string",
+          "help": "The destination's volume, when it isn't the sources' own."
+        },
+        {
+          "name": "on-conflict",
+          "field": "onConflict",
+          "type": "string",
+          "values": [
+            "skip",
+            "keepBoth"
+          ],
+          "help": "What a name already taken in the destination gets. Default skip. skip: leave the item where it is; the one already at the destination stays (the default). keepBoth: land it under a free \" (1)\" name beside the one already there."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers what would happen (where each item lands, what undo could reverse, any protected ground a person would be asked about) and starts nothing."
+        }
+      ]
+    },
+    {
+      "name": "trash",
+      "tool": "trash_items",
+      "does": "changes",
+      "brief": "Trash items by path; a person confirms.",
+      "args": [
+        {
+          "name": "paths",
+          "field": "paths",
+          "type": "string",
+          "many": true,
+          "required": true,
+          "holds": "path",
+          "help": "The items to move to the Trash: absolute or ~-relative paths, all on one volume."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for paths on a connected volume."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers what would happen (what undo could reverse, any protected ground a person would be asked about) and starts nothing."
+        }
+      ]
+    },
+    {
+      "name": "extract",
+      "tool": "extract_archive",
+      "does": "changes",
+      "brief": "Extract an archive into a folder by path; a person confirms.",
+      "args": [
+        {
+          "name": "path",
+          "field": "path",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The archive (zip, tar, 7z, and the like) or a folder inside one: an absolute or ~-relative path, like `~/Downloads/photos.zip` or `~/Downloads/photos.zip/2026`."
+        },
+        {
+          "name": "destination",
+          "field": "destination",
+          "type": "string",
+          "required": true,
+          "holds": "path",
+          "help": "The folder the entries land in: an absolute or ~-relative path."
+        }
+      ],
+      "flags": [
+        {
+          "name": "volume-id",
+          "field": "volumeId",
+          "type": "string",
+          "help": "From cmdr volumes or a result's location; omit for a path on a connected volume."
+        },
+        {
+          "name": "destination-volume-id",
+          "field": "destinationVolumeId",
+          "type": "string",
+          "help": "The destination's volume, when it isn't the archive's own."
+        },
+        {
+          "name": "on-conflict",
+          "field": "onConflict",
+          "type": "string",
+          "values": [
+            "skip",
+            "keepBoth"
+          ],
+          "help": "What a name already taken in the destination gets. Default skip. skip: leave the item where it is; the one already at the destination stays (the default). keepBoth: land it under a free \" (1)\" name beside the one already there."
+        },
+        {
+          "name": "dry-run",
+          "field": "dryRun",
+          "type": "boolean",
+          "help": "true answers what would happen (where each entry lands, what undo could reverse, any protected ground a person would be asked about) and starts nothing."
+        },
+        {
+          "name": "force",
+          "field": "force",
+          "type": "boolean",
+          "help": "true skips the zip-bomb check and the size and entry limits, for an archive you know is legit. It still stops before the destination's free space runs out, and a person still confirms. Default false."
+        }
+      ]
+    }
+  ]
+}

@@ -228,7 +228,9 @@ pub(super) fn outside_schema(name: &str, mut schema: Value) -> Value {
 /// Declarative tool table → `get_all_tools`, `execute_tool`, `ToolId`, `tool_access`, and `tool_schema`.
 ///
 /// Entry form:
-/// `"name" => { id: <Variant>, brief, desc, schema, subject: .., access: .., reach: .., load: .., run: <shape> <handler-path> }`.
+/// `"name" => { id: <Variant>, brief, desc, schema, subject: .., access: .., reach: .., cli: .., load: .., run: <shape> <handler-path> }`.
+///
+/// `cli` is the tool's `cmdr <verb>`, or why it has none (`cli.rs`).
 ///
 /// `ask` names a [`Sensitive`](Access::Sensitive) tool's plan: an `async fn(app, ctx, params) -> AskPlan` the
 /// dispatch runs ahead of the handler, and again after a yes (`ask.rs`).
@@ -265,6 +267,7 @@ macro_rules! mcp_tools {
         subject: $subject:expr,
         access: $access:expr,
         reach: $reach:expr,
+        cli: $cli:expr,
         load: $load:expr,
         $( needs: $needs:expr, )?
         $( ask: $ask:path, )?
@@ -434,6 +437,19 @@ macro_rules! mcp_tools {
         pub fn tool_reach(name: &str) -> Option<Reach> {
             match name {
                 $( $name => Some($reach), )*
+                _ => None,
+            }
+        }
+
+        /// What the tool is on the command line, or `None` for an unknown name. Test builds alone read the
+        /// column (`cli.rs`).
+        #[cfg(test)]
+        pub(crate) fn tool_cli(name: &str) -> Option<Cli> {
+            match name {
+                $( $name => {
+                    const CLI: Cli = $cli;
+                    Some(CLI)
+                } )*
                 _ => None,
             }
         }

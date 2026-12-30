@@ -1,0 +1,217 @@
+use serde_json::{Value, json};
+
+use super::rules::problems;
+use super::verbs_file::{fields_of, holds, write};
+use super::{Cli, Entry, Verb, table};
+use crate::agent_path;
+
+const VERBS_JSON: &str = include_str!("../../../cmdr-cli/src/verbs.json");
+
+#[test]
+fn the_table_keeps_every_rule() {
+    assert_eq!(problems(&table()), Vec::<String>::new());
+}
+
+/// Run it with `UPDATE_SNAPSHOT=1` after a change to a verb, a schema, or a description, read the diff, and
+/// commit it.
+#[test]
+fn verbs_json_is_up_to_date() {
+    let now = write(&table());
+    if std::env::var_os("UPDATE_SNAPSHOT").is_some() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../cmdr-cli/src/verbs.json");
+        std::fs::write(path, &now).unwrap();
+        return;
+    }
+    // Not `assert_eq!`: both texts are thousands of lines.
+    let differs = now.lines().zip(VERBS_JSON.lines()).find(|(now, was)| now != was);
+    assert!(
+        now == VERBS_JSON,
+        "crates/cmdr-cli/src/verbs.json is out of date. Run this test with UPDATE_SNAPSHOT=1 and read the diff. \
+         First line that differs (now, in the file): {differs:?}"
+    );
+}
+
+/// A path `cmdr` doesn't know is one would reach the tool relative, and be refused.
+#[test]
+fn every_path_a_verbs_tool_takes_is_marked_in_the_file() {
+    for entry in table().iter().filter(|entry| matches!(entry.cli, Cli::Verbs(_))) {
+        let marked = fields_of(&entry.schema)
+            .iter()
+            .filter(|field| holds(&entry.tool, field).is_some())
+            .count();
+        assert_eq!(marked, agent_path::fields(&entry.tool).len(), "`{}`", entry.tool);
+    }
+}
+
+/// `cmdr help` names verbs. A tool's name there would send someone to a command that isn't one.
+#[test]
+fn no_help_names_a_tool_that_has_a_verb() {
+    let file: Value = serde_json::from_str(&write(&table())).unwrap();
+    let mut texts = Vec::new();
+    for verb in file["verbs"].as_array().unwrap() {
+        texts.push(verb["brief"].as_str().unwrap());
+        let said = ["args", "flags"]
+            .into_iter()
+            .flat_map(|key| verb[key].as_array().unwrap());
+        texts.extend(said.filter_map(|one| one["help"].as_str()));
+    }
+    for entry in table().iter().filter(|entry| entry.tool.contains('_')) {
+        if matches!(entry.cli, Cli::Not(_)) {
+            continue;
+        }
+        let named = texts.iter().find(|text| text.contains(entry.tool.as_str()));
+        assert_eq!(named, None, "`{}`", entry.tool);
+    }
+}
+
+// ── The rules, each over a made-up table that breaks it ──────────────────────
+
+fn entry(tool: &str, cli: Cli) -> Entry {
+    Entry {
+        tool: tool.to_string(),
+        brief: "Does something.",
+        schema: json!({
+            "type": "object",
+            "properties": {
+                "paths": { "type": "array", "items": { "type": "string" } },
+                "action": { "type": "string", "enum": ["on", "off"] },
+                "maxWait": { "type": "integer" },
+            },
+            "required": ["paths"],
+        }),
+        cli,
+        reads: false,
+        closed: None,
+        unscoped: false,
+        needs: None,
+    }
+}
+
+const FINE: Cli = Cli::Verbs(&[Verb::new("frob", &["paths"])]);
+
+#[track_caller]
+fn assert_one_problem(table: &[Entry], says: &str) {
+    assert_eq!(problems(table), [says.to_string()]);
+}
+
+#[test]
+fn a_table_that_keeps_every_rule_has_no_problems() {
+    let table = [entry("frob_items", FINE), entry("sort_pane", Cli::Not("sorts a pane"))];
+    assert_eq!(problems(&table), Vec::<String>::new());
+}
+
+#[test]
+fn a_tool_with_neither_a_verb_nor_a_reason_is_a_problem() {
+    assert_one_problem(
+        &[entry("new_tool", Cli::Verbs(&[]))],
+        "`new_tool` has neither a verb nor a reason for having none",
+    );
+    assert_one_problem(
+        &[entry("new_tool", Cli::Not(" "))],
+        "`new_tool` has no verb and doesn't say why in one line",
+    );
+}
+
+#[test]
+fn two_tools_with_one_verb_are_a_problem() {
+    assert_one_problem(
+        &[entry("frob_items", FINE), entry("frob_more", FINE)],
+        "`frob` is both `frob_items`'s and `frob_more`'s",
+    );
+}
+
+#[test]
+fn a_verb_can_take_neither_a_reserved_word_nor_one_of_cmdrs_own() {
+    let mut later = entry("frob_later", Cli::Reserved("frob"));
+    later.unscoped = true;
+    assert_one_problem(
+        &[later, entry("frob_items", FINE)],
+        "`frob` is both `frob_later`'s and `frob_items`'s",
+    );
+    const STATUS: Cli = Cli::Verbs(&[Verb::new("status", &["paths"])]);
+    assert_one_problem(
+        &[entry("app_status", STATUS)],
+        "`status` is both `cmdr itself`'s and `app_status`'s",
+    );
+}
+
+#[test]
+fn a_verb_for_a_tool_no_agent_may_run_is_a_problem() {
+    let mut unscoped = entry("frob_items", FINE);
+    unscoped.unscoped = true;
+    assert_one_problem(
+        &[unscoped],
+        "`frob_items` can't keep to a grant yet, so reserve its verb with `Cli::Reserved`",
+    );
+    let mut closed = entry("frob_items", FINE);
+    closed.closed = Some("it's for direct mode");
+    assert_one_problem(
+        &[closed],
+        "`frob_items` has a verb no agent may run: it's for direct mode",
+    );
+}
+
+#[test]
+fn a_reserved_verb_is_due_once_its_tool_keeps_to_a_grant() {
+    assert_one_problem(
+        &[entry("frob_items", Cli::Reserved("frob"))],
+        "`frob_items` can keep to a grant now, so give it its verb, `frob`",
+    );
+}
+
+#[test]
+fn a_verb_that_disagrees_with_its_schema_is_a_problem() {
+    const UNKNOWN: Cli = Cli::Verbs(&[Verb::new("frob", &["paths", "gone"])]);
+    const MISSING: Cli = Cli::Verbs(&[Verb::new("frob", &[])]);
+    assert_one_problem(
+        &[entry("frob_items", UNKNOWN)],
+        "`frob` names `gone`, which `frob_items`'s schema doesn't have",
+    );
+    assert_one_problem(
+        &[entry("frob_items", MISSING)],
+        "`frob` leaves `paths` to a flag, and the tool requires it",
+    );
+}
+
+#[test]
+fn a_value_no_verb_fixes_is_a_problem() {
+    const ON: Cli = Cli::Verbs(&[Verb::new("frob", &["paths"]).setting(&[("action", "on")])]);
+    assert_one_problem(&[entry("frob_items", ON)], "`frob_items` has no verb for `action: off`");
+}
+
+#[test]
+fn a_field_that_would_shadow_one_of_cmdrs_own_flags_is_a_problem() {
+    let mut taken = entry("frob_items", FINE);
+    taken.schema["properties"]["noWait"] = json!({ "type": "boolean" });
+    assert_one_problem(
+        &[taken],
+        "`frob` has a field for `--no-wait`, which `cmdr` answers itself",
+    );
+}
+
+#[test]
+fn a_new_field_becomes_a_flag_with_no_edit_to_the_verb() {
+    let mut grown = entry("frob_items", FINE);
+    grown.schema["properties"]["find"] = json!({
+        "type": "object",
+        "properties": { "caseSensitive": { "type": "boolean", "description": "As frob_items does." } },
+    });
+    let file: Value = serde_json::from_str(&write(&[grown])).unwrap();
+    assert_eq!(
+        file["verbs"][0]["flags"],
+        json!([
+            { "name": "action", "field": "action", "type": "string", "values": ["on", "off"] },
+            { "name": "max-wait", "field": "maxWait", "type": "integer" },
+            { "name": "find-case-sensitive", "field": "find/caseSensitive", "type": "boolean", "help": "As cmdr frob does." },
+        ])
+    );
+}
+
+#[test]
+fn a_verb_that_fixes_the_action_requires_what_it_takes_by_position() {
+    const BY_ID: Cli = Cli::Verbs(&[Verb::new("frob", &["maxWait"])
+        .setting(&[("action", "on")])
+        .hiding(&["paths"])]);
+    let file: Value = serde_json::from_str(&write(&[entry("frob_items", BY_ID)])).unwrap();
+    assert_eq!(file["verbs"][0]["args"][0]["required"], json!(true));
+}

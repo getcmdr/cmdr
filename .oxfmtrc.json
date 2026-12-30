@@ -31,6 +31,7 @@
     "**/coverage/",
     "apps/desktop/test/smb-servers/.compose/",
     "crates/cmdr-tools/src/tests/fixtures/",
+    "crates/cmdr-cli/src/verbs.json",
     "crates/cmdr-agent/src/prompts/",
     "THIRD-PARTY-NOTICES.md",
     "apps/desktop/src/lib/licensing/third-party-packages.gen.json"

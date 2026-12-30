@@ -14,6 +14,8 @@ use super::actions::{
     tags, unlock, view,
 };
 use super::ask_plans;
+#[cfg(test)]
+use super::cli::{self, Cli, Verb};
 use super::params;
 use super::policy::ToolCtx;
 use super::registry::{Access, Load, Needs, Reach, Tool};
@@ -30,6 +32,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("switches a pane; a command names its volume with --volume-id"),
         load: Load::Deferred,
         run: nav_params nav::execute_nav_command_with_params
     },
@@ -41,6 +44,7 @@ mcp_tools! {
         subject: SubjectSpec::Path("path"),
         access: Access::AppState,
         reach: Reach::Inputs,
+        cli: Cli::Not("moves a pane; cmdr <path> opens Cmdr at a folder"),
         load: Load::Core,
         run: nav_params nav::execute_nav_command_with_params
     },
@@ -52,6 +56,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("moves a pane"),
         load: Load::Deferred,
         run: nav nav::execute_nav_command
     },
@@ -63,6 +68,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("moves a pane"),
         load: Load::Deferred,
         run: nav nav::execute_nav_command
     },
@@ -74,6 +80,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("moves a pane"),
         load: Load::Deferred,
         run: nav nav::execute_nav_command
     },
@@ -85,6 +92,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("moves a pane's cursor"),
         load: Load::Deferred,
         run: nav_params nav::execute_nav_command_with_params
     },
@@ -98,6 +106,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("moves a pane's cursor"),
         load: Load::Deferred,
         run: nav_params nav::execute_nav_command_with_params
     },
@@ -109,6 +118,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Pane,
+        cli: Cli::Not("acts on whatever a pane's cursor is on"),
         load: Load::Deferred,
         ask: ask_plans::plan_open_under_cursor,
         run: ctx_params nav::execute_open_under_cursor
@@ -123,6 +133,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("selects in a pane; a command names its items by path"),
         load: Load::Core,
         run: app_params file_ops::execute_select_command
     },
@@ -136,6 +147,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
+        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs copy_items"),
         load: Load::Core,
         run: ctx_params file_ops::execute_copy
     },
@@ -147,6 +159,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
+        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs move_items"),
         load: Load::Core,
         run: ctx_params file_ops::execute_move
     },
@@ -158,6 +171,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
+        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs compress_items"),
         load: Load::Deferred,
         run: ctx_params file_ops::execute_compress
     },
@@ -169,6 +183,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
+        cli: Cli::Not("opens a dialog on a pane's selection; trash takes paths"),
         load: Load::Core,
         run: ctx_params file_ops::execute_delete
     },
@@ -180,6 +195,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
+        cli: Cli::Not("opens a dialog on a pane's selection, and no tool takes paths for this yet"),
         load: Load::Deferred,
         run: ctx_params attributes::execute_change_attributes
     },
@@ -192,6 +208,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
+        cli: Cli::Not("opens an editor in a pane; the verb runs rename_items"),
         load: Load::Core,
         run: ctx_params file_ops::execute_rename
     },
@@ -206,6 +223,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Propose,
         reach: Reach::Pane,
+        cli: Cli::Not("renames what a pane shows, once a person has reviewed it; rename takes paths"),
         load: Load::Deferred,
         run: ctx_params multi_rename::execute_multi_rename
     },
@@ -218,6 +236,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::LightWrite,
         reach: Reach::Pane,
+        cli: Cli::Not("creates in a pane's folder; the verb runs create_folder"),
         load: Load::Core,
         run: ctx_params file_ops::execute_mkdir
     },
@@ -230,6 +249,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::LightWrite,
         reach: Reach::Pane,
+        cli: Cli::Not("creates in a pane's folder; create-file takes a path"),
         load: Load::Deferred,
         run: ctx_params file_ops::execute_mkfile
     },
@@ -241,6 +261,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("re-reads a pane"),
         load: Load::Deferred,
         run: app_only file_ops::execute_refresh
     },
@@ -257,6 +278,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Sensitive,
         reach: Reach::Pane,
+        cli: Cli::Not("tags what a pane shows; the verb runs tag_items"),
         load: Load::Deferred,
         needs: Needs::ColorTags,
         ask: ask_plans::plan_tag,
@@ -272,6 +294,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Nothing,
+        cli: Cli::Not("changes how the panes look"),
         load: Load::Deferred,
         run: app_only view::execute_toggle_hidden
     },
@@ -283,6 +306,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("changes how a pane looks"),
         load: Load::Deferred,
         run: app_params view::execute_set_view_mode
     },
@@ -294,6 +318,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("sorts a pane; list --sort-by sorts an answer"),
         load: Load::Deferred,
         run: app_params view::execute_sort
     },
@@ -307,6 +332,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("arranges a pane's tabs"),
         load: Load::Deferred,
         run: app_params app::execute_tab
     },
@@ -320,6 +346,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Inputs,
+        cli: Cli::Not("opens and closes Cmdr's dialogs"),
         load: Load::Core,
         run: ctx_params dialogs::execute_dialog_command
     },
@@ -331,6 +358,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::DevOnly("the one way past a person; it IS the human step"),
         reach: Reach::Nothing,
+        cli: Cli::Not("presses a button that's a person's to press"),
         load: Load::Deferred,
         run: app_params dialog_confirm::execute_dialog_confirm
     },
@@ -342,6 +370,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Nothing,
+        cli: Cli::Not("opens a dialog; search answers in the shell"),
         load: Load::Deferred,
         run: ctx_params dialogs::execute_open_search_dialog
     },
@@ -355,6 +384,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Nothing,
+        cli: Cli::Not("closes Cmdr, which is up to the person using it"),
         load: Load::Deferred,
         ask: ask_plans::plan_quit,
         run: sync_app quit::execute_quit
@@ -367,6 +397,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Nothing,
+        cli: Cli::Not("moves the focus between panes"),
         load: Load::Deferred,
         run: sync_app app::execute_switch_pane
     },
@@ -378,6 +409,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Nothing,
+        cli: Cli::Not("swaps the panes"),
         load: Load::Deferred,
         run: sync_app app::execute_swap_panes
     },
@@ -392,6 +424,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Verbs(&[Verb::new("search", &["pattern"])]),
         load: Load::Core,
         run: host_params cmdr_agent_tools::read::search
     },
@@ -403,6 +436,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::DevOnly("the agent is already an LLM; a nested call bills twice and hides the translation"),
         reach: Reach::Unscoped("runs a search anywhere, unfiltered"),
+        cli: Cli::Not("has a model word the query, so a script couldn't rely on it; search takes the filters"),
         load: Load::Deferred,
         run: app_params search::execute_ai_search
     },
@@ -418,6 +452,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Unscoped("walks both trees whole, past the folders a grant leaves out"),
+        cli: Cli::Reserved("compare"),
         load: Load::Deferred,
         run: ctx_params compare::execute_compare_folders
     },
@@ -429,6 +464,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::ReadContents,
         reach: Reach::Unscoped("matches anywhere in the index, unfiltered"),
+        cli: Cli::Reserved("find-copies"),
         load: Load::Deferred,
         run: ctx_params find_copies::execute_find_copies
     },
@@ -440,6 +476,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Initiate,
         reach: Reach::Inputs,
+        cli: Cli::Not("opens a dialog for a person to review"),
         load: Load::Deferred,
         run: ctx_params sync::execute_propose_sync
     },
@@ -455,6 +492,7 @@ mcp_tools! {
         subject: SubjectSpec::Setting,
         access: Access::Sensitive,
         reach: Reach::Nothing,
+        cli: Cli::Not("changes Cmdr's settings, which belong to the person using it"),
         load: Load::Deferred,
         ask: ask_plans::plan_set_setting,
         run: app_params async_tools::execute_set_setting
@@ -471,6 +509,7 @@ mcp_tools! {
         subject: SubjectSpec::Volume("volumeId"),
         access: Access::Sensitive,
         reach: Reach::Nothing,
+        cli: Cli::Not("switches a drive's index on or off, which is a setting"),
         load: Load::Deferred,
         ask: ask_plans::plan_indexing,
         run: params_only indexing::execute_indexing
@@ -491,6 +530,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Filters,
+        cli: cli::QUEUE,
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::queue
     },
@@ -502,6 +542,7 @@ mcp_tools! {
         subject: SubjectSpec::Operation("operationId"),
         access: Access::DevOnly("the question is already in front of the person, and it clears their Locked flag or deny ACL"),
         reach: Reach::Nothing,
+        cli: Cli::Not("answers a question that's in front of a person"),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::queue_move_locked
     },
@@ -515,6 +556,7 @@ mcp_tools! {
         subject: SubjectSpec::Operation("operationId"),
         access: Access::DevOnly("the question is already in front of the person"),
         reach: Reach::Nothing,
+        cli: Cli::Not("answers a question that's in front of a person; copy --on-conflict says it up front"),
         load: Load::Deferred,
         run: params_only conflicts::execute_resolve_conflict
     },
@@ -529,6 +571,7 @@ mcp_tools! {
         subject: SubjectSpec::Path("path"),
         access: Access::AppState,
         reach: Reach::Unscoped("its refusal names the archive that's asking, wherever that is"),
+        cli: Cli::Not("answers a password prompt in the window, and a shell would keep the password in its history"),
         load: Load::Deferred,
         run: app_params unlock::execute_unlock
     },
@@ -544,6 +587,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Filters,
+        cli: Cli::Not("edits the person's favorites menu"),
         load: Load::Deferred,
         run: ctx_params favorites::execute_favorites
     },
@@ -557,6 +601,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::DevOnly("a model-chosen address would be an exfiltration channel; the agent has propose_server"),
         reach: Reach::Nothing,
+        cli: Cli::Not("adds a server, which a person does in Cmdr; connect takes a saved one"),
         load: Load::Deferred,
         run: app_params async_tools::execute_connect_to_server
     },
@@ -568,6 +613,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Nothing,
+        cli: Cli::Not("edits the person's list of servers"),
         load: Load::Deferred,
         ask: ask_plans::plan_remove_manual_server,
         run: sync_app_params async_tools::execute_remove_manual_server
@@ -584,6 +630,7 @@ mcp_tools! {
         subject: SubjectSpec::Volume("volumeId"),
         access: Access::Session,
         reach: Reach::Filters,
+        cli: Cli::Not("makes a share faster and changes no answer"),
         load: Load::Deferred,
         run: ctx_params async_tools::execute_upgrade_smb_to_direct
     },
@@ -599,6 +646,7 @@ mcp_tools! {
         subject: SubjectSpec::Volume("volumeId"),
         access: Access::Sensitive,
         reach: Reach::Nothing,
+        cli: Cli::Verbs(&[Verb::new("eject", &["volumeId"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_eject,
         run: params_only eject::execute_eject
@@ -613,6 +661,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Not("watches panes and indexes; job --wait waits for work"),
         load: Load::Deferred,
         run: ctx_params await_condition::execute_await
     },
@@ -626,6 +675,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AppState,
         reach: Reach::Pane,
+        cli: Cli::Not("moves a pane"),
         load: Load::Deferred,
         run: ctx_params downloads::execute_go_to_latest_download
     },
@@ -639,6 +689,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Verbs(&[Verb::new("jobs", &[])]),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::operations_list
     },
@@ -650,6 +701,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Verbs(&[Verb::new("job-items", &["operationId"])]),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::operations_get
     },
@@ -661,6 +713,7 @@ mcp_tools! {
         subject: SubjectSpec::Operation("operationId"),
         access: Access::Sensitive,
         reach: Reach::Unscoped("undoes any operation, writing and naming wherever it touched, until G10 scopes it to the caller's own"),
+        cli: Cli::Reserved("rollback"),
         load: Load::Deferred,
         ask: ask_plans::plan_operations_rollback,
         run: host_params cmdr_agent_tools::jobs::operations_rollback
@@ -678,6 +731,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         reach: Reach::Unscoped("matches anywhere in the index, unfiltered"),
+        cli: Cli::Reserved("photos"),
         load: Load::Deferred,
         run: app_params photos::execute_search_photos
     },
@@ -694,6 +748,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("ocr", &["paths"])]),
         load: Load::Core,
         run: ctx_params image_facts::execute_image_facts
     },
@@ -710,6 +765,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Nothing,
+        cli: Cli::Not("measures Cmdr itself, for the people who build it"),
         load: Load::Deferred,
         needs: Needs::MemoryDiagnostics,
         run: params_only memory::execute_memory_diagnostics
@@ -724,6 +780,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Nothing,
+        cli: Cli::Not("measures Cmdr itself, for the people who build it"),
         load: Load::Deferred,
         needs: Needs::CpuDiagnostics,
         run: params_only cpu::execute_cpu_diagnostics
@@ -738,6 +795,7 @@ mcp_tools! {
         subject: SubjectSpec::Resource,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Not("shows Cmdr's own panes, settings, and logs, not files"),
         load: Load::Deferred,
         run: ctx_params read_tool::execute_read_resource
     },
@@ -753,6 +811,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Not("shows what's in Cmdr's window; volumes lists the drives"),
         load: Load::Core,
         run: ctx_params crate::read::state::execute_app_state
     },
@@ -769,6 +828,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("read", &["paths"])]),
         load: Load::Core,
         run: ctx_params crate::read::inspect::execute_inspect_file
     },
@@ -780,6 +840,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Propose,
         reach: Reach::Inputs,
+        cli: Cli::Not("stages a plan for a person to review; rename takes paths"),
         load: Load::Core,
         run: ctx_params crate::propose::rename::execute_propose_rename_plan
     },
@@ -791,6 +852,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("list", &["path"])]),
         load: Load::Core,
         run: host_params cmdr_agent_tools::read::list_dir
     },
@@ -802,6 +864,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("size", &["paths"])]),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::read::folder_sizes
     },
@@ -813,6 +876,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Pane,
+        cli: Cli::Not("lists a pane; list takes a path"),
         load: Load::Core,
         run: ctx_params crate::read::pane_listing::execute_list_pane_files
     },
@@ -824,6 +888,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Unscoped("Cmdr's own sweep names places anywhere, unfiltered"),
+        cli: Cli::Not("helps an assistant decide where to look; importance answers for one folder"),
         load: Load::Deferred,
         run: params_only crate::read::importance::execute_important_folders
     },
@@ -835,6 +900,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("importance", &["path"])]),
         load: Load::Deferred,
         run: ctx_params crate::read::importance::execute_folder_importance
     },
@@ -846,6 +912,7 @@ mcp_tools! {
         subject: SubjectSpec::Path("path"),
         access: Access::ReadContents,
         reach: Reach::Unscoped("names the Library data, repo root, and copy source around its path, unfiltered"),
+        cli: Cli::Reserved("about"),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::read::about_item
     },
@@ -857,6 +924,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Unscoped("Cmdr's own sweep names places anywhere, unfiltered"),
+        cli: Cli::Not("lists proposals, which a person reviews in Cmdr"),
         load: Load::Deferred,
         run: ctx_params crate::suggestions::execute_list_suggestions
     },
@@ -868,6 +936,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Unscoped("Cmdr's own sweep names places anywhere, unfiltered"),
+        cli: Cli::Not("shows a proposal, which a person reviews in Cmdr"),
         load: Load::Deferred,
         run: ctx_params crate::suggestions::execute_get_suggestion_group
     },
@@ -879,6 +948,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Propose,
         reach: Reach::Unscoped("a selector matches a whole tree, past the folders a grant leaves out"),
+        cli: Cli::Not("stages proposals for a person to review; a script changes files with the verbs"),
         load: Load::Core,
         run: ctx_params crate::suggestions::execute_propose_suggestions
     },
@@ -890,6 +960,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Propose,
         reach: Reach::Unscoped("says which servers are saved, and rewrites a waiting suggestion by its id"),
+        cli: Cli::Not("stages a server for a person to approve"),
         load: Load::Deferred,
         run: ctx_params crate::suggestions::execute_propose_server
     },
@@ -901,6 +972,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::AskCmdrOnly("the names of the user's servers come from a file outside agents don't get to read through Cmdr"),
         reach: Reach::Unscoped("names servers from the user's SSH config"),
+        cli: Cli::Not("is Ask Cmdr's alone"),
         load: Load::Deferred,
         run: params_only crate::ssh_hosts::execute_list_ssh_hosts
     },
@@ -912,6 +984,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Nothing,
+        cli: Cli::Not("is how an assistant says it has nothing to add"),
         load: Load::Core,
         run: app_params crate::quiet::execute_nothing_to_suggest
     },
@@ -923,6 +996,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Memory,
         reach: Reach::Nothing,
+        cli: Cli::Not("keeps Ask Cmdr's notes"),
         load: Load::Core,
         run: params_only crate::memory::execute_memory_write
     },
@@ -934,6 +1008,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Memory,
         reach: Reach::Nothing,
+        cli: Cli::Not("keeps Ask Cmdr's notes"),
         load: Load::Core,
         run: params_only crate::memory::execute_memory_edit
     },
@@ -945,6 +1020,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Verbs(&[Verb::new("volumes", &[])]),
         load: Load::Core,
         run: ctx_params crate::read::volumes::execute_list_volumes
     },
@@ -956,6 +1032,7 @@ mcp_tools! {
         subject: SubjectSpec::Custom,
         access: Access::Session,
         reach: Reach::Filters,
+        cli: Cli::Verbs(&[Verb::new("connect", &["volumeId"])]),
         load: Load::Deferred,
         run: ctx_params crate::connect::execute_connect_volume
     },
@@ -969,6 +1046,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Nothing,
+        cli: Cli::Not("is about tools; cmdr help lists the verbs"),
         load: Load::Meta("It's about tools, and an outside client's tools/list already holds every schema."),
         run: params_only crate::meta::execute_tool_details
     },
@@ -980,6 +1058,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         reach: Reach::Nothing,
+        cli: Cli::Not("runs another tool, which a verb does by itself"),
         load: Load::Meta("It runs a tool the agent wasn't declared, and an outside client is declared them all."),
         run: params_only crate::meta::execute_use_tool
     },
@@ -993,6 +1072,7 @@ mcp_tools! {
         subject: SubjectSpec::Operation("operationId"),
         access: Access::Read,
         reach: Reach::Filters,
+        cli: Cli::Verbs(&[Verb::new("job", &["operationId"]).hiding(&["waitSeconds"])]),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::jobs::operation_status
     },
@@ -1006,6 +1086,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::LightWrite,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("mkdir", &[]).creating("parent", "name")]),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::write::create_folder
     },
@@ -1017,6 +1098,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::LightWrite,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("create-file", &[]).creating("parent", "name")]),
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::write::create_file
     },
@@ -1028,6 +1110,10 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::LightWrite,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[
+            Verb::new("tag", &["paths"]).setting(&[("action", "set")]),
+            Verb::new("untag", &["paths"]).setting(&[("action", "clear")]).hiding(&["colors"]),
+        ]),
         load: Load::Deferred,
         needs: Needs::ColorTags,
         run: host_params cmdr_agent_tools::write::tag_items
@@ -1040,6 +1126,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("copy", &["paths", "destination"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_copy_items,
         run: host_params cmdr_agent_tools::write::copy_items
@@ -1052,6 +1139,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("rename", &["renames/0/path", "renames/0/newName"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_rename_items,
         run: host_params cmdr_agent_tools::write::rename_items
@@ -1064,6 +1152,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("compress", &["paths", "destination"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_compress_items,
         run: host_params cmdr_agent_tools::write::compress_items
@@ -1076,6 +1165,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("move", &["paths", "destination"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_move_items,
         run: host_params cmdr_agent_tools::write::move_items
@@ -1088,6 +1178,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("trash", &["paths"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_trash_items,
         run: host_params cmdr_agent_tools::write::trash_items
@@ -1100,6 +1191,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
+        cli: Cli::Verbs(&[Verb::new("extract", &["path", "destination"])]),
         load: Load::Deferred,
         ask: ask_plans::plan_extract_archive,
         run: host_params cmdr_agent_tools::write::extract_archive

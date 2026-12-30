@@ -79,6 +79,12 @@ while the binary becomes the one entry on PATH; the script in turn forwards `mcp
 the binary shipped also gets `cmdr mcp`. Porting `cmdr <path>` into Rust belongs with the generated verbs
 (getcmdr/cmdr#1995), when the CLI grows past `mcp`.
 
+## The verbs (`verbs.json`)
+
+`src/verbs.json` lists every `cmdr <verb>` with its arguments and flags. `cmdr-tools`' tests write it from the tool
+table (`crates/cmdr-tools/src/cli.rs`), so ❌ never edit it by hand. The binary doesn't read it yet, and no verb runs:
+that's card 3 of `docs/specs/cli-output-contract.md`.
+
 ## Bundling and signing
 
 The release workflow builds `cmdr-cli` per arch in `compile`, joins the two with `lipo` in `sign`, signs it with the

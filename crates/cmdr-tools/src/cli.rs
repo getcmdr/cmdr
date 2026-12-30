@@ -1,0 +1,147 @@
+//! The table's `cli` column: which `cmdr <verb>` runs a tool, or why none does
+//! (`docs/specs/cli-output-contract.md`, #1995).
+//!
+//! The column names a verb and what it takes by position. Everything else comes from the tool's schema:
+//! [`verbs_file`] writes both to `crates/cmdr-cli/src/verbs.json`, and [`rules`] holds what a table must
+//! keep to. Test builds alone read the column, since `cmdr` ships the written file.
+
+mod rules;
+mod verbs_file;
+
+#[cfg(test)]
+mod tests;
+
+/// What a tool is on the command line. Every table entry says it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Cli {
+    /// One verb for each thing a script would do with the tool.
+    Verbs(&'static [Verb]),
+    /// The verb it gets once it can keep to a grant's folders ([`Reach::Unscoped`](crate::Reach) today), so
+    /// nothing else takes the word.
+    Reserved(&'static str),
+    /// No verb. The string is the one-line reason.
+    Not(&'static str),
+}
+
+/// One `cmdr <name>`. Whatever it doesn't mention becomes a flag, so a field added to a schema gets its
+/// flag with no edit here.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Verb {
+    name: &'static str,
+    args: &'static [&'static str],
+    new_item: Option<NewItem>,
+    sets: &'static [(&'static str, &'static str)],
+    hides: &'static [&'static str],
+}
+
+/// Two fields one path fills: the folder it names, and its last part.
+#[derive(Debug, Clone, Copy)]
+struct NewItem {
+    folder: &'static str,
+    name: &'static str,
+}
+
+impl Verb {
+    /// `args` are the schema fields taken by position, in order: `paths`, or a place inside a list's first
+    /// row (`renames/0/path`). A list takes every word the others leave.
+    pub(crate) const fn new(name: &'static str, args: &'static [&'static str]) -> Self {
+        Self {
+            name,
+            args,
+            new_item: None,
+            sets: &[],
+            hides: &[],
+        }
+    }
+
+    /// Takes the path of something to create, for a tool that asks for its `folder` and `name` apart.
+    pub(crate) const fn creating(mut self, folder: &'static str, name: &'static str) -> Self {
+        self.new_item = Some(NewItem { folder, name });
+        self
+    }
+
+    /// Fixes `field` to `value`, one of the schema's own.
+    pub(crate) const fn setting(mut self, fields: &'static [(&'static str, &'static str)]) -> Self {
+        self.sets = fields;
+        self
+    }
+
+    /// Leaves out fields that mean nothing to this verb, or that `cmdr` fills in.
+    pub(crate) const fn hiding(mut self, fields: &'static [&'static str]) -> Self {
+        self.hides = fields;
+        self
+    }
+}
+
+/// `queue`'s verbs, one for each of its actions. Here to keep the table short.
+pub(crate) const QUEUE: Cli = Cli::Verbs(&[
+    Verb::new("pause", &["operationId"])
+        .setting(&[("action", "pause")])
+        .hiding(&["operationIds"]),
+    Verb::new("resume", &["operationId"])
+        .setting(&[("action", "resume")])
+        .hiding(&["operationIds"]),
+    Verb::new("cancel", &["operationIds"])
+        .setting(&[("action", "cancel")])
+        .hiding(&["operationId"]),
+    Verb::new("start-now", &["operationId"])
+        .setting(&[("action", "start_now")])
+        .hiding(&["operationIds"]),
+    Verb::new("skip-missing", &["operationId"])
+        .setting(&[("action", "continue_without_gone")])
+        .hiding(&["operationIds"]),
+    Verb::new("skip-locked", &["operationId"])
+        .setting(&[("action", "skip_locked")])
+        .hiding(&["operationIds"]),
+    Verb::new("pause-all", &[])
+        .setting(&[("action", "pause_all")])
+        .hiding(&["operationId", "operationIds"]),
+    Verb::new("resume-all", &[])
+        .setting(&[("action", "resume_all")])
+        .hiding(&["operationId", "operationIds"]),
+]);
+
+/// One table entry, as much of it as the command line comes from.
+#[derive(Clone)]
+struct Entry {
+    tool: String,
+    brief: &'static str,
+    schema: serde_json::Value,
+    cli: Cli,
+    /// Changes nothing, anywhere.
+    reads: bool,
+    /// Why no agent with a grant can run it, if none can.
+    closed: Option<&'static str>,
+    /// Can't keep to a grant's folders yet.
+    unscoped: bool,
+    needs: Option<crate::Needs>,
+}
+
+/// The whole table.
+fn table() -> Vec<Entry> {
+    use crate::{Access, Load, Reach, ToolId, table};
+
+    ToolId::KNOWN
+        .iter()
+        .map(|id| {
+            let tool = id.as_wire_name();
+            let access = table::tool_access(tool).expect("a table entry");
+            let load = table::tool_load(tool).expect("a table entry");
+            Entry {
+                tool: tool.to_string(),
+                brief: id.brief().expect("a table entry"),
+                schema: table::tool_schema(tool).expect("a table entry"),
+                cli: table::tool_cli(tool).expect("a table entry"),
+                reads: access.hints().read_only_hint == Some(true),
+                closed: match (access, load) {
+                    (Access::DevOnly(_), _) => Some("it's for direct mode"),
+                    (Access::AskCmdrOnly(_), _) | (_, Load::Meta(_)) => Some("it's Ask Cmdr's alone"),
+                    (Access::Memory, _) => Some("it's Ask Cmdr's notes"),
+                    _ => None,
+                },
+                unscoped: matches!(table::tool_reach(tool), Some(Reach::Unscoped(_))),
+                needs: table::tool_needs(tool),
+            }
+        })
+        .collect()
+}

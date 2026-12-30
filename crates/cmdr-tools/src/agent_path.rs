@@ -75,6 +75,14 @@ pub struct Field {
     slot: Slot,
 }
 
+#[cfg(test)]
+impl Field {
+    /// A scope string, not one path.
+    pub(crate) fn is_scope(&self) -> bool {
+        matches!(self.slot, Slot::Scope)
+    }
+}
+
 const fn read(pointer: &'static str) -> Field {
     Field {
         pointer,

@@ -111,6 +111,8 @@ Then the table entry:
     schema: schemas::my_action_schema(),
     subject: SubjectSpec::None,
     access: Access::AppState,
+    reach: Reach::Pane,
+    cli: Cli::Not("changes how a pane looks"),
     load: Load::Deferred,
     run: app_params view::execute_my_action
 },
@@ -134,6 +136,8 @@ authentication sits above the registry and automatically covers every entry.
   `ask:` plan the table entry names, and a person confirms before it runs), or `DevOnly("one-line reason")`. Every class
   but `Read` and `AppState` means adding the name to its hand-written allowlist in `tool_registry_tests/access.rs`,
   having read the handler. Split a tool whose power depends on a parameter.
+- **`cli`** is the `cmdr <verb>` a script runs the tool with, or why it has none. A verb is a promise: once released, it
+  stays. `docs/specs/cli-output-contract.md` § From the table to a command.
 - **`load`** is `Core` when an everyday flow or the system prompt names the tool, else `Deferred`.
 - **`run`** is a shape tag then the handler path. The tag tells the generated dispatch how to call the handler:
   `app_params` (`handler(app, params).await`, most tools), `app_only` (`handler(app).await`, no params), `ctx_params`

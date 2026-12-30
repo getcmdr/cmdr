@@ -23,7 +23,7 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
   or Refuse. **The agent can start anything. A person finishes anything sensitive.** ❌ No per-caller list: both callers
   reach every tool, or its entry says why not (`DevOnly`, `AskCmdrOnly`, `Load::Meta`). `DETAILS.md` § The rule.
 - **Every class but `Read` and `AppState` is hand-allowlisted** (`EXPECTED_*_TOOL_NAMES`).
-- **Every entry declares `reach`** (hand-listed in the app's `reach.rs`).
+- **Every entry declares `reach`** (hand-listed in the app's `reach.rs`) **and `cli`** (`cli.rs`).
 - **`dialog_confirm` is the only way past a person** (`DevOnly`), and `dialog` has no `confirm`.
 - **A handler needing the caller takes `ctx_params`** (a sealed `ToolCtx`). A dialog opener's payload goes through
   `ctx.stamp`: it records who started it, and a guarded caller's dialog must arm.
@@ -49,6 +49,6 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
   `sensitive.rs`. A new content KIND is a copy change plus a `CLOUD_AI_CONSENT_VERSION` bump.
 - **New tool** = table entry + handler and schema + its class's `EXPECTED_*_TOOL_NAMES` + a rail label + the wire
   fixture. `DETAILS.md` § Adding a tool.
-- **A cell that needs the running app lives in the app's `tool_cells/`**, grant and escape cells among them.
+- **A cell that needs the running app lives in the app's `tool_cells/`**.
 
 Depth: `DETAILS.md`. Read first.
