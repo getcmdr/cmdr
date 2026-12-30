@@ -22,9 +22,11 @@ use super::{copy_volumes_with_progress, move_volumes_with_progress};
 use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, RefusedNameReason, SourceItemOutcome, VolumeCopyConfig, WriteOperationError};
+use cmdr_fs::copy_filter::CopyFilter;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::name_filter::NameFilter;
 use cmdr_fs::staging::MAX_SCRATCH_NAME_BYTES;
-use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_fs::volume::{InMemoryVolume, LeftOutFiles, Volume};
 use cmdr_operation_log::types::SkipReason;
 
 /// A name the share refuses: 150-odd bytes, over its 143.
@@ -443,6 +445,36 @@ async fn a_folder_left_with_only_an_empty_refused_folder_is_left_out_for_its_nam
         );
         let clean = events.inner.landed_clean.lock_ignore_poison().clone();
         assert!(!clean.contains(&shell), "{driver:?}: {clean:?}");
+    }
+}
+
+/// What a copy of only some files leaves out was never part of it, so a folder the person skips counts
+/// only the files the copy would have taken.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_skipped_folder_counts_only_what_the_copy_would_have_taken() {
+    for driver in [Driver::SerialCopy, Driver::ConcurrentCopy] {
+        let engine = TestOperations::new();
+        let songs = NameFilter {
+            include: Vec::new(),
+            exclude: vec!["a.flac".to_owned()],
+        };
+        let leaves_out = LeftOutFiles {
+            filter: CopyFilter::of(&songs),
+            ..LeftOutFiles::default()
+        };
+        let state = engine.new_operation_state(Duration::from_millis(50));
+        let state = Arc::new(state.leaving_out(leaves_out));
+        let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Skip, false));
+        let seeded = seeded(driver).await;
+
+        run(driver, &state, Arc::clone(&events), &seeded, &capped_dest().await)
+            .await
+            .unwrap();
+
+        // All that don't fit, but for the one in the refused folder that the filter leaves out.
+        let skipped = seeded.files.iter().filter(|(_, fits)| !fits).count() - 1;
+        let complete = events.inner.complete.lock_ignore_poison();
+        assert_eq!(complete[0].files_skipped, skipped, "{driver:?}");
     }
 }
 
