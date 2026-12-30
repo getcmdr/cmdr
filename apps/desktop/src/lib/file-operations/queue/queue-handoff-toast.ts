@@ -18,12 +18,14 @@ export function queueHandoffToastId(operationId: string): string {
 }
 
 export function showQueueHandoffToast(message: string, operationId: string): void {
-  // A job that failed before this toast could show already has the failure
+  // A job that failed, or left files behind, before this toast could show already has the failure
   // toast speaking for it; "Sent to the background" beside it is stale.
-  const failed = getMainWindowOperationRows().some(
-    (row) => row.snapshot.operationId === operationId && row.snapshot.status === 'failed',
+  const isOver = getMainWindowOperationRows().some(
+    (row) =>
+      row.snapshot.operationId === operationId &&
+      (row.snapshot.status === 'failed' || row.snapshot.status === 'partly_done'),
   )
-  if (failed) return
+  if (isOver) return
   addToast(QueueHandoffToastContent, {
     id: queueHandoffToastId(operationId),
     level: 'info',

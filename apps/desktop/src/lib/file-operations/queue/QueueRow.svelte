@@ -27,8 +27,11 @@
     } from '../reversal-wording'
     import { opKindForWireType } from '../op-kind'
     import { archivePhaseLabel, isIndeterminateProgressPhase, isReversalPhase, progressCountKind } from '../progress-readout'
-    import { requestForegroundOperation, retryFailedOperation } from '#lib/tauri-commands/index.js'
-    import { offersRetry } from '../transfer/transfer-error-display-meta'
+    import { requestForegroundOperation } from '#lib/tauri-commands/index.js'
+    import { offersRowRetry, rowRetryKey, settledTitle } from './settled-row'
+    import QueueRowLeftBehind from './QueueRowLeftBehind.svelte'
+    import { createStayedRetry } from '../partly-done/stayed-retry.svelte'
+    import { transferTypeOf } from './failure-reason'
     import TransferTree from '../transfer-tree/TransferTree.svelte'
     import { rowTreeOperation } from './row-tree'
     import QueueRowSummary from './QueueRowSummary.svelte'
@@ -130,26 +133,19 @@
     const isActionable = $derived(status === 'running' || status === 'paused' || status === 'queued')
 
     /** The operation stopped and the backend kept its reason. The row is a
-     *  record now: nothing to pause, cancel, roll back, or select in bulk, and
-     *  the only control left is Dismiss. */
+     *  record now: nothing to pause, cancel, roll back, or select in bulk. */
     const isFailed = $derived(status === 'failed')
+    /** It went through and left files behind. A record too, and never red: the rest is there. */
+    const isPartlyDone = $derived(status === 'partly_done')
+    const isSettled = $derived(isFailed || isPartlyDone)
 
-    /** Retry, beside Dismiss: the backend kept how this operation started
-     *  (`canRetry`), and the failure is one the error dialog would offer Retry
-     *  for too (`offersRetry`, the rule both share). It starts a NEW operation,
-     *  whose row replaces this one. */
-    const canRetry = $derived(isFailed && snapshot.canRetry && snapshot.error !== null && offersRetry(snapshot.error))
-
-    /** A refused retry (the volume is still gone) leaves this row as it was, so
-     *  the log is the only place it shows. */
-    async function retry(): Promise<void> {
-        const operationId = snapshot.operationId
-        try {
-            await retryFailedOperation(operationId)
-        } catch (error) {
-            log.warn('Retrying op={operationId} was refused: {error}', { operationId, error })
-        }
-    }
+    /** Retry (`settled-row.ts` has the rule) starts a NEW operation, whose row replaces this one. */
+    const retry = createStayedRetry({
+        operationId: () => snapshot.operationId,
+        operationType: () => transferTypeOf(snapshot),
+    })
+    const canRetry = $derived(retry.starting || offersRowRetry(snapshot))
+    const retryKey = $derived(retry.starting ? 'fileOperations.transferProgress.titleStarting' : rowRetryKey(snapshot))
 
     /** Why it stopped, in the error dialog's own words. Null on every live row.
      *  `reason.message` is markup from the pipeline (escaped names, size tiers),
@@ -207,7 +203,7 @@
      *  moving (a scan counts) and never on a `queued` one, which has no progress
      *  to fill the dialog with yet. Instant ops emit no progress at all, so
      *  there's nothing to show for them either. DETAILS § Show. */
-    const canForeground = $derived((isRunning || isPaused) && !isInstantOperation(snapshot.operationType))
+    const canForeground = $derived(isPartlyDone || ((isRunning || isPaused) && !isInstantOperation(snapshot.operationType)))
 
     /** Asks the main window to show this operation. A rejected emit is logged,
      *  never swallowed: the main window only learns of a press through this
@@ -239,7 +235,7 @@
     const label = $derived(
         reversalVariant === null
             ? archivePhase === null
-                ? operationVerb(snapshot)
+                ? (settledTitle(snapshot) ?? operationVerb(snapshot))
                 : tString(archivePhase.key, archivePhase.params)
             : tString(reversalLabelKey(reversalVariant, progress?.phase ?? null)),
     )
@@ -410,7 +406,7 @@
 
     /** ⌫: the row's own Cancel or Dismiss, whichever it offers. */
     export function cancelOrDismiss(): boolean {
-        if (isFailed) {
+        if (isSettled) {
             onDismiss()
             return true
         }
@@ -443,7 +439,7 @@
             canRollback,
             canCancel: isActionable,
             canStartNow: isQueued,
-            canDismiss: isFailed,
+            canDismiss: isSettled,
         }
     }
 
@@ -509,9 +505,9 @@
     style:transform={dragOffset === null ? undefined : `translateY(${String(dragOffset)}px)`}
     role="row"
     tabindex={tabbable ? 0 : -1}
-    aria-selected={isFailed ? undefined : selected}
+    aria-selected={isSettled ? undefined : selected}
     aria-labelledby="{domId}-summary {domId}-status"
-    aria-describedby={reason ? `${domId}-reason` : undefined}
+    aria-describedby={isSettled ? `${domId}-reason` : undefined}
     data-operation-id={snapshot.operationId}
     data-status={status}
     onfocusin={() => onFocusRow?.()}
@@ -532,7 +528,7 @@
         <!-- The checkbox exists for "Cancel selected", so a settled failure has
              nothing to offer it. Out of the Tab order and the ← / → walk: Space on
              the row checks it, and the row's `aria-selected` says so. -->
-        {#if !isFailed}
+        {#if !isSettled}
             <Checkbox
                 checked={selected}
                 onCheckedChange={onToggleSelect}
@@ -556,6 +552,7 @@
         class:paused={isPaused}
         class:queued={isQueued}
         class:failed={isFailed}
+        class:partly-done={isPartlyDone}
         class:awaiting-answer={awaitingAnswer}
         use:tooltip={awaitingAnswer ? tString('queue.row.awaitingAnswerTooltip') : undefined}
     >
@@ -564,7 +561,7 @@
             <Icon name="circle-alert" size={14} />
         {:else if isRunning}
             <Spinner size="sm" />
-        {:else if isFailed}
+        {:else if isSettled}
             <Icon name="triangle-alert" size={14} />
         {/if}
         <span class="status-text">{statusLabel}</span>
@@ -647,20 +644,21 @@
             <Button
                 variant="secondary"
                 size="mini"
-                onclick={() => void retry()}
-                aria-label={tString('queue.row.retryAria')}
+                onclick={() => void retry.press()}
+                ariaDisabled={retry.starting}
+                aria-label={retryKey === 'queue.row.retry' ? tString('queue.row.retryAria') : undefined}
                 tabindex={-1}
             >
                 <span class="btn-inner">
-                    <Icon name="rotate-cw" size={13} />
-                    {tString('queue.row.retry')}
+                    {#if retry.starting}<Spinner size="sm" />{:else}<Icon name="rotate-cw" size={13} />{/if}
+                    {tString(retryKey)}
                 </span>
             </Button>
         {/if}
         {#if failureIncident}
             <ReportOffer incident={failureIncident} size="mini" />
         {/if}
-        {#if isFailed}
+        {#if isSettled}
             <Button
                 variant="secondary"
                 size="mini"
@@ -750,11 +748,14 @@
          is truncated here (the toast is the one that has to abbreviate).
          The pipeline's own title is left out on purpose: it would read
          "Couldn't copy" right beside the status cell's "Couldn't finish". -->
-    {#if reason}
+    {#if isSettled}
         <div class="reason-cell" role="gridcell" id="{domId}-reason">
+            {#if reason}
             <!-- eslint-disable-next-line svelte/no-at-html-tags -- markup from the typed error via `failureReasonFor`: escaped names/paths plus size tiers, no user input. Same boundary as `FallbackErrorContent`. -->
             <p class="reason-message selectable type-small-note">{@html reason.message}</p>
             <p class="reason-suggestion selectable type-fine-print">{reason.suggestion}</p>
+            {/if}
+            <QueueRowLeftBehind {snapshot} refusal={retry.refusal} />
         </div>
     {/if}
 
@@ -983,7 +984,7 @@
        paths and arrow live in `QueueRowSummary`, hence the `:global`. */
     .queue-row.is-under-cursor :is(.type-cell, .reason-message, .reason-suggestion),
     .queue-row.is-under-cursor :global(:is(.queue-summary .path, .queue-summary .arrow)),
-    .queue-row.is-under-cursor .status-cell:not(.running, .failed, .awaiting-answer) {
+    .queue-row.is-under-cursor .status-cell:not(.running, .failed, .partly-done, .awaiting-answer) {
         color: var(--color-text-primary);
     }
 
@@ -1059,7 +1060,8 @@
 
     /* The one live row that wants somebody: warmer than running, and not the
        error red a failure owns, because nothing has gone wrong here. */
-    .status-cell.awaiting-answer {
+    .status-cell.awaiting-answer,
+    .status-cell.partly-done {
         color: var(--color-warning-text);
     }
 

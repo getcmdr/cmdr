@@ -568,7 +568,7 @@
             </Button>
             <!-- One failure has its own Dismiss on the row; the toolbar button
                  earns its place only once there's a pile to clear. -->
-            {#if store.failureCount > 1}
+            {#if store.keptCount > 1}
                 <Button variant="secondary" size="mini" onclick={() => void dismissAll()}>
                     <span class="btn-inner"><Icon name="x" size={13} />{tString('queue.toolbar.dismissAll')}</span>
                 </Button>

@@ -48,6 +48,11 @@ const REASON_OPERATION_TYPE: Record<OperationSnapshot['operationType'], Transfer
   edit: 'copy',
 }
 
+/** Which transfer's words a row's operation borrows. */
+export function transferTypeOf(snapshot: Pick<OperationSnapshot, 'operationType'>): TransferOperationType {
+  return REASON_OPERATION_TYPE[snapshot.operationType]
+}
+
 /**
  * The title, explanation, and suggestion for a retained failure, or `null` for
  * a row that carries no error (every live row).

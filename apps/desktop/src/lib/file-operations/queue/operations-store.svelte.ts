@@ -71,9 +71,8 @@ export function isTerminalStatus(status: OperationSnapshot['status']): boolean {
  *  it stopped is the one thing the user still needs, and only an explicit
  *  Dismiss takes it away. A separate set from `TERMINAL_STATUSES` on purpose:
  *  "finished" and "not worth showing" stopped meaning the same thing once
- *  failures were retained. `partly_done` is retained too, and hidden only until its row can list the
- *  files that stayed behind (`snapshot.notTransferred`); no job ends like that yet. */
-const HIDDEN_SETTLED_STATUSES = new Set<OperationSnapshot['status']>(['done', 'partly_done', 'cancelled'])
+ *  failures were retained. `partly_done` is retained too: its row says how many files stayed behind. */
+const HIDDEN_SETTLED_STATUSES = new Set<OperationSnapshot['status']>(['done', 'cancelled'])
 
 export function isHiddenSettledStatus(status: OperationSnapshot['status']): boolean {
   return HIDDEN_SETTLED_STATUSES.has(status)
@@ -192,10 +191,10 @@ export function createOperationsStore() {
     get hasPaused(): boolean {
       return snapshots.some((op) => op.status === 'paused')
     },
-    /** How many retained failures the snapshot carries. Gates "Dismiss all"
-     *  (offered only past one) and drives the corner chip's failure state. */
-    get failureCount(): number {
-      return snapshots.reduce((count, op) => (op.status === 'failed' ? count + 1 : count), 0)
+    /** How many ended operations the queue keeps: retained failures, and jobs that left files behind.
+     *  Gates "Dismiss all" (offered only past one). */
+    get keptCount(): number {
+      return snapshots.reduce((count, { status }) => count + Number(status === 'failed' || status === 'partly_done'), 0)
     },
     init,
     dispose,

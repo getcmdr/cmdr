@@ -30,8 +30,8 @@ The standalone macOS window for running, waiting, and couldn't-finish operations
   clash (`session.awaitingAnswer`, ❌ never a raw `progress.activity`). DETAILS § "A row parked on a clash".
 - **A running, PAUSED, or queued row can be `phase: 'scanning'`**: compact `ScanPhaseBody`, ❌ no dual bar (totals 0) or
   Rollback; Pause/Resume DO show. DETAILS § "A scanning row".
-- **A failed row STAYS until dismissed**: the page hides only `done` / `cancelled` (`isHiddenSettledStatus`, ❌ not
-  `isTerminalStatus`). ❌ No timer, no window close. DETAILS § "Retained failures".
+- **A failed or partly done row STAYS until dismissed**: the page hides only `done` / `cancelled`
+  (`isHiddenSettledStatus`). Partly done: `../partly-done/CLAUDE.md`. ❌ No timer. DETAILS § "Retained failures".
 - **A failure's reason comes from the error pipeline, ❌ never new prose** (`failure-reason.ts`). Its `message` is
   MARKUP through `{@html}`; the pipeline's title is dropped in the row.
 - **Show hands a row's operation back to the main window's progress dialog**, over `foreground-operation` carrying the

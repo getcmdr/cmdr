@@ -263,12 +263,17 @@ the durable surface for them: it survives a dismissed toast, a closed window, an
   same way.
 - **Retry starts it again, from this window.** Shown when the snapshot says the backend kept a way to start the
   operation again (`canRetry`: every cross-volume copy and move) AND the failure is one the error dialog would offer
-  Retry for too (`offersRetry` in `../transfer/transfer-error-display-meta.ts`, the one rule both share). The click
-  calls `retry_failed_operation(id)`: the backend starts a NEW operation through the routing the original took,
+  Retry for too (`offersRetry` in `../transfer/transfer-error-display-meta.ts`), or its folder is missing, which the
+  person can put back while the row waits (`settled-row.ts`). It says "Starting…" until the new row is here, and a
+  second press does nothing. A stopped copy or move that had got anywhere says "Copy the rest" or "Move the rest". The
+  click calls `retry_failed_operation(id)`: the backend starts a NEW operation through the routing the original took,
   resetting what the foreground's `retryPropsFrom` resets, and dismisses this row, so the new one takes its place (in
   the background: this window is no birth context). It sits in the row's ← / → walk like every row button
-  (`tabindex={-1}`, § Keyboard). A refused start (the volume is still gone) leaves the row and logs. Why the recipe
-  lives in the backend: `crates/cmdr-operations/DETAILS.md` § "Retained failures".
+  (`tabindex={-1}`, § Keyboard). A refused start (the volume is still gone) leaves the row, with why under it. Why the
+  recipe lives in the backend: `crates/cmdr-operations/DETAILS.md` § "Retained failures".
+- **A job that left files behind has a row like this too** (`partly_done`), in amber: "Copied 696 of 700 files", how
+  many stayed and why (`QueueRowLeftBehind.svelte`), Show, Retry, and Dismiss. Show opens the summary in the main
+  window, which asks for the list (`getKeptOperation`): the row has only numbers.
 - **Why red here and amber in the corner chip.** Severity follows the THING, not the surface. This row names the
   operation and prints its reason, so it carries the full weight, same as the failure toast. The chip names nothing (a
   count and a glyph), so it stays `--color-warning-text`: a pointer, not a verdict.
@@ -280,10 +285,10 @@ the durable surface for them: it survives a dismissed toast, a closed window, an
   full, wrapping mid-token (an interpolated path can be arbitrarily long). The main window's toast is the surface that
   abbreviates; it points here for the rest.
 - **Dismissal is explicit, always.** Per-row Dismiss → `dismiss_failed_operation`; a Retry that started; the toolbar's
-  "Dismiss all" (shown only when `failureCount > 1`) → `dismiss_all_failed_operations`; and closing
-  `TransferErrorDialog` for a foreground failure, which the user has by definition just read
-  (`apps/desktop/src/lib/status-corner/DETAILS.md` § "Why the foreground handover needs two slots"). Nothing else drops
-  a failed row — the whole feature exists for the user who was away from the keyboard.
+  "Dismiss all" (shown only when `keptCount > 1`) → `dismiss_all_failed_operations`; and closing `TransferErrorDialog`
+  for a foreground failure, which the user has by definition just read (`apps/desktop/src/lib/status-corner/DETAILS.md`
+  § "Why the foreground handover needs two slots"). Nothing else drops a failed row — the whole feature exists for the
+  user who was away from the keyboard.
 - **The main window's half of this** (the persistent failure toast and the corner chip's failure state) lives in
   `apps/desktop/src/lib/status-corner/CLAUDE.md`. Both render `failure-reason.ts`, so the three surfaces can't describe
   one failure three ways.

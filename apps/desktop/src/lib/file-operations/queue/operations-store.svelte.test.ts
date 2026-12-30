@@ -139,17 +139,17 @@ describe('operations store reducers', () => {
       const store = createOperationsStore()
       store._testApplySnapshot([snapshot('a', 'running'), snapshot('b', 'failed')])
       flushSync()
-      expect(store.failureCount).toBe(1)
+      expect(store.keptCount).toBe(1)
 
-      store._testApplySnapshot([snapshot('b', 'failed'), snapshot('c', 'failed')])
+      store._testApplySnapshot([snapshot('b', 'partly_done'), snapshot('c', 'failed')])
       flushSync()
-      expect(store.failureCount).toBe(2)
+      expect(store.keptCount).toBe(2)
 
       // Dismissal is the only way out, and it comes back as a snapshot without
       // the row.
       store._testApplySnapshot([snapshot('c', 'failed')])
       flushSync()
-      expect(store.failureCount).toBe(1)
+      expect(store.keptCount).toBe(1)
     })
     cleanup()
   })
@@ -199,8 +199,8 @@ describe('isHiddenSettledStatus', () => {
     // point of retaining it, and only an explicit Dismiss takes it away.
     expect(isHiddenSettledStatus('done')).toBe(true)
     expect(isHiddenSettledStatus('cancelled')).toBe(true)
-    // Kept by the backend, and hidden until its row can list what stayed behind.
-    expect(isHiddenSettledStatus('partly_done')).toBe(true)
+    // Kept too: its row says how many files stayed behind.
+    expect(isHiddenSettledStatus('partly_done')).toBe(false)
     expect(isHiddenSettledStatus('failed')).toBe(false)
     expect(isHiddenSettledStatus('running')).toBe(false)
     expect(isHiddenSettledStatus('queued')).toBe(false)

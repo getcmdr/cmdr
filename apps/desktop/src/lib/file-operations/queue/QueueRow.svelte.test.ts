@@ -6,6 +6,7 @@ import type { OperationRow } from './operations-store.svelte'
 import type { OperationSnapshot, WriteOperationError, WriteProgressEvent } from '#lib/ipc/bindings.js'
 import type { TransferTreeAnswer, TransferTreeViewRequest } from '#lib/tauri-commands/index.js'
 import { oneCopyingFile } from '../transfer-tree/fixtures/one-copying-file'
+import { FOUR, keptRow, tally } from '../partly-done/test-left-behind'
 import { buttonLabel } from '../test-button-label'
 import type { QueueRowMenuSource } from './queue-row-menu'
 import { requestForegroundOperation, retryFailedOperation } from '#lib/tauri-commands/index.js'
@@ -575,6 +576,73 @@ describe('QueueRow', () => {
       ),
     })
     expect(retryButton()).toBeNull()
+  })
+
+  it('offers Retry where only the folder is missing, since the person can put it back (#261)', () => {
+    for (const type of ['destination_not_found', 'destination_not_a_folder'] as const) {
+      render({ row: buildFailedRow({ type, path: '/Volumes/Backup/trip' }, 'copy', true) })
+      expect(retryButton(), type).not.toBeNull()
+      if (instance) void unmount(instance)
+      instance = undefined
+    }
+  })
+
+  describe('a job that left files behind (#261)', () => {
+    const partlyDone = (over: Partial<OperationSnapshot> = {}): OperationRow => ({
+      snapshot: keptRow(over),
+      progress: null,
+    })
+    const named = (name: string) =>
+      [...target.querySelectorAll('button')].find((button) => button.textContent.trim().startsWith(name))
+
+    it('says how many made it and why the rest stayed, in amber', () => {
+      render({ row: partlyDone() })
+      const status = target.querySelector('.status-cell')
+      expect(status?.textContent).toContain('Partly done')
+      expect(status?.classList.contains('partly-done')).toBe(true)
+      expect(status?.classList.contains('failed')).toBe(false)
+      expect(target.textContent).toContain('Copied 696 of 700 files')
+      expect(target.querySelector('.reason-cell')?.textContent).toContain('4 files couldn’t be copied.')
+      expect(target.querySelector('.reason-cell')?.textContent).toContain('No permission.')
+      expect(target.querySelector('[role="checkbox"], input')).toBeNull()
+    })
+
+    it('offers Show, Retry, and Dismiss, and nothing for a running job', () => {
+      const onDismiss = vi.fn()
+      render({ row: partlyDone(), onDismiss })
+      named('Show')?.click()
+      expect(requestForegroundOperation).toHaveBeenCalledWith('op-1')
+      expect(named('Cancel')).toBeUndefined()
+      expect(retryButton()).not.toBeNull()
+      named('Dismiss')?.click()
+      expect(onDismiss).toHaveBeenCalledOnce()
+    })
+
+    it('has no Retry where the backend says none can help', () => {
+      render({ row: partlyDone({ canRetry: false }) })
+      expect(retryButton()).toBeNull()
+    })
+
+    it('offers the rest on a move that had to stop partway', () => {
+      const stopped = tally({ total: 400, done: 310, notTransferred: 2, notReached: 88 })
+      const error = { type: 'connection_interrupted', path: '/a' } as const
+      const over = { status: 'failed', operationType: 'move', error } as const
+      render({ row: partlyDone({ ...over, notTransferred: { ...FOUR, tally: stopped } }) })
+      expect(target.textContent).toContain('Moved 310 of 400 files')
+      named('Move the rest')?.click()
+      expect(retryFailedOperation).toHaveBeenCalledWith('op-1')
+    })
+
+    it('says a Retry is starting at once, and takes no second press', () => {
+      vi.mocked(retryFailedOperation).mockClear()
+      vi.mocked(retryFailedOperation).mockReturnValueOnce(new Promise(() => {}))
+      render({ row: partlyDone() })
+      retryButton()?.click()
+      flushSync()
+      expect(named('Starting…')?.getAttribute('aria-disabled')).toBe('true')
+      named('Starting…')?.click()
+      expect(retryFailedOperation).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('exposes the lifecycle status as a data attribute for E2E', () => {
