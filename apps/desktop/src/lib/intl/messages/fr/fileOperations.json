@@ -2573,6 +2573,14 @@
   "@fileOperations.partlyDone.tallyLeftMoved": {
     "sourceHash": "70c4d4e"
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>impossibles à copier.</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "sourceHash": "2af93e3"
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>impossibles à déplacer.</strong> Encore dans « {folder} ».",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "sourceHash": "c7830e6"
+  },
   "fileOperations.partlyDone.tallySkipped": "<strong>ignorés.</strong>",
   "@fileOperations.partlyDone.tallySkipped": {
     "sourceHash": "9c167b5"

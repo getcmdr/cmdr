@@ -4051,6 +4051,17 @@
       "folder": "the name of the folder the files are in, where the move started"
     }
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>couldn’t be copied.</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "description": "Like tallyLeftCopied, for files that all stayed for the same reason, or for a single file. The number in front can be 1, so write it to fit one file or many."
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>couldn’t be moved.</strong> Still in “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "description": "Like tallyLeftMoved, for files that all stayed for the same reason, or for a single file. The number in front can be 1, so write it to fit one file or many.",
+    "placeholders": {
+      "folder": "the name of the folder the files are in, where the move started"
+    }
+  },
   "fileOperations.partlyDone.tallySkipped": "<strong>skipped.</strong>",
   "@fileOperations.partlyDone.tallySkipped": {
     "description": "Like tallyCopied: files left out on purpose, for example since they were there already."

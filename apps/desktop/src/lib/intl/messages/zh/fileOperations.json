@@ -2562,6 +2562,14 @@
   "@fileOperations.partlyDone.tallyLeftMoved": {
     "sourceHash": "70c4d4e"
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>无法拷贝。</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "sourceHash": "2af93e3"
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>无法移动。</strong>仍在“{folder}”中。",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "sourceHash": "c7830e6"
+  },
   "fileOperations.partlyDone.tallySkipped": "<strong>已跳过。</strong>",
   "@fileOperations.partlyDone.tallySkipped": {
     "sourceHash": "9c167b5"

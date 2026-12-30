@@ -2566,6 +2566,14 @@
   "@fileOperations.partlyDone.tallyLeftMoved": {
     "sourceHash": "70c4d4e"
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>nešlo zkopírovat.</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "sourceHash": "2af93e3"
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>nešlo přesunout.</strong> Pořád v „{folder}“.",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "sourceHash": "c7830e6"
+  },
   "fileOperations.partlyDone.tallySkipped": "<strong>přeskočeno.</strong>",
   "@fileOperations.partlyDone.tallySkipped": {
     "sourceHash": "9c167b5"

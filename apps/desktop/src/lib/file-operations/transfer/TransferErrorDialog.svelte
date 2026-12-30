@@ -8,7 +8,7 @@
     import { tallyLines } from '../partly-done/partly-done-wording'
     import { createStayedRetry } from '../partly-done/stayed-retry.svelte'
     import { showStartedRetry } from '../partly-done/started-retries'
-    import { keptTally, keptWithoutRetry, type StoppedOperation } from '../partly-done/stopped-operation'
+    import { keptList, keptTally, keptWithoutRetry, type StoppedOperation } from '../partly-done/stopped-operation'
     import { getErrorDisplayMeta, isCuredOutside, offersRetry } from './transfer-error-display-meta'
     import { connectingMayHelp, isSwitchedOff } from './share-link-error-messages'
     import FallbackErrorContent from './FallbackErrorContent.svelte'
@@ -79,7 +79,7 @@
             : tallyLines(numbers, operationType === 'move', {
                   source: stopped.sourceName,
                   destination: stopped.destinationName,
-              }),
+              }, keptList(stopped.operationId)),
     )
     /** The kept row's own Retry: ❗ unlike a start from here, it never replaces what the stopped job moved. */
     const rest = createStayedRetry({

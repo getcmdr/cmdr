@@ -635,6 +635,14 @@
   "@fileOperations.partlyDone.tallyLeftMoved": {
     "sourceHash": "404ec89"
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>no se pudieron copiar.</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "sourceHash": "505ee3e"
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>no se pudieron mover.</strong> Siguen en “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "sourceHash": "156238a"
+  },
   "fileOperations.partlyDone.tallyBroughtBefore": "<strong>ya en su lugar.</strong>",
   "@fileOperations.partlyDone.tallyBroughtBefore": {
     "sourceHash": "3792bee"

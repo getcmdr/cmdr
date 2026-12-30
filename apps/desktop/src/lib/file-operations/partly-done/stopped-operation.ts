@@ -1,7 +1,7 @@
 /** The operation behind the stop dialog: who it was and where it ran, for its numbers and "Copy the rest". */
 
 import type { TransferProgressPropsData } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
-import type { TransferTally } from '#lib/ipc/bindings.js'
+import type { NotTransferred, TransferTally } from '#lib/ipc/bindings.js'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { getMainWindowOperationRows } from '../queue/main-window-operations.svelte'
 import { folderNames } from '../queue/row-items'
@@ -42,9 +42,14 @@ export function stoppedOperation(
   }
 }
 
+/** What the stopped operation left behind, off its kept row, which lands a moment after the stop: without the items. */
+export function keptList(operationId: string | null): NotTransferred | null {
+  return operationId === null ? null : (rowOf(operationId)?.notTransferred ?? null)
+}
+
 /** The stopped operation's numbers off its kept row, for a view that heard no `write-error` of its own. */
 export function keptTally(operationId: string | null): TransferTally | null {
-  return operationId === null ? null : (rowOf(operationId)?.notTransferred?.tally ?? null)
+  return keptList(operationId)?.tally ?? null
 }
 
 /** Whether the queue kept the stopped operation's row and says it can't start again. */

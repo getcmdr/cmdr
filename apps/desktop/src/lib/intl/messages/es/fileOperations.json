@@ -2567,6 +2567,14 @@
   "@fileOperations.partlyDone.tallyLeftMoved": {
     "sourceHash": "70c4d4e"
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>no se han podido copiar.</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "sourceHash": "2af93e3"
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>no se han podido mover.</strong> Siguen en “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "sourceHash": "c7830e6"
+  },
   "fileOperations.partlyDone.tallySkipped": "<strong>omitidos.</strong>",
   "@fileOperations.partlyDone.tallySkipped": {
     "sourceHash": "9c167b5"

@@ -135,6 +135,21 @@ describe('the numbers of a stopped job', () => {
     expect(counted).toContainEqual(['skipped', 6])
   })
 
+  const keysOf = (list: Parameters<typeof tallyLines>[3], isMove = false) => {
+    const numbers = tally({ total: 9, done: 5, notTransferred: 2, notSure: 1, notReached: 1 })
+    return (tallyLines(numbers, isMove, names, list) ?? []).map(({ key }) => key.split('.').at(-1))
+  }
+  const reasons = (...kinds: NotTransferredReason[]) => kinds.map((reason) => ({ reason, files: 1 }))
+
+  it('says “each for a reason of its own” only when the reasons differ', () => {
+    expect(keysOf({ reasons: reasons('permissionDenied') })).toContain('tallyLeftCopiedOneReason')
+    expect(keysOf({ reasons: reasons('permissionDenied', 'inUse') })).toContain('tallyLeftCopied')
+    expect(keysOf({ reasons: reasons('inUse') }, true)).toContain('tallyLeftMovedOneReason')
+    expect(keysOf({ reasons: reasons('inUse', 'locked') }, true)).toContain('tallyLeftMoved')
+    // Until the queue has the job's row, nobody knows the reasons.
+    expect(keysOf(null)).toContain('tallyLeftCopiedOneReason')
+  })
+
   it('has none for a job that stopped before it did anything', () => {
     expect(tallyLines(tally({ total: 9, done: 0, notTransferred: 0, notReached: 9 }), false, names)).toBeNull()
     expect(tallyLines(null, false, names)).toBeNull()

@@ -2564,6 +2564,14 @@
   "@fileOperations.partlyDone.tallyLeftMoved": {
     "sourceHash": "70c4d4e"
   },
+  "fileOperations.partlyDone.tallyLeftCopiedOneReason": "<strong>không sao chép được.</strong>",
+  "@fileOperations.partlyDone.tallyLeftCopiedOneReason": {
+    "sourceHash": "2af93e3"
+  },
+  "fileOperations.partlyDone.tallyLeftMovedOneReason": "<strong>không di chuyển được.</strong> Vẫn ở trong “{folder}”.",
+  "@fileOperations.partlyDone.tallyLeftMovedOneReason": {
+    "sourceHash": "c7830e6"
+  },
   "fileOperations.partlyDone.tallySkipped": "<strong>đã bỏ qua.</strong>",
   "@fileOperations.partlyDone.tallySkipped": {
     "sourceHash": "9c167b5"

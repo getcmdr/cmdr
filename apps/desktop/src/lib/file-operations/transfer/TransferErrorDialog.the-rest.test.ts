@@ -118,6 +118,14 @@ describe('a copy that had to stop', () => {
     expect(button('Retry')).toBeUndefined()
   })
 
+  it('says one shared reason once', async () => {
+    hooks.rows = [{ snapshot: keptRow({ status: 'failed', notTransferred: { ...FOUR, items: [] } }), progress: null }]
+    await render(tally({ total: 9, done: 5, notTransferred: 4 }), 'move')
+    const said = target.querySelector('.tally')?.textContent ?? ''
+    expect(said).toContain('couldn’t be moved. Still in “photos”.')
+    expect(said).not.toContain('a reason of its own')
+  })
+
   it('takes the rest through the queue’s Retry, which never replaces what the job moved', async () => {
     await render(stopped)
     button('Copy the rest')?.click()
