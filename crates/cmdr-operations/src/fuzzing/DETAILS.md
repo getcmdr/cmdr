@@ -41,8 +41,9 @@ part, the app dying in the middle of a step: `crash/DETAILS.md`.
 - **Own CI job, one corpus**: the `fuzz` job was full, so this target fuzzes in `fuzz-write-sequences` (§ "The fuzz
   target and its jobs"); its mutant records run in `property-mutants` with the rest. The weekly five-hour hunt is the
   same job with a longer clock: one corpus cache, one `report` wiring, one budget.
-- **Replay budget**: at most 64 seeds in eight shards, each well under nextest's 8 s cap with no override and ❌ no
-  timing assert (it flakes on a loaded runner). A seed that pushes a shard past about 2.5 s gets a shorter program.
+- **Replay budget**: at most 64 seeds in eight shards (16 for the troubles), each well under nextest's 8 s cap with no
+  override and ❌ no timing assert (it flakes on a loaded runner). A seed that pushes a shard past about 2.5 s gets a
+  shorter program.
 - **`-max_len` is `MAX_INPUT_LEN`** (56), so libFuzzer spends no mutation on bytes the decoder ignores; a Go test reads
   the Rust constant so the two can't drift.
 

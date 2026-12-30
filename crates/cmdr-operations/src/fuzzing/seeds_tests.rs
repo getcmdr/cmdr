@@ -1,5 +1,5 @@
 //! The committed corpus: each seed file is its listed program's bytes, every
-//! seed replays clean on every land (eight shards, verdicts only), each
+//! seed replays clean on every land (in shards, verdicts only), each
 //! reaches the routes it names, and together they name every route.
 
 use std::collections::BTreeSet;
@@ -199,13 +199,18 @@ const TROUBLES: [InterruptKind; 5] = [
     InterruptKind::LostLanding { performed: true },
 ];
 
+/// More shards than the others: each seed runs six times here, and CI's Windows machine is far slower. 16 also
+/// parts the two slowest seeds, which 8 and 24 put together.
+const TROUBLE_SHARDS: usize = 16;
+
 /// The shard's seeds with each of [`TROUBLES`] in every undisturbed step, on an engine that carries on past
 /// a failure, and with one of them on an engine that stops there: every step is judged. Which one, and from
 /// which call on, goes round with the seeds. The engine that stops lists nothing.
 fn trouble_shard(shard: usize) {
     let mut fired = 0;
-    for (at, seed) in SEEDS.iter().enumerate().skip(shard).step_by(SHARDS) {
-        let round = at / SHARDS + shard;
+    for (at, seed) in SEEDS.iter().enumerate().skip(shard).step_by(TROUBLE_SHARDS) {
+        // By the seed's place alone, so another number of shards runs the same programs.
+        let round = at / SHARDS + at % SHARDS;
         let carried = (TROUBLES.into_iter().enumerate()).map(|(n, kind)| (kind, [3, 12][(round + n) % 2], true));
         let stopped = (TROUBLES[round % TROUBLES.len()], 3, false);
         for (kind, k, carries_on) in carried.chain([stopped]) {
@@ -273,6 +278,14 @@ shards!(
     trouble_shard_5 = 5,
     trouble_shard_6 = 6,
     trouble_shard_7 = 7,
+    trouble_shard_8 = 8,
+    trouble_shard_9 = 9,
+    trouble_shard_10 = 10,
+    trouble_shard_11 = 11,
+    trouble_shard_12 = 12,
+    trouble_shard_13 = 13,
+    trouble_shard_14 = 14,
+    trouble_shard_15 = 15,
 );
 
 /// The call each interrupted seed stops at, by its method and its first path (a scratch name without its
