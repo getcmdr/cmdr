@@ -492,3 +492,52 @@ async fn a_cut_that_lost_files_ends_once_the_clipboard_moved_on() {
     .expect("a read");
     assert!(read.is_cut && read.paths.len() == 1, "Explorer's cut moves");
 }
+
+/// Windows: Cmdr takes a file off the clipboard's cut right after ⌘V read it. The paste reads again, and
+/// leaves the newcomer under that file's name alone.
+#[tokio::test]
+async fn a_cut_rewritten_while_a_paste_reads_it_is_read_again() {
+    let _turn = TURN.lock().await;
+    for names in [&["a.txt", "b.txt"][..], &["a.txt"]] {
+        let dir = AppTestDir::new("clipboard_local_reread");
+        let (cut, _to) = files(&dir, names);
+        clipboard::set_cut_state(cut.clone(), None);
+        clipboard::cut_paste::note_left_for_good(&crate::test_support::native_app_path(&cut[0]).wire());
+
+        let board = Pasteboard::default();
+        board.write(cut.clone());
+        let (was, rest) = (cut.clone(), cut[1..].to_vec());
+        let read = read_for_paste(
+            move || {
+                let paths = board.held();
+                if paths == was {
+                    // As `platform/windows.rs::shrink_cut` does.
+                    board.write(rest.clone());
+                    if !rest.is_empty() {
+                        clipboard::leave_cut(rest, None);
+                    }
+                    clipboard::end_shrunk(&was);
+                }
+                Ok(ClipboardFiles {
+                    marked_cut: !paths.is_empty(),
+                    paths,
+                    write_count: None,
+                })
+            },
+            |_, _| {},
+        )
+        .await
+        .expect("a read");
+
+        let left: Vec<String> = cut[1..]
+            .iter()
+            .map(|path| crate::test_support::native_app_path(path).wire().into_owned())
+            .collect();
+        assert_eq!(read.paths, left);
+        assert_eq!(read.is_cut, !left.is_empty());
+        assert_eq!(
+            clipboard::get_cut_state(),
+            (!left.is_empty()).then(|| cut[1..].to_vec())
+        );
+    }
+}

@@ -112,6 +112,9 @@ F6, F8, or a Retry on a cut file empties its place, and whatever has that name l
 - **On Windows the clipboard is rewritten too** (`take_off_cut`), since its mark lets any app, and Cmdr's next run, move
   what has those names. An Explorer cut Cmdr hasn't pasted isn't followed. Once the clipboard no longer holds the cut,
   `state.rs::end_shrunk` ends it: Explorer's cut of a newcomer with an old name is told from Cmdr's by its paths alone.
+- **A paste reads again when the last write changed while it read** (`state.rs::changes`, taken before the read,
+  compared under `held_cut`'s lock). Else a cut read right before that rewrite no longer matches the one in `state.rs`,
+  so nothing says which file left, while its mark still moves whatever has that name.
 - Places compare as text, this computer's in either case where its disks do (a folder opened by a typed path keeps the
   typed case). Two spellings through a link (`/tmp/x`, `/private/tmp/x`) are two places. A phone's rows (`/DCIM/x`) look
   like this computer's paths, so an operation on one can take the other's off: the paste then leaves a file out, ❌ never

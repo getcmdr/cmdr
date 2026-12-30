@@ -53,6 +53,15 @@ struct Written {
     /// Whether this process ever put an entry on the clipboard. If not, one found there is from before a
     /// restart.
     wrote_an_entry: bool,
+    /// How many times `last` was replaced: whether it still speaks of the clipboard a paste read.
+    changes: u64,
+}
+
+impl Written {
+    fn set_last(&mut self, last: Option<LastWrite>) {
+        self.last = last;
+        self.changes += 1;
+    }
 }
 
 static LAST_WRITE: LazyLock<RwLock<Written>> = LazyLock::new(RwLock::default);
@@ -106,7 +115,10 @@ impl CutFiles {
 
 /// The write `write_count` just put `paths` on the clipboard as a cut.
 pub fn set_cut_state(paths: Vec<PathBuf>, write_count: WriteCount) {
-    LAST_WRITE.write_ignore_poison().last = Some(LastWrite::CutFiles(CutFiles::new(paths, write_count)));
+    let cut = CutFiles::new(paths, write_count);
+    LAST_WRITE
+        .write_ignore_poison()
+        .set_last(Some(LastWrite::CutFiles(cut)));
 }
 
 /// The end of a cut's move just put `rest` back on the clipboard, as a cut. What left its place
@@ -116,8 +128,8 @@ pub fn set_cut_state(paths: Vec<PathBuf>, write_count: WriteCount) {
     reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
-    let last = &mut LAST_WRITE.write_ignore_poison().last;
-    let places = match last.take() {
+    let mut written = LAST_WRITE.write_ignore_poison();
+    let places = match written.last.take() {
         Some(LastWrite::CutFiles(cut)) => {
             let known: HashSet<&PathBuf> = cut.paths.iter().collect();
             rest.iter().all(|path| known.contains(path)).then_some(cut.places)
@@ -133,7 +145,7 @@ pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
         },
         None => CutFiles::new(rest, write_count),
     };
-    *last = Some(LastWrite::CutFiles(cut));
+    written.set_last(Some(LastWrite::CutFiles(cut)));
 }
 
 /// The move that took over the cut of `paths` ended, and nothing of the cut is on the clipboard now.
@@ -142,15 +154,15 @@ pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
     reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn end_handed_over(paths: &[PathBuf]) {
-    let last = &mut LAST_WRITE.write_ignore_poison().last;
-    if matches!(last, Some(LastWrite::CutFiles(cut)) if cut.handed_over && same_paths(&cut.paths, paths)) {
-        *last = None;
+    let mut written = LAST_WRITE.write_ignore_poison();
+    if matches!(&written.last, Some(LastWrite::CutFiles(cut)) if cut.handed_over && same_paths(&cut.paths, paths)) {
+        written.set_last(None);
     }
 }
 
 /// Forgets the cut, and an entry with it.
 pub fn clear_cut_state() {
-    LAST_WRITE.write_ignore_poison().last = None;
+    LAST_WRITE.write_ignore_poison().set_last(None);
 }
 
 /// What a restart leaves: nothing.
@@ -176,27 +188,41 @@ pub(crate) struct HeldCut {
     pub(crate) stays: Vec<bool>,
 }
 
+/// What was read off the clipboard may be gone from it: Cmdr's last write changed since.
+#[derive(Debug)]
+pub(crate) struct ReadAgain;
+
+/// How many times this process's last write changed. A paste takes it before it reads the clipboard, for
+/// [`held_cut`].
+pub(crate) fn changes() -> u64 {
+    LAST_WRITE.read_ignore_poison().changes
+}
+
 /// Cmdr's own cut, if that's what the clipboard holds. ❗ If not, the cut is over: another write came
-/// since.
-pub(crate) fn held_cut(held: &ClipboardFiles) -> Option<HeldCut> {
-    let last = &mut LAST_WRITE.write_ignore_poison().last;
-    let Some(LastWrite::CutFiles(cut)) = last else {
-        return None;
+/// since. `before`: [`changes`] from before `held` was read. ❗ After another change `held` can be a cut
+/// Cmdr has taken a file off, and Windows' mark on it would move a newcomer with that name.
+pub(crate) fn held_cut(held: &ClipboardFiles, before: u64) -> Result<Option<HeldCut>, ReadAgain> {
+    let mut written = LAST_WRITE.write_ignore_poison();
+    if written.changes != before {
+        return Err(ReadAgain);
+    }
+    let Some(LastWrite::CutFiles(cut)) = &written.last else {
+        return Ok(None);
     };
     if cut.is_on(held) {
-        return Some(HeldCut {
+        return Ok(Some(HeldCut {
             waits: !cut.handed_over,
             stays: held
                 .paths
                 .iter()
                 .map(|path| !cut.places.has_left(&place_of(path)))
                 .collect(),
-        });
+        }));
     }
     if !cut.handed_over {
-        *last = None;
+        written.set_last(None);
     }
-    None
+    Ok(None)
 }
 
 /// A move of `sources` took over the cut of exactly those files: while it runs, another paste copies
@@ -273,12 +299,12 @@ pub(super) fn shrunk_cut() -> Option<(Vec<PathBuf>, Vec<PathBuf>)> {
     reason = "Windows only: elsewhere no other app's cut can be taken for Cmdr's"
 )]
 pub(crate) fn end_shrunk(paths: &[PathBuf]) {
-    let last = &mut LAST_WRITE.write_ignore_poison().last;
-    if matches!(last, Some(LastWrite::CutFiles(cut)) if !cut.handed_over
+    let mut written = LAST_WRITE.write_ignore_poison();
+    if matches!(&written.last, Some(LastWrite::CutFiles(cut)) if !cut.handed_over
         && same_paths(&cut.paths, paths)
         && cut.paths.iter().any(|path| cut.places.has_left_for_good(&place_of(path))))
     {
-        *last = None;
+        written.set_last(None);
     }
 }
 
@@ -287,13 +313,13 @@ pub(crate) fn end_shrunk(paths: &[PathBuf]) {
 pub(crate) fn set_entry(mark: EntryMark, write_count: WriteCount, cut_places: &[String]) {
     let mut written = LAST_WRITE.write_ignore_poison();
     written.wrote_an_entry = true;
-    written.last = Some(LastWrite::Entry(Entry {
+    written.set_last(Some(LastWrite::Entry(Entry {
         mark,
         write_count,
         unsure: false,
         asking: 0,
         places: LeftPlaces::watching_remote(cut_places.iter().map(String::as_str)),
-    }));
+    })));
 }
 
 /// Why a move of what the clipboard holds, `held` (`None` for no entry at all), has to ask first. `None`

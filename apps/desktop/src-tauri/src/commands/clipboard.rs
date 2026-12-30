@@ -422,14 +422,23 @@ async fn leave_remote_rest(
 }
 
 /// [`read_clipboard_files`] over an injected clipboard read, and an injected `end_cut` for what the
-/// end of a cut's move does to the clipboard.
+/// end of a cut's move does to the clipboard. It reads again when Cmdr's own last write changed meanwhile.
 async fn read_for_paste(
-    read: impl FnOnce() -> Result<ClipboardFiles, ClipboardFilesError> + Send + 'static,
+    read: impl FnOnce() -> Result<ClipboardFiles, ClipboardFilesError> + Clone + Send + 'static,
     end_cut: impl FnOnce(ClipboardFiles, CutLeft) + Send + 'static,
 ) -> Result<ClipboardReadResult, ClipboardFilesError> {
-    let held = off_runtime(read).await?;
+    // Ends: each turn takes another change in the moment of one read.
+    let (held, own_cut) = loop {
+        let before = clipboard::changes();
+        let held = off_runtime(read.clone()).await?;
+        match clipboard::held_cut(&held, before) {
+            Ok(own_cut) => break (held, own_cut),
+            Err(clipboard::ReadAgain) => {
+                log::debug!(target: "clipboard", "The cut changed while a paste read it, so it reads again");
+            }
+        }
+    };
     let (mut clipboard_paths, marked_cut) = (held.paths.clone(), held.marked_cut);
-    let own_cut = clipboard::held_cut(&held);
     let cut_by_cmdr = own_cut.as_ref().is_some_and(|cut| cut.waits);
 
     if marked_cut && every_source_is_gone(clipboard_paths.clone()).await {

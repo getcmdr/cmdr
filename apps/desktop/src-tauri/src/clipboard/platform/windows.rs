@@ -623,7 +623,9 @@ mod tests {
         let read = read_back();
         assert_eq!(read.paths, rest());
         assert!(read.marked_cut);
-        let held = super::super::super::state::held_cut(&read).expect("Cmdr's own cut");
+        let held = super::super::super::state::held_cut(&read, super::super::super::state::changes())
+            .expect("nothing changed since")
+            .expect("Cmdr's own cut");
         assert!(held.waits && held.stays == [true]);
         // After a newer copy, that copy stays and the cut is over.
         write_files(&paths, ClipboardIntent::Copy).expect("copy");
