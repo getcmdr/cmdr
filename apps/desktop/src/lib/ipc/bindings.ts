@@ -7400,8 +7400,8 @@ export const commands = {
    *  clipboard itself (Windows' `Preferred DropEffect`, an Explorer Ctrl+X), or by Cmdr's own cut
    *  state.
    *
-   *  If the clipboard contents no longer match the recorded cut state (the user copied
-   *  something else), the stale cut state is automatically cleared.
+   *  The newest write wins: a clipboard written since the recorded cut, with the same files too, pastes as
+   *  a copy and clears it. Files Cmdr itself moved or deleted since aren't part of the cut.
    *
    *  Files on a server or a phone come first: a clipboard holds one or the other, since every write
    *  replaces all of it.

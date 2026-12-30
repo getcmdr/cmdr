@@ -45,6 +45,7 @@ pub fn write_paths(paths: &[PathBuf]) -> isize {
 /// pasteboard.
 #[cfg(any(test, feature = "playwright-e2e"))]
 pub fn write_text(text: String) {
+    // allowed-discarded-outcome: a text's count is nobody's to keep, only a cut has one to compare.
     replace(Some(ClipboardEntry {
         paths: Vec::new(),
         text,
@@ -70,6 +71,7 @@ pub fn read_remote() -> Option<Vec<u8>> {
 
 /// Empties the store.
 pub fn clear() {
+    // allowed-discarded-outcome: an emptied clipboard holds no cut to compare the count with.
     replace(None);
 }
 

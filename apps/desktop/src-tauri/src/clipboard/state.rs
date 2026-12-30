@@ -86,12 +86,9 @@ pub fn set_cut_state(paths: Vec<PathBuf>, write_count: WriteCount) {
 
 /// The end of a cut's move just put `rest` back on the clipboard, as a cut. What left its place
 /// meanwhile stays off it.
-#[cfg_attr(
-    target_os = "linux",
-    allow(
-        dead_code,
-        reason = "Linux has no local files on the clipboard yet, and no count of its writes"
-    )
+#[allow(
+    dead_code,
+    reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
     let mut last = LAST_WRITE.write_ignore_poison();
@@ -115,12 +112,9 @@ pub(crate) fn leave_cut(rest: Vec<PathBuf>, write_count: WriteCount) {
 }
 
 /// The move that took over the cut of `paths` ended, and nothing of the cut is on the clipboard now.
-#[cfg_attr(
-    target_os = "linux",
-    allow(
-        dead_code,
-        reason = "Linux has no local files on the clipboard yet, and no count of its writes"
-    )
+#[allow(
+    dead_code,
+    reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn end_handed_over(paths: &[PathBuf]) {
     let mut last = LAST_WRITE.write_ignore_poison();
@@ -311,12 +305,9 @@ pub(crate) fn hand_entry_on(mark: &EntryMark, rest: EntryMark) {
 /// The write `now` put the entry `rest` on the clipboard, in place of the one the write `before` had
 /// put there. ❗ Its standing ends if that wasn't this process's own write: another app put the entry
 /// back while the move ran.
-#[cfg_attr(
-    target_os = "linux",
-    allow(
-        dead_code,
-        reason = "Linux has no local files on the clipboard yet, and no count of its writes"
-    )
+#[allow(
+    dead_code,
+    reason = "not on Linux: no local files on its clipboard yet, and no count of its writes"
 )]
 pub(crate) fn entry_rewritten(rest: &EntryMark, before: WriteCount, now: WriteCount) {
     let mut last = LAST_WRITE.write_ignore_poison();
