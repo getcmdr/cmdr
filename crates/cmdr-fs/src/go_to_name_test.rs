@@ -297,7 +297,7 @@ fn a_folder_that_is_gone_is_left_out_and_nothing_past_the_cap_is_looked_at() {
     let mut looked = 0;
     let ranked = rank("x", &known, |path| {
         looked += 1;
-        path.as_str() == "/a/x000"
+        path.wire() == "/a/x000"
     });
     assert_eq!(ranked.rows.len(), MAX_ROWS);
     assert_eq!(ranked.rows[0].path, "/a/x001");
@@ -320,7 +320,7 @@ fn only_visited_rows_are_asked_whether_they_are_gone() {
         recents: &recents,
         ..Known::default()
     };
-    let ranked = rank("1", &known, |path| panic!("asked about {}", path.as_str()));
+    let ranked = rank("1", &known, |path| panic!("asked about {}", path.wire()));
     assert_eq!(paths(&ranked), ["/r/one", "/a/1/1", "/a/1"]);
 }
 

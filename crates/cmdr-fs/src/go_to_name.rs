@@ -153,7 +153,7 @@ pub fn rank(text: &str, known: &Known<'_>, mut is_gone: impl FnMut(&AppPath) -> 
             .cmp(&b.tier)
             .then(b.score.total_cmp(&a.score))
             .then(a.quality.cmp(&b.quality))
-            .then_with(|| a.path.as_str().cmp(b.path.as_str()))
+            .then_with(|| a.path.wire().cmp(&b.path.wire()))
     });
 
     let here_key = known.here.map(key);
@@ -187,7 +187,7 @@ fn score(visited: &Visited, now_secs: u64) -> f64 {
 
 /// What makes two paths one row.
 fn key(path: &AppPath) -> String {
-    normalize_for_comparison(path.as_str())
+    normalize_for_comparison(&path.wire())
 }
 
 /// A row before the order is known.
