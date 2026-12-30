@@ -48,6 +48,7 @@ use super::intent::plan as plan_reversibility;
 use super::place::{PlacedMiss, Side, app_path, leaf_of, place, volume_facts, volume_id_of};
 use super::start_from::refuse_known_irreversible;
 use super::tag::sources_on_one_volume;
+use super::terms::Terms;
 use super::transfer_answer::{Meets, TransferAnswer, shape};
 use super::transfer_kind::TransferKind;
 use super::transfer_refusal::{SourceState, TransferRefusal};
@@ -195,34 +196,6 @@ pub(super) fn place_the_sources<'a>(
     // A volume's root has no name to land under, so no landing could be judged for it.
     items_inside_a_folder(&placed.2)?;
     Ok(Ok(placed))
-}
-
-/// What a tool that names its sources itself (`extract_archive` lists an archive's entries) sets
-/// beyond what a caller of `copy_items` can.
-#[derive(Debug, Clone)]
-pub(super) struct Terms {
-    /// How many sources it may hold (a caller names at most [`MAX_SOURCES`]).
-    pub(super) most_sources: usize,
-    /// The most bytes the operation may read in all, counted on the streams as they are read.
-    pub(super) byte_budget: Option<u64>,
-    /// Each entry the tool judged at its landing where a folder meets an existing folder, so the
-    /// question names exactly them and a yes covers exactly them, never the whole place. `None`
-    /// for a tool that has no tree to walk: a merge is then a caution about the place.
-    pub(super) landings: Option<Vec<CarriedProtected>>,
-    /// The queue calls it an extract, ❌ not a copy.
-    pub(super) is_extract: bool,
-}
-
-impl Terms {
-    /// What `copy_items` and `move_items` run under.
-    pub(super) fn copy() -> Self {
-        Self {
-            most_sources: MAX_SOURCES,
-            byte_budget: None,
-            landings: None,
-            is_extract: false,
-        }
-    }
 }
 
 /// Plan a transfer: place, gate, hold, fingerprint, and ask the engine about undo.

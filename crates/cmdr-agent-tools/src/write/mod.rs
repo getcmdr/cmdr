@@ -35,6 +35,7 @@ mod rename;
 mod rollback_tests;
 mod start_from;
 mod tag;
+mod terms;
 mod transfer;
 mod transfer_answer;
 mod transfer_kind;

@@ -28,7 +28,7 @@
     import TransferDoneSummary from './TransferDoneSummary.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import DirectionIndicator from './DirectionIndicator.svelte'
-    import { conflictDialogWidthStyle, deriveTransferLabel } from './transfer-dialog-utils'
+    import { conflictDialogWidthStyle, folderLabel } from './transfer-dialog-utils'
     import ScanPhaseBody from './ScanPhaseBody.svelte'
     import { checkingFilesText, scanFileTotal } from '../scan-progress'
     import TransferConflictDialog from './TransferConflictDialog.svelte'
@@ -262,19 +262,10 @@
 
     // Source/destination labels for the direction header. At a volume root the
     // path basename isn't a user-meaningful name — for an MTP storage root it's
-    // the raw storage id (like "65538"). `deriveTransferLabel` falls back to the
+    // the raw storage id (like "65538"). `folderLabel` falls back to the
     // volume's display name in that case (like "Virtual Pixel 9 - SD Card").
-    const sourceVolume = $derived(volumes.find((v) => v.id === sourceVolumeId))
-    const destVolume = $derived(volumes.find((v) => v.id === destVolumeId))
-    const sourceLabel = $derived(
-        names?.source ??
-            sourceDisplay ??
-            deriveTransferLabel(sourceFolderPath, sourceVolume?.path ?? '/', sourceVolume?.name ?? ''),
-    )
-    const destinationLabel = $derived(
-        names?.destination ??
-            deriveTransferLabel(destinationPath ?? '/', destVolume?.path ?? '/', destVolume?.name ?? ''),
-    )
+    const sourceLabel = $derived(names?.source ?? sourceDisplay ?? folderLabel(volumes, sourceFolderPath, sourceVolumeId))
+    const destinationLabel = $derived(names?.destination ?? folderLabel(volumes, destinationPath ?? '/', destVolumeId))
 
     /** A move where source and destination are the SAME non-default volume (one
      *  smb2 share / one MTP device). The backend handles these as a server-side

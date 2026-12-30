@@ -276,9 +276,7 @@ function readOnlyMessage(error: Extract<WriteOperationError, { type: 'read_only_
  * `side` is the third fact, also the backend's: a copy or move whose SOURCE refused
  * gets its own sentence, since "you don't have permission to copy files here"
  * points at the destination, the half that was fine. A move's source refusal is a
- * delete in all but name, so it takes the delete advice. Any other operation (a
- * compress that can't read a file) takes the neutral sentence, since its own is about
- * where it writes, with the source's advice.
+ * delete in all but name, so it takes the delete advice. A compress takes the neutral one.
  */
 function permissionDeniedMessage(
   error: Extract<WriteOperationError, { type: 'permission_denied' }>,
@@ -286,7 +284,9 @@ function permissionDeniedMessage(
   progress: ProgressAtStop | null,
 ): FriendlyErrorMessage {
   const sourceSide = error.side === 'source' && op !== 'delete' && op !== 'trash'
-  const unnamed = sourceSide ? sourceRefusedMessage(op, error.path) : forOperation('permissionDenied.message', op)
+  const unnamed = sourceSide
+    ? w(`permissionDenied.message.${sourceRefusedKey(op, error.path)}`, { path: pathHtml(error.path) })
+    : forOperation('permissionDenied.message', op)
   const refused = error.refusedFolder
     ? w('permissionDenied.message.named', { folder: pathHtml(error.refusedFolder) })
     : unnamed
@@ -298,12 +298,9 @@ function permissionDeniedMessage(
 }
 
 /** The source refused. A copy names the file it can't read, since the picked folder can hold thousands. */
-function sourceRefusedMessage(op: TransferOperationType, path: string): string {
-  if (op === 'move') return w('permissionDenied.message.sourceMove')
-  if (op !== 'copy') return w('permissionDenied.message.other')
-  return path === ''
-    ? w('permissionDenied.message.sourceCopy')
-    : w('permissionDenied.message.sourceCopyNamed', { path: pathHtml(path) })
+function sourceRefusedKey(op: TransferOperationType, path: string): string {
+  if (op === 'copy') return path === '' ? 'sourceCopy' : 'sourceCopyNamed'
+  return op === 'move' ? 'sourceMove' : 'other'
 }
 
 /** The advice half of `permissionDeniedMessage`: the errno's answer first, then the operation's. */

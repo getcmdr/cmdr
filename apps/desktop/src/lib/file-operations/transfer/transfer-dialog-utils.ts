@@ -135,6 +135,12 @@ export function deriveTransferLabel(path: string, volumeRootPath: string, volume
   return shownFolderName(path)
 }
 
+/** {@link deriveTransferLabel} for a folder on the volume `volumeId` of `volumes`. */
+export function folderLabel(volumes: readonly VolumeInfo[], path: string, volumeId: string | undefined): string {
+  const volume = volumes.find((candidate) => candidate.id === volumeId)
+  return deriveTransferLabel(path, volume?.path ?? '/', volume?.name ?? '')
+}
+
 /**
  * Converts frontend indices to backend indices.
  *

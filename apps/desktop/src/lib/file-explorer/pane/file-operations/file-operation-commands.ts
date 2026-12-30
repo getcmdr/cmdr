@@ -418,13 +418,10 @@ export function createFileOperationCommands(
     // kind-from-path check. The F-key bar already disables F5/F6 when the OPPOSITE
     // pane is a snapshot, so the search-results branch here is a belt-and-braces
     // guard for the shortcut path.
-    // The one source guard first: a share list's rows are shares, not files to take out.
-    // A move takes the originals away, which a read-only place doesn't allow.
-    const from = [access.getPaneVolumeId(sourcePane), access.getPanePath(sourcePane)] as const
-    const source =
-      operationType === 'move'
-        ? checkMoveSourceGuard(from[0], access.getVolumes(), from[1])
-        : checkTransferSourceGuard(...from)
+    // The source guard first: a share list has no files to take out, and a read-only place lets no original go.
+    const mayLeave: typeof checkMoveSourceGuard =
+      operationType === 'move' ? checkMoveSourceGuard : checkTransferSourceGuard
+    const source = mayLeave(access.getPaneVolumeId(sourcePane), access.getPanePath(sourcePane), access.getVolumes())
     if (!source.ok) {
       refuseOpening(args.mcpRequestId, { kind: 'source', message: source.alert.message }, () => {
         dialogs.showAlert(source.alert.title, source.alert.message)

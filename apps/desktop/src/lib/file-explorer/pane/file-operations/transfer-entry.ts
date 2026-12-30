@@ -167,8 +167,8 @@ export function checkTransferSourceGuard(
  */
 export function checkMoveSourceGuard(
   sourceVolumeId: string,
-  volumes: VolumeInfo[],
   sourcePath: string | undefined,
+  volumes: VolumeInfo[],
 ): { ok: true } | { ok: false; alert: TransferGuardAlert } {
   const source = checkTransferSourceGuard(sourceVolumeId, sourcePath)
   if (!source.ok) return source

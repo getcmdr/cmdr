@@ -232,12 +232,10 @@
      *  journaled as a move and undoing a copy as a delete, so the plain action
      *  word would tell a person their undo is deleting things. */
     const archivePhase = $derived(archivePhaseLabel(progress?.phase ?? null, progress?.step))
-    /** "Copied 696 of 700 files", once it's over with files left behind. */
-    const countTitle = $derived(reversalVariant === null && archivePhase === null ? settledTitle(snapshot) : null)
     const label = $derived(
         reversalVariant === null
             ? archivePhase === null
-                ? (countTitle ?? operationVerb(snapshot))
+                ? (settledTitle(snapshot) ?? operationVerb(snapshot))
                 : tString(archivePhase.key, archivePhase.params)
             : tString(reversalLabelKey(reversalVariant, progress?.phase ?? null)),
     )
@@ -544,7 +542,7 @@
         <Icon name={typeIcon} size={16} />
     </span>
 
-    <QueueRowSummary id="{domId}-summary" {label} labelCounts={countTitle !== null} {snapshot} {reversalVariant} />
+    <QueueRowSummary id="{domId}-summary" {label} labelCounts={reversalVariant === null && archivePhase === null && settledTitle(snapshot) !== null} {snapshot} {reversalVariant} />
 
     <span
         id="{domId}-status"
