@@ -314,10 +314,11 @@
     /** Keys from anywhere in the dialog, the box included. */
     function handleKeydown(event: KeyboardEvent): void {
         if (event.isComposing) return
-        // ⌘G again: back to the box, whatever has focus.
+        // ⌘G again: back to the box, whatever has focus, and the next letter starts over.
         if (eventMatchesCommand(event, 'nav.goToPath')) {
             event.preventDefault()
             inputRef?.focus()
+            inputRef?.select()
             return
         }
         const by = MOVES[event.key]

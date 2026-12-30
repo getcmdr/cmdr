@@ -507,6 +507,16 @@ describe('GoToPathDialog', () => {
     cleanup()
   })
 
+  it('⌘G again selects the text, so the next letter starts over', async () => {
+    const { target, cleanup } = setup()
+    await flush()
+    const input = type(target, 'lantern')
+    input.setSelectionRange(7, 7)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', ctrlKey: true, bubbles: true, cancelable: true }))
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 7])
+    cleanup()
+  })
+
   it('the remove button removes the entry without jumping', async () => {
     getRecentPathsListMock.mockReturnValue([{ id: 'a', path: '/first', timestamp: 1 }])
     const onGo = goMock({ kind: 'directory', path: '/x', crossedLink: false })

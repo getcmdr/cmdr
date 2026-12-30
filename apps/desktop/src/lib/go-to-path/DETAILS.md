@@ -124,7 +124,7 @@ A command with a native menu accelerator AND a `command-registry` shortcut fires
 `showGoToPathDialog` callback in `+page.svelte` guards with `if (show && showGoToPathDialog) return`, so a double-fire
 opens the dialog exactly once. The native `Go to folder…` menu item carries ⌘G as an accelerator, so this guard is what
 keeps a single ⌘G press from opening the dialog twice. Over the open dialog the dispatcher refuses the command
-(`dialog-command-gate.ts`), so the dialog answers ⌘G itself: focus goes back to the box.
+(`dialog-command-gate.ts`), so the dialog answers ⌘G itself: focus goes back to the box, its text selected.
 
 ## Manual smoke checklist
 
