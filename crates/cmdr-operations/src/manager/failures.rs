@@ -4,6 +4,7 @@
 use super::super::types::{LifecycleStatus, NotTransferred, WriteOperationError, WriteOperationType};
 use super::retry::RetainedFailure;
 use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
+use crate::stayed::Stayed;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
@@ -48,8 +49,8 @@ impl OperationManager {
     }
 
     /// Retains an operation that went through and left files behind, so its list is still there when a
-    /// person looks. On the same terms as a failure (cap, dismissal, when it's broadcast), except that it
-    /// offers no Retry: its recipe would transfer everything again.
+    /// person looks, on the same terms as a failure (cap, dismissal, when it's broadcast). Its Retry takes
+    /// just what stayed, where one start can (`stayed.rs`).
     pub(crate) fn retain_partly_done(
         &self,
         operation_id: &OperationId,
@@ -70,6 +71,14 @@ impl OperationManager {
         // Everything below runs inside this block so the lock is released before
         // the log call and the emit: the manager's critical sections stay tiny,
         // and a logger doing file I/O must never hold up admission.
+        // ❗ Asked while the operation's state is still there. Nobody retries what may have landed.
+        let stayed = match (error, not_transferred) {
+            (None, Some(list)) if list.not_sure.is_empty() && list.a_retry_may_help() => {
+                let state = self.registry.get(operation_id);
+                state.map_or(Stayed::Elsewhere, |state| state.carry_on.stayed())
+            }
+            _ => Stayed::Elsewhere,
+        };
         let record_gone = {
             let mut inner = self.inner.lock_ignore_poison();
             if inner
@@ -121,6 +130,7 @@ impl OperationManager {
                     conflict_policy: None,
                     started_at: None,
                 },
+                stayed,
                 retry,
             ));
             record_gone

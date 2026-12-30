@@ -138,11 +138,13 @@ pub(crate) const HOLDS_A_PARTLY_DONE: u32 = 14;
 /// - `ways`: where the folders a transfer ran between really were (`ways.rs`, #2596).
 /// - `originals_kept`: how many of a move's items it only copied so far (`writer/originals_left.rs`, #2552).
 /// - `files_not_transferred`: how many files a copy or move left behind for a failure (`not_transferred.rs`, #261).
-const BESIDE_THE_LADDER: [(&str, &str); 4] = [
+/// - `retried_as`: the operation a Retry of this one started (`writer/retried.rs`, #261).
+const BESIDE_THE_LADDER: [(&str, &str); 5] = [
     ("items_skipped", "INTEGER"),
     ("ways", "TEXT"),
     ("originals_kept", "INTEGER"),
     ("files_not_transferred", "INTEGER"),
+    ("retried_as", "TEXT"),
 ];
 
 /// Bring a journal up to what this build reads and writes: the ladder, then the columns and the table outside it.

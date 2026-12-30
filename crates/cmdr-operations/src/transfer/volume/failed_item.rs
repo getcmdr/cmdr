@@ -15,6 +15,7 @@ use super::super::super::carry_on::{AtItsPlace, FailedItem, SourceLook};
 use super::super::super::endings::NotLanded;
 use super::super::super::not_sure::UntilSure;
 use super::super::super::state::WriteOperationState;
+use super::super::super::types::Headed;
 use super::super::super::types::{NotSureItem, WriteOperationError};
 use super::super::transfer_driver::SourceLeaves;
 use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
@@ -105,6 +106,10 @@ impl Ends<'_> {
             files: item.files,
             is_uncounted: item.is_uncounted,
             place: failed_path_text(item.dest),
+            headed: Some(Headed {
+                item: item.source.to_owned(),
+                place: item.dest.to_owned(),
+            }),
             error,
             source,
             at_its_place: AtItsPlace::of(item.replaces, stands, self.state.placed.named_app(item.dest)),

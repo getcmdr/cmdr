@@ -100,6 +100,8 @@ mod carry_on_local_tests;
 #[cfg(test)]
 mod carry_on_only_some_files_tests;
 #[cfg(test)]
+mod carry_on_retry_tests;
+#[cfg(test)]
 mod carry_on_unreadable_tests;
 #[cfg(test)]
 mod carry_on_unsure_tests;
@@ -281,6 +283,7 @@ mod unopenable_archive_slot;
 use start_clock::StartClock;
 mod state;
 mod status_cache;
+mod stayed;
 mod stream_losses;
 mod summary;
 mod sync_primitives;

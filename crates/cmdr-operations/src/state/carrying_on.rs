@@ -8,6 +8,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::WriteOperationState;
 use crate::carry_on::FailedItem;
+use crate::endings::NotLanded;
+use crate::types::Headed;
 
 impl WriteOperationState {
     /// Carries on past a failed item if the engine was built to.
@@ -36,6 +38,16 @@ impl WriteOperationState {
                 // A drive that left answers like a missing file, and only the mount table knows.
                 && self.sides.as_ref().is_none_or(|sides| sides.vanished_side(None).is_none())
         })
+    }
+
+    /// Starts with `gone` on its list, each counted as one that failed ([`CarryOn::already_gone`]).
+    ///
+    /// [`CarryOn::already_gone`]: crate::carry_on::CarryOn::already_gone
+    pub(crate) fn note_already_gone(&self, gone: &[Headed]) {
+        for gone in gone {
+            self.carry_on.already_gone(gone);
+        }
+        self.endings.record(NotLanded::FAILED.ending(0), gone.len());
     }
 
     /// Nobody can tell whether what was to land at `place` did.

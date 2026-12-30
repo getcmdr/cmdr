@@ -24,7 +24,8 @@ use cmdr_fs::log_private::LogPrivate;
 
 use super::endings::{LeftOut, NotLanded};
 use super::not_sure::NotSure;
-use super::types::{NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
+use super::stayed::Stayed;
+use super::types::{Headed, NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
 
 /// What one operation failed on and carried on past. Lives on the op state
 /// (`WriteOperationState::carry_on`).
@@ -70,6 +71,7 @@ struct LeftOutItems {
     /// Those `items` has no room for: the path and the files of each, so that a folder can still take
     /// back what failed in it.
     unlisted: Vec<(Box<str>, usize)>,
+    stayed: Stayed,
 }
 
 /// Whether the wire path `path` is `folder` or something in it.
@@ -129,6 +131,23 @@ impl CarryOn {
         true
     }
 
+    /// `gone` had left before the operation was asked for: a Retry of just what stayed found them so.
+    /// They're on its list like any that fail, or it would end as if there had been nothing else.
+    pub(crate) fn already_gone(&self, gone: &Headed) {
+        let path = gone.item.wire().into_owned();
+        self.list(FailedItem {
+            path: path.clone(),
+            is_folder: false,
+            files: 1,
+            is_uncounted: false,
+            place: gone.place.wire().into_owned(),
+            headed: Some(gone.clone()),
+            error: &WriteOperationError::SourceNotFound { path },
+            source: SourceLook::OnlyTheItemLeft,
+            at_its_place: AtItsPlace::Nothing,
+        });
+    }
+
     fn list(&self, failed: FailedItem<'_>) {
         let holds_uncounted = failed.is_folder && (failed.is_uncounted || self.holds_uncounted(&failed.path));
         let mut left_out = self.left_out.lock_ignore_poison();
@@ -139,6 +158,7 @@ impl CarryOn {
         };
         let files = (failed.files + inside).max(1);
         left_out.files += files;
+        left_out.stayed.add(failed.headed);
         if left_out.items.len() < NOT_TRANSFERRED_CAP {
             log::warn!(
                 target: "copy",
@@ -241,6 +261,11 @@ impl CarryOn {
             not_sure,
         })
     }
+
+    /// Everything it left out, for a Retry of just that.
+    pub(crate) fn stayed(&self) -> Stayed {
+        self.left_out.lock_ignore_poison().stayed.clone()
+    }
 }
 
 impl NotLanded {
@@ -301,6 +326,8 @@ pub(crate) struct FailedItem<'a> {
     pub(crate) is_uncounted: bool,
     /// The wire path of the place it was to take.
     pub(crate) place: String,
+    /// For a Retry of just this. `None` where nobody knows the place it was to have at the end.
+    pub(crate) headed: Option<Headed>,
     pub(crate) error: &'a WriteOperationError,
     pub(crate) source: SourceLook,
     pub(crate) at_its_place: AtItsPlace,

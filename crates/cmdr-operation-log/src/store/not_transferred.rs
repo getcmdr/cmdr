@@ -118,6 +118,18 @@ pub(crate) fn read_not_transferred(
     Ok(Some(list))
 }
 
+/// The operation a Retry of `op_id` started (`writer/retried.rs`).
+pub(crate) fn read_retried_as(
+    conn: &Connection,
+    op_id: &OperationId,
+) -> Result<Option<String>, OperationLogStoreError> {
+    let retried_as: Option<Option<String>> = conn
+        .prepare_cached("SELECT retried_as FROM operations WHERE op_id = ?1")?
+        .query_row([op_id], |row| row.get(0))
+        .optional()?;
+    Ok(retried_as.flatten())
+}
+
 #[cfg(test)]
 #[path = "not_transferred_tests.rs"]
 mod tests;

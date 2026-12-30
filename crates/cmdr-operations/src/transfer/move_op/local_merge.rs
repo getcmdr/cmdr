@@ -110,6 +110,7 @@ pub(super) fn merge_move_directory(
                         path: dest_child,
                         was_taken: true,
                         ends_up: None,
+                        is_staged: false,
                     };
                     if !merge.leaves_out(source_child, true, place, &e) {
                         break Err(e);

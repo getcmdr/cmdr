@@ -1,0 +1,338 @@
+//! Retry on the row of a job that left files behind (`stayed.rs`, `routing/retry.rs`): it transfers those
+//! files alone, into the folder they were headed for, as a new operation the history ties to the old one.
+//! And where one start can't do that, the row offers no Retry.
+//!
+//! ❗ Every cell has a file at the source that the first run never saw: a Retry that took the whole job
+//! again would take it along.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
+use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_operation_log::types::OperationId;
+
+use crate::event_sinks::CollectorEventSink;
+use crate::host::{BAD_SPOT, OperationEventSink, OwnWrites, SinkDecorator};
+use crate::testing::{app_path_buf, app_path_of};
+use crate::transfer::volume::{FaultyOp, FaultyVolume};
+use crate::types::{
+    ConflictResolution, LifecycleStatus, OperationSnapshot, RetryOutcome, WriteCompleteEvent, WriteOperationError,
+};
+use crate::undo_test_support::{Journaled, Route};
+
+/// Keeps the row of a job that left files behind, as the app's sink does.
+struct KeepsRows(Arc<CollectorEventSink>, crate::Operations);
+
+impl SinkDecorator for KeepsRows {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.0
+    }
+    fn emit_complete(&self, event: WriteCompleteEvent) {
+        self.1.retain_unfinished(
+            &event.operation_id,
+            event.operation_type,
+            None,
+            event.not_transferred.as_ref(),
+        );
+        self.0.emit_complete(event);
+    }
+}
+
+impl Journaled {
+    fn keeping_rows(&self) -> Arc<KeepsRows> {
+        Arc::new(KeepsRows(Arc::clone(&self.events), self.engine.clone()))
+    }
+
+    fn row_of(&self, id: &OperationId) -> Option<OperationSnapshot> {
+        let mut rows = self.engine.list_operations().into_iter();
+        rows.find(|row| row.operation_id == id.as_str())
+    }
+
+    /// The kept row of the job `id`, which ended with files left behind.
+    fn partly_done(&self, id: &OperationId) -> OperationSnapshot {
+        let row = self.row_of(id).expect("❗ its row stays");
+        assert_eq!(row.status, LifecycleStatus::PartlyDone);
+        row
+    }
+
+    /// Clicks Retry on the row of `id` and runs it to its end.
+    async fn retry(&self, id: &OperationId) -> (OperationId, WriteCompleteEvent) {
+        self.events.settled.lock_ignore_poison().clear();
+        self.events.complete.lock_ignore_poison().clear();
+        let outcome = self.engine.retry_failed_operation(id).await.expect("it starts");
+        let RetryOutcome::Started { operation_id } = outcome else {
+            panic!("❗ the row offered a Retry");
+        };
+        wait_until_async(Duration::from_secs(5), "the retry settles", || {
+            !self.events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+        self.log.writer().flush_blocking().expect("the journal drains");
+        let errors = self.events.errors.lock_ignore_poison();
+        let complete = self.events.complete.lock_ignore_poison().first().cloned();
+        let complete = complete.unwrap_or_else(|| panic!("it goes through: {errors:?}"));
+        (OperationId::from_wire(operation_id), complete)
+    }
+}
+
+async fn put(volume: &InMemoryVolume, path: &str) {
+    let path = app_path_buf(path);
+    volume
+        .create_directory_all(path.parent().expect("a folder"))
+        .await
+        .expect("a folder");
+    volume.create_file(&path, path.wire().as_bytes()).await.expect("a file");
+}
+
+async fn stands(volume: &InMemoryVolume, path: &str) -> bool {
+    volume.entry_kind(&app_path_buf(path)).await.is_ok()
+}
+
+/// `files` on `src`, and an empty `/to` on both volumes. The first time anybody does `op` at each of
+/// `refused`, it's denied.
+struct Volumes {
+    journaled: Journaled,
+    src: Arc<InMemoryVolume>,
+    dst: Arc<InMemoryVolume>,
+}
+
+impl Volumes {
+    async fn new(files: &[&str], op: FaultyOp, refused: [&str; 2]) -> Self {
+        let journaled = Journaled::with(|engine| engine.barrier_interval(Duration::ZERO).carrying_on_past_failures());
+        let make = |name: &str| Arc::new(InMemoryVolume::new(name).with_space_info(10_000_000, 10_000_000));
+        let (src, dst) = (make("src"), make("dst"));
+        for file in files {
+            put(&src, file).await;
+        }
+        for (id, volume) in [("src", &src), ("dst", &dst)] {
+            volume.create_directory(&app_path_buf("/to")).await.expect("a folder");
+            let refusing = |at: &str| VolumeError::PermissionDenied {
+                path: at.to_owned(),
+                raw_os_error: None,
+            };
+            // A double holds one fault for each act, so a second one goes around the first.
+            let [first, second] = refused;
+            let faulty = FaultyVolume::wrapping(Arc::clone(volume)).with_max_concurrent_ops(1);
+            let faulty = faulty.failing_call_at(op, first, 1, refusing(first)).arc();
+            let faulty = FaultyVolume::wrapping(faulty).with_max_concurrent_ops(1);
+            let faulty = faulty.failing_call_at(op, second, 1, refusing(second)).arc();
+            let volumes = journaled.engine.volumes();
+            volumes.register(&test_volume_id(id), faulty as Arc<dyn Volume>);
+        }
+        Self { journaled, src, dst }
+    }
+
+    async fn transfer(&self, is_move: bool, to: &'static str, picked: &[&str]) -> OperationId {
+        let route = Route {
+            is_move,
+            from: "src",
+            to,
+        };
+        let picked: Vec<AppPathBuf> = picked.iter().map(|path| app_path_buf(path)).collect();
+        let (into, sink) = (app_path_buf("/to"), self.journaled.keeping_rows());
+        self.journaled
+            .transfer(route, picked, &into, ConflictResolution::Skip, sink)
+            .await
+    }
+}
+
+const PHOTOS: [&str; 4] = [
+    "/photos/a.txt",
+    "/photos/deep/b.txt",
+    "/photos/deep/c.txt",
+    "/photos/deep/d.txt",
+];
+
+/// ❗ Into the same subfolder, and as what the job was: a move takes the original, a copy leaves it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_takes_just_what_stayed_to_where_it_was_headed() {
+    for (is_move, to, op, refused) in [
+        (
+            false,
+            "dst",
+            FaultyOp::OpenReadStream,
+            ["/photos/deep/b.txt", "/photos/deep/c.txt"],
+        ),
+        (
+            true,
+            "dst",
+            FaultyOp::OpenReadStream,
+            ["/photos/deep/b.txt", "/photos/deep/c.txt"],
+        ),
+    ] {
+        let cell = format!("move: {is_move}, to {to}");
+        let rig = Volumes::new(&PHOTOS, op, refused).await;
+        let id = rig.transfer(is_move, to, &["/photos"]).await;
+        let row = rig.journaled.partly_done(&id);
+        assert!(row.can_retry, "❗ {cell}: both were headed for one folder");
+        put(&rig.src, "/photos/deep/new.txt").await;
+
+        let (again, complete) = rig.journaled.retry(&id).await;
+
+        assert!(complete.not_transferred.is_none(), "{cell}: {complete:?}");
+        assert_eq!(complete.files_processed, 2, "❗ {cell}: those two alone");
+        for path in PHOTOS {
+            assert!(stands(&rig.dst, &format!("/to{path}")).await, "{cell}: {path}");
+            assert_eq!(stands(&rig.src, path).await, !is_move, "❗ {cell}: {path}");
+        }
+        assert!(stands(&rig.src, "/photos/deep/new.txt").await, "❗ {cell}");
+        assert!(!stands(&rig.dst, "/to/photos/deep/new.txt").await, "❗ {cell}");
+        assert!(
+            rig.journaled.row_of(&id).is_none(),
+            "{cell}: the new operation takes its place"
+        );
+        let retried_as = rig.journaled.detail(&id).retried_as;
+        assert_eq!(retried_as.as_deref(), Some(again.as_str()), "{cell}");
+    }
+}
+
+/// Inside one volume, where the failure is a rename's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_of_a_rename_goes_into_the_folder_that_was_there() {
+    let rig = Volumes::new(
+        &["/photos/a.txt", "/photos/b.txt"],
+        FaultyOp::Rename,
+        ["/to/photos/b.txt", "/to/photos/none.txt"],
+    )
+    .await;
+    put(&rig.src, "/to/photos/mine.txt").await;
+    let id = rig.transfer(true, "src", &["/photos"]).await;
+    assert!(rig.journaled.partly_done(&id).can_retry);
+    put(&rig.src, "/photos/new.txt").await;
+
+    let (_, complete) = rig.journaled.retry(&id).await;
+
+    assert!(complete.not_transferred.is_none(), "{complete:?}");
+    for path in [
+        "/to/photos/a.txt",
+        "/to/photos/b.txt",
+        "/to/photos/mine.txt",
+        "/photos/new.txt",
+    ] {
+        assert!(stands(&rig.src, path).await, "❗ {path}");
+    }
+    assert!(!stands(&rig.src, "/photos/b.txt").await);
+}
+
+/// ❗ Never a Retry that would take only some of them, or that no one start can do.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn files_headed_for_several_folders_offer_no_retry() {
+    let refused = ["/photos/a.txt", "/photos/deep/b.txt"];
+    let rig = Volumes::new(&PHOTOS, FaultyOp::OpenReadStream, refused).await;
+    let id = rig.transfer(false, "dst", &["/photos"]).await;
+    let row = rig.journaled.partly_done(&id);
+    assert_eq!(row.not_transferred.as_ref().map(|list| list.files), Some(2));
+    assert!(!row.can_retry);
+    let outcome = rig.journaled.engine.retry_failed_operation(&id).await;
+    assert_eq!(outcome.expect("an answer"), RetryOutcome::NothingToRetry);
+    assert!(
+        rig.journaled.row_of(&id).is_some(),
+        "❗ and the row stays, with its list"
+    );
+}
+
+/// ❗ One that's gone by then isn't there to transfer, and the new operation says so: it's never "all done".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_says_what_was_gone_and_takes_the_rest() {
+    let refused = ["/photos/deep/b.txt", "/photos/deep/c.txt"];
+    for is_move in [false, true] {
+        let rig = Volumes::new(&PHOTOS, FaultyOp::OpenReadStream, refused).await;
+        let id = rig.transfer(is_move, "dst", &["/photos"]).await;
+        let gone = app_path_buf("/photos/deep/b.txt");
+        rig.src.delete(&gone).await.expect("it goes");
+
+        let (_, complete) = rig.journaled.retry(&id).await;
+
+        let list = complete.not_transferred.clone();
+        let list = list.unwrap_or_else(|| panic!("❗ move: {is_move}, the one that was gone: {complete:?}"));
+        assert_eq!((list.files, list.items.len()), (1, 1), "move: {is_move}, {list:?}");
+        assert_eq!(list.items[0].path, gone.wire());
+        assert!(stands(&rig.dst, "/to/photos/deep/c.txt").await, "move: {is_move}");
+    }
+}
+
+/// ❗ With nothing left to transfer there's no new operation, and the row stays with its list.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_of_what_is_all_gone_is_refused() {
+    let refused = ["/photos/deep/b.txt", "/photos/deep/c.txt"];
+    for is_move in [false, true] {
+        let rig = Volumes::new(&PHOTOS, FaultyOp::OpenReadStream, refused).await;
+        let id = rig.transfer(is_move, "dst", &["/photos"]).await;
+        for gone in refused {
+            rig.src.delete(&app_path_buf(gone)).await.expect("it goes");
+        }
+
+        let outcome = rig.journaled.engine.retry_failed_operation(&id).await;
+
+        assert!(
+            matches!(outcome, Err(WriteOperationError::SourceNotFound { .. })),
+            "move: {is_move}, {outcome:?}"
+        );
+        assert!(rig.journaled.partly_done(&id).can_retry, "❗ move: {is_move}");
+        assert_eq!(rig.journaled.detail(&id).retried_as, None, "move: {is_move}");
+    }
+}
+
+/// A disk whose bad spots a test can heal.
+struct Drive(Mutex<HashSet<PathBuf>>);
+
+impl OwnWrites for Drive {
+    fn announce(&self, _path: &Path) {}
+
+    fn bad_spot(&self, source: &Path) -> Option<(u64, i32)> {
+        self.0.lock_ignore_poison().contains(source).then_some((0, BAD_SPOT))
+    }
+}
+
+/// The local engines: a copy, and a move that stages.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_on_the_disk_goes_to_the_end_place_never_the_staging_folder() {
+    for (is_move, one_goes) in [(false, false), (false, true), (true, false), (true, true)] {
+        let cell = format!("move: {is_move}, one goes: {one_goes}");
+        let dir = TestDir::new("carry-on-retry");
+        let from = dir.join("from");
+        for path in PHOTOS {
+            let path = from.join(path.trim_start_matches('/'));
+            std::fs::create_dir_all(path.parent().expect("a folder")).expect("mkdir");
+            std::fs::write(&path, "photo").expect("write");
+        }
+        std::fs::create_dir(dir.join("to")).expect("mkdir");
+        let (bad, other) = (from.join("photos/deep/c.txt"), from.join("photos/deep/b.txt"));
+        let drive = Arc::new(Drive(Mutex::new(HashSet::from([bad.clone(), other.clone()]))));
+        let journaled = Journaled::with(|engine| {
+            engine
+                .own_writes(drive.clone())
+                .carrying_on_past_failures()
+                .items_on_another_disk(|_| true)
+        });
+        let picked = vec![app_path_of(&from.join("photos"))];
+        let (into, sink) = (app_path_of(&dir.join("to")), journaled.keeping_rows());
+        let route = Route::on_the_disk(is_move);
+        let id = journaled
+            .transfer(route, picked, &into, ConflictResolution::Skip, sink)
+            .await;
+        assert!(journaled.partly_done(&id).can_retry, "{cell}");
+        std::fs::write(from.join("photos/deep/new.txt"), "new").expect("write");
+        drive.0.lock_ignore_poison().clear();
+        if one_goes {
+            std::fs::remove_file(&other).expect("it goes");
+        }
+
+        let (_, complete) = journaled.retry(&id).await;
+
+        let missing = complete.not_transferred.as_ref().map_or(0, |list| list.files);
+        assert_eq!(missing, usize::from(one_goes), "❗ {cell}: {complete:?}");
+        assert_eq!(dir.join("to/photos/deep/b.txt").exists(), !one_goes, "{cell}");
+        assert!(dir.join("to/photos/deep/c.txt").exists(), "{cell}");
+        assert_eq!(bad.exists(), !is_move, "❗ {cell}");
+        assert!(from.join("photos/deep/new.txt").exists(), "❗ {cell}");
+        assert!(!dir.join("to/photos/deep/new.txt").exists(), "❗ {cell}");
+        let landed = std::fs::read_dir(dir.join("to")).expect("lists").count();
+        assert_eq!(landed, 1, "no staging folder is left");
+    }
+}
