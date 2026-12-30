@@ -10,6 +10,8 @@
     import { getAppLogger } from '#lib/logging/logger.js'
     import { requestForegroundOperation, type OperationSnapshot } from '#lib/tauri-commands/index.js'
     import { factsOfRow, leftSentence, partlyDoneTitle, reasonsInShort } from '#lib/file-operations/partly-done/partly-done-wording.js'
+    import { broughtBeforeSentences } from '#lib/file-operations/transfer/brought-before.js'
+    import { joinSentences } from '#lib/intl/sentence-join.js'
     import { locationName, operationVerb } from '#lib/file-operations/queue/row-items.js'
 
     interface Props {
@@ -30,6 +32,8 @@
             locationName(snapshot.items?.from ?? snapshot.source ?? ''),
         ),
     )
+    /** What the job before it had brought, after "Copy the rest": without it the title's count looks short. */
+    const before = $derived(broughtBeforeSentences(list?.tally?.broughtBefore, snapshot.operationType === 'move'))
     const why = $derived(reasonsInShort(list?.reasons ?? []))
 
     function showFiles(): void {
@@ -45,7 +49,7 @@
 
 <div data-toast="operation-partly-done">
     <span class="title type-small-heading">{title}</span>
-    <p>{why === null ? stayed : `${stayed} ${why}.`}</p>
+    <p>{joinSentences([...before, stayed, ...(why === null ? [] : [`${why}.`])])}</p>
     <ToastActions>
         <Button size="mini" variant="secondary" onclick={showFiles}>{tString('fileOperations.partlyDone.showFiles')}</Button>
     </ToastActions>

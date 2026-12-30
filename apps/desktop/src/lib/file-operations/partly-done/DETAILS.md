@@ -16,7 +16,8 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
   server was lost mid-file) and "in both places" (a move that copied without removing) have lines of their own. Retry
   reads "Copy the rest" or "Move the rest". A job that stopped before it did anything has no numbers and keeps the plain
   Retry.
-- **In the background**: the notice, and the queue row, whose Show opens the summary.
+- **In the background**: the notice, and the queue row, whose Show opens the summary. After "Copy the rest" the notice
+  also says how many were already there, since its title counts only what this run copied.
 
 ## Retry
 
