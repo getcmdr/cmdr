@@ -839,7 +839,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The files to tag: absolute or ~-relative paths, all on one volume."
         }
       ],
@@ -890,7 +890,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The files to tag: absolute or ~-relative paths, all on one volume."
         }
       ],
@@ -921,7 +921,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The items to transfer: absolute or ~-relative paths, all on one volume."
         },
         {
@@ -968,6 +968,7 @@
       "name": "rename",
       "tool": "rename_items",
       "does": "changes",
+      "takesAway": true,
       "brief": "Rename items by path; a person confirms.",
       "args": [
         {
@@ -975,7 +976,7 @@
           "field": "renames/0/path",
           "type": "string",
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The item to rename: an absolute or ~-relative path."
         },
         {
@@ -1013,7 +1014,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The items to compress: absolute or ~-relative paths, all on one volume."
         },
         {
@@ -1060,6 +1061,7 @@
       "name": "move",
       "tool": "move_items",
       "does": "changes",
+      "takesAway": true,
       "brief": "Move items into a folder by path; a person confirms.",
       "args": [
         {
@@ -1068,7 +1070,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The items to transfer: absolute or ~-relative paths, all on one volume."
         },
         {
@@ -1115,6 +1117,7 @@
       "name": "trash",
       "tool": "trash_items",
       "does": "changes",
+      "takesAway": true,
       "brief": "Trash items by path; a person confirms.",
       "args": [
         {
@@ -1123,7 +1126,7 @@
           "type": "string",
           "many": true,
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The items to move to the Trash: absolute or ~-relative paths, all on one volume."
         }
       ],
@@ -1153,7 +1156,7 @@
           "field": "path",
           "type": "string",
           "required": true,
-          "holds": "path",
+          "holds": "item",
           "help": "The archive (zip, tar, 7z, and the like) or a folder inside one: an absolute or ~-relative path, like `~/Downloads/photos.zip` or `~/Downloads/photos.zip/2026`."
         },
         {

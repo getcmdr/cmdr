@@ -7,7 +7,7 @@ use std::ffi::{OsStr, OsString};
 
 use serde_json::{Map, Value, json};
 
-use crate::shell_path::{Shell, shown};
+use crate::shell_path::{Shell, names_a_folder_by_its_dots, shown};
 use crate::verbs::{Field, Holds, Kind, Verb};
 
 /// The flags every verb will have, and doesn't yet.
@@ -28,6 +28,7 @@ pub(crate) fn params(verb: &Verb, words: &[OsString], shell: Shell) -> Result<Va
         .iter()
         .any(|(field, _)| field.field == "volumeId" || field.field == "destinationVolumeId");
     let mut call = Call {
+        verb,
         shell: shell.beside_a_volume(names_a_volume),
         params: Value::Object(Map::new()),
     };
@@ -148,12 +149,13 @@ fn sort_out<'a>(verb: &'a Verb, words: &'a [OsString]) -> Result<SortedOut<'a>, 
     Ok((by_position, flags))
 }
 
-struct Call {
+struct Call<'v> {
+    verb: &'v Verb,
     shell: Shell,
     params: Value,
 }
 
-impl Call {
+impl Call<'_> {
     fn fill(&mut self, field: &Field, given: &[&OsStr]) -> Result<(), String> {
         if given.is_empty() {
             if field.or_here {
@@ -187,6 +189,18 @@ impl Call {
         if field.holds == Some(Holds::Path) {
             let typed = text(field, given)?;
             return self.shell.whole(typed).map(Value::from);
+        }
+        if field.holds == Some(Holds::Item) {
+            let typed = text(field, given)?;
+            // `rm` and `mv` refuse these too: in `sh`, `.*` finds `..`.
+            if self.verb.takes_away && names_a_folder_by_its_dots(typed) {
+                return Err(format!(
+                    "`cmdr {}` doesn't take a folder by its dots, as in `{}`, since `.*` finds those too. Give the folder's own path.",
+                    self.verb.name,
+                    shown(typed)
+                ));
+            }
+            return self.shell.item(typed).map(Value::from);
         }
         let text = text(field, given)?;
         if field.holds == Some(Holds::Scope) {

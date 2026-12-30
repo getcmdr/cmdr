@@ -1139,7 +1139,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("rename", &["renames/0/path", "renames/0/newName"])]),
+        cli: Cli::Verbs(&[Verb::new("rename", &["renames/0/path", "renames/0/newName"]).taking_away()]),
         load: Load::Deferred,
         ask: ask_plans::plan_rename_items,
         run: host_params cmdr_agent_tools::write::rename_items
@@ -1165,7 +1165,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("move", &["paths", "destination"])]),
+        cli: Cli::Verbs(&[Verb::new("move", &["paths", "destination"]).taking_away()]),
         load: Load::Deferred,
         ask: ask_plans::plan_move_items,
         run: host_params cmdr_agent_tools::write::move_items
@@ -1178,7 +1178,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Sensitive,
         reach: Reach::Inputs,
-        cli: Cli::Verbs(&[Verb::new("trash", &["paths"])]),
+        cli: Cli::Verbs(&[Verb::new("trash", &["paths"]).taking_away()]),
         load: Load::Deferred,
         ask: ask_plans::plan_trash_items,
         run: host_params cmdr_agent_tools::write::trash_items

@@ -91,6 +91,63 @@ fn list_with_no_path_is_the_shells_folder() {
     assert!(run(&["list", "--volume-id", "vol-1"]).is_err());
 }
 
+/// `cmdr trash .*`, which `sh` and macOS's `bash` turn into `. .. .hidden`. `rm` and `mv` refuse those two.
+#[test]
+fn a_verb_that_takes_things_away_never_takes_a_folder_by_its_dots() {
+    for dots in [".", "..", "./", "../", "a/..", "a/.", "/x/../", "~/..", "a/..//"] {
+        assert_refused(&["trash", "/a", dots], "own path");
+        assert_refused(&["move", dots, "/b"], "own path");
+        assert_refused(&["rename", dots, "b"], "own path");
+    }
+    // Everywhere else the dots are as good as the folder's name.
+    assert_eq!(
+        run(&["move", "/a", "."]),
+        Ok(json!({ "paths": ["/a"], "destination": here(".") }))
+    );
+    assert_eq!(
+        run(&["copy", "..", "/b"]),
+        Ok(json!({ "paths": [here("..")], "destination": "/b" }))
+    );
+    for name in [".hidden", "..x", "...", "a/.b"] {
+        assert_eq!(run(&["trash", name]), Ok(json!({ "paths": [here(name)] })));
+    }
+}
+
+/// Cmdr drops a slash at the end, so `link/` would be the link. `rm` refuses it, and `cp` copies what's
+/// behind it.
+#[cfg(unix)]
+#[test]
+fn a_slash_after_a_link_or_a_file_is_refused_where_the_item_itself_is_meant() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let folder = dir.path().to_str().expect("a Unicode temp folder");
+    std::fs::create_dir(dir.path().join("real")).expect("mkdir");
+    std::fs::write(dir.path().join("file"), "x").expect("write");
+    std::os::unix::fs::symlink("real", dir.path().join("link")).expect("a link");
+    let whole = format!("{folder}/link/");
+    for typed in ["link/", "link//", "link/.", "file/", &whole] {
+        for line in [
+            &["copy", typed, "/b"][..],
+            &["move", typed, "/b"],
+            &["trash", "/a", typed],
+            &["compress", typed, "/b.zip"],
+            &["tag", typed, "--colors", "red"],
+        ] {
+            assert!(run_in(folder, line).is_err(), "{line:?}");
+        }
+    }
+    for typed in ["real/", "link", "file", "not-here/"] {
+        assert_eq!(
+            run_in(folder, &["trash", typed]),
+            Ok(json!({ "paths": [format!("{folder}/{typed}")] }))
+        );
+    }
+    // A place to put things in, or to look into, is the folder behind the link either way.
+    assert!(run_in(folder, &["copy", "file", "link/"]).is_ok());
+    assert!(run_in(folder, &["list", "link/"]).is_ok());
+    // On another volume, what this disk has there says nothing.
+    assert!(run_in(folder, &["trash", &whole, "--volume-id", "vol-1"]).is_ok());
+}
+
 /// ❗ Only `list` does that. A change with its path forgotten touches nothing.
 #[test]
 fn every_other_verb_that_needs_a_word_is_refused_without_it() {

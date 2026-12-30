@@ -89,6 +89,25 @@ impl Shell {
         }
     }
 
+    /// `typed` as the whole path of an item a verb acts on, a link itself included. A slash at the end asks for
+    /// a folder, and Cmdr drops it: `link/` would be the link, where `rm` refuses and `cp` takes what's behind
+    /// it. So a slash after anything but a folder is refused.
+    pub(crate) fn item(&self, typed: &str) -> Result<String, String> {
+        let whole = self.whole(typed)?;
+        let bare = without_a_slash_at_the_end(&whole);
+        // On a volume the call names, or past a scheme, this disk has no say. Nor has one that finds nothing.
+        let isnt_a_folder = bare.len() < whole.len()
+            && !self.beside_a_volume
+            && std::fs::symlink_metadata(bare).is_ok_and(|found| !found.is_dir());
+        match isnt_a_folder {
+            true => Err(format!(
+                "`{}` ends in a slash, and it's a file or a link. Leave out the slash for the item itself, or give the path of the folder a link leads to.",
+                shown(typed)
+            )),
+            false => Ok(whole),
+        }
+    }
+
     /// The path of something to create, as the folder it goes in and its name.
     pub(crate) fn folder_and_name(&self, typed: &str) -> Result<(String, String), String> {
         let ends_unclear = || {
@@ -168,6 +187,28 @@ impl Shell {
         }
         Ok(parts.join(", "))
     }
+}
+
+/// `path` without the slashes at its end, and without a `/.`, which says the same.
+fn without_a_slash_at_the_end(path: &str) -> &str {
+    let mut bare = path;
+    loop {
+        let shorter = bare.trim_end_matches(platform::SEPARATORS);
+        let shorter = match shorter.strip_suffix('.') {
+            Some(folder) if folder.ends_with(platform::SEPARATORS) => folder,
+            _ => shorter,
+        };
+        if shorter == bare {
+            return bare;
+        }
+        bare = shorter;
+    }
+}
+
+/// Whether `typed` ends in `.` or `..`, slashes after it or not.
+pub(crate) fn names_a_folder_by_its_dots(typed: &str) -> bool {
+    let bare = typed.trim_end_matches(platform::SEPARATORS);
+    matches!(bare.rsplit(platform::SEPARATORS).next(), Some("." | ".."))
 }
 
 /// One part of a scope: as typed, and what it says without its quotes and escapes.

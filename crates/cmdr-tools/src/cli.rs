@@ -33,6 +33,7 @@ pub(crate) struct Verb {
     sets: &'static [(&'static str, &'static str)],
     hides: &'static [&'static str],
     here: Option<&'static str>,
+    takes_away: bool,
 }
 
 /// Two fields one path fills: the folder it names, and its last part.
@@ -53,6 +54,7 @@ impl Verb {
             sets: &[],
             hides: &[],
             here: None,
+            takes_away: false,
         }
     }
 
@@ -60,6 +62,13 @@ impl Verb {
     /// something: a forgotten word would change the wrong place.
     pub(crate) const fn or_here(mut self, field: &'static str) -> Self {
         self.here = Some(field);
+        self
+    }
+
+    /// What it names is gone from its place afterwards. So `cmdr` refuses a folder named by its dots, as `rm`
+    /// and `mv` do: `.*` finds `..` in `sh`.
+    pub(crate) const fn taking_away(mut self) -> Self {
+        self.takes_away = true;
         self
     }
 

@@ -77,6 +77,11 @@ pub struct Field {
 
 #[cfg(test)]
 impl Field {
+    /// A path whose own last name is what a write acts on ([`Use::WriteSource`]).
+    pub(crate) fn is_an_item(&self) -> bool {
+        matches!(self.slot, Slot::Path(Use::WriteSource))
+    }
+
     /// A scope string, not one path.
     pub(crate) fn is_scope(&self) -> bool {
         matches!(self.slot, Slot::Scope)

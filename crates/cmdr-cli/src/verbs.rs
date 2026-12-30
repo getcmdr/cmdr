@@ -31,6 +31,9 @@ pub(crate) struct Verb {
     /// The MCP tool it runs.
     pub(crate) tool: String,
     pub(crate) does: Does,
+    /// What it names leaves its place, so a folder named by its dots is refused.
+    #[serde(default)]
+    pub(crate) takes_away: bool,
     #[serde(rename = "brief")]
     _brief: String,
     #[serde(rename = "needs")]
@@ -89,6 +92,8 @@ pub(crate) enum Kind {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Holds {
     Path,
+    /// A path whose own last name is what the tool acts on, a link included.
+    Item,
     /// `search`'s comma-separated folders, with `!` before what to leave out.
     Scope,
 }
@@ -113,8 +118,17 @@ mod tests {
         let verbs = Verbs::read().expect("the embedded file reads");
         assert!(verbs.find("copy").is_some_and(|copy| copy.does == Does::Changes));
         assert!(verbs.find("list").is_some_and(|list| list.does == Does::Reads));
+        let take_away: Vec<&str> = (verbs.verbs.iter().filter(|verb| verb.takes_away))
+            .map(|verb| verb.name.as_str())
+            .collect();
+        assert_eq!(take_away, ["rename", "move", "trash"]);
         for verb in &verbs.verbs {
             let lists = verb.args.iter().filter(|arg| arg.many).count();
+            assert!(
+                !verb.takes_away || verb.args.iter().any(|arg| arg.holds == Some(Holds::Item)),
+                "`{}` takes something away and names no item",
+                verb.name
+            );
             assert!(lists <= 1, "`{}` takes two lists by position", verb.name);
             assert!(
                 verb.args.iter().skip_while(|arg| arg.required).all(|arg| !arg.required),

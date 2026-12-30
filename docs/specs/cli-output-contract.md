@@ -49,10 +49,15 @@ cli: Cli::Not("moves a pane"),
   answer. `~name` is a name in this folder. **A path that can't be passed on exactly is a wrong command line**, never
   guessed: a name that isn't valid Unicode, a relative path beside `--volume-id` or `--destination-volume-id`, and `~`
   when this folder holds something named `~` (a `*` finds it, and `cmdr trash *` must not mean the home folder).
+- **`trash`, `move`, and `rename` take no folder by its dots** (`.`, `..`, `a/..`), as `rm` and `mv` don't: in `sh` and
+  macOS's `bash`, `.*` finds `..`, so `cmdr trash .*` would name the folder above.
+- **A slash after a link or a file is a wrong command line** where a change acts on the item itself
+  (`cmdr copy link/ b`). Cmdr drops that slash, so it'd act on the link, where `rm` refuses and `cp` copies what's
+  behind it.
 - **`cmdr list` without a path lists the shell's folder.** No other verb falls back to it: a change with its path
   forgotten is refused.
-- **Which fields are paths** the file marks (`holds`), from `agent_path.rs` `fields`. In `search`'s `--scope`, each
-  folder is made whole and each `!pattern` stays.
+- **Which fields are paths** the file marks (`holds`), from `agent_path.rs` `fields`: `item` is one a change acts on,
+  link and all, and `path` any other. In `search`'s `--scope`, each folder is made whole and each `!pattern` stays.
 - **Help**: usage from `args`, the tool's `brief`, and each field's schema description. Descriptions name other tools
   (`list_volumes`), so the file says the verb instead (`cmdr volumes`), and the same swap runs over `message`.
 

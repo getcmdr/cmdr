@@ -110,6 +110,9 @@ fn verb_json(entry: &Entry, verb: &Verb, words: &Words) -> Value {
     out.insert("name".into(), json!(verb.name));
     out.insert("tool".into(), json!(entry.tool));
     out.insert("does".into(), json!(if entry.reads { "reads" } else { "changes" }));
+    if verb.takes_away {
+        out.insert("takesAway".into(), json!(true));
+    }
     out.insert("brief".into(), json!(words.in_text(entry.brief)));
     if let Some(needs) = entry.needs {
         let needs = match needs {
@@ -193,14 +196,19 @@ fn field_json(entry: &Entry, name: &str, field: &Field, required: bool, words: &
     Value::Object(out)
 }
 
-/// `path` or `scope` where the path door reads the field as one, so `cmdr` completes the same ones.
+/// `path`, `item` (a path whose own last name is what the tool acts on), or `scope` where the path door reads
+/// the field as one, so `cmdr` completes the same ones.
 pub(super) fn holds(tool: &str, field: &Field) -> Option<&'static str> {
     let list = if field.many { "/*" } else { "" };
     let pointer = format!("/{}{list}", field.at.replace("/0/", "/*/"));
     agent_path::fields(tool)
         .iter()
         .find(|declared| declared.pointer == pointer)
-        .map(|declared| if declared.is_scope() { "scope" } else { "path" })
+        .map(|declared| match declared {
+            scope if scope.is_scope() => "scope",
+            item if item.is_an_item() => "item",
+            _ => "path",
+        })
 }
 
 /// Tool names, each with the verb that runs it.

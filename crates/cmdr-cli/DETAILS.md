@@ -107,7 +107,9 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   Nothing else changes, trailing slashes and `..` included. Refused, since they can't go on exactly: bytes that aren't
   Unicode (the call is JSON), a relative path beside a volume, a drive-relative one on Windows, and a `~` or a scheme
   whose first name is also something in this folder. That last one is `cmdr trash *` where a file is named `~`: the
-  shell expands a bare `~` itself, so one that gets here was quoted or came from a `*`. A `~name` is a name.
+  shell expands a bare `~` itself, so one that gets here was quoted or came from a `*`. A `~name` is a name. Refused
+  too, since Cmdr would read them as another item than `rm` does: a slash after a link or a file (`holds: "item"`, asked
+  of the disk only when there's a slash), and for a verb that `takesAway`, a folder named by its dots.
 - **`search`'s scope** is split as `cmdr-search`'s `split_scope_segments` does, and spelled as `escape_scope_value`
   does. Both are copied, since that crate would cost the start; change them together.
 - **The call** (`forward.rs`): `initialize`, `notifications/initialized`, `tools/call`. The app's `initialize` names the
