@@ -2000,8 +2000,8 @@ and waits for its tally). It exists for the Ask Cmdr rename rail, where one run 
 
 ### The `rolling_back` state machine + startup reconcile
 
-`rollback_operation` (the entry) reads the op, gates it (`check_rollbackable`: `UnknownOperation` / `IsARollback`
-(first, § "No rollback of a rollback") / `AlreadyRollingBack` / `NotRollbackable(reason)` /
+`rollback_operation_with_selection` (the entry) reads the op, gates it (`check_rollbackable`: `UnknownOperation` /
+`IsARollback` (first, § "No rollback of a rollback") / `AlreadyRollingBack` / `NotRollbackable(reason)` /
 `VolumeUnavailable{volume_id}` — the cross-volume gate is computed from live mount state, never stored), then sets
 `rolling_back` **as late as possible** (right before the spawn) and hands the plan to the injected `spawn`. The
 double-rollback guard is automatic: a second request reads `rolling_back` and refuses. The flip itself is a
@@ -2015,30 +2015,30 @@ typed error, so a retry isn't wedged. An inverse cancelled while it still waits 
 `cmdr-operations` gives the claim back the same way (`rollback.rs::UnrunReversal`; pinned by
 `cancelling_an_undo_that_still_waits_gives_the_operation_back`).
 
-`rollback_operation` is `rollback_operation_with_selection` with `None`; a selection is refused typed here too, before
-`rolling_back` is set (§ "Streaming + ordering").
+A selection is refused typed here too, before `rolling_back` is set (§ "Streaming + ordering"). `rollback_operation` and
+`execute_rollback` are the two halves without one, in test builds only.
 
-`execute_rollback` resolves the original op at the end (`resolve_final_state`, given the state the op started in and the
-run's `RunTally { reversed, skipped, left_out }`): `RolledBack` (nothing skipped, nothing left out by a selection),
-`PartiallyRolledBack` (any skip, even if nothing could be reversed, or any row the selection left out; "Roll back the
-rest" retries them). A partial state nothing ever came back in says so beside it: `OperationRow::nothing_rolled_back`,
-which every reader fills (`store/brought_back.rs`) off the tree summary's root rows and the inverses' own counts, ❌
-never off an operation's items, so a page of them stays quick. A folder the sweep took away counts as something, though
-the inverse's `items_done` leaves it out: it's gone from the disk, and `RollbackReport::reversed`, which an agent's
-answer is worded by, counts it too. A file that's home while its moved copy stayed (`SkipReason::is_home`) is skipped
-and counts as something, in the inverse's `items_done` as well, and in the state: a run that stopped right after it ends
-`partially_rolled_back` (`bookkeeping.rs::RunAcc::tally`). Where the summary can't vouch (an inverse a crash cut off, an
-operation from before the summary existed), the inverse's last `ROLLBACK_PAGE` rows are read, and what they can't settle
-reads as "partly", never as "nothing". Kani proves `RolledBack` never comes with a skip or a left-out row
-(`rollback/proofs.rs`). A run that STOPPED with nothing reversed leaves the op as it found it: `Rollbackable`, or still
-`PartiallyRolledBack` when an earlier run reversed some of it. A journal page that fails to read (busy past its timeout,
-an undecodable row, an I/O error) is a stop too: the run never saw what lies past it, so it skips the directory sweep
-(unread files may sit inside those dirs), finalizes the inverse `Failed`, and resolves like a cancel, keeping what it
-reversed. One bad row fails its whole page rather than becoming a per-item skip: a newer build's token can't reach this
-build (a downgrade is refused), and a skip would need a new `SkipReason` for a row with no readable path. ❌ A run over
-a partial op never resolves `RolledBack` on an empty pass: finding nothing to retry proves nothing came back. It marks
-the original's items `rolled_back`/`skipped` and journals the inverse op's own item rows (reversed ⇒ `done`, skipped ⇒
-`skipped`), which drive the reconcile.
+`execute_rollback_with_selection` resolves the original op at the end (`resolve_final_state`, given the state the op
+started in and the run's `RunTally { reversed, skipped, left_out }`): `RolledBack` (nothing skipped, nothing left out by
+a selection), `PartiallyRolledBack` (any skip, even if nothing could be reversed, or any row the selection left out;
+"Roll back the rest" retries them). A partial state nothing ever came back in says so beside it:
+`OperationRow::nothing_rolled_back`, which every reader fills (`store/brought_back.rs`) off the tree summary's root rows
+and the inverses' own counts, ❌ never off an operation's items, so a page of them stays quick. A folder the sweep took
+away counts as something, though the inverse's `items_done` leaves it out: it's gone from the disk, and
+`RollbackReport::reversed`, which an agent's answer is worded by, counts it too. A file that's home while its moved copy
+stayed (`SkipReason::is_home`) is skipped and counts as something, in the inverse's `items_done` as well, and in the
+state: a run that stopped right after it ends `partially_rolled_back` (`bookkeeping.rs::RunAcc::tally`). Where the
+summary can't vouch (an inverse a crash cut off, an operation from before the summary existed), the inverse's last
+`ROLLBACK_PAGE` rows are read, and what they can't settle reads as "partly", never as "nothing". Kani proves
+`RolledBack` never comes with a skip or a left-out row (`rollback/proofs.rs`). A run that STOPPED with nothing reversed
+leaves the op as it found it: `Rollbackable`, or still `PartiallyRolledBack` when an earlier run reversed some of it. A
+journal page that fails to read (busy past its timeout, an undecodable row, an I/O error) is a stop too: the run never
+saw what lies past it, so it skips the directory sweep (unread files may sit inside those dirs), finalizes the inverse
+`Failed`, and resolves like a cancel, keeping what it reversed. One bad row fails its whole page rather than becoming a
+per-item skip: a newer build's token can't reach this build (a downgrade is refused), and a skip would need a new
+`SkipReason` for a row with no readable path. ❌ A run over a partial op never resolves `RolledBack` on an empty pass:
+finding nothing to retry proves nothing came back. It marks the original's items `rolled_back`/`skipped` and journals
+the inverse op's own item rows (reversed ⇒ `done`, skipped ⇒ `skipped`), which drive the reconcile.
 
 **Startup reconcile** (`reconcile_rolling_back_on_open`, called by `OperationLog::open` before the journal is reachable)
 resolves any op a crash left `rolling_back` (`reconcile_one`). It's `partially_rolled_back` if ANY of: the original has
@@ -2665,10 +2665,10 @@ crate-private for it. A helper only this crate's tests call stays `#[cfg(test)]`
   row, an event's field). No blanket `From<String>`, so a volume id can't become an op id by `.into()`. Store rows and
   `OperationRow` (a wire type) stay text: the type binds through its one `ToSql` in `store/mod.rs`, and a read comes
   back through `store::op_id_at`. The `bare-operation-id` check keeps every other production id typed.
-- **`rollback`**: the planner (`check_rollbackable`, `rollback_operation` and `execute_rollback` with their
-  `_with_selection` twins and `SelectionRefusal`, `undo_order`, the reconcile), its `RollbackRunner` / `VolumeLookup`
-  seams, and the fail-safe verdicts the engine's in-flight reversals share (`verify_snapshot`, `SnapshotVerdict`,
-  `ItemResult`, `SkipTally`).
+- **`rollback`**: the planner (`check_rollbackable`, `rollback_operation_with_selection`,
+  `execute_rollback_with_selection`, `SelectionRefusal`, `undo_order`, the reconcile), its `RollbackRunner` /
+  `VolumeLookup` seams, and the fail-safe verdicts the engine's in-flight reversals share (`verify_snapshot`,
+  `SnapshotVerdict`, `ItemResult`, `SkipTally`).
 - **`retention`**: the limits type and the closure shape the host passes.
 
 ## The dev bin

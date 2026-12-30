@@ -506,7 +506,7 @@ impl TreeDelta {
 }
 
 /// Every summary row of `op_id`, by `dir_id`.
-#[cfg_attr(not(test), expect(dead_code, reason = "the tree view is its first non-test caller"))]
+#[cfg(test)]
 pub(crate) fn read_tree_dirs(
     conn: &Connection,
     op_id: &OperationId,

@@ -7,7 +7,8 @@
 //! PERFORMING an act needs the cross-volume primitives (staged writes, mid-file
 //! cancel, retry, stall detection), and those live in `cmdr-operations`, which
 //! `operation_log` must never import. So the whole executor arrives injected —
-//! the same move the `spawn` hook in [`rollback_operation`](super::rollback_operation)
+//! the same move the `spawn` hook in
+//! [`rollback_operation_with_selection`](super::rollback_operation_with_selection)
 //! already makes, for the same reason.
 //!
 //! The implementation lives in `cmdr_operations::rollback`.

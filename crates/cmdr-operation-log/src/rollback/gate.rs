@@ -1,7 +1,8 @@
 //! The entry point of the `rolling_back` state machine: gate an operation (and the
 //! selection it was sent), set it `rolling_back` as late as possible, and hand the
 //! plan to the injected spawn (`DETAILS.md` § "The `rolling_back` state machine +
-//! startup reconcile"). The run itself is `execute_rollback` in the parent module.
+//! startup reconcile"). The run itself is `execute_rollback_with_selection`
+//! in the parent module.
 
 use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
@@ -145,8 +146,8 @@ fn summarize_inverse(
     }
 }
 
-/// [`rollback_operation_with_selection`] taking every row: the default "undo the
-/// whole thing", and "Roll back the rest" of a partial op.
+/// [`rollback_operation_with_selection`] taking every row, as the tests start it.
+#[cfg(any(test, feature = "testing"))]
 pub fn rollback_operation<F>(
     volumes: &dyn VolumeLookup,
     writer: &OperationLogWriter,

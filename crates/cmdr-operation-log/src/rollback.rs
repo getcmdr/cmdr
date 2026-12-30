@@ -325,6 +325,19 @@ fn untouched_state(before: RollbackState) -> RollbackState {
 
 // ── The planner: the item loop ───────────────────────────────────────────────
 
+/// [`execute_rollback_with_selection`] over every row, as the tests drive it.
+#[cfg(any(test, feature = "testing"))]
+pub async fn execute_rollback(
+    volumes: &dyn VolumeLookup,
+    writer: &OperationLogWriter,
+    original: &OperationRow,
+    inverse_op_id: &OperationId,
+    initiator: Initiator,
+    runner: &dyn RollbackRunner,
+) -> RollbackReport {
+    execute_rollback_with_selection(volumes, writer, original, inverse_op_id, initiator, None, runner).await
+}
+
 /// Reverse `original` as its inverse operation, streaming `rollback_unit` rows
 /// `seq DESC` and rechecking each against its snapshot. Journals the inverse op
 /// (with `rolls_back_op_id = original.op_id`) directly through `writer`, marks the
@@ -340,29 +353,18 @@ fn untouched_state(before: RollbackState) -> RollbackState {
 /// the volumes, the `writer` (which yields the read connection via its
 /// db path), and the runner, so it's driven directly in tests without a live
 /// manager/runtime.
-pub async fn execute_rollback(
-    volumes: &dyn VolumeLookup,
-    writer: &OperationLogWriter,
-    original: &OperationRow,
-    inverse_op_id: &OperationId,
-    initiator: Initiator,
-    runner: &dyn RollbackRunner,
-) -> RollbackReport {
-    execute_rollback_with_selection(volumes, writer, original, inverse_op_id, initiator, None, runner).await
-}
-
-/// [`execute_rollback`] over only the rows `selection` takes (`None` takes every row,
-/// exactly as [`execute_rollback`]). The engine normalizes the selection again here
-/// (❌ never trusts what it was handed) and decides each RAW row before resolving its
-/// paths, so a row left out costs one cached lookup and is never verified, acted on,
-/// or recorded. Every row it takes goes through the same guards as an unfiltered
+///
+/// Only the rows `selection` takes are reversed (`None` takes every row). The engine
+/// normalizes the selection again here (❌ never trusts what it was handed) and decides
+/// each RAW row before resolving its paths, so a row left out costs one cached lookup and
+/// is never verified, acted on, or recorded. Every row it takes goes through the same guards as an unfiltered
 /// run's. Left-out rows keep the op `partially_rolled_back`.
 ///
 /// A selection the run can't resolve (the summary went missing, a read failed)
 /// reverses nothing and leaves the op as it found it.
 #[allow(
     clippy::too_many_arguments,
-    reason = "execute_rollback's arguments plus the selection it narrows to"
+    reason = "the run's inputs plus the selection it narrows to"
 )]
 pub async fn execute_rollback_with_selection(
     volumes: &dyn VolumeLookup,
@@ -764,9 +766,9 @@ use bookkeeping::{RunAcc, abandon_run, finalize_inverse, inverse_planned_item_co
 use copy_links::LinksSinceCopy;
 use edited_file::restore_original;
 use folder_sweep::{FolderSweep, HeldFolders};
-pub use gate::{
-    InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
-};
+#[cfg(any(test, feature = "testing"))]
+pub use gate::rollback_operation;
+pub use gate::{InversePlan, InverseSummary, check_rollbackable, rollback_operation_with_selection};
 use home_group::HomeGroup;
 use in_use::{Hands, HeldBack, reverse_with_retries};
 pub use in_use::{InUseWaits, WaitPhase};

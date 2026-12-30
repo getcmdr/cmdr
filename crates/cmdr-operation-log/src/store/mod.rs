@@ -764,6 +764,7 @@ pub(crate) fn any_row_overwrote(conn: &Connection, op_id: &OperationId) -> Resul
 /// `rolls_back_op_id`), or `None` if none was ever opened. ❌ Not a reconcile input:
 /// an op reversed in several passes has several inverses, and the startup reconcile
 /// reads them all ([`any_inverse_reversed`]).
+#[cfg(any(test, feature = "testing"))]
 pub fn read_inverse_op(
     conn: &Connection,
     original_op_id: &OperationId,
