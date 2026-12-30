@@ -16,32 +16,13 @@ use cmdr_fs::testing::{TestDir, test_volume_id, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::types::OperationId;
 
-use crate::event_sinks::CollectorEventSink;
-use crate::host::{BAD_SPOT, OperationEventSink, OwnWrites, SinkDecorator};
+use crate::host::{BAD_SPOT, OwnWrites};
 use crate::testing::{app_path_buf, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{
     ConflictResolution, LifecycleStatus, OperationSnapshot, RetryOutcome, WriteCompleteEvent, WriteOperationError,
 };
-use crate::undo_test_support::{Journaled, Route};
-
-/// Keeps the row of a job that left files behind, as the app's sink does.
-struct KeepsRows(Arc<CollectorEventSink>, crate::Operations);
-
-impl SinkDecorator for KeepsRows {
-    fn inner(&self) -> &dyn OperationEventSink {
-        &*self.0
-    }
-    fn emit_complete(&self, event: WriteCompleteEvent) {
-        self.1.retain_unfinished(
-            &event.operation_id,
-            event.operation_type,
-            None,
-            event.not_transferred.as_ref(),
-        );
-        self.0.emit_complete(event);
-    }
-}
+use crate::undo_test_support::{Journaled, KeepsRows, Route};
 
 impl Journaled {
     fn keeping_rows(&self) -> Arc<KeepsRows> {

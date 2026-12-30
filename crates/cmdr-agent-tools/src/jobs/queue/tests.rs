@@ -138,7 +138,7 @@ async fn a_retained_failure_is_refused_as_unknown() {
     let (host, engine) = host_with_engine();
     let id = OperationId::from_wire("crate-queue-retained");
     engine.retain_unfinished(
-        id.as_str(),
+        &id,
         WriteOperationType::Copy,
         Some(&WriteOperationError::IoError {
             path: "/test/photos/a.raw".to_string(),

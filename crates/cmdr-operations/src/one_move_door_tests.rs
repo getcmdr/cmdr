@@ -106,7 +106,7 @@ impl OperationEventSink for TraceSink {
         self.note(format!("error({:?})", event.error));
         if let Some(engine) = self.retaining_into.get() {
             engine.retain_unfinished(
-                &event.operation_id,
+                &OperationId::from_wire(event.operation_id.as_str()),
                 event.operation_type,
                 Some(&event.error),
                 event.not_transferred.as_ref(),

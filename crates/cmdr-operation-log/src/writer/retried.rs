@@ -4,7 +4,6 @@
 use rusqlite::Connection;
 
 use super::{OperationLogWriter, WriteMessage};
-use crate::store::OperationLogStoreError;
 use crate::types::OperationId;
 
 /// `op_id` started again as `retried_as`.
@@ -14,16 +13,16 @@ pub(super) struct Retried {
 }
 
 impl OperationLogWriter {
-    /// Note that a Retry of `op_id` started `retried_as`. Doesn't wait.
-    pub(crate) fn note_retried(
-        &self,
-        op_id: &OperationId,
-        retried_as: &OperationId,
-    ) -> Result<(), OperationLogStoreError> {
-        self.send(WriteMessage::NoteRetried(Retried {
+    /// A Retry of `op_id` started `retried_as`, which the history ties together
+    /// ([`OperationDetail::retried_as`](crate::query::OperationDetail::retried_as)). Doesn't wait.
+    pub fn note_retried(&self, op_id: &OperationId, retried_as: &OperationId) {
+        let sent = self.send(WriteMessage::NoteRetried(Retried {
             op_id: op_id.clone(),
             retried_as: retried_as.clone(),
-        }))
+        }));
+        if let Err(e) = sent {
+            log::warn!(target: "operation_log", "note_retried({op_id}) failed: {e}");
+        }
     }
 }
 

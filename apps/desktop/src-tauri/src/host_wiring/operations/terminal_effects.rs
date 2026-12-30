@@ -108,7 +108,7 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         // and emits nothing while the op's record is live.
         if let Some(operations) = self.operations {
             operations.retain_unfinished(
-                &event.operation_id,
+                &OperationId::from_wire(event.operation_id.as_str()),
                 event.operation_type,
                 Some(&event.error),
                 event.not_transferred.as_ref(),
@@ -119,7 +119,7 @@ impl TerminalEffects for AppTerminalEffects<'_> {
     fn retain_partly_done(&self, event: &WriteCompleteEvent) {
         if let Some(operations) = self.operations {
             operations.retain_unfinished(
-                &event.operation_id,
+                &OperationId::from_wire(event.operation_id.as_str()),
                 event.operation_type,
                 None,
                 event.not_transferred.as_ref(),

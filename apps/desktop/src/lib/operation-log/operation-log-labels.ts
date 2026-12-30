@@ -109,22 +109,21 @@ export function operationSummary(op: SummaryFacts): string {
     // Like one that stopped, so it never reads as all of it: the app stops at a failure, so none ends like this.
     case 'partlyDone':
     case 'canceled':
-    case 'failed': {
-      // One that ended early usually left the zip as it was, so there's nothing to count.
-      if (op.kind === 'archiveEdit' && (op.archiveSubkind === 'edit' || op.archiveSubkind === null)) {
-        return tString(
-          op.executionStatus === 'canceled'
-            ? 'operationLog.summary.archiveEditCanceled'
-            : 'operationLog.summary.archiveEditStopped',
-        )
-      }
-      const key = op.executionStatus === 'canceled' ? 'operationLog.summary.canceled' : 'operationLog.summary.stopped'
-      return tString(key, {
-        summary: counted(Math.min(op.itemsDone, op.itemCount)),
-        plannedText: formatInteger(op.itemCount),
-      })
-    }
+    case 'failed':
+      return endedEarlySummary(op, counted)
   }
+}
+
+function endedEarlySummary(op: SummaryFacts, counted: (count: number) => string): string {
+  const canceled = op.executionStatus === 'canceled'
+  // One that ended early usually left the zip as it was, so there's nothing to count.
+  if (op.kind === 'archiveEdit' && (op.archiveSubkind === 'edit' || op.archiveSubkind === null)) {
+    return tString(canceled ? 'operationLog.summary.archiveEditCanceled' : 'operationLog.summary.archiveEditStopped')
+  }
+  return tString(canceled ? 'operationLog.summary.canceled' : 'operationLog.summary.stopped', {
+    summary: counted(Math.min(op.itemsDone, op.itemCount)),
+    plannedText: formatInteger(op.itemCount),
+  })
 }
 
 function finishedSummary(op: SummaryFacts, counted: (count: number) => string): string {

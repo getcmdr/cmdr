@@ -250,7 +250,7 @@ struct RetainedFailureGuard(OperationId);
 impl RetainedFailureGuard {
     fn record(operation_id: &OperationId) -> Self {
         app_engine().retain_unfinished(
-            operation_id.as_str(),
+            operation_id,
             WriteOperationType::Copy,
             Some(&WriteOperationError::IoError {
                 path: "/test/photos/a.raw".to_string(),

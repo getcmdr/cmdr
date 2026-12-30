@@ -19,12 +19,12 @@ use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId,
 use tokio_util::sync::CancellationToken;
 
 use crate::event_sinks::CollectorEventSink;
-use crate::host::{OperationEventSink, SinkDecorator};
+use crate::host::OperationEventSink;
 use crate::types::{
     ConflictResolution, RetryOutcome, StartAnswers, UndatedOriginalsAnswer as Answer,
-    UndatedOriginalsOutcome as Outcome, VolumeCopyConfig, WriteCompleteEvent, WriteErrorEvent,
+    UndatedOriginalsOutcome as Outcome, VolumeCopyConfig, WriteCompleteEvent,
 };
-use crate::undo_test_support::Journaled;
+use crate::undo_test_support::{Journaled, KeepsRows};
 
 type Answering<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
 
@@ -370,20 +370,6 @@ impl Rig {
             }
         }
         left
-    }
-}
-
-/// Keeps a failed operation for its Retry, as the app's sink does.
-struct KeepsFailures(Arc<CollectorEventSink>, crate::Operations);
-
-impl SinkDecorator for KeepsFailures {
-    fn inner(&self) -> &dyn OperationEventSink {
-        &*self.0
-    }
-    fn emit_error(&self, event: WriteErrorEvent) {
-        self.1
-            .retain_unfinished(&event.operation_id, event.operation_type, Some(&event.error), None);
-        self.0.emit_error(event);
     }
 }
 
@@ -970,7 +956,7 @@ async fn a_retry_of_an_agents_move_never_deletes_by_the_setting() {
         rig.camera.silent.lock_ignore_poison().insert(at(FILES[2]).to_owned());
         let events = Arc::new(CollectorEventSink::new());
         let start = rig.engine.engine.start_volume_move(
-            Arc::new(KeepsFailures(Arc::clone(&events), (*rig.engine.engine).clone())),
+            Arc::new(KeepsRows(Arc::clone(&events), (*rig.engine.engine).clone())),
             test_volume_id("camera"),
             vec![at(FILES[2]).to_owned()],
             test_volume_id("drive"),

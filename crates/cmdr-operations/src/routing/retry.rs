@@ -244,10 +244,12 @@ impl RetryRecipe {
             Some(_) => TransferLeaves::default(),
             None => TransferLeaves::per_source(items.iter().filter_map(|item| {
                 let chosen = match was_gone(item) {
-                    Some(gone) if gone.place.file_name() != item.file_name() => gone.place.file_name()?.as_str(),
-                    _ => self.config.leaves.chosen_name_at(item)?,
+                    Some(gone) if gone.place.file_name() != item.file_name() => {
+                        gone.place.file_name()?.wire().into_owned()
+                    }
+                    _ => self.config.leaves.chosen_name_at(item)?.to_owned(),
                 };
-                Some((item.clone(), chosen.to_owned()))
+                Some((item.clone(), chosen))
             })),
         };
         Some(Self {
