@@ -6,7 +6,7 @@
 //! lets `operation_status` wait without polling.
 
 use cmdr_fs::pluralize::{grouped, pluralize_grouped};
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{LoggedNotTransferred, OperationId};
 use cmdr_operations::{SkippedItems, WriteOperationError, WriteOperationType};
 use tokio::sync::watch;
 
@@ -27,7 +27,7 @@ pub trait SettledOps: Send + Sync {
 pub struct SettledOp {
     /// What kind of operation it was.
     pub operation_type: WriteOperationType,
-    /// Completed, cancelled, or failed.
+    /// Completed, partly done, cancelled, or failed.
     pub ending: SettledEnding,
     /// Files it did, ❌ never the skipped ones too, when its ending reports them: the number its history has.
     /// A move's leaves out [`originals_kept`](Self::originals_kept).
@@ -43,6 +43,8 @@ pub struct SettledOp {
     pub error: Option<WriteOperationError>,
     /// What it left out, and why (a protected entry, a link, a name already taken).
     pub skipped: SkipList,
+    /// What a copy or move couldn't bring over and carried on past, or isn't sure of, however it ended.
+    pub not_transferred: Option<LoggedNotTransferred>,
 }
 
 impl SettledOp {
@@ -67,7 +69,10 @@ impl SettledOp {
     /// counts, ❌ never a file's name. `None` when it did everything, as far as its ending says.
     #[must_use]
     pub fn left_behind(&self) -> Option<String> {
-        let sentences: Vec<String> = [self.originals_stay(), self.left_out()].into_iter().flatten().collect();
+        let sentences: Vec<String> = [self.originals_stay(), self.left_out(), self.in_doubt()]
+            .into_iter()
+            .flatten()
+            .collect();
         (!sentences.is_empty()).then(|| sentences.join(" "))
     }
 
@@ -82,6 +87,23 @@ impl SettledOp {
                 pluralize_grouped(self.originals_kept, "file")
             )
         })
+    }
+
+    /// What it says of the items nobody can tell about, in no other count.
+    fn in_doubt(&self) -> Option<String> {
+        let in_doubt = self.not_transferred.as_ref().map_or(0, |list| list.not_sure.len());
+        (in_doubt > 0).then(|| {
+            format!(
+                "Cmdr can't tell whether {} arrived: notTransferred.notSure has where each may be. Look at both \
+                 places before you do anything with them.",
+                pluralize_grouped(in_doubt as u64, "item")
+            )
+        })
+    }
+
+    /// Whether some items failed, which `notTransferred` lists.
+    fn has_failed_items(&self) -> bool {
+        self.not_transferred.as_ref().is_some_and(|list| list.files > 0)
     }
 
     fn left_out(&self) -> Option<String> {
@@ -112,7 +134,7 @@ impl SettledOp {
                 return None;
             }
         };
-        let stopped = self.ending != SettledEnding::Completed;
+        let stopped = self.ending.stopped_early();
         let counts = match (self.files_done, self.not_done()) {
             (_, Some(0)) => return None,
             (Some(done), Some(left)) => {
@@ -131,17 +153,27 @@ impl SettledOp {
             // Its list is forgotten, and how many it left out isn't.
             (_, None) => {
                 let left = self.files_skipped.filter(|left| *left > 0)?;
+                let which = match self.has_failed_items() {
+                    true => "notTransferred says which it couldn't, and why. Compare both places for any others",
+                    false => "Compare both places to see which",
+                };
                 return Some(format!(
-                    "{} {undone}.{where_left} Compare both places to see which, and tell the user.",
+                    "{} {undone}.{where_left} {which}, and tell the user.",
                     pluralize_grouped(left, "item")
                 ));
             }
         };
-        let next = match stopped {
-            true => {
+        let next = match (stopped, self.has_failed_items()) {
+            (true, false) => {
                 " It stopped before it reached them all: start another one for the rest. leftOut has only the ones it chose to leave."
             }
-            false => " leftOut says which and why. Tell the user.",
+            (true, true) => {
+                " It stopped before it reached them all: start another one for the rest. leftOut has only the ones it chose to leave, and notTransferred the ones it couldn't bring over by then."
+            }
+            (false, false) => " leftOut says which and why. Tell the user.",
+            (false, true) => {
+                " notTransferred says which it couldn't bring over and why, and leftOut which it chose to leave. Tell the user."
+            }
         };
         let uncounted = match self.has_uncounted_folder() {
             true => " Files in a folder with filesInside null may be missing from these counts.",
@@ -155,7 +187,7 @@ impl SettledOp {
         let done = self
             .files_done
             .map_or_else(String::new, |done| format!("{} done", pluralize_grouped(done, "item")));
-        if self.ending != SettledEnding::Completed {
+        if self.ending.stopped_early() {
             let done = if done.is_empty() {
                 done
             } else {
@@ -192,6 +224,9 @@ pub enum SkipList {
 pub enum SettledEnding {
     /// It finished.
     Completed,
+    /// It went through and left behind what it couldn't bring over ([`SettledOp::not_transferred`]). ❌ Never
+    /// told as [`Completed`](Self::Completed).
+    PartlyDone,
     /// Someone stopped it, keeping what it had written.
     Cancelled,
     /// It couldn't finish.
@@ -203,8 +238,17 @@ impl SettledEnding {
     pub fn token(self) -> &'static str {
         match self {
             Self::Completed => "completed",
+            Self::PartlyDone => "partlyDone",
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
+        }
+    }
+
+    /// Whether it ended before it got to every item.
+    fn stopped_early(self) -> bool {
+        match self {
+            Self::Completed | Self::PartlyDone => false,
+            Self::Cancelled | Self::Failed => true,
         }
     }
 }

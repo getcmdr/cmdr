@@ -32,8 +32,8 @@ use cmdr_operation_log::query;
 use cmdr_operation_log::rollback::RollbackRefusal;
 use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{
-    ArchiveSubkind, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
-    SkipReason,
+    ArchiveSubkind, ExecutionStatus, Initiator, LoggedNotSureItem, NotRollbackableReason, OpKind, OperationId,
+    RollbackState, RowRole, SkipReason,
 };
 use cmdr_operations::{LifecycleStatus, Operations};
 use schemars::JsonSchema;
@@ -41,6 +41,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use super::not_transferred::not_sure_json;
 use crate::ctx::{CallCtx, Caution, Consent, ToolAnswer, ToolFailure};
 use crate::host::{Credited, Host, WriteTargetRefusal};
 use crate::json::{self, decode_request, failure_for, wire};
@@ -246,6 +247,8 @@ pub(crate) struct Tally {
     /// It ended before it got to every item.
     stopped_early: bool,
     final_state: Option<RollbackState>,
+    /// What the operation itself was never sure of, so its rollback left it alone.
+    not_sure: Vec<LoggedNotSureItem>,
 }
 
 /// The most journal rows one rollback's restore targets are read from.
@@ -558,6 +561,7 @@ impl Tool for RollbackOperation {
                         .collect(),
                     stopped_early: outcome.stopped_early,
                     final_state: outcome.final_state,
+                    not_sure: outcome.not_sure,
                 },
             }),
         }
@@ -653,6 +657,12 @@ fn done_view(plan: &RollbackPlan, tally: &Tally) -> Value {
     if tally.stopped_early {
         view["stoppedEarly"] = json!(true);
     }
+    if !tally.not_sure.is_empty() {
+        view["notSure"] = not_sure_json(&tally.not_sure);
+        view["notSureNote"] = json!(
+            "The operation never heard whether these arrived, so the rollback left them alone. Look whether each is at mayBeAt, and tell the user."
+        );
+    }
     if let Some(note) = note_on(ending, tally) {
         view["note"] = json!(note);
     }
@@ -703,6 +713,7 @@ mod tests {
                 skips: Vec::new(),
                 stopped_early,
                 final_state: None,
+                not_sure: Vec::new(),
             };
             note_on(ending, &tally)
         };

@@ -101,6 +101,25 @@ fn a_header_counts_what_was_done_and_never_what_was_skipped() {
     assert_eq!(endings.header(ExecutionStatus::Canceled), header(4, 0));
 }
 
+/// "Copied 696 of 700 files": the ones a clash left out are of the 700 too.
+#[test]
+fn a_partly_done_header_says_out_of_how_many() {
+    let endings = Endings::default();
+    endings.plan(700, 7_000);
+    endings.record(landed(6_960), 696);
+    endings.record(NotLanded::FAILED.ending(30), 3);
+    endings.record(NotLanded::ALREADY_THERE.ending(10), 1);
+    assert_eq!(
+        endings.header(ExecutionStatus::PartlyDone),
+        HeaderCounts {
+            item_count: Some(700),
+            items_done: 696,
+            items_skipped: 4,
+            bytes_total: 7_000,
+        }
+    );
+}
+
 /// A move that copies first: what landed and still stands in its old place hasn't moved.
 #[test]
 fn a_stopped_move_counts_only_what_left_its_old_place() {

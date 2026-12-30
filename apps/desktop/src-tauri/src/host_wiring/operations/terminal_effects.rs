@@ -183,7 +183,10 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
         &operation_id,
         SettledOp {
             operation_type: event.operation_type,
-            ending: SettledEnding::Completed,
+            ending: match event.not_transferred {
+                Some(_) => SettledEnding::PartlyDone,
+                None => SettledEnding::Completed,
+            },
             files_done: Some(
                 (event.files_processed.saturating_sub(event.files_skipped) as u64).saturating_sub(only_copied),
             ),
@@ -192,6 +195,7 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
             originals_kept: only_copied,
             error: None,
             skipped: SkipList::Pending,
+            not_transferred: event.not_transferred.as_ref().map(|list| list.for_the_log()),
         },
     );
     // The copy out of a promised drop's folder is done with it.
@@ -219,6 +223,7 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
             originals_kept: 0,
             error: None,
             skipped: SkipList::Pending,
+            not_transferred: event.not_transferred.as_ref().map(|list| list.for_the_log()),
         },
     );
     fx.release_drop_folder(&operation_id);
@@ -248,6 +253,7 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
             originals_kept: 0,
             error: Some(event.error.clone()),
             skipped: SkipList::Pending,
+            not_transferred: event.not_transferred.as_ref().map(|list| list.for_the_log()),
         },
     );
     fx.settle_clipboard_cut(&operation_id, MoveEnding::LeftSome);

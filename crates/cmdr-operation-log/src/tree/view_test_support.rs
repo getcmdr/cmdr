@@ -124,6 +124,7 @@ pub(super) fn finish(
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
 }

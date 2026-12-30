@@ -24,8 +24,8 @@ use open_ops::{IssuedCounts, OpAccum, OpenOps};
 
 use super::store::{FileLook, Way};
 use super::types::{
-    ArchiveSubkind, ExecutionStatus, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
-    SearchCoverage, SearchCoverageReason,
+    ArchiveSubkind, ExecutionStatus, LoggedNotTransferred, NotRollbackableReason, OpKind, OperationId, RollbackState,
+    RowRole, SearchCoverage, SearchCoverageReason,
 };
 use super::writer::{
     FinalizeOperation, FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter, SourceItem, SourceItems,
@@ -133,6 +133,10 @@ pub trait OperationJournal: Send + Sync {
     /// Hear that `kept` more of the originals of the move `op_id` stay for want of a date, or fewer: a
     /// later delete took some. The history counts those as copied.
     fn count_originals_kept(&self, _op_id: &OperationId, _kept: i64) {}
+
+    /// Hear what the transfer couldn't bring over and carried on past, or isn't sure of. Kept until
+    /// [`Self::finalize`], which writes it with the ending.
+    fn record_not_transferred(&self, _op_id: &OperationId, _list: LoggedNotTransferred) {}
 
     /// Hear where the folders a transfer runs between really are, before it writes anything
     /// (`store/ways.rs`): an undo trusts a link on the way to either end only while it leads there.
@@ -592,6 +596,12 @@ impl OperationJournal for WriterJournal {
         }
     }
 
+    fn record_not_transferred(&self, op_id: &OperationId, list: LoggedNotTransferred) {
+        if let Some(accum) = self.open.ops().get_mut(op_id) {
+            accum.not_transferred = Some(list);
+        }
+    }
+
     fn record_ways(&self, op_id: &OperationId, ways: Vec<Way>) {
         self.open.writer.record_ways(op_id, ways);
     }
@@ -646,6 +656,7 @@ impl OperationJournal for WriterJournal {
             items_skipped: inputs.items_skipped,
             bytes_total: inputs.bytes_total,
             dev_summary: inputs.dev_summary,
+            not_transferred: accum.not_transferred.take(),
         };
 
         let outcome = match self.open.writer.finalize_operation(finalize.clone()) {

@@ -474,6 +474,16 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
 - **Originals a move left because their device gives no dates** are `outcome.originalsKept`, and `outcome.next` tells
   the agent that only the user decides about them (`SettledOp::originals_stay`). No tool can answer: the delete takes a
   person.
+- **A copy or move that left behind what it couldn't bring over is `partlyDone`, ❌ never `completed`**
+  (`crates/cmdr-operations/DETAILS.md` § "Carrying on past a file that fails"). `outcome.notTransferred`, and the same
+  object in `operations_get`, has the count of files, the first items with why each stayed, and `notSure`, the ones
+  nobody can tell about, which are never cut. It comes with a canceled or failed one too, and from the journal once the
+  settled record forgot the operation. `jobs/not_transferred.rs` shapes it: names in fields of their own in their shown
+  form, a reason as a kind (❌ never the engine's error, whose words a server or a file's name could have chosen), and
+  `truncated` whenever `items` hasn't got them all. A rollback names the not-sure items too (`notSure`), since it leaves
+  them alone. The app stops at a failure, so none of it reaches an agent yet, and the tool schemas don't mention it:
+  whoever switches it on adds `partlyDone` to `operations_list`'s filter (`log.rs::ExecutionStatusFilter`) and to the
+  descriptions.
 - **An operation that did less than asked says how much and what to do** (`SettledOp::left_behind`, the one place that
   words it): `outcome.next`, with `outcome.filesNotDone` for a copy or move. ❗ A stopped move's `leftOut` can be empty
   with hundreds of files unmoved, so it's no answer alone (#2594). Counts and a next step, ❌ never a file's name.

@@ -4157,8 +4157,12 @@ yet): without it the first failure ends the operation. `carry_on.rs` holds the s
   fails after a file in it did takes that file along, listed or only counted, so nothing counts twice. A
   `write-complete` can have a list, so ❌ don't read that event alone as "all of it arrived". `files` is 0 when it has
   only items it isn't sure of.
-- ❗ **The history counts every one of them as skipped**, an empty folder (or one nobody could count) as one: it has no
-  status of its own for a job like that yet, so the count is all that tells it from one that did everything.
+- ❗ **The history keeps the list and says `partly_done`** for one that went through
+  (`crates/cmdr-operation-log/DETAILS.md` § "What a job left behind"): `journal.rs::with_what_stayed`, which every
+  finalize of a copy, a move, and a move out of a zip goes through. Its header says how many of how many
+  (`endings.rs::header`: "696 of 700", where a finished one's says only what it did), and counts each item left behind
+  as skipped, an empty folder (or one nobody could count) as one. The reasons it keeps are kinds, ❌ never the OS's
+  words (`types/not_transferred.rs::kind_of`), and `carry_on.rs::after` going on past another error owes it one.
 - **An archive read as one stream** that breaks has everything after that point on the list, and the operation ends as
   that failure (`note_broken_archive`), list included.
 - **A move out of a zip leaves a picked folder whole in the zip** when something in it failed, since the zip edit takes
@@ -4168,7 +4172,8 @@ Held by the safety oracle too (clauses 13 and 14, `src/transfer/volume/DETAILS.m
 programs with failures scripted into both engines (`src/fuzzing/DETAILS.md`). Pinned by `carry_on_tests.rs` (the
 decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, `carry_on_drive_tests.rs` (what a drive can't read),
 `carry_on_unreadable_tests.rs` (folders that won't open), `carry_on_unsure_tests.rs` (items nobody can tell about),
-`carry_on_only_some_files_tests.rs` (a filtered copy), and `carry_on_archive_tests.rs`.
+`carry_on_only_some_files_tests.rs` (a filtered copy), `carry_on_history_tests.rs` (what the history keeps), and
+`carry_on_archive_tests.rs`.
 
 ## Archive edits
 

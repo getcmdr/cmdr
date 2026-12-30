@@ -6782,6 +6782,8 @@ export const commands = {
          *  more items exist beyond the returned slice.
          */
         totalItems: number
+        // What a copy or move couldn't transfer. `None` for one that left nothing behind for a failure.
+        notTransferred: LoggedNotTransferred | null
       } | null,
       string
     >(__TAURI_INVOKE('get_operation_log_detail', { operationId, itemLimit, itemOffset })),
@@ -15533,7 +15535,18 @@ export type ExecuteCommand = {
  *  The operation's lifecycle axis, mirrored from the manager's
  *  `LifecycleStatus`. Independent of [`RollbackState`].
  */
-export type ExecutionStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
+export type ExecutionStatus =
+  | 'queued'
+  | 'running'
+  | 'done'
+  /**
+   *  It went through all it was asked, and left out what it couldn't transfer: never a done one.
+   *  Stored only with the mark that makes an older version refuse the log
+   *  (`store/migrations.rs`, `HOLDS_A_PARTLY_DONE`).
+   */
+  | 'partlyDone'
+  | 'failed'
+  | 'canceled'
 
 // What a file's extension claims it is.
 export type ExtensionClaim = {
@@ -19933,6 +19946,48 @@ export type LockedValue = boolean | string
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'warning' | 'error'
 
+// One item that may or may not have been transferred.
+export type LoggedNotSureItem = {
+  // Where it was on the source.
+  path: string
+  // Whether it's a folder.
+  isFolder: boolean
+  // Where at the destination it may be.
+  place: string
+}
+
+// What a copy or move couldn't transfer, as the log keeps it: it did the rest.
+export type LoggedNotTransferred = {
+  /**
+   *  How many files these are, the ones `items` has no room for included. At least so many, where an
+   *  item holds what nobody counted. 0 when it's only not sure of something.
+   */
+  files: number
+  // The first ones, in the order they failed.
+  items: LoggedNotTransferredItem[]
+  /**
+   *  What nobody can tell about: it may be at its place or not. In no count and no item row, so an undo
+   *  never touches it and names it instead.
+   */
+  notSure: LoggedNotSureItem[]
+}
+
+// One item that stayed where it was.
+export type LoggedNotTransferredItem = {
+  // Where it is, on the operation's source.
+  path: string
+  // Whether it's a folder, none of which was transferred.
+  isFolder: boolean
+  // How many files it is.
+  files: number
+  // It's a folder that holds what nobody counted, so `files` isn't what it holds.
+  holdsUncounted: boolean
+  // Why it stayed.
+  reason: NotTransferredReason
+  // What it was to replace still stands at the destination.
+  originalStands: boolean
+}
+
 // Whether Cmdr starts at login, as the OS says.
 export type LoginItemState =
   | 'on'
@@ -22321,6 +22376,43 @@ export type NotTransferredItem = {
   originalStands: boolean
 }
 
+/**
+ *  Why a copy or move couldn't transfer an item and carried on past it. Coarser than the engine's
+ *  typed error, which says it with a path and the OS's own words: this is what stays readable for
+ *  years, and what an agent gets.
+ */
+export type NotTransferredReason =
+  // It had left its place by the time its turn came.
+  | 'sourceGone'
+  // Its drive couldn't read it.
+  | 'sourceDamaged'
+  // No rights to read it, or to write it where it was to go.
+  | 'permissionDenied'
+  // It's Locked, or what it was to replace is.
+  | 'locked'
+  // Another app has it open, or what it was to replace.
+  | 'inUse'
+  // The destination takes no name of that length.
+  | 'nameTooLong'
+  // The destination takes no name like that.
+  | 'nameRefused'
+  // Something that couldn't be replaced has its place.
+  | 'placeTaken'
+  // Nobody could tell whether what has its place is the item itself.
+  | 'cantTellIfSameFile'
+  // It changed while it was being read.
+  | 'sourceChanged'
+  // A cloud keeps it in an archive tier, and it has to be brought back first.
+  | 'inColdStorage'
+  // It's a link, and the system refuses to make one there.
+  | 'linkRefused'
+  // It's a link that leads around in a circle.
+  | 'linkLoop'
+  // It's damaged inside its archive, or the archive breaks off before it.
+  | 'damagedInArchive'
+  // Anything else, a reason only a newer version knows included.
+  | 'other'
+
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =
   // The user allowed them (including macOS's quiet "provisional" delivery).
@@ -22903,6 +22995,8 @@ export type OperationDetail = {
    *  more items exist beyond the returned slice.
    */
   totalItems: number
+  // What a copy or move couldn't transfer. `None` for one that left nothing behind for a failure.
+  notTransferred: LoggedNotTransferred | null
 }
 
 /**
@@ -23205,6 +23299,11 @@ export type OperationUndoOutcome = {
   stoppedEarly: boolean
   // The state the operation resolves to, absent on a refusal.
   finalState: RollbackState | null
+  /**
+   *  What the operation itself was never sure of, so its undo left it alone: each may still be at its
+   *  `place`. In neither count.
+   */
+  notSure: LoggedNotSureItem[]
   refusal: RollbackRefusal | null
 }
 

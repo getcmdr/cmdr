@@ -73,6 +73,7 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
 }
@@ -145,6 +146,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
                 items_skipped: None,
                 bytes_total: 1,
                 dev_summary: None,
+                not_transferred: None,
             })
             .expect("finalize");
     }
@@ -311,6 +313,7 @@ fn age_prune_takes_an_originals_inverse_with_it() {
         items_skipped: None,
         bytes_total: 0,
         dev_summary: None,
+        not_transferred: None,
     };
     writer.open_operation(open("original", 1_000, None)).expect("open orig");
     writer
@@ -512,6 +515,7 @@ fn size_prune_removes_a_rolled_back_pair_together() {
         items_skipped: None,
         bytes_total: 0,
         dev_summary: None,
+        not_transferred: None,
     };
     // The original carries the bulk (so pruning the pair reclaims real space); the
     // inverse is a small metadata op; a tiny newer op survives within budget.

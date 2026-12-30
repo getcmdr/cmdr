@@ -18,14 +18,16 @@ use std::time::Duration;
 use cmdr_fs::byte_size::format_size;
 use cmdr_fs::pluralize::{grouped, pluralize_grouped};
 use cmdr_fs::rt;
+use cmdr_operation_log::query::OperationDetail;
 use cmdr_operation_log::store::OperationRow;
-use cmdr_operation_log::types::{ExecutionStatus, OperationId};
+use cmdr_operation_log::types::{ExecutionStatus, LoggedNotTransferred, OperationId};
 use cmdr_operations::{LifecycleStatus, OperationStatus, Operations, SkippedItem, WriteOperationType};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::log::journaled_operation;
+use super::not_transferred::not_transferred_json;
 use super::own::may_hear_of;
 use crate::ctx::{CallCtx, ToolAnswer};
 use crate::host::{Host, SettledEnding, SettledOp, SettledOps, SkipList};
@@ -129,8 +131,8 @@ impl Tool for OperationStatusTool {
         }
     }
 
-    fn shape(answer: StatusAnswer, _budget: usize) -> Value {
-        answer.view.answer(answer.waited)
+    fn shape(answer: StatusAnswer, budget: usize) -> Value {
+        answer.view.answer(answer.waited, budget)
     }
 }
 
@@ -210,6 +212,8 @@ struct Outcome {
     bytes_done: Option<u64>,
     error: Option<Value>,
     skipped: SkipList,
+    /// [`SettledOp::not_transferred`].
+    not_transferred: Option<LoggedNotTransferred>,
     /// [`SettledOp::originals_kept`].
     originals_kept: u64,
     /// [`SettledOp::left_behind`].
@@ -227,15 +231,18 @@ impl Outcome {
             files_skipped: op.files_skipped,
             bytes_done: op.bytes_done,
             skipped: op.skipped,
+            not_transferred: op.not_transferred,
             error: op.error.and_then(|error| serde_json::to_value(error).ok()),
         }
     }
 
-    /// From the journal, which keeps how many items it did and left out, but not which, nor what it wrote. A row
+    /// From the journal, which keeps how many items it did and left out, but which only of those that failed, nor what it wrote. A row
     /// that doesn't know what it left out says nothing of it: its count may hold those too.
-    fn from_journal(row: &OperationRow) -> Option<Self> {
+    fn from_journal(journal: &OperationDetail) -> Option<Self> {
+        let row = &journal.operation;
         let ending = match row.execution_status {
             ExecutionStatus::Done => SettledEnding::Completed,
+            ExecutionStatus::PartlyDone => SettledEnding::PartlyDone,
             ExecutionStatus::Canceled => SettledEnding::Cancelled,
             ExecutionStatus::Failed => SettledEnding::Failed,
             ExecutionStatus::Queued | ExecutionStatus::Running => return None,
@@ -250,6 +257,7 @@ impl Outcome {
             originals_kept: row.originals_kept,
             error: None,
             skipped: SkipList::Unrecorded,
+            not_transferred: journal.not_transferred.clone(),
         }))
     }
 
@@ -269,6 +277,7 @@ impl Outcome {
             originals_kept: 0,
             error: None,
             skipped: SkipList::Unrecorded,
+            not_transferred: None,
         })
     }
 }
@@ -305,7 +314,7 @@ struct StatusView {
     kind: Option<WriteOperationType>,
     progress: Option<OperationStatus>,
     question: Option<Question>,
-    journal: Option<OperationRow>,
+    journal: Option<OperationDetail>,
 }
 
 async fn read_status(
@@ -401,6 +410,10 @@ impl StatusView {
         }
     }
 
+    fn row(&self) -> Option<&OperationRow> {
+        self.journal.as_ref().map(|journal| &journal.operation)
+    }
+
     /// This read as the call's answer, with why a wait ended without the operation at rest.
     fn into_answer(self, waited: Option<&'static str>) -> StatusAnswer {
         StatusAnswer { view: self, waited }
@@ -408,14 +421,14 @@ impl StatusView {
 
     /// The answer an agent reads; `waited` says why a wait ended without the operation coming to
     /// rest (`timedOut`, `cancelled`).
-    fn answer(&self, waited: Option<&str>) -> Value {
+    fn answer(&self, waited: Option<&str>, budget: usize) -> Value {
         let mut out = Map::new();
         out.insert("operationId".into(), json!(self.operation_id.as_str()));
         out.insert("state".into(), json!(self.state.token()));
-        if let Some(kind) = self.kind.or_else(|| self.journal.as_ref().map(journal_kind)) {
+        if let Some(kind) = self.kind.or_else(|| self.row().map(journal_kind)) {
             out.insert("kind".into(), json!(kind));
         }
-        if let Some(row) = &self.journal {
+        if let Some(row) = self.row() {
             out.insert("startedBy".into(), json!(row.initiator));
         }
         if let Some(progress) = &self.progress {
@@ -425,8 +438,8 @@ impl StatusView {
             out.insert("pendingQuestion".into(), json!(question.token()));
         }
         if let State::Settled(outcome) = &self.state {
-            let kind = self.kind.or_else(|| self.journal.as_ref().map(journal_kind));
-            out.insert("outcome".into(), outcome_json(outcome, kind));
+            let kind = self.kind.or_else(|| self.row().map(journal_kind));
+            out.insert("outcome".into(), outcome_json(outcome, kind, budget));
         }
         if !matches!(self.state, State::Unknown) {
             self.insert_rollback(&mut out);
@@ -441,8 +454,7 @@ impl StatusView {
     /// operation the journal never recorded.
     fn insert_rollback(&self, out: &mut Map<String, Value>) {
         let journal_ended = self
-            .journal
-            .as_ref()
+            .row()
             .filter(|row| !matches!(row.execution_status, ExecutionStatus::Queued | ExecutionStatus::Running));
         match (&self.state, journal_ended) {
             (State::Settled(_), Some(row)) => {
@@ -516,7 +528,7 @@ fn progress_json(status: &OperationStatus) -> Value {
 /// behind is the exception: a copy or move always says (`leftOut`, an object, `total: 0` included),
 /// and `null` when Cmdr no longer knows (the ring forgot it and the journal keeps no list), so
 /// silence never reads as "everything was copied".
-fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>) -> Value {
+fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>, budget: usize) -> Value {
     let mut out = Map::new();
     out.insert("ending".into(), json!(outcome.ending.token()));
     if let Some(files) = outcome.files_done {
@@ -555,6 +567,9 @@ fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>) -> Value {
             out.insert("leftOut".into(), Value::Null);
         }
         SkipList::Pending | SkipList::Unrecorded => {}
+    }
+    if let Some(list) = &outcome.not_transferred {
+        out.insert("notTransferred".into(), not_transferred_json(list, budget));
     }
     if let Some(left_behind) = &outcome.left_behind {
         out.insert("next".into(), json!(left_behind));

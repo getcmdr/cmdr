@@ -56,6 +56,9 @@ macro_rules! token_enum {
     };
 }
 
+mod not_transferred;
+pub use not_transferred::{LoggedNotSureItem, LoggedNotTransferred, LoggedNotTransferredItem, NotTransferredReason};
+
 token_enum! {
     /// The durable operation taxonomy. It is deliberately coarser than the live
     /// `WriteOperationType`: compress and zip edit have distinct progress
@@ -129,6 +132,10 @@ token_enum! {
         Queued => "queued",
         Running => "running",
         Done => "done",
+        /// It went through all it was asked, and left out what it couldn't transfer: never a done one.
+        /// Stored only with the mark that makes an older version refuse the log
+        /// (`store/migrations.rs`, `HOLDS_A_PARTLY_DONE`).
+        PartlyDone => "partly_done",
         Failed => "failed",
         Canceled => "canceled",
     }
@@ -586,6 +593,7 @@ mod tests {
             ItemOutcome,
             TreeSummaryState,
             SkipReason,
+            NotTransferredReason,
         );
     }
 }

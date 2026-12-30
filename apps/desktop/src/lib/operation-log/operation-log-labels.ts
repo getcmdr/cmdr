@@ -106,6 +106,8 @@ export function operationSummary(op: SummaryFacts): string {
       if (op.itemsSkipped === 0) return summary
       return tString('operationLog.summary.withSkipped', { summary, skippedText: formatInteger(op.itemsSkipped) })
     }
+    // Like one that stopped, so it never reads as all of it: the app stops at a failure, so none ends like this.
+    case 'partlyDone':
     case 'canceled':
     case 'failed': {
       // One that ended early usually left the zip as it was, so there's nothing to count.
@@ -160,6 +162,8 @@ export function executionStatusLabel(status: ExecutionStatus): string {
       return tString('operationLog.status.running')
     case 'done':
       return tString('operationLog.status.finished')
+    // No word of its own while the app stops at a failure, and ❌ never "Finished".
+    case 'partlyDone':
     case 'failed':
       return tString('operationLog.status.failed')
     case 'canceled':

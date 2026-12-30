@@ -15,7 +15,7 @@ use std::time::Duration;
 use super::super::OperationEventSink;
 use super::super::endings::Endings;
 use super::super::event_sinks::SinkDecorator;
-use super::super::journal::{finalize_archive_op, open_archive_op_between};
+use super::super::journal::{finalize_archive_op, open_archive_op_between, with_what_stayed};
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
@@ -517,6 +517,7 @@ impl crate::Operations {
                 };
 
                 // Closes the row the move opened, before the terminal's cleanup.
+                let status = with_what_stayed(&state, status);
                 finalize_archive_op(state.scope(), ArchiveSubkind::Edit, false, status, moved);
                 task_guard.disarm();
                 ops.manager().on_settled(&op_id);

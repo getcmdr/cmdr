@@ -8,6 +8,7 @@
 
 mod journal;
 mod log;
+mod not_transferred;
 mod own;
 mod queue;
 mod rollback;

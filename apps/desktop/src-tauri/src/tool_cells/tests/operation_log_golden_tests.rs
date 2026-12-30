@@ -150,6 +150,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
                 items_skipped: None,
                 bytes_total: 10 * names.len() as u64,
                 dev_summary: None,
+                not_transferred: None,
             })
             .expect("finalize");
     }

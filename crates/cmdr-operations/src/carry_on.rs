@@ -322,7 +322,8 @@ enum After {
 }
 
 /// THE decision. ❌ No wildcard: a new variant doesn't compile until someone picks its side, and the
-/// side for one you aren't sure about is `Stop`.
+/// side for one you aren't sure about is `Stop`. One it goes on past owes a kind of its own to
+/// `types/not_transferred.rs::kind_of`.
 fn after(error: &WriteOperationError) -> After {
     use WriteOperationError as E;
     match error {

@@ -55,6 +55,7 @@ fn finish(writer: &OperationLogWriter, id: &str, ended_at: i64) {
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
 }

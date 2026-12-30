@@ -120,6 +120,7 @@ async fn anothers_operation_reads_like_one_that_never_was() {
         originals_kept: 0,
         error: None,
         skipped: SkipList::Unrecorded,
+        not_transferred: None,
     };
     cmdr_ui_state::terminal_ops::record(&OperationId::from_wire(&over), ended.clone());
     cmdr_ui_state::terminal_ops::record(&OperationId::from_wire("a-persons-op"), ended);
@@ -160,6 +161,7 @@ async fn how_its_own_operation_ended_doesnt_go_away_as_others_end() {
             originals_kept: 0,
             error: None,
             skipped: SkipList::Unrecorded,
+            not_transferred: None,
         };
         AppTerminalEffects { operations: None }.record_terminal(&OperationId::from_wire(id), ended);
     };

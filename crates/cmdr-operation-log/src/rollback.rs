@@ -1,6 +1,5 @@
-//! The rollback engine: reverse a journaled operation as a set of inverse
-//! per-item actions, each rechecked against its recorded snapshot before it
-//! touches anything.
+//! The rollback engine: reverse a journaled operation as a set of inverse per-item actions, each rechecked against its
+//! recorded snapshot before it touches anything.
 //!
 //! **Data-safety-critical.** A rollback must never destroy data — least of all
 //! data the user created AFTER the operation. Two independent guards enforce that
@@ -28,21 +27,18 @@
 //! before anything ran) returns to `rollbackable` so a retry can resume — every
 //! per-item inverse is an idempotent recheck-then-act, so re-issuing is safe.
 //!
-//! **Planner here, executor injected.** This module decides: it pages the
-//! journal, rechecks each item, works out the inverse act, and keeps the books.
-//! It never touches a file itself — an injected [`RollbackRunner`] performs each
-//! decided act, answers "should I stop?", parks while paused, and turns the
-//! per-item progress into events. That keeps `operation_log` free of file-moving
-//! code and lets the acting side use the cross-volume primitives that only
+//! **Planner here, executor injected.** This module decides: it pages the journal, rechecks each item, works out the
+//! inverse act, and keeps the books. It never touches a file itself — an injected [`RollbackRunner`] performs each
+//! decided act, answers "should I stop?", parks while paused, and turns the per-item progress into events. That keeps
+//! `operation_log` free of file-moving code and lets the acting side use the cross-volume primitives that only
 //! `cmdr-operations` can reach. See `rollback/runner.rs`.
 //!
-//! Reversal streams the original op's `rollback_unit` rows `seq DESC` through a
-//! paged cursor (`store::read_rollback_units_page`), so a 1M-item op never
-//! materializes its list. The `seq DESC` order removes copied files before the
-//! `entry_type = dir` rows that held them. The inverse operation is itself
-//! journaled with `rolls_back_op_id` set (it drives the crash-reconcile and names the
-//! running reversal), computing its own eligibility like any op; the gate refuses to
-//! roll it back whatever that says (`DETAILS.md` § "No rollback of a rollback").
+//! Reversal streams the original op's `rollback_unit` rows `seq DESC` through a paged cursor
+//! (`store::read_rollback_units_page`), so a 1M-item op never materializes its list. The `seq DESC` order removes
+//! copied files before the `entry_type = dir` rows that held them. The inverse operation is itself journaled with
+//! `rolls_back_op_id` set (it drives the crash-reconcile and names the running reversal), computing its own
+//! eligibility like any op; the gate refuses to roll it back whatever that says (`DETAILS.md` § "No rollback of a
+//! rollback").
 
 use super::store::{
     OperationRow, ROLLBACK_PAGE, RollbackUnit, UnitReader, UnitReading, open_read_connection,
@@ -52,8 +48,8 @@ pub use super::tree::rollback_filter::SelectionRefusal;
 use super::tree::rollback_filter::{Narrowed, RollbackFilter, narrow};
 use super::tree::selection::RollbackSelection;
 use super::types::{
-    EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId, RollbackState,
-    SkipReason,
+    EntryType, ExecutionStatus, Initiator, ItemOutcome, LoggedNotSureItem, NotRollbackableReason, OpKind, OperationId,
+    RollbackState, SkipReason,
 };
 use super::writer::{OpenOperation, OperationLogWriter};
 use cmdr_fs::volume::VolumeId;
@@ -163,6 +159,8 @@ pub struct RollbackReport {
     pub stopped_early: bool,
     /// The state the original op resolves to.
     pub final_state: RollbackState,
+    /// What the original op was never sure of, so the run left it alone and counts it nowhere.
+    pub not_sure: Vec<LoggedNotSureItem>,
 }
 
 // ── Pure decision helpers (unit-tested in isolation) ─────────────────────────
@@ -410,6 +408,7 @@ pub async fn execute_rollback_with_selection(
         }
     };
     let original_op_id = original.operation_id();
+    acc.hear_what_was_unsure(&conn, &original_op_id);
     let mut filter: Option<RollbackFilter> = match selection.map(|wire| narrow(&conn, &original_op_id, wire)) {
         None | Some(Ok(Narrowed::Everything)) => None,
         Some(Ok(Narrowed::Some(filter))) => Some(*filter),

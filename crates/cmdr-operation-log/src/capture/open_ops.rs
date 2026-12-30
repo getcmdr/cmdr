@@ -20,7 +20,10 @@ use cmdr_fs::volume::VolumeId;
 use super::OwnRollback;
 use crate::rt::Instant;
 use crate::store::FileLook;
-use crate::types::{NotRollbackableReason, OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason};
+use crate::types::{
+    LoggedNotTransferred, NotRollbackableReason, OperationId, RollbackState, RowRole, SearchCoverage,
+    SearchCoverageReason,
+};
 use crate::writer::{JournalItem, OperationLogWriter, OriginalsLeft, SourceItems};
 
 /// Hand an op's waiting rows to the writer once there are this many, so a huge op coalesces its
@@ -158,6 +161,8 @@ pub(super) struct OpAccum {
     pub(super) own_rollback: Option<OwnRollback>,
     /// The originals a move left standing ([`super::OperationJournal::record_original_left`]).
     originals_left: OriginalsLeft,
+    /// What it couldn't transfer ([`super::OperationJournal::record_not_transferred`]).
+    pub(super) not_transferred: Option<LoggedNotTransferred>,
     pub(super) coverage: SearchCoverage,
     pub(super) coverage_reason: Option<SearchCoverageReason>,
     pub(super) waiting: WaitingRows,
@@ -180,6 +185,7 @@ impl Default for OpAccum {
             noted_not_rollbackable: None,
             own_rollback: None,
             originals_left: OriginalsLeft::new(),
+            not_transferred: None,
             coverage: SearchCoverage::Full,
             coverage_reason: None,
             waiting: WaitingRows::default(),

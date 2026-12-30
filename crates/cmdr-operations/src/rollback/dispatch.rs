@@ -62,6 +62,7 @@ impl Drop for UnrunReversal {
                 canceled: true,
                 stopped_early: true,
                 final_state: original.rollback_state,
+                not_sure: Vec::new(),
             });
         }
     }

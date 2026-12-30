@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use cmdr_operation_log::rollback::{RollbackRefusal, undo_order};
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
-use cmdr_operation_log::types::{Initiator, OperationId, RollbackState};
+use cmdr_operation_log::types::{Initiator, LoggedNotSureItem, OperationId, RollbackState};
 
 use super::OperationEventSink;
 use super::SkipBreakdown;
@@ -38,6 +38,9 @@ pub struct OperationUndoOutcome {
     pub stopped_early: bool,
     /// The state the operation resolves to, absent on a refusal.
     pub final_state: Option<RollbackState>,
+    /// What the operation itself was never sure of, so its undo left it alone: each may still be at its
+    /// `place`. In neither count.
+    pub not_sure: Vec<LoggedNotSureItem>,
     pub refusal: Option<RollbackRefusal>,
 }
 
@@ -137,6 +140,7 @@ impl crate::Operations {
                                 skips: run.skips,
                                 stopped_early: run.stopped_early,
                                 final_state: Some(run.final_state),
+                                not_sure: run.not_sure,
                                 refusal: None,
                             }
                         }
@@ -165,6 +169,7 @@ fn never_reached(op: &OperationRow) -> OperationUndoOutcome {
         skips: Vec::new(),
         stopped_early: true,
         final_state: Some(op.rollback_state),
+        not_sure: Vec::new(),
         refusal: None,
     }
 }
@@ -179,6 +184,7 @@ fn refused(op_id: &OperationId, refusal: RollbackRefusal) -> OperationUndoOutcom
         skips: Vec::new(),
         stopped_early: false,
         final_state: None,
+        not_sure: Vec::new(),
         refusal: Some(refusal),
     }
 }

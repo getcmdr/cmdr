@@ -108,6 +108,7 @@ fn journal(
             items_skipped: None,
             bytes_total: 0,
             dev_summary: None,
+            not_transferred: None,
         })
         .expect("finalize");
     writer.flush_blocking().expect("flush");

@@ -61,6 +61,7 @@
                 return 'clock'
             case 'canceled':
                 return 'circle-slash'
+            case 'partlyDone':
             case 'failed':
                 return 'circle-alert'
         }

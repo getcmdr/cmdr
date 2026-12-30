@@ -110,11 +110,12 @@ backfilling is the decision, not a shortcut: a v1 row's skip has no recorded rea
 a fabricated fact in the user's own history. NULL reads as "reason not recorded" everywhere (`Option<SkipReason>` on the
 read side), which is what actually happened.
 
-**Three columns are outside the ladder**: `operations.items_skipped`, `operations.ways`, and `operations.originals_kept`
-(`migrations.rs::BESIDE_THE_LADDER`, Decision/Why). A version number makes every older build refuse the whole log after
-going back (0.66.0 is on v12), and a column nobody has to understand is no reason for that. Each is added at open where
-it's missing, with no version: 0.66.0 names its columns, so it skips these, and leaves them NULL ("not known") on rows
-it writes. How many items were skipped can't come from the rows instead: an item the operation left out has none.
+**Four columns are outside the ladder**: `operations.items_skipped`, `operations.ways`, `operations.originals_kept`, and
+`operations.files_not_transferred` (`migrations.rs::BESIDE_THE_LADDER`, Decision/Why), and one table,
+`operation_not_transferred` (§ "What a job left behind"). A version number makes every older build refuse the whole log
+after going back (0.66.0 is on v12), and a column nobody has to understand is no reason for that. Each is added at open
+where it's missing, with no version: 0.66.0 names its columns, so it skips these, and leaves them NULL ("not known") on
+rows it writes. How many items were skipped can't come from the rows instead: an item the operation left out has none.
 (Verified on a log this build wrote, read and written by the code at tag `v0.66.0`, 2026-12-26.) ❗ Only a nullable
 column that no earlier version has to understand may go this way.
 
@@ -123,9 +124,16 @@ fails its whole History on an operation kind or a not-rollbackable reason it doe
 file. As a step, the number would hide the history of everybody who goes back a version, most of whom never edited a
 server's file. So this build reads v13, and the transaction that writes the first `edit` entry stamps it
 (`writer/edits.rs::create`), so a crash leaves both or neither. The number stays once retention has pruned the entry.
-The ladder's next step is 14. ❌ Don't store any other new token without a step or a number of its own, ❌ nor as no
+The ladder's next step is 15. ❌ Don't store any other new token without a step or a number of its own, ❌ nor as no
 reason the way `NothingToUndo` is (`types.rs`): that trick was for a build that had to keep opening the file. Pinned by
 `src/writer/edits_tests.rs::an_older_build_opens_the_log_until_it_holds_an_edit` and the crash test beside it.
+
+**v14 says the journal holds an operation that ended `partly_done`** (`HOLDS_A_PARTLY_DONE`), the same way and for the
+same reasons: the transaction that writes the first such ending stamps it (`writer/op_state.rs::finalize_in`), so an
+older build refuses the file. It leaves the file as it is, records nothing and offers no undo meanwhile, and a newer
+build finds everything again. ❌ Never store such an ending as `done` or `failed` with a mark beside it: an older build
+would read "done" over missing files. Pinned by
+`src/store/not_transferred_tests.rs::an_older_version_opens_the_log_until_it_holds_a_partly_done_job`.
 
 **Why no delete-and-recreate here** (the whole point): the index/importance caches wipe on a `SCHEMA_VERSION` mismatch
 because their data is regenerable derived state. The operation log's data is the user's history — wiping it loses
@@ -280,14 +288,35 @@ fifth, `operation_originals`, § "A compress's originals must still be there", a
   `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). The nullable `came_home`
   TEXT (v10) is both files' looks after a move back that couldn't remove the moved copy (§ "A move back that's half
   done"). An `outcome` may read `pending` (v12, a step that changes no table and is there so an older build refuses the
-  file): § "A metadata write is recorded before it happens". A `kind` may read `edit` (v13, stamped with the first one).
-  Directories the op created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC` rollback
-  removes files before the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not interned** — a
-  b-tree handles the massive duplication across a large op fine, and names must stay directly queryable. The nullable
-  `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`,
-  `(source_name_folded)`, partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)` plus partial
-  `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and which the
-  writer builds after open, outside the ladder (§ "Tree summary").
+  file): § "A metadata write is recorded before it happens". A `kind` may read `edit` (v13, stamped with the first one),
+  and an `execution_status` `partly_done` (v14, the same way). Directories the op created are **first-class `dir` rows**
+  sequenced after their contents, so a `seq DESC` rollback removes files before the dirs that held them. Names are
+  indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the massive duplication across a large
+  op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's
+  tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and
+  `(op_id, source_dir_id, source_name_folded)` plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this
+  folder's files of this op, in name order" and which the writer builds after open, outside the ladder (§ "Tree
+  summary").
+
+## What a job left behind (`src/store/not_transferred.rs`)
+
+A copy or move that carries on past what fails (`crates/cmdr-operations/DETAILS.md` § "Carrying on past a file that
+fails") hands its list to `OperationJournal::record_not_transferred` before it finalizes, and the finalize writes it in
+the transaction that writes the status.
+
+- **`partly_done` is for one that went through.** One that stopped or was canceled keeps `failed` or `canceled`, with
+  the same list, and stamps no version: an older build reads its row truthfully and skips the list.
+- **`operations.files_not_transferred` is how many files stayed**, NULL where there's no list.
+  `operation_not_transferred` has a row per listed item: the path, folder or file, the files in it, why
+  (`NotTransferredReason`), and whether what it was to replace still stands. A row with a `place` is one nobody can tell
+  about, and has no reason.
+- **The engine caps the list, the count beside it is the real one.** `files` can be more than what the rows add up to.
+- **An item here has no `operation_items` row**, so an undo never touches one. A "not sure" item may be at its `place`
+  all the same, so the undo names it: `RollbackReport::not_sure`.
+- **Paths are plain text, ❌ not interned**: an older build's retention collects the folders nothing it knows of names.
+- **The rows go with their operation** (`ON DELETE CASCADE`), whichever build deletes it.
+- **A reason this build doesn't know reads as `Other`**: a newer build may add one without a number of its own.
+- `query::get_operation` answers it as `OperationDetail::not_transferred`; the list's rows don't have it.
 
 ## The writer (`writer.rs`)
 
@@ -2547,7 +2576,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 11 `OperationLog` methods, seven public modules, and 112
+`index-crate-isolation` holds the surface to 11 root promises, 11 `OperationLog` methods, seven public modules, and 116
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -2568,11 +2597,13 @@ wait comes off), raised by three for the credit a host gives an operation (`type
 item a batch rename left hidden (`note_back_from_private_name` with `writer::BackFromPrivateName`, and
 `rollback::HiddenItem`; § "An item that was stuck under a private name"), and raised by two methods and three items for
 an editing session's entry (`record_edit_save` with `writer::EditSave`, `EditOriginal`, and `EditRecorded`, and
-`note_edit_original_gone`; § "An edit is one entry per session"): no journal stays open for one
-(`scripts/check/checks/index-crate-isolation-ceilings.go`). `capture::IntendedRows`, a chunk of rows on its way from
-intended to settled, came in without a raise: `compute_eligibility`, which nothing outside ever called, went
-crate-private for it. A helper only this crate's tests call stays `#[cfg(test)]` (`OperationLogStore::conn` and
-`schema_version`, `query::coverage_is_complete`), so the count promises nothing to no caller. By module:
+`note_edit_original_gone`; § "An edit is one entry per session"): no journal stays open for one, and raised by four
+types for what a copy or move couldn't transfer (`types::LoggedNotTransferred`, its two item types, and
+`NotTransferredReason`; § "What a job left behind") (`scripts/check/checks/index-crate-isolation-ceilings.go`).
+`capture::IntendedRows`, a chunk of rows on its way from intended to settled, came in without a raise:
+`compute_eligibility`, which nothing outside ever called, went crate-private for it. A helper only this crate's tests
+call stays `#[cfg(test)]` (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count
+promises nothing to no caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
   handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, `would_journal`

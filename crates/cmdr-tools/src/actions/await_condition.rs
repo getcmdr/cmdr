@@ -710,6 +710,7 @@ mod operation_await_tests {
                 originals_kept: 0,
                 error: None,
                 skipped: SkipList::Pending,
+                not_transferred: None,
             },
         );
         let (early, settling) = at_rest(terminal_ops::lookup(&id));
