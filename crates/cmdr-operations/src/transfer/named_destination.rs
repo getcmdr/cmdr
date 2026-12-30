@@ -4,6 +4,7 @@
 //! meet: each walks into its own landing (#1380).
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::state::FileInfo;
@@ -22,8 +23,9 @@ const APART_PREFIX: &str = ".cmdr-apart-";
 /// Every lookup is hashed: each is asked once per source or per file, so one that
 /// searched the sources would cost the square of a big selection (#2462).
 pub(in crate::transfer) struct Landings {
-    /// The landings, in the order their sources were given.
-    roots: Vec<PathBuf>,
+    /// The landings, in the order their sources were given, each with how many names below the folder the
+    /// run writes under it is: one, but for a Retry's (`TransferLeaves::headed`).
+    roots: Vec<(PathBuf, usize)>,
     /// Where each source stands in `roots`.
     listed: HashMap<PathBuf, Listed>,
     /// How many components the shallowest and the deepest source have, so a path asks
@@ -49,17 +51,17 @@ impl Landings {
         Self::listing(sources.iter().filter_map(|source| {
             let leaf = leaves.leaf_of(source)?;
             // allowed-std-join: a native transfer's landing
-            Some((source, destination.join(leaf)))
+            Some((source, destination.join(leaf), names_in(leaf)))
         }))
     }
 
     /// Each source with its landing, in the order given.
-    fn listing<'a>(landed: impl Iterator<Item = (&'a PathBuf, PathBuf)>) -> Self {
+    fn listing<'a>(landed: impl Iterator<Item = (&'a PathBuf, PathBuf, usize)>) -> Self {
         let mut roots = Vec::with_capacity(landed.size_hint().1.unwrap_or(0));
         let mut listed: HashMap<PathBuf, Listed> = HashMap::with_capacity(roots.capacity());
         let mut depths = (usize::MAX, 0);
-        for (at, (source, landing)) in landed.enumerate() {
-            roots.push(landing);
+        for (at, (source, landing, names)) in landed.enumerate() {
+            roots.push((landing, names));
             let spelled = source.as_os_str().len();
             if let Some(twin) = listed.get_mut(source) {
                 if spelled >= twin.spelled {
@@ -109,7 +111,7 @@ impl Landings {
                 // allowed-std-join: the local cross-FS move's own staging folder, a native path on its disk.
                 folder.join(leaf)
             };
-            Some((source, root))
+            Some((source, root, names_in(leaf)))
         }));
         (landings, apart)
     }
@@ -117,34 +119,51 @@ impl Landings {
     /// The folder `path`'s top-level source lands in: the destination (or the
     /// staging folder) itself, or the apart folder [`Self::apart`] gave it.
     pub(in crate::transfer) fn folder_of(&self, path: &Path) -> Option<&Path> {
-        self.holding(path).and_then(|(_, landing)| landing.parent())
+        let (_, (landing, names)) = self.holding(path)?;
+        landing.ancestors().nth(*names)
+    }
+
+    /// The folders between a staging folder (or an apart one) and what a Retry stages below it, deepest
+    /// first. The person has each already, so the caller makes them before the copy, ❌ never as folders
+    /// this move made, and takes them away with the staging folder.
+    pub(in crate::transfer) fn folders_between(&self) -> Vec<PathBuf> {
+        let above = self
+            .roots
+            .iter()
+            .flat_map(|(root, names)| root.ancestors().skip(1).take(names - 1));
+        let distinct: HashSet<&Path> = above.collect();
+        let mut folders: Vec<PathBuf> = distinct.into_iter().map(Path::to_path_buf).collect();
+        folders.sort_by_key(|folder| std::cmp::Reverse(folder.components().count()));
+        folders
     }
 
     /// The deepest source holding `path` (itself included), as `path` spells it, and its
     /// landing.
-    fn holding<'p>(&self, path: &'p Path) -> Option<(&'p Path, &Path)> {
+    fn holding<'p>(&self, path: &'p Path) -> Option<(&'p Path, &(PathBuf, usize))> {
         let (shallowest, deepest) = self.depths;
         // `ancestors` drops one component a step, `path` itself first.
         path.ancestors()
             .skip(path.components().count().saturating_sub(deepest))
             .take(deepest.checked_sub(shallowest)? + 1)
-            .find_map(|above| Some((above, self.roots[self.listed.get(above)?.holding].as_path())))
+            .find_map(|above| Some((above, &self.roots[self.listed.get(above)?.holding])))
     }
 
     /// Where the top-level `source` itself lands.
     pub(in crate::transfer) fn root_of(&self, source: &Path) -> Option<&Path> {
-        self.listed.get(source).map(|listed| self.roots[listed.first].as_path())
+        self.listed
+            .get(source)
+            .map(|listed| self.roots[listed.first].0.as_path())
     }
 
     /// Where `path` (a source, or anything the scan found under one) lands: the
     /// deepest source holding it, rebased onto that source's landing. `None` when
     /// no source holds it, which the scan over these sources never produces.
     pub(in crate::transfer) fn of(&self, path: &Path) -> Option<PathBuf> {
-        let (source, landing) = self.holding(path)?;
+        let (source, (landing, _)) = self.holding(path)?;
         let rest = path.strip_prefix(source).ok()?;
         // `join("")` would add a trailing separator to a file's own landing.
         Some(if rest.as_os_str().is_empty() {
-            landing.to_path_buf()
+            landing.clone()
         } else {
             // allowed-std-join: a native transfer's landing
             landing.join(rest)
@@ -157,6 +176,11 @@ impl Landings {
     pub(in crate::transfer) fn file(&self, file: &FileInfo, destination: &Path) -> PathBuf {
         self.of(&file.path).unwrap_or_else(|| file.dest_path(destination))
     }
+}
+
+/// How many names `leaf` is: one, or a Retry's folders and then its name.
+fn names_in(leaf: &OsStr) -> usize {
+    Path::new(leaf).components().count().max(1)
 }
 
 #[cfg(test)]

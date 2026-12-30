@@ -12,7 +12,7 @@ use cmdr_fs::volume::{EntryKind, RealPath, RoutedKind, Volume, VolumeError};
 
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{TransferLeaves, WriteOperationError};
-use super::super::wire_paths::app_child;
+use super::super::wire_paths::{app_below, app_child};
 
 /// Refuses a copy or move out of an archive when one of `sources` would land
 /// on an archive the read goes through: on the archive file itself, or, for a
@@ -67,8 +67,13 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
         }
         // Where the extract really puts it: in the drive's own alphabet, as `landing.rs`
         // spells it. An archive's reader may spell the same name its own way (#1244).
-        let leaf = respelled_text(&leaf, dest_volume.namer());
-        let landings = dests.iter().filter_map(|dest| app_child(dest, &leaf).ok());
+        // A Retry's is a path below, name by name (`TransferLeaves::headed`).
+        let leaf: Vec<_> = leaf
+            .split('/')
+            .map(|name| respelled_text(name, dest_volume.namer()))
+            .collect();
+        let leaf = leaf.join("/");
+        let landings = dests.iter().filter_map(|dest| app_below(dest, &leaf).ok());
         for landing in landings {
             for route in &read_through[folder] {
                 if let Some(archive) = landed_on(source, source_volume, &landing, route, dest_volume).await {

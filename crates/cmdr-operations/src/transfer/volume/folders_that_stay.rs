@@ -17,7 +17,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::{EntryKind, Volume};
 
 use super::landing::destination_refuses;
-use super::listed_name::{TopLevel, top_level};
+use super::listed_name::{TopLevel, lands_at};
 use super::preflight::entry_kind_through_outages;
 use super::transfer_error::PathRole;
 use crate::state::WriteOperationState;
@@ -73,11 +73,8 @@ async fn stays(
     config: &VolumeCopyConfig,
     leaving: &HashSet<&AppPath>,
 ) -> bool {
-    let chosen = config
-        .leaves
-        .chosen_name_at(source)
-        .or_else(|| state.target_names.chosen_for(source));
-    let TopLevel::At(landing) = top_level(dest_path, source, chosen) else {
+    let renamed = state.target_names.chosen_for(source);
+    let TopLevel::At(landing) = lands_at(dest_path, source, &config.leaves, renamed) else {
         return false;
     };
     // ❗ What has the name may be leaving it in this very move (a chain of renames), so it says

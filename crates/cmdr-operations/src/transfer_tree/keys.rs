@@ -88,8 +88,9 @@ pub(crate) trait TreePath: Eq + Hash + ToOwned {
     /// heap count reads it.
     fn text_len(&self) -> usize;
 
-    /// The name this source lands as under `leaves`, the chosen one else its own.
-    fn landed_as<'a>(&'a self, leaves: &'a TransferLeaves) -> Option<Cow<'a, str>>;
+    /// The name this source lands as under `leaves`, the chosen one else its own: one name, or a Retry's
+    /// folders and then its name ([`TransferLeaves::headed`]).
+    fn landed_as(&self, leaves: &TransferLeaves) -> Option<Vec<String>>;
 
     /// The last name, `None` at a root.
     fn own_name(&self) -> Option<Cow<'_, str>>;
@@ -165,8 +166,9 @@ impl TreePath for Path {
         self.as_os_str().len()
     }
 
-    fn landed_as<'a>(&'a self, leaves: &'a TransferLeaves) -> Option<Cow<'a, str>> {
-        leaves.leaf_of(self).map(|leaf| leaf.to_string_lossy())
+    fn landed_as(&self, leaves: &TransferLeaves) -> Option<Vec<String>> {
+        let place = Path::new(leaves.leaf_of(self)?);
+        Some(place.iter().map(|name| name.to_string_lossy().into_owned()).collect())
     }
 
     fn own_name(&self) -> Option<Cow<'_, str>> {
@@ -254,11 +256,13 @@ impl TreePath for AppPath {
         self.wire().len()
     }
 
-    fn landed_as<'a>(&'a self, leaves: &'a TransferLeaves) -> Option<Cow<'a, str>> {
-        leaves
-            .chosen_name_at(self)
-            .map(Cow::Borrowed)
-            .or_else(|| self.own_name())
+    fn landed_as(&self, leaves: &TransferLeaves) -> Option<Vec<String>> {
+        if let Some((below, _)) = leaves.headed_below(self) {
+            return Some(below.split('/').map(str::to_owned).collect());
+        }
+        let name = leaves.chosen_name_at(self).map(str::to_owned);
+        name.or_else(|| Some(self.own_name()?.into_owned()))
+            .map(|name| vec![name])
     }
 
     fn own_name(&self) -> Option<Cow<'_, str>> {

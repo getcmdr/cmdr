@@ -84,6 +84,8 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
 - **`failed_local.rs` is what a local copy or move looks at on disk before it goes on without a failed item**
   (`../../DETAILS.md` § "Carrying on past a file that fails"). `copy/dir_remap.rs` follows a folder that landed under
   another name than its own.
+- **`headed_folders.rs` checks, and where it may makes, the folders a Retry's items go into** (`../../DETAILS.md` §
+  "Retry of what stayed").
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -852,11 +854,12 @@ there; Cmdr says it, twice:
 ### Named destinations
 
 `TransferLeaves` (`../types/transfer_leaves.rs`), the `leaves` field of both `WriteOperationConfig` and
-`VolumeCopyConfig`, says which name each top-level source lands as. Three forms: every source keeps its own name; ONE
+`VolumeCopyConfig`, says which name each top-level source lands as. Four forms: every source keeps its own name; ONE
 source lands as an explicit leaf (the dialog's single-item Copy/Move); or a per-source map, where each keyed source
 lands as its leaf and any other keeps its own name (an approved suggestion that files each item under a new name, built
-only in Rust). The destination argument remains its parent directory. On the wire it stays the optional
-`destinationName`, one leaf: the map is never on the wire, and serializing one refuses rather than drop its names.
+only in Rust); or, for a Retry of what stayed alone, a place BELOW the destination for each source (`headed`, below).
+The destination argument remains its parent directory. On the wire it stays the optional `destinationName`, one leaf:
+the map is never on the wire, and serializing one refuses rather than drop its names.
 
 - **Every route asks it**: `leaf_of(source)` (the chosen leaf, else the source's own name) or `chosen_for(source)` (the
   chosen leaf only, where a rename-by-move's target name may apply instead). No engine reads the leaf any other way, so
@@ -915,6 +918,19 @@ only in Rust). The destination argument remains its parent directory. On the wir
     `TransferLeaves::check_own_names` (`LandingClash::SharedOwnName`) with the two volumes: it takes the same fork the
     facades do (`transfer::volume::native_roots`, both ends on a local path) and the same rule
     (`validation::first_shared_name`), and is only for sources keeping their own names.
+
+**A Retry's sources land in folders below the destination** (`TransferLeaves::headed`: `photos/deep/b.txt` for each,
+names joined by `/`; built only by `../routing/retry.rs`, ❌ never on the wire).
+
+- `leaf_validation::validate_headed` checks it: every source has a place, and nothing else has. The rules of a map are
+  about names a person chose, and these are the ones the first run already took. An item may stand under its own name in
+  the destination, and a move out of an archive takes this form (a copy or move INTO one still refuses it:
+  `leaf_validation::Changeset`).
+- **Where a volume driver lands a source is `volume/listed_name.rs::lands_at`**, for every form: it joins each name by
+  the listed-name rules, so a place can't leave the destination. The native engines ask `Landings`, whose roots may lie
+  several names below the destination. A staged move makes the folders between in its staging folder first
+  (`folders_between`), and a clash of two names is asked per folder.
+- `headed_folders.rs` looks at the folders before anything lands (`../../DETAILS.md` § "Retry of what stayed").
 
 Native Copy builds `named_destination::Landings` (each source → `<destination>/<leaf_of(source)>`) before its identity
 check, and every per-file and per-folder destination is that source's landing plus the path below it, so staging,

@@ -17,7 +17,7 @@ use super::transfer::volume::{failed_path_text, native_roots};
 use super::types::{NamedLeavesRefusal, TransferLeaves, WriteOperationError};
 use super::unique_name::sibling_in;
 use super::validation::{first_shared_name, proven_id, validate_path_length, validate_path_length_text};
-use super::wire_paths::{named_child, start_key};
+use super::wire_paths::{app_below, named_child, start_key};
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::volume::Volume;
 
@@ -49,6 +49,17 @@ pub(crate) fn validate_transfer_leaves(
     sources: &[PathBuf],
     destination: &Path,
 ) -> Result<(), WriteOperationError> {
+    if leaves.is_headed() {
+        let app = |path: &Path| {
+            crate::wire_paths::engine_app(path).map_err(|_| WriteOperationError::InvalidName {
+                path: crate::wire_paths::engine_text(path),
+                message: "Not a path a Retry can name".into(),
+            })
+        };
+        let keyed = sources.iter().map(|source| app(source));
+        let keyed: Vec<AppPathBuf> = keyed.collect::<Result<_, _>>()?;
+        return validate_headed(leaves, &keyed, &app(destination)?);
+    }
     let sources: Vec<&Path> = sources.iter().map(PathBuf::as_path).collect();
     let names = leaves
         .per_source_names()
@@ -74,6 +85,9 @@ pub(crate) fn validate_transfer_leaves_at(
     destination: &AppPath,
 ) -> Result<(), WriteOperationError> {
     let keyed: Vec<AppPathBuf> = sources.iter().map(|source| start_key(source)).collect();
+    if leaves.is_headed() {
+        return validate_headed(leaves, &keyed, destination);
+    }
     let sources: Vec<&AppPath> = keyed.iter().map(|source| &**source).collect();
     validate_leaves_in(
         leaves.per_source_names_at().as_ref(),
@@ -82,6 +96,33 @@ pub(crate) fn validate_transfer_leaves_at(
         destination,
         LeafIdentity::Names,
     )
+}
+
+/// The check of a Retry's places ([`TransferLeaves::headed`]): each source has one and each place a source,
+/// it's made of plain names, and it isn't too long. ❗ Not whether two meet, or one lands on a source: the
+/// first run was held to that, or settled it as a clash, and so is this one.
+fn validate_headed(
+    leaves: &TransferLeaves,
+    sources: &[AppPathBuf],
+    destination: &AppPath,
+) -> Result<(), WriteOperationError> {
+    let not_a_source = |path: &AppPath| WriteOperationError::NamedLeavesRefused {
+        path: failed_path_text(path),
+        reason: NamedLeavesRefusal::NotASource,
+    };
+    let known: HashSet<&AppPath> = sources.iter().map(|source| &**source).collect();
+    if let Some(stray) = leaves.headed_sources().filter(|source| !known.contains(source)).min() {
+        return Err(not_a_source(stray));
+    }
+    for source in sources {
+        let (below, _) = leaves.headed_below(source).ok_or_else(|| not_a_source(source))?;
+        let place = app_below(destination, below).map_err(|_| WriteOperationError::InvalidName {
+            path: destination.landing_text(below),
+            message: "Not a place below the destination".into(),
+        })?;
+        validate_path_length_text(&failed_path_text(&place), below.rsplit('/').next())?;
+    }
+    Ok(())
 }
 
 /// Both checks' one body, in either path space.
@@ -559,14 +600,24 @@ fn file_id(path: &Path) -> Option<FileId> {
     proven_id(path)
 }
 
+/// Which way an archive changeset goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Changeset {
+    Into,
+    OutOf,
+}
+
 /// Refuses per-source names on a route that can't honour them: an archive
 /// changeset (copy or move into a zip, move out of one), whose plan never takes
-/// more than one leaf. Every other engine names each source. A single leaf passes.
+/// more than one leaf. Every other engine names each source. A single leaf passes, and so
+/// does a Retry [out of](Changeset::OutOf) a zip, whose extract is an ordinary copy.
 pub(crate) fn refuse_per_source_leaves_here(
     leaves: &TransferLeaves,
+    changeset: Changeset,
     destination: &AppPath,
 ) -> Result<(), WriteOperationError> {
-    if leaves.is_per_source() {
+    let is_a_retry_out = changeset == Changeset::OutOf && leaves.is_headed();
+    if leaves.is_per_source() && !is_a_retry_out {
         return Err(WriteOperationError::NamedLeavesRefused {
             path: failed_path_text(destination),
             reason: NamedLeavesRefusal::RouteCannotName,

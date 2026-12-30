@@ -201,6 +201,17 @@ pub(crate) fn app_child(dir: &AppPath, name: &str) -> Result<AppPathBuf, cmdr_fs
     named_child(dir, &app_name)
 }
 
+/// The place `below` names under `dir`: names joined by `/`, each joined as [`app_child`] does.
+///
+/// # Errors
+///
+/// As [`app_child`], for the first name that breaks.
+pub(crate) fn app_below(dir: &AppPath, below: &str) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
+    below
+        .split('/')
+        .try_fold(dir.to_owned(), |dir, name| app_child(&dir, name))
+}
+
 /// The NEW name a person TYPED, `text`, inside `dir`: read through the literal door
 /// (`AppNameBuf::from_typed`, escape-range code points spelled through `namer`, the
 /// folder's volume's alphabet), so a pasted escape-range character lands as the character

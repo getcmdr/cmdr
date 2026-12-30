@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::manager::failures::FAILURE_CAPACITY;
-use crate::stayed::Stayed;
+use crate::stayed::WhatStayed;
 use crate::types::{NotTransferred, NotTransferredItem, RetryOutcome, WriteOperationStartResult};
 
 /// A representative real failure.
@@ -418,10 +418,8 @@ impl FakeStart {
 }
 
 impl StartAgain for FakeStart {
-    /// Says that it can take what stayed only once somebody knows what that is.
-    fn of_what_stayed(&self, stayed: &Stayed) -> Option<Arc<dyn StartAgain>> {
-        assert_eq!(*stayed, Stayed::Elsewhere, "nobody asked an operation that isn't there");
-        None
+    fn of_what_stayed(&self, _stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
+        unreachable!("nobody knows what stayed of an operation that isn't there")
     }
 
     fn start_again<'a>(

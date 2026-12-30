@@ -25,7 +25,7 @@ use std::sync::Arc;
 use super::archive_edit::refuse_landing_on_its_own_archive;
 use super::event_sinks::OperationEventSink;
 use super::host;
-use super::leaf_validation::refuse_per_source_leaves_here;
+use super::leaf_validation::{Changeset, refuse_per_source_leaves_here};
 use super::serving_root::PlacedTransfer;
 use super::share_links::{WayIn, way_into};
 use super::source_binding::ExpectedSources;
@@ -257,7 +257,7 @@ impl crate::Operations {
         let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
         let dest_app = self.landing_beside(&source_volume_id, &dest_volume_id, dest_app);
         if into_zip {
-            refuse_per_source_leaves_here(&config.leaves, &dest_app)?;
+            refuse_per_source_leaves_here(&config.leaves, Changeset::Into, &dest_app)?;
         }
         validate_leaves_for_route(
             &config.leaves,
@@ -392,7 +392,8 @@ impl crate::Operations {
         let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
         let dest_app = self.landing_beside(&source_volume_id, &dest_volume_id, dest_app);
         if out_of_zip || into_zip {
-            refuse_per_source_leaves_here(&config.leaves, &dest_app)?;
+            let changeset = if out_of_zip { Changeset::OutOf } else { Changeset::Into };
+            refuse_per_source_leaves_here(&config.leaves, changeset, &dest_app)?;
         }
         validate_leaves_for_route(
             &config.leaves,
@@ -513,7 +514,7 @@ impl crate::Operations {
             dest_path: dest_path.clone(),
             config: config.clone(),
             initiator,
-            stayed_for: None,
+            stayed: None,
         };
         let started = self
             .route_volume_copy(
@@ -574,7 +575,7 @@ impl crate::Operations {
             dest_path: dest_path.clone(),
             config: config.clone(),
             initiator,
-            stayed_for: None,
+            stayed: None,
         };
         #[cfg(not(target_family = "wasm"))]
         clock.lap("collapsing repeats and the retry recipe");

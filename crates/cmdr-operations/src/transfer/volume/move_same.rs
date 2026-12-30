@@ -13,6 +13,7 @@
 //! same-volume move whose renames copy").
 
 use super::super::super::endings::{ItemEnding, LeftOut};
+use crate::transfer::headed_folders::sources_that_still_go_on;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_operation_log::types::OperationId;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -45,7 +46,7 @@ use super::conflict::{ClashOutcome, resolve_volume_conflict};
 use super::cut_off_rename::moved_source_is_a_folder;
 use super::displaced_destination::DisplacedDestination;
 use super::item_identity::is_already_at;
-use super::listed_name::{TopLevel, top_level};
+use super::listed_name::{TopLevel, lands_at};
 use super::move_hints::{move_sources_in_order, top_level_move_hints};
 use super::move_same_item::{SameVolumeItem, move_same_volume_item};
 use super::preflight::SourceHint;
@@ -316,6 +317,11 @@ pub async fn move_within_same_volume_with_progress(
         .map_err(|failure| failure.error)?;
     journal::record_ways(state, (&*volume, source_paths), (&*volume, dest_path)).await;
 
+    // A Retry's items go into folders that were there: the ones whose folder went stay (`headed_folders.rs`).
+    let still_go =
+        sources_that_still_go_on(state, &config.leaves, (&volume, source_paths), (&volume, dest_path)).await?;
+    let source_paths = still_go.as_slice();
+
     // None of them may be replaced by another (`picked_items.rs`).
     state.picked.start_on_volume(source_paths);
 
@@ -372,9 +378,8 @@ pub async fn move_within_same_volume_with_progress(
     let mut remaining = Vec::new();
     for source in source_paths {
         // Joined and split by the app path: a chosen `a\b.txt` is one name (#1491).
-        let leaf = super::copy::chosen_leaf(&config.leaves, source).or_else(|| state.target_names.chosen_for(source));
         // A source with no name of its own (a root) lands as nothing in the folder.
-        let in_place = match top_level(dest_app, source, leaf) {
+        let in_place = match lands_at(dest_app, source, &config.leaves, state.target_names.chosen_for(source)) {
             TopLevel::At(lands) if lands != *dest_app => is_already_at(state, &volume, source, &lands).await?,
             _ => false,
         };

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use cmdr_fs::disk as fs;
 
+use super::headed_folders::missing_above;
 use crate::carry_on::{AtItsPlace, FailedItem, SourceLook};
 use crate::scan_cache::UnreadableFolder;
 use crate::state::WriteOperationState;
@@ -93,7 +94,11 @@ impl FailedLocal<'_> {
             files: self.files,
             is_uncounted: self.is_uncounted,
             place: engine_text(path),
-            headed: headed(self.original, if *is_staged { ends_up.as_deref() } else { Some(path) }),
+            headed: match is_staged {
+                // The folders above it land with the rest of what's staged.
+                true => headed(self.original, ends_up.as_deref(), 0),
+                false => headed(self.original, Some(path), missing_above(path)),
+            },
             error,
             source,
             at_its_place,
@@ -102,10 +107,11 @@ impl FailedLocal<'_> {
 }
 
 /// `None` where there's no telling where it goes, or a path has no app spelling.
-fn headed(original: &Path, place: Option<&Path>) -> Option<Headed> {
+fn headed(original: &Path, place: Option<&Path>, may_make: usize) -> Option<Headed> {
     Some(Headed {
         item: engine_app(original).ok()?,
         place: engine_app(place?).ok()?,
+        may_make,
     })
 }
 

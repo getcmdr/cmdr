@@ -18,7 +18,7 @@ use cmdr_operation_log::types::Initiator;
 use super::super::Operations;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
-use super::super::stayed::Stayed;
+use super::super::stayed::WhatStayed;
 use super::super::types::{WriteOperationError, WriteOperationStartResult, WriteOperationType};
 use super::SyncRun;
 
@@ -42,7 +42,7 @@ pub(super) fn attach(
 
 impl StartAgain for SyncRetry {
     /// A run stops at its first failure, so it never leaves anything behind that it carried on past.
-    fn of_what_stayed(&self, _stayed: &Stayed) -> Option<Arc<dyn StartAgain>> {
+    fn of_what_stayed(&self, _stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
         None
     }
 

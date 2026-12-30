@@ -16,19 +16,19 @@
 //! backend finds a name by its own bytes (`look_alike.rs`). `DETAILS.md` § "Two files under one
 //! listed name".
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic};
-use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
+use cmdr_fs::volume::{Presence, Volume, VolumeError, VolumeId};
 
 use super::host::EngineHost;
 use super::mutation_error::MutationError;
 use super::state::WriteOperationState;
 use super::transfer::volume::label_of;
 use super::types::{TransferLeaves, WriteOperationError};
-use super::wire_paths::start_native_on;
+use super::wire_paths::{app_below, start_native_on};
 
 /// Refuses the first of `sources` (on `volume_id`) whose folder lists two files under its name
 /// ([`WriteOperationError::SharesItsName`]). Costs nothing for ASCII names or on APFS, else one
@@ -160,7 +160,29 @@ pub(crate) async fn refuse_twin_transfer(
     let Some((volume, dir)) = lands_in else {
         return Ok(());
     };
+    // A Retry's source goes into a folder below, so each folder is asked about its own names. One that
+    // isn't there has none.
+    let mut below: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for source in sources {
+        if let Some((folder, name)) = leaves
+            .headed_below(source)
+            .and_then(|(place, _)| place.rsplit_once('/'))
+        {
+            below.entry(folder).or_default().push(name.to_owned());
+        }
+    }
+    for (folder, names) in below {
+        let Ok(folder) = app_below(dir, folder) else { continue };
+        if names.iter().any(|name| !name.is_ascii()) && volume.presence(&folder).await != Presence::Absent {
+            refuse_unreachable_look_alikes(host, volume, &folder, names, &[]).await?;
+        }
+    }
     let names = (sources.iter())
+        .filter(|source| {
+            leaves
+                .headed_below(source)
+                .is_none_or(|(place, _)| !place.contains('/'))
+        })
         .filter_map(|source| {
             leaves
                 .chosen_name_at(source)

@@ -88,8 +88,9 @@ pub(super) fn take_back_rows_of_failed(state: &WriteOperationState, original: &P
 /// The staging folder of a move, as its end finds it.
 pub(super) struct StagingFolder<'a> {
     pub(super) dir: &'a Path,
-    /// What stands in for the destination under it (`Landings::apart`).
-    pub(super) apart_folders: &'a [PathBuf],
+    /// The folders the move made in it to stage below, deepest first: what stands in for the destination
+    /// (`Landings::apart`), and what stands in for a folder there (`Landings::folders_between`).
+    pub(super) inner_folders: &'a [PathBuf],
     pub(super) record: TrackedRecord,
 }
 
@@ -104,8 +105,8 @@ pub(super) fn retire_staging_folder(
     operation_id: &OperationId,
     staging: StagingFolder<'_>,
 ) {
-    // The apart folders go first, or the staging folder isn't empty.
-    for folder in staging.apart_folders {
+    // These go first, or the staging folder isn't empty.
+    for folder in staging.inner_folders {
         drop(fs::remove_dir(folder));
     }
     match fs::remove_dir(staging.dir) {

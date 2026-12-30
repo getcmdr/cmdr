@@ -64,10 +64,6 @@ use settle::{
 };
 pub(super) use single_item::copy_single_item;
 
-// ============================================================================
-// Copy implementation
-// ============================================================================
-
 pub(crate) fn copy_files_with_progress_inner(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
@@ -667,6 +663,7 @@ pub(crate) fn copy_files_with_progress_inner(
             commit_journaling_created_dirs(transaction, state.scope());
 
             state.settle_unreached();
+            super::headed_folders::look_again(state);
             events.emit_complete(WriteCompleteEvent {
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,

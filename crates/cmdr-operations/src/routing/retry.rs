@@ -30,8 +30,10 @@
 //!   showed it is long gone, so a move keeps what the destination can't store.
 //!
 //! **A partly done operation's retry takes just what stayed** ([`RetryRecipe::narrowed_to`]): those items
-//! are its sources and the folder they were headed for is its destination, so it's an ordinary start too.
-//! One that's gone by then is no source, and starts out on the new operation's own list.
+//! are its sources, and each lands at the place below the destination it was headed for
+//! (`TransferLeaves::headed`), so it's an ordinary start too. One that's gone by then is no source, and
+//! starts out on the new operation's own list. So does one whose folder went
+//! (`transfer/headed_folders.rs`).
 //!
 //! Everything else a start does, the retry does too, because it IS a start: it
 //! queues behind a busy lane like any operation, and one that waited checks its
@@ -41,6 +43,7 @@
 //! error, exactly as a new copy of that file would.
 
 use cmdr_operation_log::types::OperationId;
+use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -48,11 +51,12 @@ use std::sync::Arc;
 use super::super::Operations;
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
-use super::super::stayed::Stayed;
+use super::super::stayed::WhatStayed;
 use super::super::types::{
     ExtractLanding, Headed, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
 };
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic as _};
+use crate::wire_paths::app_below;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{Presence, VolumeId};
 use cmdr_operation_log::types::Initiator;
 
@@ -78,8 +82,8 @@ pub(crate) struct RetryRecipe {
     pub config: VolumeCopyConfig,
     /// Who started the original.
     pub initiator: Initiator,
-    /// The folder just what stayed is headed for, on a start [narrowed to that](Self::narrowed_to).
-    pub stayed_for: Option<AppPathBuf>,
+    /// Where each of `source_paths` is headed, on a start [narrowed to what stayed](Self::narrowed_to).
+    pub stayed: Option<Vec<Headed>>,
 }
 
 impl std::fmt::Debug for RetryRecipe {
@@ -111,22 +115,17 @@ impl RetryRecipe {
     async fn start_routed(&self, engine: &Operations) -> Result<WriteOperationStartResult, WriteOperationError> {
         let events = Arc::clone(&self.events);
         let mut config = self.retry_config();
-        let (sources, gone) = match (self.start, &self.stayed_for) {
+        let (sources, gone) = match (self.start, &self.stayed) {
             // A move that failed part way already moved some sources: re-sending them
             // would fail the retry on the first one, so only what's still there goes.
             (RetryStart::Move, None) => (self.sources_by_presence(engine).await?.0, Vec::new()),
             (_, None) => (self.source_paths.clone(), Vec::new()),
             // ❗ Here the ones that are gone have to be told: they're on the list the person retried.
-            (_, Some(folder)) => {
-                let (mut left, gone) = self.sources_by_presence(engine).await?;
-                let mut listed = Vec::with_capacity(gone.len());
-                for item in gone {
-                    match self.place_of(&item, folder) {
-                        Some(place) => listed.push(Headed { item, place }),
-                        None => left.push(item),
-                    }
-                }
-                (left, listed)
+            (_, Some(headed)) => {
+                let (left, gone) = self.sources_by_presence(engine).await?;
+                let gone: HashSet<AppPathBuf> = gone.into_iter().collect();
+                let listed = headed.iter().filter(|headed| gone.contains(&headed.item));
+                (left, listed.cloned().collect())
             }
         };
         config.already_gone.extend(gone);
@@ -186,7 +185,9 @@ impl RetryRecipe {
         &self,
         engine: &Operations,
     ) -> Result<(Vec<AppPathBuf>, Vec<AppPathBuf>), WriteOperationError> {
-        let Some(volume) = engine.host().volumes().get(&self.source_volume_id) else {
+        // ❗ The one that reads them, which for what's in an archive isn't its drive's.
+        let volume = engine.one_source_volume(&self.source_volume_id, &self.source_paths);
+        let Ok((volume, _)) = volume.await else {
             // The route says what's wrong with the volume.
             return Ok((self.source_paths.clone(), Vec::new()));
         };
@@ -206,15 +207,6 @@ impl RetryRecipe {
             _ => Ok((left, gone)),
         }
     }
-
-    /// Where `item` lands in `folder`, by the name it was to have there.
-    fn place_of(&self, item: &AppPath, folder: &AppPath) -> Option<AppPathBuf> {
-        let name = match self.config.leaves.chosen_name_at(item) {
-            Some(chosen) => AppName::from_app_spelling(chosen).ok()?,
-            None => item.file_name()?,
-        };
-        folder.join(name).ok()
-    }
 }
 
 /// Hands `recipe` to `engine`'s manager as `operation_id`'s way to start again.
@@ -223,52 +215,73 @@ pub(crate) fn attach(engine: &Operations, operation_id: &OperationId, recipe: Re
 }
 
 impl RetryRecipe {
-    /// This start narrowed to `stayed`: those items as its sources, and the folder they were headed for
-    /// as its destination. `None` when they aren't all this start's, or it's an extract, whose one source
-    /// is the whole archive.
-    fn narrowed_to(&self, stayed: &Stayed) -> Option<Self> {
-        let Stayed::InOneFolder { folder, items } = stayed else {
-            return None;
-        };
-        // One that was gone when this start was asked for is no source of it, and may be back.
-        let was_gone = |item: &AppPathBuf| self.config.already_gone.iter().find(|gone| gone.item == *item);
-        let is_ours = |item: &AppPathBuf| {
-            self.source_paths.iter().any(|source| item.starts_with(source)) || was_gone(item).is_some()
-        };
-        if matches!(self.start, RetryStart::Extract(_)) || !items.iter().all(is_ours) {
-            return None;
-        }
-        // A chosen name is a picked item's own; what's in one keeps its name.
-        let leaves = match self.config.leaves.single_leaf() {
-            Some(_) if *items == self.source_paths => self.config.leaves.clone(),
-            Some(_) => TransferLeaves::default(),
-            None => TransferLeaves::per_source(items.iter().filter_map(|item| {
-                let chosen = match was_gone(item) {
-                    Some(gone) if gone.place.file_name() != item.file_name() => {
-                        gone.place.file_name()?.wire().into_owned()
-                    }
-                    _ => self.config.leaves.chosen_name_at(item)?.to_owned(),
-                };
-                Some((item.clone(), chosen))
-            })),
-        };
+    /// This start narrowed to `stayed`: those items as its sources, each headed for the place it had. An
+    /// extract's are entries of its archive, so what takes them is a copy out of it. `None` when they
+    /// aren't all this start's.
+    fn narrowed_to(&self, stayed: &WhatStayed) -> Option<Self> {
+        let headed = stayed.items.iter().map(|headed| self.headed_again(headed, stayed));
+        let headed: Vec<(Headed, String)> = headed.collect::<Option<_>>()?;
+        let places = headed
+            .iter()
+            .map(|(headed, below)| (headed.item.clone(), below.clone(), headed.may_make));
         Some(Self {
-            source_paths: items.clone(),
-            dest_path: folder.wire().into_owned(),
+            start: match self.start {
+                RetryStart::Extract(_) => RetryStart::Copy,
+                start => start,
+            },
+            source_paths: headed.iter().map(|(headed, _)| headed.item.clone()).collect(),
             config: VolumeCopyConfig {
-                leaves,
+                leaves: TransferLeaves::headed(places),
                 source_kinds: None,
                 already_gone: Vec::new(),
                 ..self.config.clone()
             },
-            stayed_for: Some(folder.clone()),
+            stayed: Some(headed.into_iter().map(|(headed, _)| headed).collect()),
             ..self.clone()
         })
+    }
+
+    /// Where `headed` goes this time, and that place below the destination: into the folder it was headed
+    /// for, by the name it was to have there. ❗ Its own or the one chosen for it, ❌ not one a clash gave
+    /// it: this run meets the clash afresh. `None` when it isn't this start's.
+    fn headed_again(&self, headed: &Headed, stayed: &WhatStayed) -> Option<(Headed, String)> {
+        // One that was gone when this start was asked for is no source of it, and may be back.
+        let was_gone = self.config.already_gone.iter().any(|gone| gone.item == headed.item);
+        if !was_gone && !self.source_paths.iter().any(|source| headed.item.starts_with(source)) {
+            return None;
+        }
+        let below = headed.place.strip_prefix(&stayed.lands_in)?;
+        let mut names: Vec<&str> = below.names().collect();
+        let had = names.pop()?;
+        let own = headed.item.file_name().map(|name| name.wire());
+        let chosen = match self.source_paths.contains(&headed.item) {
+            // A Retry's is a whole path, whose last name it is.
+            true => self.config.leaves.chosen_name_at(&headed.item),
+            // What's in a picked folder keeps its name.
+            false => None,
+        };
+        // An extract picks the names at its top itself, and nobody is left to say the one of an item that
+        // was gone.
+        let keeps_its_place = was_gone || matches!(self.start, RetryStart::Extract(_));
+        names.push(match (keeps_its_place, chosen, own.as_deref()) {
+            (false, Some(chosen), _) => chosen.rsplit('/').next()?,
+            (false, None, Some(own)) => own,
+            _ => had,
+        });
+        let below = names.join("/");
+        let place = app_below(&stayed.lands_in, &below).ok()?;
+        Some((
+            Headed {
+                place,
+                ..headed.clone()
+            },
+            below,
+        ))
     }
 }
 
 impl StartAgain for RetryRecipe {
-    fn of_what_stayed(&self, stayed: &Stayed) -> Option<Arc<dyn StartAgain>> {
+    fn of_what_stayed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
         let narrowed = self.narrowed_to(stayed)?;
         Some(Arc::new(narrowed))
     }
@@ -314,7 +327,7 @@ mod tests {
             dest_path: "/share".into(),
             config: original,
             initiator: Initiator::User,
-            stayed_for: None,
+            stayed: None,
         };
 
         let retry = recipe.retry_config();
@@ -364,7 +377,7 @@ mod tests {
                 ..VolumeCopyConfig::default()
             },
             initiator: Initiator::User,
-            stayed_for: None,
+            stayed: None,
         };
 
         assert_eq!(recipe.retry_config().leaves, leaves);
@@ -388,88 +401,116 @@ mod tests {
                 ..VolumeCopyConfig::default()
             },
             initiator: Initiator::User,
-            stayed_for: None,
+            stayed: None,
         }
     }
 
-    fn stayed(folder: &str, items: &[&str]) -> Stayed {
-        Stayed::InOneFolder {
-            folder: app_path_buf(folder),
-            items: items.iter().map(|path| app_path_buf(path)).collect(),
+    /// `(item, the place it was headed for)` in a job that put everything in `/to`.
+    fn stayed(items: &[(&str, &str)]) -> WhatStayed {
+        let headed = |(item, place): &(&str, &str)| Headed {
+            item: app_path_buf(item),
+            place: app_path_buf(place),
+            may_make: 0,
+        };
+        WhatStayed {
+            lands_in: app_path_buf("/to"),
+            items: items.iter().map(headed).collect(),
         }
+    }
+
+    fn below(recipe: &RetryRecipe, item: &str) -> Option<String> {
+        let place = recipe.config.leaves.headed_below(&app_path_buf(item));
+        place.map(|(below, _)| below.to_owned())
     }
 
     #[test]
     fn a_start_narrowed_to_what_stayed_keeps_what_the_person_chose() {
         let recipe = recipe_of(RetryStart::Move, &["/photos"], TransferLeaves::single("pics"));
-        let inside = stayed("/to/pics", &["/photos/a.jpg", "/photos/b.jpg"]);
 
-        let narrowed = recipe.narrowed_to(&inside).expect("one start does it");
+        let narrowed = recipe
+            .narrowed_to(&stayed(&[
+                ("/photos/a.jpg", "/to/pics/a.jpg"),
+                ("/photos/deep/b.jpg", "/to/pics/deep/b.jpg"),
+            ]))
+            .expect("one start does it");
 
         assert_eq!(narrowed.start, RetryStart::Move);
         assert_eq!(
             narrowed.source_paths,
-            ["/photos/a.jpg", "/photos/b.jpg"].map(app_path_buf)
+            ["/photos/a.jpg", "/photos/deep/b.jpg"].map(app_path_buf)
         );
-        assert_eq!(narrowed.dest_path, "/to/pics");
+        assert_eq!(narrowed.dest_path, "/to");
         assert_eq!(narrowed.config.conflict_resolution, ConflictResolution::Skip);
         assert_eq!(narrowed.config.only_files, recipe.config.only_files);
+        assert_eq!(below(&narrowed, "/photos/a.jpg").as_deref(), Some("pics/a.jpg"));
         assert_eq!(
-            narrowed.config.leaves,
-            TransferLeaves::default(),
-            "the name was the folder's"
+            below(&narrowed, "/photos/deep/b.jpg").as_deref(),
+            Some("pics/deep/b.jpg")
         );
         let whole = recipe
-            .narrowed_to(&stayed("/to", &["/photos"]))
+            .narrowed_to(&stayed(&[("/photos", "/to/pics")]))
             .expect("one start does it");
-        assert_eq!(whole.config.leaves, TransferLeaves::single("pics"));
+        assert_eq!(below(&whole, "/photos").as_deref(), Some("pics"));
     }
 
-    /// ❗ A start refuses a name for an item it isn't given, and one that comes back keeps its own.
+    /// ❗ By the name it was to have, ❌ not the one a clash gave it, in the folder a clash gave its folder.
     #[test]
-    fn a_narrowed_start_names_just_its_own_items() {
-        let named = |names: &[(&str, &str)]| {
-            TransferLeaves::per_source(
-                names
-                    .iter()
-                    .map(|(item, name)| (app_path_buf(item), (*name).to_owned())),
-            )
-        };
-        let recipe = recipe_of(
-            RetryStart::Copy,
-            &["/a", "/b", "/c"],
-            named(&[("/a", "one"), ("/b", "two")]),
-        );
+    fn a_clash_named_only_the_folders_above_an_item() {
+        let recipe = recipe_of(RetryStart::Copy, &["/photos", "/x"], TransferLeaves::default());
         let narrowed = recipe
-            .narrowed_to(&stayed("/to", &["/b", "/c"]))
+            .narrowed_to(&stayed(&[
+                ("/photos/a.jpg", "/to/photos (1)/a (1).jpg"),
+                ("/x", "/to/x (1)"),
+            ]))
             .expect("one start does it");
-        assert_eq!(narrowed.config.leaves, named(&[("/b", "two")]));
+        assert_eq!(below(&narrowed, "/photos/a.jpg").as_deref(), Some("photos (1)/a.jpg"));
+        assert_eq!(below(&narrowed, "/x").as_deref(), Some("x"));
+    }
 
-        let mut second = narrowed;
+    /// A name chosen for an item holds through a Retry of its Retry, and one that comes back keeps its own.
+    #[test]
+    fn a_chosen_name_holds_through_a_second_retry() {
+        let leaves = TransferLeaves::per_source([
+            (app_path_buf("/a"), "one".to_owned()),
+            (app_path_buf("/b"), "two".to_owned()),
+        ]);
+        let recipe = recipe_of(RetryStart::Copy, &["/a", "/b", "/c"], leaves);
+        let left = stayed(&[("/b", "/to/two (1)"), ("/c", "/to/c")]);
+        let mut second = recipe.narrowed_to(&left).expect("one start does it");
+        assert_eq!(below(&second, "/b").as_deref(), Some("two"));
+        assert_eq!(below(&second, "/a"), None, "it isn't one of these");
+
+        let third = second.narrowed_to(&left).expect("one start does it");
+        assert_eq!(below(&third, "/b").as_deref(), Some("two"));
+
         second.source_paths = vec![app_path_buf("/c")];
-        second.config.leaves = TransferLeaves::default();
-        second.config.already_gone = vec![Headed {
-            item: app_path_buf("/b"),
-            place: app_path_buf("/to/two"),
-        }];
-        let third = second
-            .narrowed_to(&stayed("/to", &["/b", "/c"]))
-            .expect("❗ the gone one is still its own");
-        assert_eq!(third.config.leaves, named(&[("/b", "two")]));
+        second.config.leaves = second.config.leaves.clone().only_for(&second.source_paths);
+        let left = stayed(&[("/b", "/to/two"), ("/c", "/to/c")]);
+        second.config.already_gone = left.items[..1].to_vec();
+        let third = second.narrowed_to(&left).expect("❗ the gone one is still its own");
+        assert_eq!(below(&third, "/b").as_deref(), Some("two"));
         assert!(third.config.already_gone.is_empty(), "it's looked for again");
     }
 
     #[test]
     fn what_no_one_start_does_isnt_narrowed() {
         let copy = recipe_of(RetryStart::Copy, &["/photos"], TransferLeaves::default());
-        assert!(copy.narrowed_to(&Stayed::Elsewhere).is_none());
-        assert!(copy.narrowed_to(&Stayed::Nothing).is_none());
-        assert!(
-            copy.narrowed_to(&stayed("/to", &["/other/a.jpg"])).is_none(),
-            "not its own"
-        );
+        let not_its_own = stayed(&[("/other/a.jpg", "/to/a.jpg")]);
+        assert!(copy.narrowed_to(&not_its_own).is_none());
+        let elsewhere = stayed(&[("/photos/a.jpg", "/elsewhere/a.jpg")]);
+        assert!(copy.narrowed_to(&elsewhere).is_none());
+    }
+
+    /// ❗ Never the whole archive again: what landed would land a second time, beside itself.
+    #[test]
+    fn an_extract_is_narrowed_to_a_copy_of_the_entries_that_stayed() {
         let extract = RetryStart::Extract(ExtractLanding::OwnFolder);
         let extract = recipe_of(extract, &["/a.zip"], TransferLeaves::default());
-        assert!(extract.narrowed_to(&stayed("/to/a", &["/a.zip/b"])).is_none());
+        let narrowed = extract
+            .narrowed_to(&stayed(&[("/a.zip/b", "/to/a (1)/b")]))
+            .expect("one start does it");
+        assert_eq!(narrowed.start, RetryStart::Copy);
+        assert_eq!(narrowed.source_paths, [app_path_buf("/a.zip/b")]);
+        assert_eq!(below(&narrowed, "/a.zip/b").as_deref(), Some("a (1)/b"));
     }
 }

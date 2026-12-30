@@ -38,7 +38,7 @@ use super::failed_item::{Ends, Failed};
 use super::folder_metadata::FolderMetadata;
 use super::landing::{DestFolder, NewName, destination_refuses, landing_at};
 use super::link_carry::{LinkCarry, ListedLink, not_held};
-use super::listed_name::{TopLevel, top_level};
+use super::listed_name::{TopLevel, lands_at};
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, WaitingLink};
 use super::naming::take_back_reservation;
 use super::preflight::SourceHint;
@@ -150,12 +150,8 @@ impl LinkPass<'_> {
         sources
             .into_iter()
             .map(|source| {
-                let chosen = self
-                    .config
-                    .leaves
-                    .chosen_name_at(&source)
-                    .or_else(|| self.state.target_names.chosen_for(&source));
-                let (dest, name_refused) = match top_level(self.dest_root, &source, chosen) {
+                let renamed = self.state.target_names.chosen_for(&source);
+                let (dest, name_refused) = match lands_at(self.dest_root, &source, &self.config.leaves, renamed) {
                     TopLevel::At(path) => (path, false),
                     TopLevel::Refused(shown) => (shown, true),
                 };

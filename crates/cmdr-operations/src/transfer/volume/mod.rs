@@ -114,7 +114,7 @@ pub(crate) use landing::refuses_folder_name;
 /// Whether a synchronize run's replacement would clear a place for nothing.
 pub(crate) use link_carry::{OtherCopies, copy_would_land_nothing, links_among};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
-pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
+pub(crate) use listed_name::{ListedName, TopLevel, label_of, lands_at, listed_path, own_name};
 pub(crate) use merge_ctx::LeftInside;
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).

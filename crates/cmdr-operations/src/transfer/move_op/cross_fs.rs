@@ -29,6 +29,7 @@ use super::super::copy::{
     create_scanned_dirs_at_destination, leave_out_failed,
 };
 use super::super::failed_local::{FailedLocal, Place, leave_out_unreadable};
+use super::super::headed_folders;
 use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
@@ -175,7 +176,7 @@ pub(in crate::transfer) fn move_with_staging(
         operation_id,
         WriteOperationType::Move,
         state,
-        LockedScan::of_paths(scanned_items(sources, &scan_result)),
+        LockedScan::of_scan(sources, &scan_result),
     ) else {
         return Err(WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
@@ -197,7 +198,9 @@ pub(in crate::transfer) fn move_with_staging(
     // Each source stages under its own staged root, keyed on the source: a later
     // one whose leaf an earlier one takes gets an apart folder (#1692).
     let (staged_at, apart_folders) = Landings::apart(sources, &staging_dir, &config.leaves);
-    for folder in &apart_folders {
+    // What a Retry stages in a folder below goes on into one that's there.
+    let folders_between = staged_at.folders_between();
+    for folder in apart_folders.iter().chain(folders_between.iter().rev()) {
         fs::create_dir(folder).map_err(|e| WriteOperationError::IoError {
             path: crate::wire_paths::engine_text(folder),
             message: format!("Failed to create staging directory: {}", e).into(),
@@ -706,6 +709,7 @@ pub(in crate::transfer) fn move_with_staging(
 
     // Everything is where it stays, so this is how each item ended, however the originals fare.
     settle_landed(state, sources, &scan_result, &locked, &mut skipped_source_paths);
+    headed_folders::look_again(state);
 
     // Durability MUST run BEFORE Phase 4's source delete, and Phases 4 and 5 run
     // only once it answers `Ok`. The originals are the only other copy of the
@@ -721,12 +725,12 @@ pub(in crate::transfer) fn move_with_staging(
     // conflict resolution or merge renamed decides (a `name (N)` included), one a
     // Skip discarded drops the path (nothing of it landed), and otherwise the
     // name carried over from `staging_dir` to `destination`.
-    let apart: HashSet<&Path> = apart_folders.iter().map(PathBuf::as_path).collect();
+    let apart: HashSet<PathBuf> = apart_folders.iter().cloned().collect();
     let remap = |p: &Path| -> PathBuf {
         // An apart folder (`Landings::apart`) stands in for the destination too.
         let under = p
             .ancestors()
-            .find(|above| apart.contains(above))
+            .find(|above| apart.contains(*above))
             .unwrap_or(&staging_dir);
         match p.strip_prefix(under) {
             Ok(rel) => destination.join(rel), // allowed-std-join: the local move's native paths
@@ -814,9 +818,10 @@ pub(in crate::transfer) fn move_with_staging(
     // rollback over paths that moved.
     transaction.commit();
     // Phase 3 emptied it, so from here every way out takes it along.
+    let inner_folders = [folders_between, apart_folders].concat();
     let staging = StagingFolder {
         dir: &staging_dir,
-        apart_folders: &apart_folders,
+        inner_folders: &inner_folders,
         record: staging_record,
     };
     // What Phase 4 may remove: exactly what this move landed. A Skip in either phase takes its
@@ -947,17 +952,4 @@ pub(in crate::transfer) fn move_with_staging(
     });
 
     Ok(())
-}
-
-/// Every item a cross-FS move's Phase 4 may delete, each once: the sources,
-/// then the scanned folders and files under them.
-fn scanned_items<'a>(sources: &'a [PathBuf], scan_result: &'a crate::state::ScanResult) -> Vec<&'a Path> {
-    let mut seen: HashSet<&Path> = HashSet::new();
-    sources
-        .iter()
-        .chain(scan_result.dirs.iter())
-        .chain(scan_result.files.iter().map(|file| &file.path))
-        .map(PathBuf::as_path)
-        .filter(|path| seen.insert(path))
-        .collect()
 }

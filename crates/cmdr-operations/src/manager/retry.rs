@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use super::super::Operations;
 use super::super::types::{LifecycleStatus, RetryOutcome, WriteOperationError, WriteOperationStartResult};
-use crate::stayed::Stayed;
+use crate::stayed::WhatStayed;
 
 use super::{OperationManager, OperationSnapshot};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -28,17 +28,17 @@ pub(crate) trait StartAgain: Send + Sync {
         engine: &'a Operations,
     ) -> Pin<Box<dyn Future<Output = Result<WriteOperationStartResult, WriteOperationError>> + Send + 'a>>;
 
-    /// The start of just what `stayed` behind, for an operation that did the rest. `None` where no one
+    /// The start of just what `stayed` behind, for an operation that did the rest. `None` where no
     /// start does all of that.
-    fn of_what_stayed(&self, stayed: &Stayed) -> Option<Arc<dyn StartAgain>>;
+    fn of_what_stayed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>>;
 }
 
 /// One retained failure: the row the queue window shows, and how to start the
 /// operation again when the person asks.
 pub(super) struct RetainedFailure {
     pub(super) snapshot: OperationSnapshot,
-    /// What a partly done one left behind.
-    stayed: Stayed,
+    /// What a partly done one left behind, where a Retry can take it all.
+    stayed: Option<WhatStayed>,
     retry: Option<Arc<dyn StartAgain>>,
     /// A Retry for this row is starting right now. A second click in that
     /// window must not start a second copy of the same transfer.
@@ -46,7 +46,11 @@ pub(super) struct RetainedFailure {
 }
 
 impl RetainedFailure {
-    pub(super) fn new(snapshot: OperationSnapshot, stayed: Stayed, retry: Option<Arc<dyn StartAgain>>) -> Self {
+    pub(super) fn new(
+        snapshot: OperationSnapshot,
+        stayed: Option<WhatStayed>,
+        retry: Option<Arc<dyn StartAgain>>,
+    ) -> Self {
         let mut kept = Self {
             snapshot,
             stayed,
@@ -63,7 +67,7 @@ impl RetainedFailure {
     /// takes what stayed behind: the whole would transfer again what landed.
     fn start_again_with(&mut self, retry: Arc<dyn StartAgain>) {
         self.retry = match self.snapshot.status {
-            LifecycleStatus::PartlyDone => retry.of_what_stayed(&self.stayed),
+            LifecycleStatus::PartlyDone => self.stayed.as_ref().and_then(|stayed| retry.of_what_stayed(stayed)),
             _ => Some(retry),
         };
     }

@@ -97,11 +97,16 @@ pub(crate) struct LockedScan {
 }
 
 impl LockedScan {
-    /// Classifies each of `paths` (no walk, no duplicates expected).
-    pub(crate) fn of_paths<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Self {
+    /// Classifies each item a move between disks may delete once: `sources`, then the folders and files
+    /// `scanned` found under them. No walk.
+    pub(crate) fn of_scan(sources: &[PathBuf], scanned: &crate::state::ScanResult) -> Self {
         let mut scan = Self::default();
-        for path in paths {
-            scan.note(path);
+        let mut seen: HashSet<&PathBuf> = HashSet::new();
+        let under = scanned.dirs.iter().chain(scanned.files.iter().map(|file| &file.path));
+        for path in sources.iter().chain(under) {
+            if seen.insert(path) {
+                scan.note(path);
+            }
         }
         scan
     }

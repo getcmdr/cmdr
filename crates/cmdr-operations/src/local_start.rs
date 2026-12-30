@@ -5,6 +5,7 @@
 //! [`Operations`] method.
 
 use cmdr_operation_log::types::OperationId;
+use std::collections::HashSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -32,6 +33,7 @@ use super::reversal::{OnDisk, remove_local_dir_if_empty};
 use super::source_binding::{ExpectedSources, retain_bound_sources, retain_bound_sources_with_sizes};
 use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
+use super::transfer::headed_folders::{MakesFolders, sources_that_still_go};
 use super::transfer::move_op::{gather_move_sources, move_gathered};
 use super::types::{
     ConflictResolution, RollbackSupport, StartAnswers, WriteErrorEvent, WriteOperationConfig, WriteOperationError,
@@ -363,6 +365,8 @@ impl Operations {
                 let entries = read_sources(&sources, Some(&mut preflight))?;
                 refuse_missing(&entries)?;
                 validate_landings_are_distinct(&sources, &config.leaves)?;
+                let makes = MakesFolders::Itself;
+                let sources = sources_that_still_go(&state, &config.leaves, sources, &destination, makes)?;
                 // Guard against copying a folder into itself BEFORE creating anything:
                 // the dest may not exist yet, and the guard resolves it via its nearest
                 // existing ancestor.
@@ -462,11 +466,17 @@ impl Operations {
                     // of it: cancellable, and reporting.
                     let mut preflight =
                         Preflight::new(&*events, &op_id, WriteOperationType::Move, &state, sources.len());
-                    let gathered = gather_move_sources(&sources, &destination, &config.leaves, Some(&mut preflight))?;
+                    let mut gathered =
+                        gather_move_sources(&sources, &destination, &config.leaves, Some(&mut preflight))?;
                     op_clock.lap("the pre-flight pass");
                     refuse_missing(gathered.iter().map(|source| &source.entry))?;
                     validate_landings_are_distinct(&sources, &config.leaves)?;
-                    drop(sources);
+                    let asked = sources.len();
+                    let going = sources_that_still_go(&state, &config.leaves, sources, &destination, MakesFolders::No)?;
+                    if going.len() < asked {
+                        let going: HashSet<PathBuf> = going.into_iter().collect();
+                        gathered.retain(|source| going.contains(&source.entry.path));
+                    }
                     // Guard against moving a folder into itself BEFORE creating anything:
                     // the dest may not exist yet, and the guard resolves it via its nearest
                     // existing ancestor.

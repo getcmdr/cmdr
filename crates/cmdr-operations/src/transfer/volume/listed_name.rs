@@ -11,6 +11,9 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{NotAChildName, VolumeError};
 use std::borrow::Cow;
 
+use crate::types::TransferLeaves;
+use crate::wire_paths::app_below;
+
 /// One listed name, checked as one plain name before anything joins it: the
 /// text its listing spelled (what the destination's name index and the
 /// look-alike rules compare), and the app spelling the typed join takes.
@@ -181,6 +184,23 @@ pub(crate) fn top_level(dest_root: &AppPath, source: &AppPath, chosen: Option<&s
     match chosen {
         Some(text) => landing(dest_root, AppName::from_listed_text(text).ok().as_deref(), text),
         None => own_landing(dest_root, own_name(source)),
+    }
+}
+
+/// [`top_level`] by `leaves`, else by `renamed` (a rename's target name): the one a driver asks. A Retry's
+/// source lands at its place below `dest_root`, folders and all ([`TransferLeaves::headed`]).
+pub(crate) fn lands_at(
+    dest_root: &AppPath,
+    source: &AppPath,
+    leaves: &TransferLeaves,
+    renamed: Option<&str>,
+) -> TopLevel {
+    match leaves.headed_below(source) {
+        Some((below, _)) => match app_below(dest_root, below) {
+            Ok(place) => TopLevel::At(place),
+            Err(_) => TopLevel::Refused(shown_under(dest_root, below)),
+        },
+        None => top_level(dest_root, source, leaves.chosen_name_at(source).or(renamed)),
     }
 }
 

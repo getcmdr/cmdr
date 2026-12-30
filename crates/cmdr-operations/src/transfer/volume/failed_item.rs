@@ -109,6 +109,8 @@ impl Ends<'_> {
             headed: Some(Headed {
                 item: item.source.to_owned(),
                 place: item.dest.to_owned(),
+                // A volume engine makes a folder before it takes up anything in it.
+                may_make: 0,
             }),
             error,
             source,

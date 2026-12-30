@@ -221,9 +221,9 @@ struct HeldNames {
     /// The rules refuse a trailing space or period and a device name to a NEW name, but the disk
     /// keeps a copied item's as it is ([`DestinationNames::resolve_local`]).
     keeps_names_win32_rewrites: bool,
-    /// The names somebody chose for this transfer's own items: new ones, so held to the rules in
-    /// full.
-    new_names: Vec<OsString>,
+    /// The names somebody chose for this transfer's own items, each with how many folders below the
+    /// destination it is: new ones, so held to the rules in full.
+    new_names: Vec<(usize, OsString)>,
 }
 
 impl DestinationNames {
@@ -258,11 +258,11 @@ impl DestinationNames {
                 new_names: sources
                     .iter()
                     .filter_map(|source| {
-                        leaves
-                            .chosen_for(source)
-                            .filter(|leaf| source.file_name() != Some(leaf))
+                        // The folders of a Retry's place are ones the first run was held to.
+                        let place = Path::new(leaves.chosen_for(source)?);
+                        let name = place.file_name().filter(|name| source.file_name() != Some(name))?;
+                        Some((place.iter().count() - 1, name.to_os_string()))
                     })
-                    .map(OsStr::to_os_string)
                     .collect(),
             }
         });
@@ -296,7 +296,7 @@ impl DestinationNames {
         let held = self.rules.get()?;
         relative.iter().enumerate().find_map(|(depth, segment)| {
             // Only a top-level item takes a chosen name; what's inside it keeps its own.
-            let is_new = depth == 0 && held.new_names.iter().any(|name| name == segment);
+            let is_new = held.new_names.iter().any(|(at, name)| *at == depth && name == segment);
             held.refuses(segment, is_new).then_some(segment)
         })
     }

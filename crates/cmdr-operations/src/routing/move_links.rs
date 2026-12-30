@@ -6,11 +6,12 @@
 
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic as _};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError, VolumeId};
 
 use crate::routed_writes::first_routed;
 use crate::share_links::{WayIn, by_the_shares_name, share_of, way_into};
+use crate::transfer::volume::{TopLevel, lands_at};
 use crate::types::{TransferLeaves, WriteOperationError};
 use crate::wire_paths::start_key;
 
@@ -49,11 +50,11 @@ impl crate::Operations {
             && landing.routed.is_none()
             && share_of(host, dest_volume_id, &landing.path).await == Some(share)
         {
-            taken_apart = merging(&landing.volume, &landing.path, taken_apart, |source| {
-                leaves
-                    .chosen_name_at(source)
-                    .map(str::to_string)
-                    .or_else(|| source.file_name().map(|name| name.wire().into_owned()))
+            taken_apart = merging(&landing.volume, taken_apart, |source| {
+                match lands_at(&landing.path, source, leaves, None) {
+                    TopLevel::At(place) => Some(place),
+                    TopLevel::Refused(_) => None,
+                }
             })
             .await;
         }
@@ -83,19 +84,17 @@ impl crate::Operations {
 /// How many of a move's landing places are looked at at once.
 const PLACES_AT_ONCE: usize = 16;
 
-/// The `sources` whose place in `folder` holds a folder already, or won't say what it holds.
+/// The `sources` whose place on `volume` (`place_of`) holds a folder already, or won't say what it holds.
 pub(super) async fn merging(
     volume: &Arc<dyn Volume>,
-    folder: &AppPath,
     sources: Vec<AppPathBuf>,
-    name_of: impl Fn(&AppPath) -> Option<String>,
+    place_of: impl Fn(&AppPath) -> Option<AppPathBuf>,
 ) -> Vec<AppPathBuf> {
-    let under = ListedFolder::new(folder);
     let mut merging = Vec::new();
     for some in sources.chunks(PLACES_AT_ONCE) {
         let places = some.iter().map(|source| {
             // No name to land under: the route refuses it.
-            let landing = name_of(source).and_then(|name| under.join(&AppName::from_listed_text(&name).ok()?).ok());
+            let landing = place_of(source);
             async move {
                 match landing {
                     Some(landing) => match volume.entry_kind(&landing).await {

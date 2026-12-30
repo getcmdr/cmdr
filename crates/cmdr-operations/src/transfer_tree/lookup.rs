@@ -47,28 +47,22 @@ impl TreeModel {
             .find_map(|below| self.landed_source::<P>(sources, below))
     }
 
-    /// The source that landed as `below`'s first name, and the rest.
+    /// The source that landed as `below`'s first name (a Retry's, as its first few), and the rest.
     fn landed_source<P: TreePath + ?Sized>(
         &self,
         sources: &HashMap<P::Key, NodeId>,
-        mut below: Vec<String>,
+        below: Vec<String>,
     ) -> Option<(NodeId, Vec<String>)> {
-        if below.is_empty() {
-            return None;
-        }
-        let landed_as = below.remove(0);
+        let first = below.first()?;
         // The source that lands under that name, else the one whose own name it
         // is (a path that names where a source would have landed unrenamed).
         let leaves = &self.landing.leaves;
-        let node = only_source::<P>(sources, |source| {
-            source.landed_as(leaves).as_deref() == Some(landed_as.as_str())
-        })
-        .or_else(|| {
-            only_source::<P>(sources, |source| {
-                source.own_name().as_deref() == Some(landed_as.as_str())
-            })
-        })?;
-        Some((node, below))
+        let landed = |source: &P| source.landed_as(leaves).filter(|names| below.starts_with(names));
+        let node = only_source::<P>(sources, |source| landed(source).is_some())
+            .or_else(|| only_source::<P>(sources, |source| source.own_name().as_deref() == Some(first.as_str())))?;
+        let took = sources.keys().find_map(|source| landed(source.borrow()));
+        let rest = below[took.map_or(1, |names| names.len())..].to_vec();
+        Some((node, rest))
     }
 }
 

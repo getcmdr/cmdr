@@ -102,6 +102,8 @@ mod carry_on_only_some_files_tests;
 #[cfg(test)]
 mod carry_on_retry_tests;
 #[cfg(test)]
+mod carry_on_several_folders_tests;
+#[cfg(test)]
 mod carry_on_unreadable_tests;
 #[cfg(test)]
 mod carry_on_unsure_tests;

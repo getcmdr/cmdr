@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize, Serializer};
 
 /// The name each top-level source of a copy or move takes inside the
 /// destination folder: its own, the one leaf a single source's caller chose,
-/// or a name per source. The destination argument still names the parent.
+/// a name per source, or the place below the destination each was headed for
+/// ([`Self::headed`]). The destination argument still names the parent.
 ///
 /// Every route asks [`Self::leaf_of`] (or [`Self::chosen_for`] where another
 /// rename may also apply), so no route can honor a name another forgets. The
@@ -20,7 +21,7 @@ use serde::{Deserialize, Serialize, Serializer};
 /// again: a source the binding or the queue prunes later simply never asks.
 ///
 /// On the wire it is the optional `destinationName`, a single leaf. The
-/// per-source form is never on the wire: only Rust builds it, and serializing
+/// per-source forms are never on the wire: only Rust builds them, and serializing
 /// one refuses rather than drop its names.
 /// `transfer/DETAILS.md` § "Named destinations".
 // DEFAULT-OK: every source keeps its own name, which is what a transfer that
@@ -43,6 +44,9 @@ enum Form {
     /// by the source's app path by the per-source key rule (`source_keys.rs`),
     /// re-keyed where the engine re-roots its sources ([`TransferLeaves::rebased`]).
     PerSource(HashMap<AppPathBuf, Leaf>),
+    /// Each source of a Retry lands at its place BELOW the destination, whose text is a relative path
+    /// (`deep/b.txt`; no app name holds a `/`). Keyed as `PerSource` is, and every source has one.
+    Headed(HashMap<AppPathBuf, Leaf>),
 }
 
 /// A chosen leaf: the app text it was sent as, and the native name a LOCAL engine joins.
@@ -58,12 +62,28 @@ enum Form {
 struct Leaf {
     text: String,
     native: Option<OsString>,
+    /// For a `Headed` one: how many of the folders right above its place may be made.
+    may_make: usize,
 }
 
 impl Leaf {
     fn new(text: String) -> Self {
         let native = native_leaf(&text);
-        Self { text, native }
+        Self {
+            text,
+            native,
+            may_make: 0,
+        }
+    }
+
+    /// One at `below`, a path below the destination.
+    fn headed(below: String, may_make: usize) -> Self {
+        let native: Option<PathBuf> = below.split('/').map(native_leaf).collect();
+        Self {
+            text: below,
+            native: native.map(PathBuf::into_os_string),
+            may_make,
+        }
     }
 }
 
@@ -99,6 +119,47 @@ impl TransferLeaves {
         }
     }
 
+    /// Each source lands at a place below the destination, for a Retry of what stayed
+    /// (`routing/retry.rs`): the source, that place as names joined by `/`, and how many of the folders
+    /// right above it may be made if they aren't there (`transfer/headed_folders.rs`).
+    pub(crate) fn headed(places: impl IntoIterator<Item = (AppPathBuf, String, usize)>) -> Self {
+        Self {
+            form: Form::Headed(
+                places
+                    .into_iter()
+                    .map(|(source, below, may_make)| (source_keys::key(&source), Leaf::headed(below, may_make)))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// Whether each source lands at a place of its own below the destination ([`Self::headed`]).
+    pub(crate) fn is_headed(&self) -> bool {
+        matches!(self.form, Form::Headed(_))
+    }
+
+    /// The place below the destination `source` is headed for, and how many of the folders right above
+    /// it may be made. `None` for every other form.
+    pub(crate) fn headed_below(&self, source: &AppPath) -> Option<(&str, usize)> {
+        match &self.form {
+            Form::Headed(places) => places
+                .get(&source_keys::key(source))
+                .map(|leaf| (leaf.text.as_str(), leaf.may_make)),
+            Form::Own | Form::Single(_) | Form::PerSource(_) => None,
+        }
+    }
+
+    /// The sources [`Self::headed`] knows a place for.
+    pub(crate) fn headed_sources(&self) -> impl Iterator<Item = &AppPath> {
+        let places = match &self.form {
+            Form::Headed(places) => Some(places),
+            Form::Own | Form::Single(_) | Form::PerSource(_) => None,
+        };
+        places
+            .into_iter()
+            .flat_map(|places| places.keys().map(|source| &**source))
+    }
+
     /// Whether every source keeps its own name: nothing to validate, so a start that would
     /// convert its paths just to check leaves skips the conversion.
     pub(crate) fn names_nothing(&self) -> bool {
@@ -109,13 +170,13 @@ impl TransferLeaves {
     pub(crate) fn single_leaf(&self) -> Option<&str> {
         match &self.form {
             Form::Single(leaf) => Some(&leaf.text),
-            Form::Own | Form::PerSource(_) => None,
+            Form::Own | Form::PerSource(_) | Form::Headed(_) => None,
         }
     }
 
     /// The per-source names keyed as the start files them (`source_keys::key`), for the
     /// validation of a route whose paths are app paths (a remote volume, a zip's inner
-    /// path); `None` for the other two forms.
+    /// path); `None` for the other forms.
     pub(crate) fn per_source_names_at(&self) -> Option<HashMap<&AppPath, &str>> {
         match &self.form {
             Form::PerSource(names) => Some(
@@ -124,13 +185,13 @@ impl TransferLeaves {
                     .map(|(source, leaf)| (&**source, leaf.text.as_str()))
                     .collect(),
             ),
-            Form::Own | Form::Single(_) => None,
+            Form::Own | Form::Single(_) | Form::Headed(_) => None,
         }
     }
 
     /// The per-source names keyed in the local engine's `std::path` spelling, the frame of
     /// the native sources the both-local validation checks them against; `None` for the
-    /// other two forms.
+    /// other forms.
     pub(crate) fn per_source_names(&self) -> Option<HashMap<PathBuf, &str>> {
         match &self.form {
             Form::PerSource(names) => Some(
@@ -139,14 +200,27 @@ impl TransferLeaves {
                     .filter_map(|(source, leaf)| Some((source_keys::native_of(source)?, leaf.text.as_str())))
                     .collect(),
             ),
-            Form::Own | Form::Single(_) => None,
+            Form::Own | Form::Single(_) | Form::Headed(_) => None,
         }
     }
 
-    /// Whether this names its sources one by one, which only some routes can
-    /// honor (`routing.rs`).
+    /// Whether this names its sources one by one, by paths that have to stay as they are.
     pub(crate) fn is_per_source(&self) -> bool {
-        matches!(self.form, Form::PerSource(_))
+        matches!(self.form, Form::PerSource(_) | Form::Headed(_))
+    }
+
+    /// The per-source entries as `change` makes them, in the same form; the forms without any as they are.
+    fn with_entries(self, change: impl FnOnce(HashMap<AppPathBuf, Leaf>) -> HashMap<AppPathBuf, Leaf>) -> Self {
+        let form = match self.form {
+            Form::PerSource(names) => match change(names) {
+                none if none.is_empty() => Form::Own,
+                names => Form::PerSource(names),
+            },
+            // ❗ Never `Own` when it runs empty: a source without a place is refused, not taken along.
+            Form::Headed(places) => Form::Headed(change(places)),
+            form @ (Form::Own | Form::Single(_)) => form,
+        };
+        Self { form }
     }
 
     /// The same leaves keyed the way the engine will walk the sources: `to`
@@ -157,51 +231,32 @@ impl TransferLeaves {
     /// back typed, so the native bodies' lookups ([`Self::chosen_for`]) find it.
     #[must_use]
     pub(crate) fn rebased(self, to: impl Fn(&Path) -> PathBuf) -> Self {
-        match self.form {
-            Form::PerSource(names) => Self {
-                form: Form::PerSource(
-                    names
-                        .into_iter()
-                        .map(|(source, leaf)| {
-                            // A key with no native spelling names no native source: it stays as filed.
-                            let rebased = source_keys::native_of(&source)
-                                .and_then(|native| source_keys::native_key(&to(&native)));
-                            (rebased.unwrap_or(source), leaf)
-                        })
-                        .collect(),
-                ),
-            },
-            form @ (Form::Own | Form::Single(_)) => Self { form },
-        }
+        self.with_entries(|names| {
+            let rekeyed = names.into_iter().map(|(source, leaf)| {
+                // A key with no native spelling names no native source: it stays as filed.
+                let rebased = source_keys::native_of(&source).and_then(|native| source_keys::native_key(&to(&native)));
+                (rebased.unwrap_or(source), leaf)
+            });
+            rekeyed.collect()
+        })
     }
 
     /// The same leaves with each source where `to` puts it, for a start that moves its sources
     /// the same way (`serving_root.rs`).
     #[must_use]
     pub(crate) fn placed(self, to: impl Fn(AppPathBuf) -> AppPathBuf) -> Self {
-        match self.form {
-            Form::PerSource(names) => Self {
-                form: Form::PerSource(names.into_iter().map(|(source, leaf)| (to(source), leaf)).collect()),
-            },
-            form @ (Form::Own | Form::Single(_)) => Self { form },
-        }
+        self.with_entries(|names| names.into_iter().map(|(source, leaf)| (to(source), leaf)).collect())
     }
 
     /// The same leaves without the ones chosen for anything but `sources`: a start refuses a name for
     /// an item it isn't given.
     #[must_use]
     pub(crate) fn only_for(self, sources: &[AppPathBuf]) -> Self {
-        let Form::PerSource(mut names) = self.form else {
-            return self;
-        };
-        let given: HashSet<_> = sources.iter().map(|source| source_keys::key(source)).collect();
-        names.retain(|source, _| given.contains(source));
-        match names.is_empty() {
-            true => Self::default(),
-            false => Self {
-                form: Form::PerSource(names),
-            },
-        }
+        self.with_entries(|mut names| {
+            let given: HashSet<_> = sources.iter().map(|source| source_keys::key(source)).collect();
+            names.retain(|source, _| given.contains(source));
+            names
+        })
     }
 
     /// The leaf `source` lands as when its caller chose one; `None` when it keeps its own.
@@ -210,7 +265,7 @@ impl TransferLeaves {
         match &self.form {
             Form::Own => None,
             Form::Single(leaf) => Some(leaf),
-            Form::PerSource(names) => names.get(&source_keys::native_key(source)?),
+            Form::PerSource(names) | Form::Headed(names) => names.get(&source_keys::native_key(source)?),
         }
     }
 
@@ -218,12 +273,14 @@ impl TransferLeaves {
     /// for a body holding the source typed (the volume engines), looked up as the start
     /// filed it. The volume engine reads the name by the app
     /// path's rules (`transfer/volume/listed_name.rs::top_level`), so a POSIX server's
-    /// `a\b.txt` stays one name on Windows.
+    /// `a\b.txt` stays one name on Windows. ❗ A [headed](Self::headed) one is a path: names joined by `/`.
     pub(crate) fn chosen_name_at(&self, source: &AppPath) -> Option<&str> {
         match &self.form {
             Form::Own => None,
             Form::Single(leaf) => Some(&leaf.text),
-            Form::PerSource(names) => names.get(&source_keys::key(source)).map(|leaf| leaf.text.as_str()),
+            Form::PerSource(names) | Form::Headed(names) => {
+                names.get(&source_keys::key(source)).map(|leaf| leaf.text.as_str())
+            }
         }
     }
 
@@ -278,7 +335,7 @@ impl Serialize for TransferLeaves {
             Form::Single(leaf) => serializer.serialize_some(&leaf.text),
             // One leaf can't say it, and dropping the names would land every
             // file under its old name with nobody told.
-            Form::PerSource(_) => Err(serde::ser::Error::custom(
+            Form::PerSource(_) | Form::Headed(_) => Err(serde::ser::Error::custom(
                 "per-source transfer names never go on the wire",
             )),
         }

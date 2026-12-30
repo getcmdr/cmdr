@@ -21,8 +21,8 @@ use crate::manager::{DeferredStart, ManagedTaskGuard, OperationDescriptor};
 use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::types::{
-    ArchiveExamination, ExtractLanding, OperationSummaryText, RollbackSupport, VolumeCopyConfig, WriteErrorEvent,
-    WriteOperationError, WriteOperationType,
+    ArchiveExamination, ExtractLanding, OperationSummaryText, RollbackSupport, VolumeCopyConfig, WriteCompleteEvent,
+    WriteErrorEvent, WriteOperationError, WriteOperationType,
 };
 
 pub(super) const WITHIN: Duration = Duration::from_secs(20);
@@ -43,6 +43,11 @@ impl Scene {
 
     pub(super) fn journaling_into(log: &TestOperationLog) -> Self {
         Self::on(TestOperations::journaling_into(log))
+    }
+
+    /// One that lists a damaged entry and goes on.
+    pub(super) fn carrying_on() -> Self {
+        Self::on(TestOperations::with(|engine| engine.carrying_on_past_failures()))
     }
 
     fn on(engine: TestOperations) -> Self {
@@ -231,7 +236,7 @@ impl Scene {
     }
 }
 
-/// Files a failure as a queue row with its Retry, as the app's sink does.
+/// Files a failure, or an extract that left files behind, as a queue row with its Retry, as the app's sink does.
 struct KeepsFailures {
     engine: crate::Operations,
     inner: Arc<CollectorEventSink>,
@@ -240,6 +245,15 @@ struct KeepsFailures {
 impl SinkDecorator for KeepsFailures {
     fn inner(&self) -> &dyn OperationEventSink {
         &*self.inner
+    }
+    fn emit_complete(&self, event: WriteCompleteEvent) {
+        self.engine.retain_unfinished(
+            &OperationId::from_wire(event.operation_id.as_str()),
+            event.operation_type,
+            None,
+            event.not_transferred.as_ref(),
+        );
+        self.inner.emit_complete(event);
     }
     fn emit_error(&self, event: WriteErrorEvent) {
         self.engine.retain_unfinished(

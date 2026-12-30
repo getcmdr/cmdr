@@ -4,7 +4,6 @@
 use super::super::types::{LifecycleStatus, NotTransferred, WriteOperationError, WriteOperationType};
 use super::retry::RetainedFailure;
 use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
-use crate::stayed::Stayed;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
@@ -50,7 +49,7 @@ impl OperationManager {
 
     /// Retains an operation that went through and left files behind, so its list is still there when a
     /// person looks, on the same terms as a failure (cap, dismissal, when it's broadcast). Its Retry takes
-    /// just what stayed, where one start can (`stayed.rs`).
+    /// just what stayed, where it's known where each was headed (`stayed.rs`).
     pub(crate) fn retain_partly_done(
         &self,
         operation_id: &OperationId,
@@ -75,9 +74,9 @@ impl OperationManager {
         let stayed = match (error, not_transferred) {
             (None, Some(list)) if list.not_sure.is_empty() && list.a_retry_may_help() => {
                 let state = self.registry.get(operation_id);
-                state.map_or(Stayed::Elsewhere, |state| state.carry_on.stayed())
+                state.and_then(|state| state.carry_on.what_stayed())
             }
-            _ => Stayed::Elsewhere,
+            _ => None,
         };
         let record_gone = {
             let mut inner = self.inner.lock_ignore_poison();

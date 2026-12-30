@@ -24,7 +24,7 @@ use super::copy_concurrent_context::ConcurrentCopy;
 use super::copy_concurrent_task::CopyTask;
 use super::failed_item::{Ends, Failed};
 use super::landing::{DestFolder, Landing, NewName, landing_at};
-use super::listed_name::{TopLevel, label_of, top_level};
+use super::listed_name::{TopLevel, label_of, lands_at};
 use super::merge_ctx::MergeProbe;
 use super::preflight::{SourceFileFacts, SourceHint};
 use super::strategy::{Replaces, resolve_source_is_directory};
@@ -80,13 +80,13 @@ impl ConcurrentCopy<'_> {
         // as is the caller's choice where there is one (`TransferLeaves`), so
         // the pre-check and any clash below are at THAT name; otherwise its own,
         // split by the app path (#1457).
-        let chosen = super::copy::chosen_leaf(&self.config.leaves, source_path);
         // A name the destination folder can't hold: no pre-check and no resolver;
         // the task asks about it, per item, and writes nothing.
-        let (mut dest_item_path, dest_name_refused) = match top_level(self.dest_path, source_path, chosen) {
-            TopLevel::At(path) => (path, false),
-            TopLevel::Refused(shown) => (shown, true),
-        };
+        let (mut dest_item_path, dest_name_refused) =
+            match lands_at(self.dest_path, source_path, &self.config.leaves, None) {
+                TopLevel::At(path) => (path, false),
+                TopLevel::Refused(shown) => (shown, true),
+            };
         // For a file→file Overwrite, conflict resolution says how the
         // original is replaced (`Replaces`): a swap the write's landing makes
         // once its staged bytes are whole, or an in-place write on a
@@ -273,7 +273,10 @@ impl ConcurrentCopy<'_> {
         source_index: usize,
         dest_item_path: &AppPath,
     ) -> Result<Landing, PathedVolumeError> {
-        let folder = if self.dest_dir_is_ours {
+        // A Retry's source goes to a folder below, which no listing here describes.
+        let folder = if self.config.leaves.is_headed() {
+            DestFolder::Unlisted
+        } else if self.dest_dir_is_ours {
             DestFolder::CreatedByUs
         } else {
             match self.dest_index.as_ref() {

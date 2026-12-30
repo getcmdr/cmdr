@@ -1,9 +1,9 @@
-//! What a copy or move that carried on past failures left behind, as a Retry of just that needs it:
-//! the items, and the one folder they were all headed for.
+//! What a copy or move that carried on past failures left behind, as a Retry of just that needs it: each
+//! item, and the place it was headed for.
 //!
 //! ❗ All of them, the ones the list has no room for too: a Retry that knows of fewer would end as done
-//! with files missing. A start takes one destination folder, so items headed for several make
-//! [`Stayed::Elsewhere`], and the job offers no Retry. `DETAILS.md` § "Retry of what stayed".
+//! with files missing. Where nobody knows the place of one, the job offers no Retry
+//! ([`Stayed::Unknown`]). `DETAILS.md` § "Retry of what stayed".
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
 
@@ -14,29 +14,46 @@ use super::types::Headed;
 pub(crate) enum Stayed {
     #[default]
     Nothing,
-    InOneFolder {
-        folder: AppPathBuf,
-        items: Vec<AppPathBuf>,
-    },
-    /// Headed for several folders, or nobody knows where one was.
-    Elsewhere,
+    Items(Vec<Headed>),
+    /// Nobody knows where one was headed.
+    Unknown,
+}
+
+/// What a job left behind, for its Retry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WhatStayed {
+    /// The folder the job put everything in, spelled as the items' places are.
+    pub(crate) lands_in: AppPathBuf,
+    pub(crate) items: Vec<Headed>,
 }
 
 impl Stayed {
     pub(crate) fn add(&mut self, headed: Option<Headed>) {
-        let folder_of = |headed: &Headed| headed.place.parent().map(AppPath::to_owned);
-        let added = headed.and_then(|headed| Some((folder_of(&headed)?, headed.item)));
-        *self = match (std::mem::take(self), added) {
-            (Self::Nothing, Some((folder, item))) => Self::InOneFolder {
-                folder,
-                items: vec![item],
-            },
-            (Self::InOneFolder { folder, mut items }, Some((to, item))) if to == folder => {
-                items.push(item);
-                Self::InOneFolder { folder, items }
+        match (&mut *self, headed) {
+            (Self::Nothing, Some(headed)) => *self = Self::Items(vec![headed]),
+            (Self::Items(items), Some(headed)) => items.push(headed),
+            _ => *self = Self::Unknown,
+        }
+    }
+
+    /// Takes back what's in `folder`, which stays whole.
+    pub(crate) fn forget_what_is_in(&mut self, folder: &AppPath) {
+        if let Self::Items(items) = self {
+            items.retain(|headed| *headed.item == *folder || !headed.item.starts_with(folder));
+            if items.is_empty() {
+                *self = Self::Nothing;
             }
-            _ => Self::Elsewhere,
-        };
+        }
+    }
+
+    /// Looks again at the folders items still count on a Retry to make: `missing` answers how many right
+    /// above a place aren't there, now that everything else has landed.
+    pub(crate) fn look_again(&mut self, missing: impl Fn(&AppPath) -> usize) {
+        if let Self::Items(items) = self {
+            for headed in items.iter_mut().filter(|headed| headed.may_make > 0) {
+                headed.may_make = headed.may_make.min(missing(&headed.place));
+            }
+        }
     }
 }
 
@@ -45,37 +62,56 @@ mod tests {
     use super::*;
     use crate::testing::app_path_buf;
 
-    fn headed(item: &str, place: &str) -> Option<Headed> {
-        Some(Headed {
+    fn headed(item: &str, place: &str) -> Headed {
+        Headed {
             item: app_path_buf(item),
             place: app_path_buf(place),
-        })
+            may_make: 0,
+        }
     }
 
     #[test]
-    fn it_knows_every_item_while_they_share_a_folder() {
+    fn it_knows_every_item_whatever_the_folder() {
         let mut stayed = Stayed::default();
         for n in 0..600 {
-            stayed.add(headed(&format!("/from/{n}"), &format!("/to/{n}")));
+            stayed.add(Some(headed(&format!("/from/{n}"), &format!("/to/{}/{n}", n % 7))));
         }
-        let Stayed::InOneFolder { folder, items } = &stayed else {
-            panic!("{stayed:?}");
+        let Stayed::Items(items) = stayed else {
+            panic!("❗ every place is known")
         };
-        assert_eq!(
-            (folder, items.len()),
-            (&app_path_buf("/to"), 600),
-            "❗ past the list's cap"
-        );
+        assert_eq!(items.len(), 600, "❗ past the list's cap too");
     }
 
     #[test]
-    fn one_headed_elsewhere_or_nowhere_known_settles_it() {
-        for other in [headed("/from/deep/b", "/to/deep/b"), None] {
-            let mut stayed = Stayed::default();
-            stayed.add(headed("/from/a", "/to/a"));
-            stayed.add(other);
-            stayed.add(headed("/from/c", "/to/c"));
-            assert_eq!(stayed, Stayed::Elsewhere);
+    fn an_unknown_place_is_for_good() {
+        let mut stayed = Stayed::default();
+        for headed in [Some(headed("/from/x", "/to/x")), None, Some(headed("/from/y", "/to/y"))] {
+            stayed.add(headed);
         }
+        assert_eq!(stayed, Stayed::Unknown, "❗ never the rest of them alone");
+    }
+
+    #[test]
+    fn a_folder_that_stays_whole_takes_its_items_along() {
+        let mut stayed = Stayed::default();
+        for item in ["/from/a/x", "/from/ab"] {
+            stayed.add(Some(headed(item, "/to/x")));
+        }
+        stayed.forget_what_is_in(&app_path_buf("/from/a"));
+        assert_eq!(stayed, Stayed::Items(vec![headed("/from/ab", "/to/x")]));
+    }
+
+    #[test]
+    fn a_folder_that_came_since_is_no_longer_one_to_make() {
+        let mut stayed = Stayed::default();
+        let to_make = |may_make| Headed {
+            may_make,
+            ..headed("/from/a/b/x", "/to/a/b/x")
+        };
+        stayed.add(Some(to_make(2)));
+        stayed.look_again(|_| 1);
+        assert_eq!(stayed, Stayed::Items(vec![to_make(1)]));
+        stayed.look_again(|_| 2);
+        assert_eq!(stayed, Stayed::Items(vec![to_make(1)]), "❗ one that went since isn't");
     }
 }

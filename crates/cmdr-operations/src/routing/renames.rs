@@ -15,7 +15,7 @@ use crate::source_binding::ExpectedSources;
 use crate::target_names::{FolderClash, NotAName, TargetNames};
 use crate::twin_names::{refuse_shared_source_names, refuse_unreachable_look_alikes};
 use crate::types::{HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
-use crate::wire_paths::{start_key, text_without_trailing_separators};
+use crate::wire_paths::{app_child, start_key, text_without_trailing_separators};
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_operation_log::types::Initiator;
 
@@ -136,8 +136,8 @@ impl crate::Operations {
         let new_names: std::collections::HashMap<_, _> = typed_sources.iter().zip(&names_given).collect();
         let merging = match may_hide_links(volume.as_ref()) {
             true => {
-                move_links::merging(&volume, &dest_app, typed_sources.clone(), |source| {
-                    new_names.get(&source.to_owned()).map(|name| (*name).clone())
+                move_links::merging(&volume, typed_sources.clone(), |source| {
+                    app_child(&dest_app, new_names.get(&source.to_owned())?).ok()
                 })
                 .await
             }

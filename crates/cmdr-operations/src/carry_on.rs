@@ -16,15 +16,16 @@
 //!
 //! [`OperationsBuilder::carrying_on_past_failures`]: crate::OperationsBuilder::carrying_on_past_failures
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
 use super::endings::{LeftOut, NotLanded};
 use super::not_sure::NotSure;
-use super::stayed::Stayed;
+use super::stayed::{Stayed, WhatStayed};
 use super::types::{Headed, NOT_TRANSFERRED_CAP, NotTransferred, NotTransferredItem, WriteOperationError};
 
 /// What one operation failed on and carried on past. Lives on the op state
@@ -37,6 +38,8 @@ pub(crate) struct CarryOn {
     /// and drivers on its way out, and none of them may take it for one of its own.
     stopping: AtomicBool,
     left_out: Mutex<LeftOutItems>,
+    /// The folder the operation puts everything in, as its engine spells it.
+    lands_in: OnceLock<AppPathBuf>,
     /// The places where a folder took a file's name, or a file a folder's.
     replaced: Mutex<Vec<String>>,
     broken_archive: Mutex<Option<WriteOperationError>>,
@@ -148,6 +151,22 @@ impl CarryOn {
         });
     }
 
+    /// `lost` can't go where it was headed: the folder it was to land in went, or isn't a folder now
+    /// (`error`). Found before anything was touched, by a Retry (`transfer/headed_folders.rs`).
+    pub(crate) fn lost_its_folder(&self, lost: Headed, is_folder: bool, error: &WriteOperationError) {
+        self.list(FailedItem {
+            path: lost.item.wire().into_owned(),
+            is_folder,
+            files: 1,
+            is_uncounted: is_folder,
+            place: lost.place.wire().into_owned(),
+            headed: Some(lost),
+            error,
+            source: SourceLook::NotAsked,
+            at_its_place: AtItsPlace::Nothing,
+        });
+    }
+
     fn list(&self, failed: FailedItem<'_>) {
         let holds_uncounted = failed.is_folder && (failed.is_uncounted || self.holds_uncounted(&failed.path));
         let mut left_out = self.left_out.lock_ignore_poison();
@@ -158,6 +177,9 @@ impl CarryOn {
         };
         let files = (failed.files + inside).max(1);
         left_out.files += files;
+        if let (true, Some(folder)) = (failed.is_folder, &failed.headed) {
+            left_out.stayed.forget_what_is_in(&folder.item);
+        }
         left_out.stayed.add(failed.headed);
         if left_out.items.len() < NOT_TRANSFERRED_CAP {
             log::warn!(
@@ -263,8 +285,23 @@ impl CarryOn {
     }
 
     /// Everything it left out, for a Retry of just that.
-    pub(crate) fn stayed(&self) -> Stayed {
-        self.left_out.lock_ignore_poison().stayed.clone()
+    pub(crate) fn what_stayed(&self) -> Option<WhatStayed> {
+        let items = match &self.left_out.lock_ignore_poison().stayed {
+            Stayed::Items(items) => items.clone(),
+            Stayed::Nothing | Stayed::Unknown => return None,
+        };
+        let lands_in = self.lands_in.get()?.clone();
+        Some(WhatStayed { lands_in, items })
+    }
+
+    /// Once everything has landed ([`Stayed::look_again`]).
+    pub(crate) fn look_again_at_folders(&self, missing: impl Fn(&AppPath) -> usize) {
+        self.left_out.lock_ignore_poison().stayed.look_again(missing);
+    }
+
+    /// Notes the folder the operation puts everything in, for [`Self::what_stayed`].
+    pub(crate) fn note_lands_in(&self, folder: &AppPath) {
+        self.lands_in.get_or_init(|| folder.to_owned());
     }
 }
 

@@ -14,6 +14,9 @@ use super::WriteOperationError;
 pub struct Headed {
     pub item: AppPathBuf,
     pub place: AppPathBuf,
+    /// How many of the folders right above `place` this operation hadn't made yet when it was over, so
+    /// that a Retry makes them. ❗ Any other was there: one that's missing by then went since.
+    pub may_make: usize,
 }
 
 /// The items a copy or move left out because each failed for good, while the rest went on, and those

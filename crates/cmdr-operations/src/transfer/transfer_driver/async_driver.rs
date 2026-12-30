@@ -4,7 +4,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_operation_log::types::OperationId;
 
 use super::super::staged_write::Replaces;
-use super::super::volume::{TopLevel, label_of, top_level};
+use super::super::volume::{TopLevel, label_of, lands_at};
 use crate::rt::Instant;
 use std::sync::Arc;
 
@@ -224,11 +224,8 @@ where
         // An explicit leaf names where the source lands (`TransferLeaves`), as
         // does a rename that runs as a move (`target_names.rs`); every other
         // source keeps its own name, split by the app path (#1457).
-        let chosen = config
-            .leaves
-            .chosen_name_at(source_path)
-            .or_else(|| state.target_names.chosen_for(source_path));
-        let initial_dest_path = match top_level(dest_root, source_path, chosen) {
+        let renamed = state.target_names.chosen_for(source_path);
+        let initial_dest_path = match lands_at(dest_root, source_path, &config.leaves, renamed) {
             TopLevel::At(path) => path,
             // A name the folder can't hold: the closure asks about it, per item,
             // ❌ never the operation's failure. No pre-check, no resolver, and

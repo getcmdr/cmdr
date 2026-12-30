@@ -2757,12 +2757,25 @@ rows.
 ### Retry of what stayed
 
 A `PartlyDone` row's Retry is an ordinary start, narrowed (`routing/retry.rs::narrowed_to`): the items that stayed are
-its sources, and the folder they were headed for is its destination. So it's a new operation with the first one's policy
-and "Only some files", that meets clashes afresh, and a move's stays a move.
+its sources, each headed for its own place below the first one's destination (`TransferLeaves::headed`,
+`src/transfer/DETAILS.md` § "Named destinations"). So it's ONE new operation, however many folders that is, with the
+first one's policy and "Only some files", that meets clashes afresh, and a move's stays a move.
 
-- **One destination folder, or no Retry.** A start takes one, so items headed for several folders make
-  `Stayed::Elsewhere` (`stayed.rs`) and the row says `can_retry: false`. So does an extract, whose one source is the
-  whole archive, and a list where no reason is one a second try can help (`types/not_transferred.rs::a_retry_may_help`).
+- **The destination stays the job's own**, also when everything was headed for one subfolder of it: a Retry of a Retry
+  then has the same base, and the list, the journal, and the row name what the person picked.
+- **An item goes under the name it was to have**, its own or the chosen one, ❌ not one a clash gave it. The FOLDERS
+  above it are the ones the first run landed in, a clash's name included (`photos (1)`).
+- **❗ A folder that changed since is never guessed** (`src/transfer/headed_folders.rs`, right before the engine touches
+  the destination): one that's gone, or is a file or a link now, keeps its items out, on the new operation's list
+  (`DestinationNotFound`, `DestinationNotAFolder`), originals and all. With no item left the operation ends with that
+  reason, and its row's Retry looks again. The destination itself may be a link, as for any transfer.
+- **Only a folder the first run hadn't made is made** (`Headed::may_make`: how many right above the place). A volume
+  engine makes a folder before anything in it, so its count is 0; a local copy makes one with its first file, so a
+  folder whose only file failed was never there. Looked at again when the job ends (`headed_folders::look_again`).
+- **An extract's Retry is a copy of the entries that stayed** into the folder it made, ❌ never the archive again, which
+  would land a second folder beside the first.
+- **No Retry** where the place of an item isn't known (`Stayed::Unknown`), or where no reason on the list is one a
+  second try can help (`types/not_transferred.rs::a_retry_may_help`: damaged in its archive, for one).
 - **`stayed.rs` has every item**, ❌ never the capped list: a Retry of the listed 500 would end as done with the rest
   missing. It holds the END place, ❌ not the one a move stages at (`failed_local.rs`).
 - **What's gone by then is on the new operation's list from the start** (`already_gone`, asked by `Volume::presence`): a
@@ -4198,8 +4211,8 @@ Held by the safety oracle too (clauses 13 and 14, `src/transfer/volume/DETAILS.m
 programs with failures scripted into both engines (`src/fuzzing/DETAILS.md`). Pinned by `carry_on_tests.rs` (the
 decision), `carry_on_volume_tests.rs`, `carry_on_local_tests.rs`, `carry_on_drive_tests.rs` (what a drive can't read),
 `carry_on_unreadable_tests.rs` (folders that won't open), `carry_on_unsure_tests.rs` (items nobody can tell about),
-`carry_on_only_some_files_tests.rs` (a filtered copy), `carry_on_history_tests.rs` (what the history keeps), and
-`carry_on_archive_tests.rs`.
+`carry_on_only_some_files_tests.rs` (a filtered copy), `carry_on_retry_tests.rs` and `carry_on_several_folders_tests.rs`
+(Retry of what stayed), `carry_on_history_tests.rs` (what the history keeps), and `carry_on_archive_tests.rs`.
 
 ## Archive edits
 

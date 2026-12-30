@@ -17,6 +17,7 @@
 
 use super::super::super::endings::{LeftOut, NotLanded};
 use super::super::super::reversal::is_undone;
+use crate::transfer::headed_folders::sources_that_still_go_on;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_operation_log::types::OperationId;
 use std::collections::HashSet;
@@ -49,7 +50,7 @@ use super::super::super::ledger::WrittenFile;
 use super::cleanup::volume_rollback_with_progress;
 use super::displaced_destination::DisplacedLedger;
 use super::item_identity::is_the_same_item;
-use super::listed_name::{TopLevel, top_level};
+use super::listed_name::{TopLevel, lands_at};
 use super::transfer_error::{PathRole, WriteFailure, failed_path_text};
 
 /// How long a cancelled or rolled-back operation waits for its in-flight copy
@@ -310,6 +311,17 @@ pub async fn copy_volumes_with_progress(
     )
     .await?;
     journal::record_ways(state, (&*source_volume, source_paths), (&*dest_volume, dest_path)).await;
+
+    // A Retry's items go into folders that were there: the ones whose folder went stay (`headed_folders.rs`).
+    let still_go = sources_that_still_go_on(
+        state,
+        &config.leaves,
+        (&source_volume, source_paths),
+        (&dest_volume, dest_path),
+    )
+    .await
+    .map_err(WriteFailure::synthetic)?;
+    let source_paths = still_go.as_slice();
 
     // On one volume, none of them may be replaced by another (`picked_items.rs`).
     let on_this_volume = if Arc::ptr_eq(&source_volume, &dest_volume) {
@@ -601,12 +613,9 @@ pub async fn copy_volumes_with_progress(
     // duplicate would silently do nothing. `resolve_volume_conflict` redirects
     // these to a free ` (N)` name instead of ever asking. Local twin:
     // `../copy/mod.rs`. `DETAILS.md` § "Self-collision (duplicating in place)".
-    clashing.retain(|source| {
-        let chosen = chosen_leaf(&config.leaves, source);
-        match top_level(dest_path, source, chosen) {
-            TopLevel::At(lands_at) => !is_the_same_item(&source_volume, source, &dest_volume, &lands_at),
-            TopLevel::Refused(_) => true,
-        }
+    clashing.retain(|source| match lands_at(dest_path, source, &config.leaves, None) {
+        TopLevel::At(lands_at) => !is_the_same_item(&source_volume, source, &dest_volume, &lands_at),
+        TopLevel::Refused(_) => true,
     });
 
     let mut pre_skips = PreSkips::default();
@@ -1119,12 +1128,6 @@ pub(super) fn at_or_under(dest: &AppPath, source: &AppPath) -> bool {
     }
     let mut under = dest.names();
     source.names().all(|name| under.next() == Some(name))
-}
-
-/// The name `source` lands as when its caller chose one (`TransferLeaves`, keyed by the
-/// start's app paths), for the volume engines, which hold their sources typed.
-pub(super) fn chosen_leaf<'a>(leaves: &'a crate::types::TransferLeaves, source: &AppPath) -> Option<&'a str> {
-    leaves.chosen_name_at(source)
 }
 
 #[cfg(test)]

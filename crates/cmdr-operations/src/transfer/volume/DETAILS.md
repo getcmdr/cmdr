@@ -1234,7 +1234,7 @@ refusal is the typed `VolumeError::InvalidName`, which fails that item the way a
   it), so the walk refuses such a child per item BEFORE `where_it_lands`, ❌ never as the level's failure, which would
   blame and, on a Skip, drop the whole folder.
 - **A TOP-LEVEL source's name is the app path's own last name** (#1457): the drivers take their sources and destination
-  as app paths, and `listed_name.rs::top_level` (its chosen name, else `own_name`, joined by `ListedFolder`) is where
+  as app paths, and `listed_name.rs::lands_at` (its chosen name, else `own_name`, joined by `ListedFolder`) is where
   every volume driver's top-level destination comes from: the serial driver's loop (`transfer_driver/async_driver.rs`,
   so the cross-volume move and the same-volume rename too), the concurrent copy's `prepare_source`, and the copy's
   pre-skip self-collision check. On Windows `std::path` split a POSIX server's top-level `a\b.txt` and landed it as

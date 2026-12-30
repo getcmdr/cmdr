@@ -9,7 +9,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use super::WriteOperationState;
 use crate::carry_on::FailedItem;
 use crate::endings::NotLanded;
-use crate::types::Headed;
+use crate::types::{Headed, WriteOperationError};
 
 impl WriteOperationState {
     /// Carries on past a failed item if the engine was built to.
@@ -48,6 +48,15 @@ impl WriteOperationState {
             self.carry_on.already_gone(gone);
         }
         self.endings.record(NotLanded::FAILED.ending(0), gone.len());
+    }
+
+    /// Lists `lost`, the items of a Retry that can't go where they were headed (each with whether it's a
+    /// folder, and why), like [`Self::note_already_gone`].
+    pub(crate) fn note_lost_their_folder(&self, lost: Vec<(Headed, bool, WriteOperationError)>) {
+        self.endings.record(NotLanded::FAILED.ending(0), lost.len());
+        for (headed, is_folder, error) in lost {
+            self.carry_on.lost_its_folder(headed, is_folder, &error);
+        }
     }
 
     /// Nobody can tell whether what was to land at `place` did.

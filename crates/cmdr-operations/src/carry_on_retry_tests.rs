@@ -1,6 +1,6 @@
 //! Retry on the row of a job that left files behind (`stayed.rs`, `routing/retry.rs`): it transfers those
-//! files alone, into the folder they were headed for, as a new operation the history ties to the old one.
-//! And where one start can't do that, the row offers no Retry.
+//! files alone, each to where it was headed, as a new operation the history ties to the old one. Several
+//! folders at once: `carry_on_several_folders_tests.rs`.
 //!
 //! ❗ Every cell has a file at the source that the first run never saw: a Retry that took the whole job
 //! again would take it along.
@@ -26,24 +26,24 @@ use crate::types::{
 use crate::undo_test_support::{Journaled, KeepsRows, Route};
 
 impl Journaled {
-    fn keeping_rows(&self) -> Arc<KeepsRows> {
+    pub(crate) fn keeping_rows(&self) -> Arc<KeepsRows> {
         Arc::new(KeepsRows(Arc::clone(&self.events), self.engine.clone()))
     }
 
-    fn row_of(&self, id: &OperationId) -> Option<OperationSnapshot> {
+    pub(crate) fn row_of(&self, id: &OperationId) -> Option<OperationSnapshot> {
         let mut rows = self.engine.list_operations().into_iter();
         rows.find(|row| row.operation_id == id.as_str())
     }
 
     /// The kept row of the job `id`, which ended with files left behind.
-    fn partly_done(&self, id: &OperationId) -> OperationSnapshot {
+    pub(crate) fn partly_done(&self, id: &OperationId) -> OperationSnapshot {
         let row = self.row_of(id).expect("❗ its row stays");
-        assert_eq!(row.status, LifecycleStatus::PartlyDone);
+        assert_eq!(row.status, LifecycleStatus::PartlyDone, "{row:?}");
         row
     }
 
     /// Clicks Retry on the row of `id` and runs it to its end.
-    async fn retry(&self, id: &OperationId) -> (OperationId, WriteCompleteEvent) {
+    pub(crate) async fn retry(&self, id: &OperationId) -> (OperationId, WriteCompleteEvent) {
         self.events.settled.lock_ignore_poison().clear();
         self.events.complete.lock_ignore_poison().clear();
         let outcome = self.engine.retry_failed_operation(id).await.expect("it starts");
@@ -62,7 +62,7 @@ impl Journaled {
     }
 }
 
-async fn put(volume: &InMemoryVolume, path: &str) {
+pub(crate) async fn put(volume: &InMemoryVolume, path: &str) {
     let path = app_path_buf(path);
     volume
         .create_directory_all(path.parent().expect("a folder"))
@@ -71,20 +71,20 @@ async fn put(volume: &InMemoryVolume, path: &str) {
     volume.create_file(&path, path.wire().as_bytes()).await.expect("a file");
 }
 
-async fn stands(volume: &InMemoryVolume, path: &str) -> bool {
+pub(crate) async fn stands(volume: &InMemoryVolume, path: &str) -> bool {
     volume.entry_kind(&app_path_buf(path)).await.is_ok()
 }
 
 /// `files` on `src`, and an empty `/to` on both volumes. The first time anybody does `op` at each of
 /// `refused`, it's denied.
-struct Volumes {
-    journaled: Journaled,
-    src: Arc<InMemoryVolume>,
-    dst: Arc<InMemoryVolume>,
+pub(crate) struct Volumes {
+    pub(crate) journaled: Journaled,
+    pub(crate) src: Arc<InMemoryVolume>,
+    pub(crate) dst: Arc<InMemoryVolume>,
 }
 
 impl Volumes {
-    async fn new(files: &[&str], op: FaultyOp, refused: [&str; 2]) -> Self {
+    pub(crate) async fn new(files: &[&str], op: FaultyOp, refused: [&str; 2]) -> Self {
         let journaled = Journaled::with(|engine| engine.barrier_interval(Duration::ZERO).carrying_on_past_failures());
         let make = |name: &str| Arc::new(InMemoryVolume::new(name).with_space_info(10_000_000, 10_000_000));
         let (src, dst) = (make("src"), make("dst"));
@@ -109,7 +109,7 @@ impl Volumes {
         Self { journaled, src, dst }
     }
 
-    async fn transfer(&self, is_move: bool, to: &'static str, picked: &[&str]) -> OperationId {
+    pub(crate) async fn transfer(&self, is_move: bool, to: &'static str, picked: &[&str]) -> OperationId {
         let route = Route {
             is_move,
             from: "src",
@@ -121,6 +121,19 @@ impl Volumes {
             .transfer(route, picked, &into, ConflictResolution::Skip, sink)
             .await
     }
+}
+
+/// `volume`, which denies a file each of the names `refused` the first time it's to land there.
+pub(crate) fn refusing_names_once(volume: &Arc<InMemoryVolume>, refused: [&str; 2]) -> Arc<dyn Volume> {
+    let denied = |at: &str| VolumeError::PermissionDenied {
+        path: at.to_owned(),
+        raw_os_error: None,
+    };
+    let [first, second] = refused;
+    let faulty = FaultyVolume::wrapping(Arc::clone(volume)).failing_call_at(FaultyOp::Rename, first, 1, denied(first));
+    FaultyVolume::wrapping(faulty.arc())
+        .failing_call_at(FaultyOp::Rename, second, 1, denied(second))
+        .arc()
 }
 
 const PHOTOS: [&str; 4] = [
@@ -199,23 +212,6 @@ async fn a_retry_of_a_rename_goes_into_the_folder_that_was_there() {
         assert!(stands(&rig.src, path).await, "❗ {path}");
     }
     assert!(!stands(&rig.src, "/photos/b.txt").await);
-}
-
-/// ❗ Never a Retry that would take only some of them, or that no one start can do.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn files_headed_for_several_folders_offer_no_retry() {
-    let refused = ["/photos/a.txt", "/photos/deep/b.txt"];
-    let rig = Volumes::new(&PHOTOS, FaultyOp::OpenReadStream, refused).await;
-    let id = rig.transfer(false, "dst", &["/photos"]).await;
-    let row = rig.journaled.partly_done(&id);
-    assert_eq!(row.not_transferred.as_ref().map(|list| list.files), Some(2));
-    assert!(!row.can_retry);
-    let outcome = rig.journaled.engine.retry_failed_operation(&id).await;
-    assert_eq!(outcome.expect("an answer"), RetryOutcome::NothingToRetry);
-    assert!(
-        rig.journaled.row_of(&id).is_some(),
-        "❗ and the row stays, with its list"
-    );
 }
 
 /// ❗ One that's gone by then isn't there to transfer, and the new operation says so: it's never "all done".
@@ -328,7 +324,7 @@ async fn a_retry_of_a_batch_with_chosen_names_goes_on_once_some_moved() {
 }
 
 /// A disk whose bad spots a test can heal.
-struct Drive(Mutex<HashSet<PathBuf>>);
+pub(crate) struct Drive(pub(crate) Mutex<HashSet<PathBuf>>);
 
 impl OwnWrites for Drive {
     fn announce(&self, _path: &Path) {}

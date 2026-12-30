@@ -17,6 +17,7 @@
 
 use super::super::super::endings::{LeftOut, NotLanded};
 use crate::rt::Instant;
+use crate::transfer::headed_folders::sources_that_still_go_on;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_operation_log::types::OperationId;
 use std::collections::{HashMap, HashSet};
@@ -95,6 +96,17 @@ pub async fn move_volumes_with_progress(
     )
     .await?;
     crate::journal::record_ways(state, (&*source_volume, source_paths), (&*dest_volume, dest_path)).await;
+    // A Retry's items go into folders that were there: the ones whose folder went stay (`headed_folders.rs`).
+    let still_go = sources_that_still_go_on(
+        state,
+        &config.leaves,
+        (&source_volume, source_paths),
+        (&dest_volume, dest_path),
+    )
+    .await
+    .map_err(WriteFailure::synthetic)?;
+    let source_paths = still_go.as_slice();
+
     // A source that is or holds a mount point (on a `LocalVolume`) would
     // have the drive's files copied off it and then deleted there: refused
     // before the destination is touched.

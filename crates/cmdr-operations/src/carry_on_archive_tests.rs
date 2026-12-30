@@ -9,13 +9,14 @@ use cmdr_archive::{ArchiveFormat, ArchiveVolume, TarCodec};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{InMemoryVolume, Volume, root_volume_id};
+use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume, root_volume_id};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, NotTransferredReason, OperationId};
 
+use crate::carry_on_retry_tests::refusing_names_once;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::{TestOperations, app_path_buf, app_path_of, app_paths_of};
-use crate::types::{NotTransferred, VolumeCopyConfig, WriteOperationError};
-use crate::undo_test_support::Journaled;
+use crate::types::{ConflictResolution, NotTransferred, VolumeCopyConfig, WriteOperationError};
+use crate::undo_test_support::{Journaled, Route};
 
 const FILES: [&str; 5] = ["d/a.txt", "d/bad.txt", "d/sub/ok.txt", "d/z.txt", "last.txt"];
 
@@ -23,8 +24,8 @@ fn text(name: &str) -> Vec<u8> {
     format!("the bytes of {name}\n").repeat(40).into_bytes()
 }
 
-/// A zip of [`FILES`], stored, with one byte of `d/bad.txt`'s data flipped.
-fn damaged_zip(dir: &Path) -> PathBuf {
+/// A zip of [`FILES`], stored.
+fn whole_zip(dir: &Path) -> PathBuf {
     let path = dir.join("box.zip");
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create"));
     let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
@@ -33,6 +34,12 @@ fn damaged_zip(dir: &Path) -> PathBuf {
         zip.write_all(&text(name)).expect("write");
     }
     zip.finish().expect("finish");
+    path
+}
+
+/// [`whole_zip`] with one byte of `d/bad.txt`'s data flipped.
+fn damaged_zip(dir: &Path) -> PathBuf {
+    let path = whole_zip(dir);
     let mut bytes = std::fs::read(&path).expect("read");
     let bad = text("d/bad.txt");
     let at = bytes
@@ -345,4 +352,58 @@ async fn a_move_out_of_a_zip_leaves_the_damaged_entry_in_the_zip() {
     assert!(zip.by_name("d/bad.txt").is_ok());
     assert_eq!(read(&*dest, "/last.txt").await, Some(text("last.txt")));
     assert_eq!(read(&*dest, "/d/z.txt").await, Some(text("d/z.txt")));
+}
+
+/// ❗ And its Retry takes what stayed to its own folders, and only then out of the zip.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_of_a_move_out_of_a_zip_takes_each_entry_to_its_own_folder() {
+    let dir = TestDir::new("carry-on-move-out-again");
+    let path = whole_zip(&dir);
+    let journaled = Journaled::with(|b| b.carrying_on_past_failures());
+    let volumes = journaled.engine.volumes();
+    volumes.route(
+        &app_path_of(&path),
+        RoutedKind::Archive,
+        archive(&path, ArchiveFormat::Zip),
+    );
+    let dest = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000_000, 10_000_000));
+    let refused = ["/d/bad.txt", "/d/sub/ok.txt"];
+    let faulty = refusing_names_once(&dest, refused);
+    volumes.register(&cmdr_fs::testing::test_volume_id("dest"), faulty);
+    let route = Route {
+        is_move: true,
+        from: "root",
+        to: "dest",
+    };
+    let picked = app_paths_of([path.join("d")]);
+    let (skip, rows) = (ConflictResolution::Skip, journaled.keeping_rows());
+    let id = journaled.transfer(route, picked, &app_path_buf("/"), skip, rows).await;
+    let row = journaled.partly_done(&id);
+    assert!(row.can_retry, "{row:?}");
+    assert_eq!(
+        names(&row.not_transferred.expect("a list")),
+        ["d/bad.txt", "d/sub/ok.txt"]
+    );
+    let in_the_zip = || {
+        let zip = zip::ZipArchive::new(std::fs::File::open(&path).expect("open")).expect("still a zip");
+        let names = zip.file_names().map(|name| name.expect("a name").into_owned());
+        names.collect::<Vec<String>>()
+    };
+    assert!(
+        refused
+            .iter()
+            .all(|name| in_the_zip().iter().any(|left| left == &name[1..]))
+    );
+
+    let (_, complete) = journaled.retry(&id).await;
+
+    assert!(complete.not_transferred.is_none(), "{complete:?}");
+    for name in &FILES[..4] {
+        assert_eq!(read(&*dest, &format!("/{name}")).await, Some(text(name)), "❗ {name}");
+    }
+    let left = in_the_zip();
+    assert!(
+        !refused.iter().any(|name| left.iter().any(|left| left == &name[1..])),
+        "{left:?}"
+    );
 }

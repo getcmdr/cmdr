@@ -7,11 +7,14 @@ use cmdr_archive::test_fixtures::{
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{test_volume_id, wait_until_async};
+use cmdr_fs::volume::{InMemoryVolume, Volume as _};
 use cmdr_operation_log::types::OperationId;
 
 use super::test_support::{DISK, Scene, WITHIN, refusal, settled};
 use crate::RetryOutcome;
+use crate::carry_on_retry_tests::refusing_names_once;
 use crate::event_sinks::CollectorEventSink;
+use crate::testing::app_path_buf;
 use crate::types::{ExtractLanding, VolumeCopyConfig, WriteOperationError};
 
 const PASSWORD: &str = "test-password";
@@ -84,6 +87,61 @@ async fn a_retry_extracts_again() {
         })
         .await;
         assert_eq!(scene.landed(), landed);
+    }
+}
+
+/// ❗ Of an extract that left files behind, only those come out: into the folder this extract made, and
+/// ❌ never a second one beside it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_extracts_just_what_stayed_into_the_folder_that_was_made() {
+    let entries = ["a.txt", "b.txt", "deep/c.txt", "deep/d.txt"].map(|name| stored(name, name));
+    for (landing, folder) in [(ExtractLanding::OwnFolder, "/photos (1)"), (ExtractLanding::Loose, "")] {
+        let scene = Scene::carrying_on();
+        scene.archive("photos.zip", &build_zip(&entries));
+        let other = Arc::new(InMemoryVolume::new("other").with_space_info(10_000_000, 10_000_000));
+        let at = |name: &str| app_path_buf(&format!("{folder}/{name}"));
+        let theirs = other.create_directory(&app_path_buf("/photos")).await;
+        theirs.expect("a folder of theirs");
+        let refused = ["a.txt", "deep/c.txt"].map(|name| at(name).wire().into_owned());
+        let faulty = refusing_names_once(&other, [&refused[0], &refused[1]]);
+        (scene.engine.volumes()).register(&test_volume_id("other"), faulty);
+        let events = Arc::new(CollectorEventSink::new());
+        let config = VolumeCopyConfig::default();
+        let started = scene.start_onto("other", "/".to_owned(), "photos.zip", landing, config, &events);
+        let id = started.await.expect("the extract starts");
+        settled(&events).await;
+        let list = events.complete.lock_ignore_poison()[0].not_transferred.clone();
+        assert_eq!(list.map(|list| list.files), Some(2), "{landing:?}");
+        let mut rows = scene.engine.list_operations().into_iter();
+        let row = rows.find(|row| row.operation_id == id.as_str());
+        assert!(row.expect("its row stays").can_retry, "❗ {landing:?}");
+        other.delete(&at("b.txt")).await.expect("the person takes it away");
+
+        let outcome = scene.engine.retry_failed_operation(&id).await;
+
+        assert!(matches!(outcome, Ok(RetryOutcome::Started { .. })), "{outcome:?}");
+        wait_until_async(WITHIN, "the retry settles", || {
+            events.settled.lock_ignore_poison().len() == 2
+        })
+        .await;
+        let complete = events.complete.lock_ignore_poison()[1].clone();
+        assert!(complete.not_transferred.is_none(), "{landing:?}: {complete:?}");
+        for (name, landed) in [
+            ("a.txt", true),
+            ("b.txt", false),
+            ("deep/c.txt", true),
+            ("deep/d.txt", true),
+        ] {
+            assert_eq!(
+                other.entry_kind(&at(name)).await.is_ok(),
+                landed,
+                "❗ {landing:?}: {name}"
+            );
+        }
+        let second = other.entry_kind(&app_path_buf("/photos (2)")).await;
+        assert!(second.is_err(), "❗ {landing:?}: a second folder");
+        let theirs = other.list_directory(&app_path_buf("/photos"), None).await;
+        assert!(theirs.expect("lists").is_empty(), "❗ {landing:?}: theirs");
     }
 }
 

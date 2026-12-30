@@ -137,7 +137,7 @@ fn a_chosen_name_is_held_to_the_rules_and_a_sources_own_is_not() {
             ..NameRules::windows_format()
         },
         keeps_names_win32_rewrites: true,
-        new_names: vec!["chosen.".into(), "nul".into()],
+        new_names: vec![(0, "chosen.".into()), (0, "nul".into())],
     };
     assert!(names.rules.set(ntfs).is_ok());
     for (relative, refused) in [
