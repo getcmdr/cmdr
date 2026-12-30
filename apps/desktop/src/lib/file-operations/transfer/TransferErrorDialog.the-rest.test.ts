@@ -157,4 +157,30 @@ describe('a copy that had to stop', () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
     expect(hooks.retry).not.toHaveBeenCalled()
   })
+
+  it('never starts the whole move again from its own props, not even while the queue is starting the rest', async () => {
+    hooks.rows = [{ snapshot: keptRow({ status: 'failed', canRetry: false }), progress: null }]
+    await render(stopped, 'move')
+    expect(button('Retry')).toBeUndefined()
+    expect(button('Move the rest')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(ARM_QUIET_MS + DECISION_KEYS_ARM_MS)
+    const event = new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true })
+    target.querySelector('.modal-overlay')?.dispatchEvent(event)
+    expect(onRetry).not.toHaveBeenCalled()
+  })
+
+  it('closes nothing and shows nothing once it was closed while the rest was starting', async () => {
+    let answer: (outcome: unknown) => void = () => {}
+    hooks.retry.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await render(stopped)
+    button('Copy the rest')?.click()
+    await settle()
+    // What the person pressing Close does: another stop dialog may be up by the time the start answers.
+    if (mounted) await unmount(mounted)
+    mounted = null
+    answer({ kind: 'started', operationId: 'op-2' })
+    await settle()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(hooks.show).not.toHaveBeenCalled()
+  })
 })

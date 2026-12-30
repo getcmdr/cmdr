@@ -16,7 +16,8 @@ const log = getAppLogger('transferProgress')
 export interface StayedRetryInputs {
   operationId: () => string | null
   operationType: () => TransferOperationType
-  /** The new operation runs under this id; the kept row is gone. */
+  /** The new operation runs under this id; the kept row is gone. ❗ Not called once the caller's view is
+   *  gone: another one may be up by then, and the operation shows in the corner and the queue. */
   onStarted?: (operationId: string) => void
 }
 
@@ -24,6 +25,11 @@ export function createStayedRetry(inputs: StayedRetryInputs) {
   let starting = $state(false)
   /** Why it didn't start, in the app's words. */
   let refusal = $state<string | null>(null)
+
+  let gone = false
+  $effect(() => () => {
+    gone = true
+  })
 
   async function press(): Promise<void> {
     const operationId = inputs.operationId()
@@ -34,7 +40,7 @@ export function createStayedRetry(inputs: StayedRetryInputs) {
       const outcome = await retryFailedOperation(operationId)
       if (outcome.kind === 'started') {
         // ❗ Still `starting`: whoever shows this goes away with the row, and a press in between is a second one.
-        inputs.onStarted?.(outcome.operationId)
+        if (!gone) inputs.onStarted?.(outcome.operationId)
         return
       }
       refusal = tString('fileOperations.partlyDone.nothingToRetry')

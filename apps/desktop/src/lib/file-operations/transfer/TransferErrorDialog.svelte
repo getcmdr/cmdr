@@ -87,20 +87,25 @@
         },
     })
     /** "Copy the rest" covers the files it never got to, which "Retry" wouldn't suggest. Not where the
-     *  queue's row says it can't start again. */
-    const takesTheRest = $derived(tally !== null && !keptWithoutRetry(stopped?.operationId ?? null))
+     *  queue's row says it can't start again, or is starting it for the queue window right now. */
+    const takesTheRest = $derived(rest.starting || !keptWithoutRetry(stopped?.operationId ?? null))
 
-    /** Retry button visibility: the rule a failed queue row shares (`offersRetry`). */
-    const showRetry = $derived((onRetry !== undefined || takesTheRest) && offersRetry(error))
+    /** Retry button visibility: the rule a failed queue row shares (`offersRetry`). ❗ Once the job had got
+     *  anywhere it's the rest or nothing: `onRetry` starts the whole again, without knowing what was moved. */
+    const showRetry = $derived(
+        tally === null
+            ? onRetry !== undefined && offersRetry(error)
+            : takesTheRest && offersRetry(error),
+    )
 
     function retry(): void {
-        if (takesTheRest) void rest.press()
+        if (tally !== null) void rest.press()
         else onRetry?.()
     }
 
     const retryLabel = $derived.by(() => {
         if (rest.starting) return tString('fileOperations.transferProgress.titleStarting')
-        if (!takesTheRest) return tString('fileOperations.errorDialog.retry')
+        if (tally === null) return tString('fileOperations.errorDialog.retry')
         return tString(operationType === 'move' ? 'fileOperations.partlyDone.moveRest' : 'fileOperations.partlyDone.copyRest')
     })
 

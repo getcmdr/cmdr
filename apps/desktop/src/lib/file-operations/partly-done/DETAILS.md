@@ -29,6 +29,10 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
 - "Copy the rest" after a stop starts the whole job again and leaves alone what the first run brought over, unless it
   changed since: then it follows the job's own policy, and with "Ask" it asks. It never replaces what a move landed.
   `crates/cmdr-operations/DETAILS.md` § "The rest of a stopped job".
+- The stop dialog of a job that had got anywhere offers the rest or nothing: while the queue window is starting it, or
+  where the row can't start again, there's no Retry. ❌ Not the plain one, which starts the whole from this window.
+- A press whose dialog was closed before the start answered runs on in the background: ❌ it closes and opens nothing,
+  since another dialog may be up by then.
 
 ## The list
 
