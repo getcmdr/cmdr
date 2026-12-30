@@ -1556,7 +1556,7 @@
     },
     {
       "name": "queue",
-      "description": "Control the operation queue: pause / resume / cancel one operationId, or pause_all / resume_all. start_now starts a queued operationId without waiting for its turn. cancel keeps what's written, and also takes operationIds (array) for several; operations_rollback asks a person to undo it instead. continue_without_gone answers a pendingSourcesGone question; skip_locked answers a pendingLockedSources one. Answers { action, operationIds, changed }: changed lists the ones this call changed, and the rest were already so, over, or unknown. See cmdr://state operations for ids.",
+      "description": "Control the operation queue: pause / resume / cancel one operationId, or pause_all / resume_all. start_now starts a queued operationId without waiting for its turn. cancel keeps what's written, and also takes operationIds (array) for several; operations_rollback asks a person to undo it instead. continue_without_gone answers a pendingSourcesGone question; skip_locked answers a pendingLockedSources one. In the answer, changed lists the ids this call changed. See cmdr://state operations for ids.",
       "inputSchema": {
         "type": "object",
         "properties": {
