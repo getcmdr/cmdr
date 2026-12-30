@@ -144,6 +144,9 @@ this, a name means one thing on both sides, and what a tool needs from a person 
   so too.
 - **A mistyped verb is a path that isn't there**: the script refuses it (exit code 1, as for any missing path) and says
   it's no verb. If something here has that very name, Cmdr opens there, and nothing changes.
+- ❗ **A Cmdr from before the verbs reads every word as a path.** Where the folder holds something named `copy`,
+  `cmdr copy a b` opens all three there and ends with 0, so `&& rm a` runs. With any option of a verb's (`--json`) it's
+  refused (2). So a script that may meet an older Cmdr always passes `--json`. The reference page has to say it.
 - `cmdr <path>`, its flags, and its exit codes stay as they are. Verb flags come after the verb.
 
 ## What comes out
