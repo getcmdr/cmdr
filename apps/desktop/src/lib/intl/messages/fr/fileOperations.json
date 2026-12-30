@@ -800,6 +800,10 @@
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
   },
+  "fileOperations.transferProgress.pasteForRest": "Collez à nouveau pour déplacer le reste.",
+  "@fileOperations.transferProgress.pasteForRest": {
+    "sourceHash": "899d3bc"
+  },
   "fileOperations.transferProgress.titleCancellingSlow": "Annulation… (nettoyage en cours)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
     "sourceHash": "afeb3a3"

@@ -797,6 +797,10 @@
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
   },
+  "fileOperations.transferProgress.pasteForRest": "Cole de novo para mover o restante.",
+  "@fileOperations.transferProgress.pasteForRest": {
+    "sourceHash": "899d3bc"
+  },
   "fileOperations.transferProgress.titleCancellingSlow": "Cancelando… (limpando)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
     "sourceHash": "afeb3a3"

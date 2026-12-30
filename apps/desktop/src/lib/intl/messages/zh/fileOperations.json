@@ -795,6 +795,10 @@
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
   },
+  "fileOperations.transferProgress.pasteForRest": "再粘贴一次，就能移动其余的项目。",
+  "@fileOperations.transferProgress.pasteForRest": {
+    "sourceHash": "899d3bc"
+  },
   "fileOperations.transferProgress.titleCancellingSlow": "正在取消…（正在清理）",
   "@fileOperations.transferProgress.titleCancellingSlow": {
     "sourceHash": "afeb3a3"

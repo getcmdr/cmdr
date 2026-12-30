@@ -796,6 +796,10 @@
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
   },
+  "fileOperations.transferProgress.pasteForRest": "Вставьте еще раз, чтобы переместить остальное.",
+  "@fileOperations.transferProgress.pasteForRest": {
+    "sourceHash": "899d3bc"
+  },
   "fileOperations.transferProgress.titleCancellingSlow": "Отмена… (очистка)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
     "sourceHash": "afeb3a3"

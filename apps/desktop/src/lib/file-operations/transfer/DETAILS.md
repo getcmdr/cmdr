@@ -1819,6 +1819,9 @@ partway says it at the end of its error dialog (`transfer-error-so-far.ts`). Pin
 `transfer-progress-state.svelte.test.ts` § cancel and `TransferProgressDialog.cancel-settle.test.ts`; E2E specs press
 Cancel through `cancelTransferFromDialog`.
 
+A pasted cut that stopped partway, canceled or on a problem, adds "Paste again to move the rest." here and in the error
+dialog, only while the clipboard holds it (`cut-rest.svelte.ts`).
+
 **Teardown stops nothing.** A close is a detach: `ModalDialog`'s `onclose` (× and MCP close) goes to `detach()`, which
 hands a still-running operation to the queue window (exactly as the Queue button does) and otherwise just stops
 watching. An unmount does neither — the operation lives in the backend registry, and the corner chip and the queue

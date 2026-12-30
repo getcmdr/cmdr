@@ -64,6 +64,9 @@ pub(crate) enum CutLeft {
     Files(Vec<std::path::PathBuf>),
 }
 
+/// Called once what a move left of a cut is on the clipboard. ❗ Never when the clipboard had moved on.
+pub(crate) type RestIsOn = Box<dyn FnOnce() + Send>;
+
 /// Why files couldn't go on, or come off, the clipboard. The frontend words each from the
 /// catalog; `detail` is for the log only.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, specta::Type)]

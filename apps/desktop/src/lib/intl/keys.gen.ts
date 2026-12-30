@@ -4027,6 +4027,7 @@ export type MessageKey =
   | 'fileOperations.transferProgress.openingSource'
   | 'fileOperations.transferProgress.operationBlockedToast'
   | 'fileOperations.transferProgress.outgrewCount'
+  | 'fileOperations.transferProgress.pasteForRest'
   | 'fileOperations.transferProgress.pause'
   | 'fileOperations.transferProgress.pauseAria'
   | 'fileOperations.transferProgress.policyName.askEach'

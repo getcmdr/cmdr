@@ -7,7 +7,7 @@ use tauri::{AppHandle, Runtime};
 
 use super::super::PasteClipboardReply;
 #[cfg(target_os = "linux")]
-use super::super::{ClipboardFiles, ClipboardFilesError, CutLeft};
+use super::super::{ClipboardFiles, ClipboardFilesError, CutLeft, RestIsOn};
 
 /// Not supported yet.
 #[cfg(target_os = "linux")]
@@ -17,7 +17,7 @@ pub(crate) fn read_file_urls(_app: AppHandle) -> Result<ClipboardFiles, Clipboar
 
 /// Nothing to end: no local files are ever read here.
 #[cfg(target_os = "linux")]
-pub(crate) fn end_cut(_app: AppHandle, _was: ClipboardFiles, _left: CutLeft) {}
+pub(crate) fn end_cut(_app: AppHandle, _was: ClipboardFiles, _left: CutLeft, _rest_is_on: RestIsOn) {}
 
 /// As macOS reads a file URL's path.
 #[cfg(target_os = "linux")]

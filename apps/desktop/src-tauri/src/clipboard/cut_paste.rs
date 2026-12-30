@@ -258,8 +258,9 @@ impl<T> CutPastes<T> {
 }
 
 /// What the end of a paste-as-move does for the clipboard. ❗ Never blocks: it runs on the
-/// operation's terminal event, so whatever asks a disk, a server, or the OS runs elsewhere.
-pub(crate) type Owed = Box<dyn FnOnce(CutEnd) + Send>;
+/// operation's terminal event, so whatever asks a disk, a server, or the OS runs elsewhere. The move
+/// is named for the word that its rest is on the clipboard.
+pub(crate) type Owed = Box<dyn FnOnce(&OperationId, CutEnd) + Send>;
 
 static CUT_PASTES: LazyLock<Mutex<CutPastes<Owed>>> = LazyLock::new(|| Mutex::new(CutPastes::default()));
 
@@ -278,7 +279,7 @@ pub(crate) fn claim_for_operation(operation_id: &OperationId, sources: &[AppPath
     // ❗ Before the end can put the rest back as a cut.
     super::state::hand_over_cut_files(sources);
     if let Claimed::AlreadyEnded(owed, end) = claimed {
-        owed(end);
+        owed(operation_id, end);
     }
     true
 }
@@ -312,7 +313,7 @@ pub(crate) fn hand_line_on(held: &EntryMark, rest: Option<EntryMark>) -> bool {
 pub(crate) fn settle_for_operation(operation_id: &OperationId, ending: MoveEnding) {
     let settled = CUT_PASTES.lock_ignore_poison().settle(operation_id, ending);
     if let Some((owed, end)) = settled {
-        owed(end);
+        owed(operation_id, end);
     }
 }
 

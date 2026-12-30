@@ -1261,6 +1261,10 @@
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
+  "fileOperations.transferProgress.pasteForRest": "Paste again to move the rest.",
+  "@fileOperations.transferProgress.pasteForRest": {
+    "description": "Added after a pasted cut (⌘X, then ⌘V) was canceled or stopped on a problem partway, once the clipboard holds exactly the files that didn't move. The last sentence of the alert that says how many items moved (fileOperations.transferProgress.canceledMoveMessage), or a line of its own in the dialog that says what stopped the move. \"The rest\" are the files and folders that are still in their old place. A full sentence."
+  },
   "fileOperations.transferProgress.titleCancellingSlow": "Canceling… (cleaning up)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
     "description": "Progress-dialog title shown when a cancel takes longer than a moment, because the files still being copied or moved have to stop and remove their unfinished parts first. Applies to every kind of drive (local, network, phone). Keep the trailing ellipsis on the first part; the parenthetical says what Cmdr is doing while the user waits.",

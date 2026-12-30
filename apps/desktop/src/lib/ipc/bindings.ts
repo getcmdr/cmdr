@@ -9383,6 +9383,7 @@ export const events = {
   cloudAiConsentChanged: makeEvent<CloudAiConsentChanged>('cloud-ai-consent-changed'),
   cmdrThemeChanged: makeEvent<CmdrThemeChanged>('cmdr-theme-changed'),
   compareOpenProgress: makeEvent<CompareProgress>('compare-open-progress'),
+  cutRestLeft: makeEvent<CutRestLeft>('cut-rest-left'),
   dateSortMenuPick: makeEvent<DateSortMenuPick>('date-sort-menu-pick'),
   directoryDeleted: makeEvent<DirectoryDeletedEvent>('directory-deleted'),
   directoryDiff: makeEvent<DirectoryDiff>('directory-diff'),
@@ -14126,6 +14127,15 @@ export type CustomHeadersStatus = {
    *  it into its model-list cache key, which must miss when a gateway's credentials change.
    */
   fingerprint: string
+}
+
+/**
+ *  `cut-rest-left`: a paste of cut files moved some of them and stopped, and the clipboard holds the others
+ *  now, still cut. Sent once they're there, so after the move's own ending, and never when the clipboard
+ *  had moved on.
+ */
+export type CutRestLeft = {
+  operationId: string
 }
 
 // Why a wipe didn't start. Nothing was deleted in either case.

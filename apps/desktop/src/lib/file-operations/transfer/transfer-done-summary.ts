@@ -84,7 +84,21 @@ export function canceledTitle(event: CancelAcknowledgement, { extracted = false 
  *  "the rest are where they were" would hide them: it says how many originals are left instead.
  *  ❗ A delete with files the server never answered for can't say "the rest are still there", nor
  *  "No files were deleted": it only says that it stopped. */
-export function canceledMessage(event: CancelAcknowledgement, { extracted = false } = {}): string {
+export function canceledMessage(
+  event: CancelAcknowledgement,
+  {
+    extracted = false,
+    restIsCut = false,
+  }: {
+    extracted?: boolean
+    /** The clipboard holds what a pasted cut didn't move (`cut-rest.svelte.ts`). */ restIsCut?: boolean
+  } = {},
+): string {
+  const message = canceledOutcome(event, extracted)
+  return restIsCut ? joinSentences([message, tString('fileOperations.transferProgress.pasteForRest')]) : message
+}
+
+function canceledOutcome(event: CancelAcknowledgement, extracted: boolean): string {
   if (event.originalsStillInPlace) return landedMoveHeadline(event.originalsStillInPlace)
   const counted = extracted ? 'fileOperations.extract.canceledMessage' : COUNTED_CANCEL_KEYS[event.operationType]
   if (counted !== undefined && (event.deletesUnanswered ?? 0) === 0) {

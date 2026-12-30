@@ -13,7 +13,7 @@ use gtk::{Clipboard, TargetEntry, TargetFlags};
 use tauri::AppHandle;
 
 use super::super::remote::{CarriedFiles, EntryMark};
-use super::super::{ClipboardFilesError, ClipboardIntent};
+use super::super::{ClipboardFilesError, ClipboardIntent, RestIsOn};
 
 pub(crate) use super::arboard_text::{read_text, write_text};
 pub(crate) use super::unsupported::{app_text, drop_cut_mark, end_cut, paste_as_file, read_file_urls};
@@ -79,14 +79,16 @@ fn request(clipboard: &Clipboard, then: impl FnOnce(&Clipboard, Option<Vec<u8>>)
 /// Offers `left` in place of the entry `mark` names if the clipboard still holds it, or empties it
 /// for `None`. Empty text, since GTK's `clear` ends only an offer of its own process, and the entry
 /// can be another Cmdr's.
-fn end_if_held(clipboard: &Clipboard, mark: EntryMark, left: Option<CarriedFiles>) {
+fn end_if_held(clipboard: &Clipboard, mark: EntryMark, left: Option<CarriedFiles>, rest_is_on: RestIsOn) {
     request(clipboard, move |clipboard, held| {
         if held.map(|bytes| EntryMark::of(&bytes)) != Some(mark) {
             return;
         }
         match left {
             Some(files) => {
-                if !offer(clipboard, files) {
+                if offer(clipboard, files) {
+                    rest_is_on();
+                } else {
                     log::warn!(target: "clipboard", "GTK didn't take the rest of a cut");
                 }
             }
@@ -142,8 +144,8 @@ pub(crate) fn read_remote_entry(app: AppHandle) -> Result<Option<Vec<u8>>, Clipb
 }
 
 /// On GTK's main thread, where it asks the clipboard's owner first.
-pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>) {
-    if let Err(error) = app.run_on_main_thread(move || end_if_held(&clipboard(), mark, left)) {
+pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>, rest_is_on: RestIsOn) {
+    if let Err(error) = app.run_on_main_thread(move || end_if_held(&clipboard(), mark, left, rest_is_on)) {
         log::warn!(target: "clipboard", "Couldn't end the cut on the clipboard: {error}");
     }
 }
@@ -200,16 +202,26 @@ mod tests {
             entry: br#"{"version":2}"#.to_vec(),
             names: vec!["b 🦀.jpg".into()],
         };
-        end_if_held(&clipboard, EntryMark::of(b"another"), Some(rest.clone()));
+        end_if_held(
+            &clipboard,
+            EntryMark::of(b"another"),
+            Some(rest.clone()),
+            Box::new(|| {}),
+        );
         assert_eq!(
             entry_on(&clipboard),
             Some(files.entry.clone()),
             "another entry's end leaves it"
         );
-        end_if_held(&clipboard, EntryMark::of(&files.entry), Some(rest.clone()));
+        end_if_held(
+            &clipboard,
+            EntryMark::of(&files.entry),
+            Some(rest.clone()),
+            Box::new(|| {}),
+        );
         assert_eq!(entry_on(&clipboard), Some(rest.entry.clone()), "the rest of the cut");
         assert_eq!(text_on(&clipboard).as_deref(), Some("b 🦀.jpg"));
-        end_if_held(&clipboard, EntryMark::of(&rest.entry), None);
+        end_if_held(&clipboard, EntryMark::of(&rest.entry), None, Box::new(|| {}));
         assert_eq!(entry_on(&clipboard), None);
 
         assert!(offer(&clipboard, files.clone()));

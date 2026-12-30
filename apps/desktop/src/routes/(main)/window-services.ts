@@ -38,6 +38,7 @@ import { startDragOutEventBridge } from '#lib/file-explorer/drag/drag-out-event-
 import { startOsMountNoticeBridge } from '#lib/file-explorer/network/os-mount-notice-bridge.js'
 import { startLeftoverNoticeBridge } from '#lib/file-operations/leftover-notice-bridge.js'
 import { startRenamedItemsBackNotices } from '#lib/file-operations/renamed-items-back.js'
+import { startCutRestListener } from '#lib/file-operations/transfer/cut-rest.svelte.js'
 import { startInterruptedJobsNotice } from '#lib/file-operations/interrupted-jobs.js'
 import { startOpenWithCopyBridge } from '#lib/file-explorer/open-with-copy-bridge.js'
 import { startOpenRuleSetBridge } from '#lib/open-rules/rule-set-bridge.js'
@@ -389,6 +390,10 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     // The jobs a crash or a force quit cut off: one message at the start after it.
     async (s) => {
       s.add(await startInterruptedJobsNotice())
+    },
+    // Whose stopped move left the rest of a cut on the clipboard, for that move's dialog.
+    async (s) => {
+      s.add(await startCutRestListener())
     },
     // "Open with" copy notices: `open-with-copy-refused` turns a file inside an archive that
     // couldn't be copied out for the chosen app (too big, damaged) into a warning toast, or, for

@@ -7,10 +7,12 @@ use std::path::PathBuf;
 use super::clipboard_rest;
 use crate::clipboard::cut_paste::{CutEnd, Owed};
 use crate::clipboard::remote::{self, CarriedFiles, EntryKey, EntryMark};
-use crate::clipboard::{self, ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft};
+use crate::clipboard::{self, ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, RestIsOn};
 use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_fs::app_path::NativeRefusal;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::MutationError;
+use tauri_specta::Event as _;
 
 #[derive(serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -234,6 +236,30 @@ async fn write_remote(
     }
 }
 
+/// `cut-rest-left`: a paste of cut files moved some of them and stopped, and the clipboard holds the others
+/// now, still cut. Sent once they're there, so after the move's own ending, and never when the clipboard
+/// had moved on.
+#[derive(Debug, Clone, serde::Serialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "cut-rest-left")]
+#[serde(rename_all = "camelCase")]
+pub struct CutRestLeft {
+    operation_id: String,
+}
+
+/// Tells the windows that the rest of a cut is on the clipboard, after the move `OperationId` names.
+type TellRestLeft = Box<dyn FnOnce(OperationId) + Send>;
+
+fn tell_windows(app: tauri::AppHandle) -> TellRestLeft {
+    Box::new(move |operation_id| {
+        let left = CutRestLeft {
+            operation_id: operation_id.to_string(),
+        };
+        if let Err(error) = left.emit(&app) {
+            log::warn!(target: "clipboard", "Couldn't say that the rest of a cut is on the clipboard: {error}");
+        }
+    })
+}
+
 /// Reads file URLs from the system clipboard and checks whether they were cut: marked so by the
 /// clipboard itself (Windows' `Preferred DropEffect`, an Explorer Ctrl+X), or by Cmdr's own cut
 /// state.
@@ -250,18 +276,18 @@ pub async fn read_clipboard_files(app: tauri::AppHandle) -> Result<ClipboardRead
     let entry = off_runtime(move || clipboard::platform::read_remote_entry(reader)).await?;
     let Some(bytes) = entry else {
         clipboard::still_holds_entry(None);
-        let ender = app.clone();
+        let (ender, teller) = (app.clone(), app.clone());
         return read_for_paste(
             move || clipboard::platform::read_file_urls(app),
-            move |was, left| clipboard::platform::end_cut(ender, was, left),
+            move |was, left, rest_is_on| clipboard::platform::end_cut(ender, was, left, rest_is_on),
+            tell_windows(teller),
         )
         .await;
     };
     let facts = crate::location::facts::now().await;
-    read_remote_for_paste(EntryKey::of_this_installation, facts, bytes, move |mark, left| {
-        clipboard::platform::end_remote_cut(app, mark, left)
-    })
-    .await
+    let teller = tell_windows(app.clone());
+    let end_cut = move |mark, left, rest_is_on| clipboard::platform::end_remote_cut(app, mark, left, rest_is_on);
+    read_remote_for_paste(EntryKey::of_this_installation, facts, bytes, end_cut, teller).await
 }
 
 /// The paste's read of an entry of files on a server or a phone: `bytes` as the clipboard held
@@ -271,7 +297,8 @@ async fn read_remote_for_paste(
     key: fn() -> EntryKey,
     facts: VolumeFacts,
     bytes: Vec<u8>,
-    end_cut: impl FnOnce(EntryMark, Option<CarriedFiles>) + Send + 'static,
+    end_cut: impl FnOnce(EntryMark, Option<CarriedFiles>, RestIsOn) + Send + 'static,
+    tell: TellRestLeft,
 ) -> Result<ClipboardReadResult, ClipboardFilesError> {
     // Whatever cut was read before, this isn't it.
     clipboard::cut_paste::note_read(&[], None);
@@ -297,17 +324,18 @@ async fn read_remote_for_paste(
         let volume_id = placed.volume_id.clone();
         let on_volume = clipboard_rest::RemoteCut::new(volume_id.clone(), placed.paths.clone());
         let (cut, placed_paths) = (placed.paths.len(), placed.paths.clone());
-        let owed: Owed = Box::new(move |end| {
+        let owed: Owed = Box::new(move |operation_id, end| {
             clipboard::cut_paste::take_off(&mark, on_volume.taken(&end));
             if end == CutEnd::UsedUp {
                 if let Some(held) = clipboard::cut_paste::entry_now(&mark)
                     && clipboard::cut_paste::hand_line_on(&held, None)
                 {
                     clipboard::use_up_entry(&held);
-                    end_cut(held, None);
+                    end_cut(held, None, Box::new(|| {}));
                 }
                 return;
             }
+            let operation_id = operation_id.clone();
             tauri::async_runtime::spawn(async move {
                 let left = on_volume.left(end).await;
                 let left = clipboard::cut_paste::still_on(&mark, left);
@@ -318,7 +346,16 @@ async fn read_remote_for_paste(
                 }
                 let stays: HashSet<&String> = left.iter().collect();
                 clipboard::cut_paste::take_off(&mark, placed_paths.into_iter().filter(|path| !stays.contains(path)));
-                leave_remote_rest(key, facts, volume_id, mark, left, end_cut).await;
+                leave_remote_rest(
+                    key,
+                    facts,
+                    volume_id,
+                    mark,
+                    left,
+                    end_cut,
+                    Box::new(move || tell(operation_id)),
+                )
+                .await;
             });
         });
         clipboard::cut_paste::note_read(&placed.paths, Some(owed));
@@ -345,7 +382,8 @@ async fn leave_remote_rest(
     volume_id: VolumeId,
     mark: EntryMark,
     left: Vec<String>,
-    end_cut: impl FnOnce(EntryMark, Option<CarriedFiles>) + Send + 'static,
+    end_cut: impl FnOnce(EntryMark, Option<CarriedFiles>, RestIsOn) + Send + 'static,
+    rest_is_on: RestIsOn,
 ) {
     let ended = off_runtime(move || {
         let mut left = left;
@@ -368,7 +406,7 @@ async fn leave_remote_rest(
                 None => clipboard::use_up_entry(&held),
             }
             let refused = files.as_ref().err().cloned();
-            end_cut(held, files.unwrap_or(None));
+            end_cut(held, files.unwrap_or(None), rest_is_on);
             return refused.map_or(Ok(()), Err);
         }
         Ok(())
@@ -383,7 +421,8 @@ async fn leave_remote_rest(
 /// end of a cut's move does to the clipboard.
 async fn read_for_paste(
     read: impl FnOnce() -> Result<ClipboardFiles, ClipboardFilesError> + Send + 'static,
-    end_cut: impl FnOnce(ClipboardFiles, CutLeft) + Send + 'static,
+    end_cut: impl FnOnce(ClipboardFiles, CutLeft, RestIsOn) + Send + 'static,
+    tell: TellRestLeft,
 ) -> Result<ClipboardReadResult, ClipboardFilesError> {
     let held = off_runtime(read).await?;
     let (clipboard_paths, marked_cut) = (held.paths.clone(), held.marked_cut);
@@ -412,14 +451,23 @@ async fn read_for_paste(
     let paths = app_texts(&clipboard_paths, clipboard::platform::app_text)?;
     let owed = is_cut.then(|| -> Owed {
         let paths = paths.clone();
-        Box::new(move |end| {
+        Box::new(move |operation_id, end| {
+            let operation_id = operation_id.clone();
             tauri::async_runtime::spawn_blocking(move || {
                 let left = clipboard_rest::of_local(held.paths.clone(), &paths, end);
+                // A move that took nothing left no "rest": the cut is what it was.
+                let mut took_some = false;
                 if let CutLeft::Files(rest) = &left {
                     let (count, cut) = (rest.len(), paths.len());
                     log::info!(target: "clipboard", "A move of cut items stopped early: {count} of {cut} stay cut");
+                    took_some = count < cut;
                 }
-                end_cut(held, left);
+                let rest_is_on: RestIsOn = Box::new(move || {
+                    if took_some {
+                        tell(operation_id);
+                    }
+                });
+                end_cut(held, left, rest_is_on);
             });
         })
     });
@@ -628,7 +676,8 @@ mod tests {
                     write_count: None,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
+            Box::new(|_| {}),
         )
         .await
         .expect("a read");
@@ -653,7 +702,8 @@ mod tests {
                     write_count: None,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
+            Box::new(|_| {}),
         )
         .await
         .expect("a read");
@@ -673,7 +723,8 @@ mod tests {
                     write_count: None,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
+            Box::new(|_| {}),
         )
         .await
         .expect("a read");

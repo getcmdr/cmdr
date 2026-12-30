@@ -35,7 +35,7 @@ use windows::Win32::UI::Shell::{
 use windows::core::{PCWSTR, w};
 
 use super::super::remote::{CarriedFiles, EntryMark};
-use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft};
+use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, RestIsOn};
 use super::shell_formats::{self, DROPEFFECT_COPY, DROPEFFECT_MOVE, DROPEFFECT_NONE};
 
 pub(crate) use super::arboard_text::{read_text, write_text};
@@ -303,22 +303,29 @@ fn later(work: impl FnOnce() -> Result<(), ClipboardFilesError> + Send + 'static
 }
 
 /// Compares and writes under one open clipboard, so nobody else's write lands in between.
-pub(crate) fn end_remote_cut(_app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>) {
-    later(move || end_entry(&mark, left.as_ref()));
+pub(crate) fn end_remote_cut(_app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>, rest_is_on: RestIsOn) {
+    later(move || {
+        if end_entry(&mark, left.as_ref())? && left.is_some() {
+            rest_is_on();
+        }
+        Ok(())
+    });
 }
 
-fn end_entry(mark: &EntryMark, left: Option<&CarriedFiles>) -> Result<(), ClipboardFilesError> {
+/// Whether the clipboard still held the entry `mark` names, so `left` (or nothing) took its place.
+fn end_entry(mark: &EntryMark, left: Option<&CarriedFiles>) -> Result<bool, ClipboardFilesError> {
     let entry_format = registered_format(REMOTE_ENTRY_FORMAT)?;
     let open = OpenClipboardGuard::acquire()?;
     let held = read_format(&open, entry_format).map(|block| EntryMark::of(&shell_formats::entry_of_block(block)));
     if held.as_ref() != Some(mark) {
-        return Ok(());
+        return Ok(false);
     }
     match left {
         Some(files) => put_entry(&open, entry_format, files),
         // SAFETY: the clipboard is open on this thread (`open`).
         None => unsafe { EmptyClipboard() }.map_err(|e| unexpected("EmptyClipboard", &e)),
-    }
+    }?;
+    Ok(true)
 }
 
 /// The app path for a path another app put in `CF_HDROP`, or `None` when it names no file for
@@ -342,26 +349,33 @@ pub(crate) fn drop_cut_mark(paths: Vec<PathBuf>) -> Result<(), ClipboardFilesErr
 
 /// A cut that moved whole ends with the handshake; else the rest takes its place. Another app's cut
 /// is Cmdr's from then on, and that app's ghosted icons clear, since its clipboard is gone.
-pub(crate) fn end_cut(_app: AppHandle, was: ClipboardFiles, left: CutLeft) {
+pub(crate) fn end_cut(_app: AppHandle, was: ClipboardFiles, left: CutLeft, rest_is_on: RestIsOn) {
     later(move || match left {
         CutLeft::UsedUp => settle_cut(&was.paths),
-        CutLeft::Files(rest) => leave_rest(&was.paths, rest),
+        CutLeft::Files(rest) => {
+            if leave_rest(&was.paths, rest)? {
+                rest_is_on();
+            }
+            Ok(())
+        }
     });
 }
 
 /// Puts `rest` on the clipboard, cut, if it still holds the cut of `paths`; empties it when nothing's
-/// left. ❗ No word to the source: `Paste Succeeded` speaks for every file.
-fn leave_rest(paths: &[PathBuf], rest: Vec<PathBuf>) -> Result<(), ClipboardFilesError> {
+/// left. Whether `rest` is there now. ❗ No word to the source: `Paste Succeeded` speaks for every file.
+fn leave_rest(paths: &[PathBuf], rest: Vec<PathBuf>) -> Result<bool, ClipboardFilesError> {
     if rest.is_empty() {
-        return drop_cut_mark(paths.to_vec());
+        drop_cut_mark(paths.to_vec())?;
+        return Ok(false);
     }
     let effect_format = registered_format(CFSTR_PREFERREDDROPEFFECT)?;
     let open = OpenClipboardGuard::acquire()?;
-    if holds_cut(&open, effect_format, paths)? {
-        put_files(&open, effect_format, &rest, ClipboardIntent::Cut)?;
-        super::super::set_cut_state(rest);
+    if !holds_cut(&open, effect_format, paths)? {
+        return Ok(false);
     }
-    Ok(())
+    put_files(&open, effect_format, &rest, ClipboardIntent::Cut)?;
+    super::super::set_cut_state(rest);
+    Ok(true)
 }
 
 /// The delete-on-paste handshake's target half
@@ -541,17 +555,17 @@ mod tests {
         // A move that stopped early leaves the rest, cut, unless a copy came since.
         let rest = || vec![paths[1].clone()];
         write_files(&paths, ClipboardIntent::Cut).expect("cut");
-        leave_rest(&paths, rest()).expect("left");
+        assert!(leave_rest(&paths, rest()).expect("left"));
         let read = read_back();
         assert_eq!(read.paths, rest());
         assert!(read.marked_cut);
         write_files(&paths, ClipboardIntent::Copy).expect("copy");
-        leave_rest(&paths, rest()).expect("left");
+        assert!(!leave_rest(&paths, rest()).expect("left"));
         let read = read_back();
         assert_eq!(read.paths, paths, "a copy stays");
         assert!(!read.marked_cut);
         write_files(&paths, ClipboardIntent::Cut).expect("cut");
-        leave_rest(&paths, Vec::new()).expect("left");
+        assert!(!leave_rest(&paths, Vec::new()).expect("left"));
         assert!(read_back().paths.is_empty(), "nothing stayed, so the cut went");
 
         // Cmdr's own format, in the same test for the same reason: it and the files replace each
@@ -572,9 +586,9 @@ mod tests {
             entry: br#"{"version":2}"#.to_vec(),
             names: vec!["b 🦀.jpg".into()],
         };
-        end_entry(&EntryMark::of(b"another"), Some(&rest)).expect("ended");
+        assert!(!end_entry(&EntryMark::of(b"another"), Some(&rest)).expect("ended"));
         assert_eq!(entry_back(), Some(files.entry.clone()), "another entry's end leaves it");
-        end_entry(&EntryMark::of(&files.entry), Some(&rest)).expect("ended");
+        assert!(end_entry(&EntryMark::of(&files.entry), Some(&rest)).expect("ended"));
         assert_eq!(entry_back(), Some(rest.entry.clone()), "the rest of the cut");
         end_entry(&EntryMark::of(&rest.entry), None).expect("ended");
         assert_eq!(entry_back(), None);

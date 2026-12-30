@@ -58,6 +58,14 @@ describe('canceledMessage', () => {
     )
   })
 
+  it('says that pasting again moves the rest only while the clipboard holds it', () => {
+    const event = { operationType: 'move', filesProcessed: 39 } as const
+    expect(canceledMessage(event, { restIsCut: true })).toBe(
+      'You’ve canceled this move. 39 items are already in their new place, and the rest are where they were. Paste again to move the rest.',
+    )
+    expect(canceledMessage(event)).not.toContain('Paste again')
+  })
+
   it('says that originals are still in place when a move stopped while clearing them, which “the rest” would hide', () => {
     const originalsStillInPlace = { count: 3_000, files: null }
     expect(canceledMessage({ operationType: 'move', filesProcessed: 3_000, originalsStillInPlace })).toBe(

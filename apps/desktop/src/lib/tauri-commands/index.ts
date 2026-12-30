@@ -454,6 +454,7 @@ export {
   onLeftoversKept,
   onRenamedItemsBackQueued,
   takeRenamedItemsBack,
+  onCutRestLeft,
   onInterruptedJobsFound,
   takeInterruptedJobs,
 } from './write-operations'

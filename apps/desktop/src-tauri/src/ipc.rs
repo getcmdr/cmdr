@@ -1367,6 +1367,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             crate::operations_host::RenamedItemsBackQueued,
             // The operation log opened, so what a crash cut off can be asked for (operation_log_host/mod.rs).
             crate::operation_log_host::InterruptedJobsFound,
+            crate::commands::clipboard::CutRestLeft,
             // A tree-summary backfill's progress and end (commands/operation_log.rs).
             wire::OperationLogTreeBackfill,
             // The journal's folder-index build settled, so a waiting item tree reads again

@@ -9,7 +9,7 @@ use objc2::MainThreadMarker;
 use tauri::{AppHandle, Runtime};
 
 use super::super::remote::{CarriedFiles, EntryMark};
-use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply};
+use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply, RestIsOn};
 
 /// The OS's words as the typed error's log detail.
 fn unexpected(detail: String) -> ClipboardFilesError {
@@ -102,14 +102,18 @@ fn later_on_main(app: &AppHandle, work: impl FnOnce(MainThreadMarker) -> Result<
 }
 
 /// Compares and writes in one turn of the main thread, so no write of Cmdr's lands in between.
-pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>) {
+pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<CarriedFiles>, rest_is_on: RestIsOn) {
     later_on_main(&app, move |mtm| {
         let held = super::super::read_remote_entry_from_clipboard(mtm).map(|bytes| EntryMark::of(&bytes));
         if held != Some(mark) {
             return Ok(());
         }
         match left {
-            Some(files) => super::super::write_remote_entry_to_clipboard(mtm, &files.entry, files.names.join("\n")),
+            Some(files) => {
+                super::super::write_remote_entry_to_clipboard(mtm, &files.entry, files.names.join("\n"))?;
+                rest_is_on();
+                Ok(())
+            }
             None => {
                 super::super::clear_clipboard(mtm);
                 Ok(())
@@ -120,7 +124,7 @@ pub(crate) fn end_remote_cut(app: AppHandle, mark: EntryMark, left: Option<Carri
 
 /// As [`end_remote_cut`], by the pasteboard's count: the paths alone can't tell a copy of the same
 /// files made since. The rest is a cut by `state.rs`, set in the same turn.
-pub(crate) fn end_cut(app: AppHandle, was: ClipboardFiles, left: CutLeft) {
+pub(crate) fn end_cut(app: AppHandle, was: ClipboardFiles, left: CutLeft, rest_is_on: RestIsOn) {
     later_on_main(&app, move |mtm| {
         if was.write_count != Some(super::super::clipboard_write_count(mtm)) {
             return Ok(());
@@ -129,6 +133,7 @@ pub(crate) fn end_cut(app: AppHandle, was: ClipboardFiles, left: CutLeft) {
             CutLeft::Files(rest) if !rest.is_empty() => {
                 super::super::write_file_urls_to_clipboard(mtm, &rest)?;
                 super::super::set_cut_state(rest);
+                rest_is_on();
             }
             CutLeft::Files(_) | CutLeft::UsedUp => super::super::clear_clipboard(mtm),
         }

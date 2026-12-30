@@ -8,7 +8,7 @@ use cmdr_operations::MutationError;
 use tauri::AppHandle;
 
 use super::remote::{CarriedFiles, EntryMark};
-use super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply};
+use super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply, RestIsOn};
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -41,12 +41,12 @@ fn _signatures() {
     let _: fn(AppHandle) -> Result<ClipboardFiles, ClipboardFilesError> = read_file_urls;
     let _: fn(&AppHandle, String) -> Result<(), String> = write_text;
     let _: fn(AppHandle) -> Result<Option<String>, String> = read_text;
-    let _: fn(AppHandle, ClipboardFiles, CutLeft) = end_cut;
+    let _: fn(AppHandle, ClipboardFiles, CutLeft, RestIsOn) = end_cut;
     let _: fn(&std::path::Path) -> Option<String> = app_text;
     let _: fn(Vec<PathBuf>) -> Result<(), ClipboardFilesError> = drop_cut_mark;
     let _: fn(AppHandle, CarriedFiles) -> Result<(), ClipboardFilesError> = write_remote_entry;
     let _: fn(AppHandle) -> Result<Option<Vec<u8>>, ClipboardFilesError> = read_remote_entry;
-    let _: fn(AppHandle, EntryMark, Option<CarriedFiles>) = end_remote_cut;
+    let _: fn(AppHandle, EntryMark, Option<CarriedFiles>, RestIsOn) = end_remote_cut;
     // An `async fn` doesn't coerce to a fn pointer, so this pin names its arguments and the output its
     // future resolves to.
     let _: fn(AppHandle) = |app| {

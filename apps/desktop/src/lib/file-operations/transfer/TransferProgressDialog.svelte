@@ -23,6 +23,7 @@
     import type { ExtractStart } from './extract-types'
     import { createDoneUndo } from './transfer-done-undo.svelte'
     import { canceledMessage, canceledTitle } from './transfer-done-summary'
+    import { leftRestOfCut } from './cut-rest.svelte'
     import TransferDoneSummary from './TransferDoneSummary.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import DirectionIndicator from './DirectionIndicator.svelte'
@@ -826,7 +827,10 @@
 {#if progress.cancelAcknowledgement !== null}
     <AlertDialog
         title={canceledTitle(progress.cancelAcknowledgement, { extracted: extract !== undefined })}
-        message={canceledMessage(progress.cancelAcknowledgement, { extracted: extract !== undefined })}
+        message={canceledMessage(progress.cancelAcknowledgement, {
+            extracted: extract !== undefined,
+            restIsCut: leftRestOfCut(progress.operationId),
+        })}
         onClose={progress.acknowledgeCancel}
     />
 {/if}

@@ -29,6 +29,8 @@ struct Pasteboard {
     held: Arc<Mutex<(Vec<PathBuf>, isize)>>,
     /// How many cuts' ends reached it.
     ends: Arc<AtomicUsize>,
+    /// The moves the windows were told left a rest here.
+    told: Arc<Mutex<Vec<OperationId>>>,
 }
 
 impl Pasteboard {
@@ -59,7 +61,7 @@ impl Pasteboard {
 
     /// ⌘V's read, ended as `platform/macos.rs::end_cut` ends it.
     async fn paste_read(&self) -> ClipboardReadResult {
-        let (reads, ends) = (self.clone(), self.clone());
+        let (reads, ends, told) = (self.clone(), self.clone(), Arc::clone(&self.told));
         read_for_paste(
             move || {
                 Ok(ClipboardFiles {
@@ -68,15 +70,19 @@ impl Pasteboard {
                     write_count: Some(reads.writes()),
                 })
             },
-            move |was, left| {
+            move |was, left, rest_is_on| {
                 if was.write_count == Some(ends.writes()) {
                     match left {
-                        CutLeft::Files(rest) if !rest.is_empty() => ends.cut(&rest),
+                        CutLeft::Files(rest) if !rest.is_empty() => {
+                            ends.cut(&rest);
+                            rest_is_on();
+                        }
                         CutLeft::Files(_) | CutLeft::UsedUp => ends.write(Vec::new()),
                     }
                 }
                 ends.ends.fetch_add(1, Ordering::SeqCst);
             },
+            Box::new(move |operation_id| told.lock_ignore_poison().push(operation_id)),
         )
         .await
         .expect("a read")
@@ -100,7 +106,7 @@ fn files(dir: &AppTestDir, names: &[&str]) -> (Vec<PathBuf>, PathBuf) {
 
 /// Moves what the paste read into `to`, waits for the end, runs `meanwhile`, and tells the ledger as
 /// the app's sink does. A clash is skipped.
-async fn move_read(read: &ClipboardReadResult, to: &Path, meanwhile: impl FnOnce()) {
+async fn move_read(read: &ClipboardReadResult, to: &Path, meanwhile: impl FnOnce()) -> OperationId {
     let events = Arc::new(CollectorEventSink::new());
     let root = cmdr_fs::volume::root_volume_id_ref();
     let started = move_between_volumes_on(
@@ -141,6 +147,7 @@ async fn move_read(read: &ClipboardReadResult, to: &Path, meanwhile: impl FnOnce
         MoveEnding::LeftSome
     };
     clipboard::cut_paste::settle_for_operation(&operation_id, ending);
+    operation_id
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -156,8 +163,9 @@ async fn a_skipped_file_stays_cut_and_a_newcomer_doesnt_join_it() {
 
     let read = board.paste_read().await;
     assert!(read.is_cut);
-    move_read(&read, &to, || std::fs::write(&cut[1], b"new").expect("a newcomer")).await;
+    let moved = move_read(&read, &to, || std::fs::write(&cut[1], b"new").expect("a newcomer")).await;
     board.cut_ended().await;
+    assert_eq!(*board.told.lock_ignore_poison(), [moved]);
 
     let rest = vec![cut[0].clone(), cut[2].clone()];
     assert_eq!(board.held(), rest);
@@ -178,6 +186,7 @@ async fn a_cut_that_moved_everything_is_used_up() {
     move_read(&read, &to, || std::fs::write(&cut[0], b"new").expect("a newcomer")).await;
     board.cut_ended().await;
 
+    assert!(board.told.lock_ignore_poison().is_empty(), "there's no rest");
     let next = board.paste_read().await;
     assert!(next.paths.is_empty() && !next.is_cut);
 }
@@ -195,6 +204,7 @@ async fn a_newer_copy_of_the_same_files_stays_a_copy() {
     move_read(&read, &to, || board.write(cut.clone())).await;
     board.cut_ended().await;
     assert_eq!(board.held(), cut);
+    assert!(board.told.lock_ignore_poison().is_empty(), "the clipboard moved on");
     assert!(!board.paste_read().await.is_cut);
 }
 
@@ -244,10 +254,28 @@ async fn a_respelled_move_leaves_no_cut_state() {
         cmdr_fs::app_path::AppPathBuf::from_wire(&cmdr_fs::name_fold::composed(&native.wire())).expect("an app path");
     let paths = vec![native.to_native_plain().expect("native")];
     clipboard::set_cut_state(paths);
-    clipboard::cut_paste::note_read(&[native.wire().into_owned()], Some(Box::new(|_| {})));
+    clipboard::cut_paste::note_read(&[native.wire().into_owned()], Some(Box::new(|_, _| {})));
     assert!(clipboard::cut_paste::claim_for_operation(
         &OperationId::from_wire("op-respelled-state"),
         &[composed]
     ));
     assert_eq!(clipboard::get_cut_state(), None);
+}
+
+/// A move that took nothing left the cut what it was, so there's no "rest" to speak of.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_that_took_nothing_leaves_no_rest_to_tell_of() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_none");
+    let (cut, to) = files(&dir, &["a.txt", "b.txt"]);
+    for name in ["a.txt", "b.txt"] {
+        std::fs::write(to.join(name), b"theirs").expect("a clash");
+    }
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    let read = board.paste_read().await;
+    move_read(&read, &to, || ()).await;
+    board.cut_ended().await;
+    assert_eq!(board.held(), cut);
+    assert!(board.told.lock_ignore_poison().is_empty());
 }

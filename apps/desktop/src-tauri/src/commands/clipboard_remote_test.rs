@@ -24,6 +24,7 @@ static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// The clipboard: an entry and the text beside it, the newest write only.
 mod store {
+    use crate::clipboard::RestIsOn;
     use crate::clipboard::remote::{CarriedFiles, EntryMark};
     use cmdr_fs::ignore_poison::IgnorePoison;
     use std::sync::Mutex;
@@ -43,9 +44,12 @@ mod store {
     }
 
     /// As each OS's `end_remote_cut`.
-    pub(super) fn end_remote(mark: EntryMark, left: Option<CarriedFiles>) {
+    pub(super) fn end_remote(mark: EntryMark, left: Option<CarriedFiles>, rest_is_on: RestIsOn) {
         let mut held = HELD.lock_ignore_poison();
         if held.as_ref().is_some_and(|(entry, _)| EntryMark::of(entry) == mark) {
+            if left.is_some() {
+                rest_is_on();
+            }
             *held = left.map(|files| (files.entry, files.names.join("\n")));
         }
     }
@@ -90,10 +94,14 @@ async fn press(intent: ClipboardIntent, names: &[&str]) -> usize {
     .expect("on the clipboard")
 }
 
+/// The moves the windows were told left a rest on the clipboard.
+static TOLD: std::sync::Mutex<Vec<OperationId>> = std::sync::Mutex::new(Vec::new());
+
 /// ⌘V's read of the entry on the clipboard.
 async fn paste_read(facts: VolumeFacts) -> Result<ClipboardReadResult, ClipboardFilesError> {
     let bytes = store::read_remote().expect("an entry on the clipboard");
-    read_remote_for_paste(key, facts, bytes, store::end_remote).await
+    let tell = Box::new(|operation_id| TOLD.lock_ignore_poison().push(operation_id));
+    read_remote_for_paste(key, facts, bytes, store::end_remote, tell).await
 }
 
 fn written_by_this_run(read: &ClipboardReadResult) -> bool {
@@ -394,6 +402,7 @@ async fn a_skipped_file_stays_cut() {
     let next = next_paste_after(&cut).await;
     assert_eq!(next.paths, [row("a.jpg")]);
     assert!(next.is_cut && written_by_this_run(&next));
+    assert_eq!(TOLD.lock_ignore_poison().last(), Some(&ended.operation_id));
 }
 
 /// Cancel within one server while the last file waits on its clash: the two that moved are off the clipboard, ❗ even

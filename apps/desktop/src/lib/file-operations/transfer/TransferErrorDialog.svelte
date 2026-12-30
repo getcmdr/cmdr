@@ -7,6 +7,8 @@
     import { getErrorDisplayMeta, offersRetry } from './transfer-error-display-meta'
     import { connectingMayHelp, isSwitchedOff } from './share-link-error-messages'
     import FallbackErrorContent from './FallbackErrorContent.svelte'
+    import { leftRestOfCut } from './cut-rest.svelte'
+    import { getForegroundFailureId } from '../foreground-operation.svelte'
     import AskFinderOffer from '../delete/AskFinderOffer.svelte'
     import { offersAskFinder } from '../delete/ask-finder'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
@@ -48,6 +50,9 @@
     const showAskFinder = $derived(
         onAskFinder !== undefined && error.type === 'trash_refused' && offersAskFinder(error.finderMayTrash),
     )
+
+    /** The failed move was a pasted cut, and the clipboard holds what it didn't move. */
+    const restIsCut = $derived(leftRestOfCut(getForegroundFailureId()))
 
     let showDetails = $state(false)
 
@@ -190,6 +195,10 @@
 
     <FallbackErrorContent {error} {operationType} {progressAtStop} />
 
+    {#if restIsCut}
+        <p class="paste-for-rest type-hint">{tString('fileOperations.transferProgress.pasteForRest')}</p>
+    {/if}
+
     {#if showAskFinder && onAskFinder}
         <AskFinderOffer onAsk={onAskFinder} />
     {/if}
@@ -256,6 +265,10 @@
 </ModalDialog>
 
 <style>
+    .paste-for-rest {
+        margin: 0 0 var(--spacing-lg);
+    }
+
     .error-title-content {
         display: flex;
         align-items: center;

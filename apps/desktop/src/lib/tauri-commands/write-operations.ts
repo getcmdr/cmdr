@@ -276,7 +276,7 @@ export const takeRenamedItemsBack = forwardIpc(() => commands.takeRenamedItemsBa
 export const onRenamedItemsBackQueued = listenVoidEvent(() => events.renamedItemsBackQueued)
 
 /**
- * The jobs a crash or a force quit cut off, for one message. `null` when there are none, and on every
+ * The jobs a crash or a force quit cut off, newest first, for one message. Empty when there are none, and on every
  * call after the first.
  */
 export const takeInterruptedJobs = forwardIpc(() => commands.takeInterruptedJobs)
@@ -288,6 +288,14 @@ export const takeInterruptedJobs = forwardIpc(() => commands.takeInterruptedJobs
  * ⚠️ It reaches EVERY window. Subscribe from the main window only.
  */
 export const onInterruptedJobsFound = listenVoidEvent(() => events.interruptedJobsFound)
+
+/**
+ * Subscribe to `cut-rest-left`: a paste of cut files moved some and stopped, and the clipboard holds
+ * the others now, still cut.
+ *
+ * ⚠️ It reaches EVERY window. Subscribe from the main window only.
+ */
+export const onCutRestLeft = listenEvent(() => events.cutRestLeft)
 
 /** Only emitted in Stop conflict resolution mode. */
 export const onWriteConflict = listenEvent(() => events.writeConflict)
