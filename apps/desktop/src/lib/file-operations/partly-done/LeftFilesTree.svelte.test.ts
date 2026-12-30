@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import LeftFilesTree from './LeftFilesTree.svelte'
 import { leftFilesOf } from './left-files'
 import { FOUR, leftItem, leftList } from './test-left-behind'
+
+vi.mock('#lib/stores/volume-store.svelte.js', () => ({
+  getVolumes: () => [{ id: 'test-phone:65537', name: 'Test phone', path: 'mtp://test-phone/65537' }],
+}))
 
 let instance: ReturnType<typeof mount> | undefined
 const target = document.createElement('div')
@@ -40,6 +44,11 @@ describe('LeftFilesTree', () => {
     expect(rows()[0].textContent).toContain('No permission')
     expect(rows()[0].textContent).toContain('4 files')
     expect(target.querySelector('.hint')?.textContent).toContain('then retry')
+  })
+
+  it('names the phone whose top folder the only file is in', () => {
+    show(leftList([leftItem('mtp://test-phone/65537/IMG_1.raw')]))
+    expect(rows()[1].textContent).toContain('Test phone/IMG_1.raw')
   })
 
   it('is one tab stop whose arrows walk, open, and shut', () => {

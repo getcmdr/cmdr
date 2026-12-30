@@ -7,7 +7,7 @@
  */
 
 import type { LoggedNotTransferred, NotTransferred, NotTransferredReason } from '#lib/ipc/bindings.js'
-import { parentOrRoot, lastName, pathRelativeTo } from '#lib/path/grammar.js'
+import { joinPath, parentOrRoot, lastName, pathRelativeTo } from '#lib/path/grammar.js'
 
 /** One item that stayed. */
 export interface LeftFile {
@@ -114,10 +114,22 @@ function relative(path: string, folder: string): string {
   return pathRelativeTo(path, folder) ?? path
 }
 
-/** Groups what stayed by reason, then folder. A folder with one file in it is that file's own row
- *  ("march/IMG_0413.raw"), so a list of strays stays short. */
-export function groupLeftFiles(left: LeftFiles): ReasonNode[] {
+/** "february/IMG_1.raw", or the whole path where its folder has no name. */
+function withFolder(path: string, topName: (folder: string) => string | null): string {
+  const folder = parentOrRoot(path)
+  const name = topName(folder) ?? lastName(folder)
+  return name === '' ? path : joinPath(name, lastName(path))
+}
+
+/**
+ * Groups what stayed by reason, then folder. A folder with one file in it is that file's own row
+ * ("march/IMG_0413.raw"), so a list of strays stays short. An only item says its folder too, since no
+ * other row does. `topName`: what a person calls a server's or phone's top folder, `null` for any other.
+ */
+export function groupLeftFiles(left: LeftFiles, topName: (folder: string) => string | null = () => null): ReasonNode[] {
+  const only = left.items.length === 1 ? left.items[0].path : null
   const base = left.items.length > 0 ? commonFolder(left.items) : ''
+  const labelIn = (path: string): string => (path === only ? withFolder(path, topName) : relative(path, base))
   return left.reasons.map(({ reason, files }) => {
     const items = left.items.filter((item) => item.reason === reason)
     const byFolder = new Map<string, LeftFile[]>()
@@ -129,7 +141,7 @@ export function groupLeftFiles(left: LeftFiles): ReasonNode[] {
     }
     const children = [...byFolder].flatMap(([folder, inIt]): (FolderNode | FileNode)[] => {
       const label = folder === base ? '' : relative(folder, base)
-      if (inIt.length === 1 || label === '') return inIt.map((item) => fileNode(item, relative(item.path, base)))
+      if (inIt.length === 1 || label === '') return inIt.map((item) => fileNode(item, labelIn(item.path)))
       return [
         {
           kind: 'folder',

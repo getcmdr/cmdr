@@ -33,6 +33,16 @@ describe('groupLeftFiles', () => {
     ])
   })
 
+  it('says which folder the only file is in', () => {
+    const only = (path: string, topName?: (folder: string) => string | null) =>
+      groupLeftFiles(leftFilesOf(leftList([leftItem(path)])), topName)[0].children.map(({ label }) => label)
+    expect(only('/card/photos/february/IMG_1.raw')).toEqual(['february/IMG_1.raw'])
+    // A phone's top folder is a number by path.
+    expect(only('mtp://test-phone/65537/IMG_1.raw', () => 'Test phone')).toEqual(['Test phone/IMG_1.raw'])
+    // A server's top folder has no name of its own.
+    expect(only('/IMG_1.raw')).toEqual(['/IMG_1.raw'])
+  })
+
   it('takes no sibling for the folder itself', () => {
     expect(rowsOf(leftList([leftItem('/a/bc/1'), leftItem('/a/b/2')])).slice(1)).toEqual([
       [1, 'file', 'bc/1'],

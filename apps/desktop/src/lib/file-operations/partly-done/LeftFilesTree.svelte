@@ -8,7 +8,8 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { withoutEscapes } from '#lib/path/escape.js'
-    import { shownPath } from '#lib/path/grammar.js'
+    import { namedPlaces, placeOf } from '#lib/go-to-path/place-names.js'
+    import { pathRelativeTo, shownPath } from '#lib/path/grammar.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { groupLeftFiles, startsShut, visibleRows, type LeftFiles, type LeftRow } from './left-files'
     import { reasonHint, reasonLabel } from './partly-done-wording'
@@ -22,7 +23,12 @@
     const { left }: Props = $props()
 
     const domId = $props.id()
-    const groups = $derived(groupLeftFiles(left))
+    /** A server's or phone's name, for its top folder. */
+    function topName(folder: string): string | null {
+        const place = placeOf(folder, namedPlaces([folder]))
+        return place !== null && pathRelativeTo(folder, place.root) === '' ? place.name : null
+    }
+    const groups = $derived(groupLeftFiles(left, topName))
     /** What's shut now: by hand over how it started. */
     const shut = new SvelteSet<string>(untrack(() => startsShut(groupLeftFiles(left))))
     const rows = $derived(visibleRows(groups, shut))

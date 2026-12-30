@@ -44,8 +44,9 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
 
 - The backend sends the first 500 items and a count per reason over all of them, so a reason can say "2,400 files" and
   end in "and 1,900 more files".
-- The labels leave out the folder every file is in. A folder with one file is that file's row. Past `OPEN_ROWS` rows the
-  folders start shut, and so does a long flat reason beside others.
+- The labels leave out the folder every file is in. A folder with one file is that file's row. An only file says its
+  folder ("february/IMG_1.raw"), a server's or phone's top folder by its name. Past `OPEN_ROWS` rows the folders start
+  shut, and so does a long flat reason beside others.
 - An ARIA tree with one tab stop and `aria-activedescendant`. Return and letters pass through to the dialog.
 - ❌ No sizes: the backend's list has none.
 
