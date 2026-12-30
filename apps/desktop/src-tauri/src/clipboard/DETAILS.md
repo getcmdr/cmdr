@@ -60,11 +60,11 @@ an entry ends with Cmdr unless a clipboard manager kept it.
   does.
 
 **A cut needs more.** It deletes, and nothing inside an entry can prove it's the latest. `state.rs` keeps the mark (a digest
-of the whole entry, nonce included) of the last thing THIS process wrote, and `written_by_this_run` says whether the
-clipboard still holds it. The frontend starts such a move at once, as for local files. Any other move of an entry (an
+of the whole entry, nonce included) of the last thing THIS process wrote and the count of that write, and
+`written_by_this_run` says whether the clipboard still holds it (§ "The newest press wins"). The frontend starts such a move at once, as for local files. Any other move of an entry (an
 earlier run's, or an old one put back), a copy pasted with "move here" included, opens F6's dialog first. The mark goes
-once a paste finds anything else on the clipboard, another entry included, and once a move used the cut up. Between two
-pastes nobody watches the clipboard: a cut put back before the next paste still counts as this run's.
+once a paste finds anything else on the clipboard, another entry or another write of the same one included, and once a
+move used the cut up.
 
 **On Linux a copy or cut of local files ends an entry** (`platform/linux.rs::write_file_urls`), though the files
 themselves can't go on the clipboard there yet: else the next paste would take the server's files in their place.
@@ -72,6 +72,41 @@ themselves can't go on the clipboard there yet: else the next paste would take t
 **The end of a cut's move** goes through § "What a stopped move leaves". The rest is a new entry with a mark of its own.
 It counts as this run's only if the cut did (`state.rs::hand_entry_on`): ❌ else a move stopped right after F6's dialog
 would let an old entry somebody put back move the rest unasked.
+
+## The newest press wins
+
+**Decision (David, 2026-12-30, #2675)**: once another app wrote the clipboard after a cut, ⌘V copies. **Why**: a person who
+copies the cut files in Finder has changed their mind, and the paths look the same. The accepted cost: with a clipboard
+manager that rewrites the clipboard, a cut pastes as a copy.
+
+How each clipboard tells (`WriteCount`, `state.rs`):
+
+- **macOS**: `NSPasteboard.changeCount`, for local files and entries alike. A write's own count is what `clearContents`
+  answers, ❌ not one read afterwards, which can be another app's.
+- **Windows, local files**: the clipboard's own cut mark. Explorer's Ctrl+C has none, so the same files copy. ❗ It can't
+  tell a manager that puts an old cut back, mark included, from a new Ctrl+X in Explorer: both move. The sequence number
+  can't either, so nothing compares it here.
+- **Windows, an entry**: `GetClipboardSequenceNumber`, read once the clipboard closed and only while it still holds that
+  entry, since closing may add the formats Windows makes itself. An entry has no mark of Windows', and a write since
+  makes the paste ask. That reading it leaves the number alone is pinned by `platform/windows.rs`'s CI test.
+- **Linux**: no count. Another copy replaces an entry, so that pastes. An app that puts the very same entry back can't be
+  told from Cmdr, and the cut moves. Local files aren't on the clipboard there.
+
+## Files Cmdr took another way
+
+F6, F8, or a Retry on a cut file empties its place, and whatever has that name later is somebody else's.
+
+- Every operation's sink reports the sources that left (`terminal_effects::source_done`), and `left_places.rs` keeps the
+  ones that are places of the last cut or folders above them. F2 and the single trash report none, so their commands
+  call `note_moved_away`. A move Cmdr didn't make (Finder, a terminal) isn't seen.
+- The paste's read leaves them out. Nothing left: the clipboard is emptied, and the paste finds no files.
+- An operation that put everything back puts them back on the cut. A later Undo from the log doesn't.
+- While a paste's own move has the cut, the places are still watched, so a Retry that starts before the rest is back on
+  the clipboard counts.
+- **On Windows the clipboard is rewritten too** (`take_off_cut`), since its mark lets any app, and Cmdr's next run, move
+  what has those names. An Explorer cut Cmdr hasn't pasted isn't followed.
+- Places compare as text. A phone's rows (`/DCIM/x`) look like this computer's paths, so an operation on one can take the
+  other's off: the paste then leaves a file out, ❌ never the wrong one in.
 
 ## What a stopped move leaves
 
@@ -86,11 +121,13 @@ paste takes the rest. Nothing left, and it's empty. The same on every OS for an 
 3. **The terminal event settles** with a `MoveEnding`. A move that took everything uses the cut up. A cancel whose rollback
    undid everything clears the list of step 2: the reversal puts a file back only where nothing took its place.
 4. **Every other item is asked for at its source** (`commands/clipboard_rest.rs`), off the terminal event: a stop can land
-   between the removal and its report. It stays only if it's there. ❗ No answer counts as gone, except when
-   nothing at all left: then the cut stays whole, since the server going away before the first file is no reason to lose it.
+   between the removal and its report. It stays only if it's there, or if its server or phone
+   can't say (unplugged halfway). Those are **unsure**: the next paste asks the source again, for up to 10 s, drops what's
+   gone, and opens F6's dialog for the rest (`written_by_this_run` is `false`), ❌ never moves them unasked. A local file's
+   missing answer (a pulled stick) counts as gone, except when nothing at all left: a local paste has no way to ask first.
    A local file is "gone" only from a folder that's still there (`moved_away`).
 5. **The clipboard changes only while it still holds that very cut** (`platform::end_cut`, `end_remote_cut`), compared and
-   written in one go: by the entry's mark, by `NSPasteboard.changeCount` on macOS (the paths can't tell a copy of the same files made since), and by the files
+   written in one go: by the entry's mark, by `NSPasteboard.changeCount` on macOS, and by the files
    plus the cut mark under one open clipboard on Windows.
 
 A folder that merged, or kept files a Skip left in it, is still at its source, so it stays on the cut. On Windows the rest of
@@ -190,9 +227,8 @@ supports text/images, not file URLs. Direct access gives full control without ad
 ## Cut state in Rust, not the frontend
 
 The backend is authoritative for file operations, so keeping cut state in Rust avoids frontend/backend sync issues. The
-frontend queries via IPC when needed. On paste, the backend validates that the live clipboard paths still match the
-stored cut-state paths; a mismatch (another app replaced the clipboard) clears the stale cut state and falls back to a
-copy.
+frontend queries via IPC when needed. On paste, the backend checks that the clipboard still holds that very cut
+(§ "The newest press wins"); if not, it clears the stale cut state and falls back to a copy.
 
 ## E2E mock as a `#[cfg]` module swap, not a `dyn` trait
 

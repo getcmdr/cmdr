@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use super::clipboard_rest;
 use crate::clipboard::cut_paste::{CutEnd, Owed};
 use crate::clipboard::remote::{self, CarriedFiles, EntryKey, EntryMark};
-use crate::clipboard::{self, ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft};
+use crate::clipboard::{self, ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, HeldEntry, WriteCount};
 use cmdr_agent_tools::place::VolumeFacts;
 use cmdr_fs::app_path::NativeRefusal;
+use cmdr_fs::deadline::SESSION_IO_TIMEOUT;
 use cmdr_operations::MutationError;
 
 #[derive(serde::Serialize, specta::Type)]
@@ -127,12 +128,12 @@ async fn write_rows(
             let to_write = paths.clone();
             off_runtime(move || clipboard::platform::write_file_urls(app, to_write, intent))
                 .await
-                .map(|()| paths)
+                .map(|write_count| (paths, write_count))
         }
         Err(refused) => Err(refused),
     };
-    let paths = match written {
-        Ok(paths) => paths,
+    let (paths, write_count) = match written {
+        Ok(written) => written,
         Err(refused) => {
             if intent == ClipboardIntent::Cut {
                 disarm_earlier_cut().await;
@@ -141,10 +142,9 @@ async fn write_rows(
         }
     };
     let count = paths.len();
-    let cut_paths = paths.clone();
     match intent {
         ClipboardIntent::Copy => clipboard::clear_cut_state(),
-        ClipboardIntent::Cut => clipboard::set_cut_state(cut_paths),
+        ClipboardIntent::Cut => clipboard::set_cut_state(paths, write_count),
     }
     Ok(count)
 }
@@ -208,20 +208,29 @@ async fn write_remote(
     volume_id: VolumeId,
     rows: Vec<String>,
     intent: ClipboardIntent,
-    write: impl FnOnce(CarriedFiles) -> Result<(), ClipboardFilesError> + Send + 'static,
+    write: impl FnOnce(CarriedFiles) -> Result<WriteCount, ClipboardFilesError> + Send + 'static,
 ) -> Result<usize, ClipboardFilesError> {
     let count = rows.len();
     let written = off_runtime(move || {
-        let files = remote::carry(&key(), &facts, &volume_id, &rows, intent)?;
+        let key = key();
+        let files = remote::carry(&key, &facts, &volume_id, &rows, intent)?;
         let mark = EntryMark::of(&files.entry);
-        write(files)?;
-        Ok(mark)
+        let mut cut_places = Vec::new();
+        if intent == ClipboardIntent::Cut {
+            // As a paste will name them, and as the pane's own operations do.
+            if let Ok(placed) = remote::read(&key, &files.entry).and_then(|entry| remote::place(&key, &facts, &entry)) {
+                cut_places = clipboard_rest::RemoteCut::new(placed.volume_id, placed.paths).places();
+            }
+            cut_places.extend(rows);
+        }
+        let write_count = write(files)?;
+        Ok((mark, write_count, cut_places))
     })
     .await;
     match written {
-        Ok(mark) => {
+        Ok((mark, write_count, cut_places)) => {
             // ❗ In place of the cut state of local files, which this write took off the clipboard.
-            clipboard::set_entry(mark);
+            clipboard::set_entry(mark, write_count, &cut_places);
             log::info!(target: "clipboard", "Put {count} item(s) of a server or phone on the clipboard ({intent:?})");
             Ok(count)
         }
@@ -238,8 +247,8 @@ async fn write_remote(
 /// clipboard itself (Windows' `Preferred DropEffect`, an Explorer Ctrl+X), or by Cmdr's own cut
 /// state.
 ///
-/// If the clipboard contents no longer match the recorded cut state (the user copied
-/// something else), the stale cut state is automatically cleared.
+/// The newest write wins: a clipboard written since the recorded cut, with the same files too, pastes as
+/// a copy and clears it. Files Cmdr itself moved or deleted since aren't part of the cut.
 ///
 /// Files on a server or a phone come first: a clipboard holds one or the other, since every write
 /// replaces all of it.
@@ -248,7 +257,7 @@ async fn write_remote(
 pub async fn read_clipboard_files(app: tauri::AppHandle) -> Result<ClipboardReadResult, ClipboardFilesError> {
     let reader = app.clone();
     let entry = off_runtime(move || clipboard::platform::read_remote_entry(reader)).await?;
-    let Some(bytes) = entry else {
+    let Some(held) = entry else {
         clipboard::still_holds_entry(None);
         let ender = app.clone();
         return read_for_paste(
@@ -258,23 +267,24 @@ pub async fn read_clipboard_files(app: tauri::AppHandle) -> Result<ClipboardRead
         .await;
     };
     let facts = crate::location::facts::now().await;
-    read_remote_for_paste(EntryKey::of_this_installation, facts, bytes, move |mark, left| {
+    read_remote_for_paste(EntryKey::of_this_installation, facts, held, move |mark, left| {
         clipboard::platform::end_remote_cut(app, mark, left)
     })
     .await
 }
 
-/// The paste's read of an entry of files on a server or a phone: `bytes` as the clipboard held
-/// them, placed among `facts`. Once a move of a cut ends, `end_cut` puts what it left on the clipboard
+/// The paste's read of an entry of files on a server or a phone: `held` as the clipboard had
+/// it, placed among `facts`. Once a move of a cut ends, `end_cut` puts what it left on the clipboard
 /// in the entry's place, or takes the entry off.
 async fn read_remote_for_paste(
     key: fn() -> EntryKey,
     facts: VolumeFacts,
-    bytes: Vec<u8>,
+    held: HeldEntry,
     end_cut: impl FnOnce(EntryMark, Option<CarriedFiles>) + Send + 'static,
 ) -> Result<ClipboardReadResult, ClipboardFilesError> {
     // Whatever cut was read before, this isn't it.
     clipboard::cut_paste::note_read(&[], None);
+    let HeldEntry { bytes, write_count } = held;
     let (mark, facts, read) = off_runtime(move || {
         let key = key();
         let read =
@@ -283,7 +293,7 @@ async fn read_remote_for_paste(
     })
     .await?;
     // ❗ Before a refusal returns: an entry nobody can paste ends the last one written too.
-    let written_by_this_run = clipboard::still_holds_entry(Some(&mark));
+    let written_by_this_run = clipboard::still_holds_entry(Some((&mark, write_count)));
     let (intent, mut placed) = read?;
     let is_cut = intent == ClipboardIntent::Cut;
     let mut nothing_left = false;
@@ -295,7 +305,23 @@ async fn read_remote_for_paste(
             placed.paths = still_cut;
         }
         let volume_id = placed.volume_id.clone();
-        let on_volume = clipboard_rest::RemoteCut::new(volume_id.clone(), placed.paths.clone());
+        // What nobody could ask about when the last move ended: its place may be empty by now.
+        let unsure = clipboard::cut_paste::unsure_of(&mark, &placed.paths);
+        if !unsure.is_empty() {
+            let gone = clipboard_rest::gone_by_now(volume_id.clone(), unsure, SESSION_IO_TIMEOUT).await;
+            clipboard::cut_paste::take_off(&mark, gone);
+            placed.paths = clipboard::cut_paste::still_on(&mark, placed.paths);
+        }
+        let on_volume = clipboard_rest::RemoteCut::new(volume_id.clone(), placed.paths).without_left(&mark);
+        placed.paths = on_volume.paths().to_vec();
+        if placed.paths.is_empty() {
+            // Cmdr took every one of them another way, so the cut has nothing left to move.
+            clipboard::use_up_entry(&mark);
+            if clipboard::cut_paste::hand_line_on(&mark, None) {
+                end_cut(mark, None);
+            }
+            return Ok(no_files());
+        }
         let (cut, placed_paths) = (placed.paths.len(), placed.paths.clone());
         let owed: Owed = Box::new(move |end| {
             clipboard::cut_paste::take_off(&mark, on_volume.taken(&end));
@@ -310,7 +336,15 @@ async fn read_remote_for_paste(
             }
             tauri::async_runtime::spawn(async move {
                 let left = on_volume.left(end).await;
-                let left = clipboard::cut_paste::still_on(&mark, left);
+                if !left.unsure.is_empty() {
+                    let count = left.unsure.len();
+                    log::info!(target: "clipboard", "Nobody could say whether {count} cut item(s) moved, so the next paste asks");
+                    clipboard::cut_paste::note_unsure(&mark, left.unsure);
+                    if let Some(held) = clipboard::cut_paste::entry_now(&mark) {
+                        clipboard::entry_is_unsure(&held);
+                    }
+                }
+                let left = clipboard::cut_paste::still_on(&mark, left.paths);
                 let count = left.len();
                 log::info!(target: "clipboard", "A move of cut items stopped early: {count} of {cut} stay cut");
                 if count == cut {
@@ -386,35 +420,31 @@ async fn read_for_paste(
     end_cut: impl FnOnce(ClipboardFiles, CutLeft) + Send + 'static,
 ) -> Result<ClipboardReadResult, ClipboardFilesError> {
     let held = off_runtime(read).await?;
-    let (clipboard_paths, marked_cut) = (held.paths.clone(), held.marked_cut);
-
-    // Check cut state: if set, verify paths match (order-insensitive)
-    let cut_by_cmdr = if let Some(cut_paths) = clipboard::get_cut_state() {
-        let clipboard_set: HashSet<&PathBuf> = clipboard_paths.iter().collect();
-        let cut_set: HashSet<&PathBuf> = cut_paths.iter().collect();
-
-        if clipboard_set == cut_set {
-            true
-        } else {
-            // Clipboard changed since the cut -- clear stale state
-            clipboard::clear_cut_state();
-            false
-        }
-    } else {
-        false
-    };
+    let (mut clipboard_paths, marked_cut) = (held.paths.clone(), held.marked_cut);
+    let own_cut = clipboard::held_cut(&held);
+    let cut_by_cmdr = own_cut.as_ref().is_some_and(|cut| cut.waits);
 
     if marked_cut && every_source_is_gone(clipboard_paths.clone()).await {
         return Ok(used_up_cut(clipboard_paths, cut_by_cmdr).await);
     }
     let is_cut = marked_cut || cut_by_cmdr;
+    if is_cut && let Some(cut) = own_cut {
+        clipboard_paths = clipboard_rest::keep(clipboard_paths, &cut.stays);
+        if clipboard_paths.is_empty() {
+            log::info!(target: "clipboard", "Every cut item moved or went another way since, so the cut is over");
+            clipboard::cut_paste::note_read(&[], None);
+            clipboard::clear_cut_state();
+            end_cut(held, CutLeft::Files(Vec::new()));
+            return Ok(no_files());
+        }
+    }
 
     let paths = app_texts(&clipboard_paths, clipboard::platform::app_text)?;
     let owed = is_cut.then(|| -> Owed {
-        let paths = paths.clone();
+        let (paths, natives) = (paths.clone(), clipboard_paths.clone());
         Box::new(move |end| {
             tauri::async_runtime::spawn_blocking(move || {
-                let left = clipboard_rest::of_local(held.paths.clone(), &paths, end);
+                let left = clipboard_rest::of_local(natives, &paths, end);
                 if let CutLeft::Files(rest) = &left {
                     let (count, cut) = (rest.len(), paths.len());
                     log::info!(target: "clipboard", "A move of cut items stopped early: {count} of {cut} stay cut");
@@ -483,6 +513,11 @@ async fn used_up_cut(natives: Vec<PathBuf>, cut_by_cmdr: bool) -> ClipboardReadR
             log::warn!(target: "clipboard", "Couldn't empty the used-up cut off the clipboard: {error:?}");
         }
     }
+    no_files()
+}
+
+/// The read of a clipboard with nothing to paste as files.
+fn no_files() -> ClipboardReadResult {
     ClipboardReadResult {
         paths: Vec::new(),
         is_cut: false,
@@ -606,7 +641,10 @@ mod tests {
     #[tokio::test]
     async fn a_refused_cut_disarms_the_earlier_cut() {
         let dir = crate::test_support::AppTestDir::new("clipboard_disarm");
-        crate::clipboard::set_cut_state(vec![dir.app_path().to_native().expect("native").join("earlier.txt")]);
+        crate::clipboard::set_cut_state(
+            vec![dir.app_path().to_native().expect("native").join("earlier.txt")],
+            None,
+        );
         disarm_earlier_cut().await;
         assert_eq!(crate::clipboard::get_cut_state(), None);
     }
@@ -619,7 +657,7 @@ mod tests {
         let dir = crate::test_support::AppTestDir::new("clipboard_used_up");
         let native = dir.app_path().to_native().expect("native");
         let gone = vec![native.join("x1.txt"), native.join("x2.txt")];
-        crate::clipboard::set_cut_state(gone.clone());
+        crate::clipboard::set_cut_state(gone.clone(), None);
         let read = read_for_paste(
             move || {
                 Ok(ClipboardFiles {
@@ -663,7 +701,7 @@ mod tests {
 
     /// Reads a Cmdr cut of `paths` and asserts it still pastes as a move of them, cut kept.
     async fn assert_cut_kept(paths: Vec<std::path::PathBuf>) {
-        crate::clipboard::set_cut_state(paths.clone());
+        crate::clipboard::set_cut_state(paths.clone(), None);
         let on_clipboard = paths.clone();
         let read = read_for_paste(
             move || {

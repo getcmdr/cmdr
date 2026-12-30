@@ -42,16 +42,17 @@ fn use_mock() -> bool {
 /// Writes file URLs to the system pasteboard.
 ///
 /// Places both file URL items (for Finder-compatible paste) and plain-text
-/// newline-separated paths (for pasting into text editors).
-pub fn write_file_urls_to_clipboard(_mtm: MainThreadMarker, paths: &[PathBuf]) -> Result<(), String> {
+/// newline-separated paths (for pasting into text editors). Answers the pasteboard's count of this
+/// write.
+pub fn write_file_urls_to_clipboard(_mtm: MainThreadMarker, paths: &[PathBuf]) -> Result<isize, String> {
     if paths.is_empty() {
         return Err("No paths to write to clipboard".to_string());
     }
 
     if use_mock() {
-        store::write_paths(paths);
+        let write_count = store::write_paths(paths);
         log::info!(target: "clipboard", "[mock-env] wrote {} file URL(s) to in-process clipboard", paths.len());
-        return Ok(());
+        return Ok(write_count);
     }
 
     let pasteboard = NSPasteboard::generalPasteboard();
@@ -65,8 +66,9 @@ pub fn write_file_urls_to_clipboard(_mtm: MainThreadMarker, paths: &[PathBuf]) -
         })
         .collect();
 
-    // Clear existing contents
-    pasteboard.clearContents();
+    // Clear existing contents. ❗ The count comes from here: another app that writes from now on moves it
+    // on, ❌ never a count read afterwards, which could be that app's.
+    let write_count = pasteboard.clearContents();
 
     // Write file URLs via writeObjects. NSURL conforms to NSPasteboardWriting,
     // so we use msg_send! to pass the array without ProtocolObject generic juggling.
@@ -90,7 +92,7 @@ pub fn write_file_urls_to_clipboard(_mtm: MainThreadMarker, paths: &[PathBuf]) -
     pasteboard.setString_forType(&ns_text, pasteboard_type);
 
     log::info!("Wrote {} file URL(s) to clipboard", paths.len());
-    Ok(())
+    Ok(write_count)
 }
 
 /// Reads file URLs from the system pasteboard.
@@ -172,14 +174,13 @@ pub fn read_file_urls_from_clipboard(_mtm: MainThreadMarker) -> Result<Vec<PathB
 const REMOTE_ENTRY_TYPE: &str = "com.veszelovszki.cmdr.remote-files";
 
 /// Puts `entry` on the pasteboard in Cmdr's own type, and `text` for every other app. No file URL:
-/// one to a path no app can open would paste as a broken file.
-pub fn write_remote_entry_to_clipboard(_mtm: MainThreadMarker, entry: &[u8], text: String) -> Result<(), String> {
+/// one to a path no app can open would paste as a broken file. Answers the count of this write.
+pub fn write_remote_entry_to_clipboard(_mtm: MainThreadMarker, entry: &[u8], text: String) -> Result<isize, String> {
     if use_mock() {
-        store::write_remote(entry, text);
-        return Ok(());
+        return Ok(store::write_remote(entry, text));
     }
     let pasteboard = NSPasteboard::generalPasteboard();
-    pasteboard.clearContents();
+    let write_count = pasteboard.clearContents();
     let data = NSData::with_bytes(entry);
     if !pasteboard.setData_forType(Some(&data), &NSString::from_str(REMOTE_ENTRY_TYPE)) {
         return Err("NSPasteboard setData:forType: returned false".to_string());
@@ -188,7 +189,7 @@ pub fn write_remote_entry_to_clipboard(_mtm: MainThreadMarker, entry: &[u8], tex
     // constant the framework initializes at load).
     let text_type = unsafe { NSPasteboardTypeString };
     pasteboard.setString_forType(&NSString::from_str(&text), text_type);
-    Ok(())
+    Ok(write_count)
 }
 
 /// The entry of files on a server or a phone the pasteboard holds, or `None` when it holds

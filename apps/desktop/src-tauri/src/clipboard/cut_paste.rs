@@ -13,7 +13,10 @@
 //! ❗ Paths compare composed (NFC): a paste from a share names its files as the server spells them
 //! (`stored_spellings`), which can be another Unicode form than the clipboard's.
 //!
-//! Portable and pure.
+//! The same reports take a file off a cut that still waits for its paste, whichever operation moved or
+//! deleted it (`state.rs`): F6, F8, a rename, a Retry.
+//!
+//! Portable, and pure up to the process-wide ledger.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
@@ -81,6 +84,8 @@ struct EntryLine {
     now: Option<EntryMark>,
     /// The cut's paths that are off it for good.
     off: HashSet<String>,
+    /// The ones nobody could ask about when a move of them ended: they may have moved.
+    unsure: HashSet<String>,
 }
 
 /// How many cuts' lines to remember: a paste reads its entry seconds before the move ends, and few
@@ -216,6 +221,7 @@ impl<T> CutPastes<T> {
                     marks: vec![*mark],
                     now: Some(*mark),
                     off: HashSet::new(),
+                    unsure: HashSet::new(),
                 });
                 self.lines.len() - 1
             }
@@ -234,6 +240,23 @@ impl<T> CutPastes<T> {
             paths.retain(|path| !line.off.contains(path));
         }
         paths
+    }
+
+    /// Nobody knows of `paths` whether they moved, and of the cut's others somebody does.
+    fn note_unsure(&mut self, mark: &EntryMark, paths: impl IntoIterator<Item = String>) {
+        self.line_of(mark).unsure = paths.into_iter().collect();
+    }
+
+    /// The ones of `paths` nobody knew about.
+    fn unsure_of(&self, mark: &EntryMark, paths: &[String]) -> Vec<String> {
+        let line = self.lines.iter().find(|line| line.marks.contains(mark));
+        line.map_or_else(Vec::new, |line| {
+            paths
+                .iter()
+                .filter(|path| line.unsure.contains(*path))
+                .cloned()
+                .collect()
+        })
     }
 
     /// The entry that holds what's left of `mark`'s cut now, or `None` once it's used up.
@@ -283,9 +306,34 @@ pub(crate) fn claim_for_operation(operation_id: &OperationId, sources: &[AppPath
     true
 }
 
-/// [`CutPastes::note_gone`] on the process-wide ledger.
+/// [`CutPastes::note_gone`] on the process-wide ledger, and off the cut that waits, whoever moves it.
 pub(crate) fn note_gone(operation_id: &OperationId, source: &str) {
+    super::state::note_left(Some(operation_id), source);
     CUT_PASTES.lock_ignore_poison().note_gone(operation_id, source);
+}
+
+/// What was at `place` got another name or went to the trash outside any operation that reports its
+/// sources (F2, a single trash): it's off a waiting cut.
+pub(crate) fn note_moved_away(place: &str) {
+    if super::state::note_left(None, place) {
+        shrink_waiting_cut();
+    }
+}
+
+fn shrink_waiting_cut() {
+    if let Some((was, rest)) = super::state::shrunk_cut() {
+        super::platform::take_off_cut(was, rest);
+    }
+}
+
+/// [`CutPastes::note_unsure`] on the process-wide ledger.
+pub(crate) fn note_unsure(mark: &EntryMark, paths: impl IntoIterator<Item = String>) {
+    CUT_PASTES.lock_ignore_poison().note_unsure(mark, paths);
+}
+
+/// [`CutPastes::unsure_of`] on the process-wide ledger.
+pub(crate) fn unsure_of(mark: &EntryMark, paths: &[String]) -> Vec<String> {
+    CUT_PASTES.lock_ignore_poison().unsure_of(mark, paths)
 }
 
 /// [`CutPastes::take_off`] on the process-wide ledger.
@@ -310,6 +358,11 @@ pub(crate) fn hand_line_on(held: &EntryMark, rest: Option<EntryMark>) -> bool {
 
 /// [`CutPastes::settle`] on the process-wide ledger, then what the end owes.
 pub(crate) fn settle_for_operation(operation_id: &OperationId, ending: MoveEnding) {
+    if ending == MoveEnding::PutBack {
+        super::state::note_put_back(operation_id);
+    } else if super::state::note_settled(operation_id) {
+        shrink_waiting_cut();
+    }
     let settled = CUT_PASTES.lock_ignore_poison().settle(operation_id, ending);
     if let Some((owed, end)) = settled {
         owed(end);

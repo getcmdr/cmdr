@@ -39,7 +39,7 @@ impl Pasteboard {
 
     fn cut(&self, paths: &[PathBuf]) {
         self.write(paths.to_vec());
-        clipboard::set_cut_state(paths.to_vec());
+        clipboard::set_cut_state(paths.to_vec(), Some(self.writes()));
     }
 
     fn held(&self) -> Vec<PathBuf> {
@@ -71,9 +71,17 @@ impl Pasteboard {
             move |was, left| {
                 if was.write_count == Some(ends.writes()) {
                     match left {
-                        CutLeft::Files(rest) if !rest.is_empty() => ends.cut(&rest),
-                        CutLeft::Files(_) | CutLeft::UsedUp => ends.write(Vec::new()),
+                        CutLeft::Files(rest) if !rest.is_empty() => {
+                            ends.write(rest.clone());
+                            clipboard::leave_cut(rest, Some(ends.writes()));
+                        }
+                        CutLeft::Files(_) | CutLeft::UsedUp => {
+                            ends.write(Vec::new());
+                            clipboard::end_handed_over(&was.paths);
+                        }
                     }
+                } else {
+                    clipboard::end_handed_over(&was.paths);
                 }
                 ends.ends.fetch_add(1, Ordering::SeqCst);
             },
@@ -243,11 +251,174 @@ async fn a_respelled_move_leaves_no_cut_state() {
     let composed =
         cmdr_fs::app_path::AppPathBuf::from_wire(&cmdr_fs::name_fold::composed(&native.wire())).expect("an app path");
     let paths = vec![native.to_native_plain().expect("native")];
-    clipboard::set_cut_state(paths);
+    clipboard::set_cut_state(paths, None);
     clipboard::cut_paste::note_read(&[native.wire().into_owned()], Some(Box::new(|_| {})));
     assert!(clipboard::cut_paste::claim_for_operation(
         &OperationId::from_wire("op-respelled-state"),
         &[composed]
     ));
     assert_eq!(clipboard::get_cut_state(), None);
+}
+
+/// An operation other than the paste's own moved or deleted `path`, as the app's sink reports it.
+fn took(operation_id: &OperationId, path: &Path) {
+    clipboard::cut_paste::note_gone(operation_id, &crate::test_support::native_app_path(path).wire());
+}
+
+/// ⌘X in Cmdr, then ⌘C on the very same files in Finder: the newest press wins.
+#[tokio::test]
+async fn a_newer_write_of_the_same_files_pastes_as_a_copy() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_finder");
+    let (cut, _to) = files(&dir, &["a.txt", "b.txt"]);
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    assert!(board.paste_read().await.is_cut, "right after, it moves");
+
+    board.write(cut.clone());
+    let read = board.paste_read().await;
+    assert_eq!(read.paths.len(), 2);
+    assert!(!read.is_cut);
+    assert_eq!(clipboard::get_cut_state(), None, "the cut is over");
+}
+
+/// Windows' clipboard has a cut mark of its own, so the same paths without it are somebody's copy.
+#[tokio::test]
+async fn the_same_files_without_a_cut_mark_paste_as_a_copy() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_explorer");
+    let (cut, _to) = files(&dir, &["a.txt"]);
+    for marked_cut in [true, false] {
+        clipboard::set_cut_state(cut.clone(), None);
+        let paths = cut.clone();
+        let read = read_for_paste(
+            move || {
+                Ok(ClipboardFiles {
+                    paths,
+                    marked_cut,
+                    write_count: None,
+                })
+            },
+            |_, _| {},
+        )
+        .await
+        .expect("a read");
+        assert_eq!(read.is_cut, marked_cut);
+    }
+}
+
+/// F6 or F8 on a cut file, then a newcomer under its old name: ⌘V moves only the others.
+#[tokio::test]
+async fn a_file_another_operation_took_is_off_the_cut() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_f6");
+    let (cut, _to) = files(&dir, &["a.txt", "b.txt"]);
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    let f6 = OperationId::from_wire("op-f6-one");
+    took(&f6, &cut[0]);
+    clipboard::cut_paste::settle_for_operation(&f6, MoveEnding::TookEverything);
+
+    let read = board.paste_read().await;
+    assert_eq!(read.paths, [crate::test_support::native_app_path(&cut[1]).wire()]);
+    assert!(read.is_cut);
+}
+
+/// The folder they were cut in went, and another one has its name: none of its files is the cut's. The
+/// cut is over then.
+#[tokio::test]
+async fn a_cut_whose_folder_was_deleted_takes_nothing() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_f8");
+    let (cut, _to) = files(&dir, &["a.txt", "b.txt"]);
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    let f8 = OperationId::from_wire("op-f8-folder");
+    took(&f8, cut[0].parent().expect("a folder"));
+    clipboard::cut_paste::settle_for_operation(&f8, MoveEnding::TookEverything);
+
+    let read = board.paste_read().await;
+    assert!(read.paths.is_empty() && !read.is_cut);
+    assert!(board.held().is_empty(), "nothing is left on the clipboard");
+}
+
+/// An F6 canceled with everything put back leaves the cut as it was.
+#[tokio::test]
+async fn a_file_put_back_is_on_the_cut_again() {
+    let _turn = TURN.lock().await;
+    let dir = AppTestDir::new("clipboard_local_put_back");
+    let (cut, _to) = files(&dir, &["a.txt", "b.txt"]);
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    let f6 = OperationId::from_wire("op-f6-back");
+    took(&f6, &cut[0]);
+    assert_eq!(board.paste_read().await.paths.len(), 1, "gone while it runs");
+    clipboard::cut_paste::settle_for_operation(&f6, MoveEnding::PutBack);
+    assert_eq!(board.paste_read().await.paths.len(), 2);
+}
+
+/// Retry in the error dialog moves what the paste's own move left, before or after that is back on the
+/// clipboard.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_takes_its_files_off_the_rest_of_the_cut() {
+    let _turn = TURN.lock().await;
+    for retry_first in [true, false] {
+        let dir = AppTestDir::new("clipboard_local_retry");
+        let (cut, to) = files(&dir, &["a.txt", "b.txt", "c.txt"]);
+        for name in ["a.txt", "c.txt"] {
+            std::fs::write(to.join(name), b"theirs").expect("a clash");
+        }
+        let board = Pasteboard::default();
+        board.cut(&cut);
+        let read = board.paste_read().await;
+        let retry = OperationId::from_wire(if retry_first { "op-retry-early" } else { "op-retry-late" });
+        move_read(&read, &to, || {
+            if retry_first {
+                took(&retry, &cut[0]);
+            }
+        })
+        .await;
+        board.cut_ended().await;
+        if !retry_first {
+            took(&retry, &cut[0]);
+        }
+        clipboard::cut_paste::settle_for_operation(&retry, MoveEnding::TookEverything);
+
+        let next = board.paste_read().await;
+        assert_eq!(
+            next.paths,
+            [crate::test_support::native_app_path(&cut[2]).wire()],
+            "retry_first: {retry_first}"
+        );
+        assert!(next.is_cut);
+    }
+}
+
+/// F2 and a single trash report no sources, so their commands say it.
+#[tokio::test]
+async fn a_renamed_file_is_off_the_cut() {
+    let _turn = TURN.lock().await;
+    crate::test_support::ensure_system_drive_root_volume();
+    let dir = crate::test_support::TestDir::on_system_drive("clipboard_local_f2");
+    let cut = vec![dir.join("a.txt"), dir.join("b.txt")];
+    for path in &cut {
+        std::fs::write(path, b"mine").expect("a file");
+    }
+    let board = Pasteboard::default();
+    board.cut(&cut);
+    crate::commands::rename::rename_file_replying(
+        crate::test_support::native_app_path(&cut[0]).wire().into_owned(),
+        "z.txt".to_string(),
+        false,
+        None,
+        Initiator::User,
+        |_| {},
+    )
+    .await
+    .expect("renamed");
+    std::fs::write(&cut[0], b"new").expect("a newcomer");
+
+    let read = board.paste_read().await;
+    assert_eq!(read.paths, [crate::test_support::native_app_path(&cut[1]).wire()]);
+    assert!(read.is_cut);
 }

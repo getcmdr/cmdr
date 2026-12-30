@@ -49,12 +49,19 @@ pub async fn move_to_trash(
     // Defensive registration with the downloads watcher's ignore set; no-ops
     // outside ~/Downloads.
     crate::downloads::note_pending_write_for_cmdr(&path_buf);
+    let place = expand_tilde(&path);
 
     // Journal as a one-item trash op (captures the in-trash location + the
     // subtree's search leaves), mirroring the batch trash path.
     match tokio::time::timeout(
         Duration::from_secs(15),
-        tokio::task::spawn_blocking(move || engine.trash_single_journaled(&path_buf, initiator)),
+        tokio::task::spawn_blocking(move || {
+            let trashed = engine.trash_single_journaled(&path_buf, initiator);
+            if trashed.is_ok() {
+                crate::clipboard::cut_paste::note_moved_away(&place);
+            }
+            trashed
+        }),
     )
     .await
     {
@@ -264,10 +271,17 @@ pub(crate) async fn rename_file_replying(
     // wedges the phone.
     // Named up front, so a `StillRunning` reply can say which operation to watch and cancel.
     let operation_id = cmdr_operation_log::new_operation_id();
+    let place = from_path.wire().into_owned();
+    let renaming = engine.rename_managed_as(operation_id.clone(), from_path, to_path, force, volume_id, initiator);
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        Some(operation_id.clone()),
-        engine.rename_managed_as(operation_id, from_path, to_path, force, volume_id, initiator),
+        Some(operation_id),
+        async move {
+            renaming.await?;
+            // Past the reply's deadline too: a cut of the old name is off the clipboard's cut.
+            crate::clipboard::cut_paste::note_moved_away(&place);
+            Ok(())
+        },
         on_settled,
     )
     .await

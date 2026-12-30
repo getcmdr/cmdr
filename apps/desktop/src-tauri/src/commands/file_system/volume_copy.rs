@@ -163,7 +163,7 @@ pub(crate) async fn move_between_volumes_on(
     let operation_id = OperationId::from_wire(started.operation_id.as_str());
     // The dialog's Move on a promised drop (`drop_in/folders.rs`), same as a copy.
     let _ = crate::drop_in::folders::claim_for_operation(&operation_id, &sources);
-    // A paste of an Explorer cut owes Explorer a word once it lands (`clipboard/cut_paste.rs`).
+    // A paste of a cut: its end leaves the rest on the clipboard (`clipboard/cut_paste.rs`).
     let _ = crate::clipboard::cut_paste::claim_for_operation(&operation_id, &sources);
     Ok(started)
 }

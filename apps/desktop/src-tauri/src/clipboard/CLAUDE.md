@@ -12,37 +12,39 @@ move-vs-copy decision happens at paste time: a cut is Cmdr's own flag on macOS (
   `linux.rs`/`unsupported.rs`, `arboard_text.rs` (plain text on Linux and Windows), and `shell_formats.rs` (pure bytes
   of the Windows formats; tested on every OS).
 - `remote.rs`: files on a server or a phone, in Cmdr's own format.
-- `cut_paste.rs`: follows a paste of a cut from the read to the move's end; `commands/clipboard_rest.rs`: what it left.
+- `cut_paste.rs`: follows a cut's paste to the move's end; `commands/clipboard_rest.rs`: what it left.
 - `pasteboard.rs` / `mock.rs` / `store.rs`: macOS FFI, its E2E mock, and their shared statics.
 - `payload.rs` / `paste_file.rs`: paste content (text, image, PDF) as a new file. `state.rs`: what this process wrote
-  last, its cut included.
+  last. `left_places.rs`: which cut files Cmdr itself took since.
 
 ## Gotchas
 
-- **NSPasteboard is NOT thread-safe**: all pasteboard calls dispatch to the main thread via `run_on_main_thread`.
-- **The Windows clipboard is a system-wide lock another app can hold**: `windows.rs` retries a bounded number of times,
-  and the commands run every seam call in `spawn_blocking`, ❌ never on the main thread or the async runtime.
+- **NSPasteboard is NOT thread-safe**: every call runs on the main thread (`run_on_main_thread`).
+- **The Windows clipboard is a lock another app can hold**: `windows.rs` retries, bounded, and the commands run every seam
+  call in `spawn_blocking`, ❌ never on the main thread or the async runtime.
 - **Clipboard paths cross as PLAIN native paths** (`to_native_plain`): other apps read `CF_HDROP` without `\\?\`. A row
   whose plain form names another file (long path, trailing dot, `CON`) refuses the whole set as `NoPlainPath`.
 - **Paths come back as app paths** (`C:\x` → `C:/x`) in `read_clipboard_files`, so the move the paste starts names
-  what `cut_paste.rs` noted. ❌ Don't hand the frontend native text.
+  what `cut_paste.rs` noted. ❌ No native text to the frontend.
 - ❗ **When a cut's move ends, the clipboard holds the rest of it** (`terminal_effects` settles). ❌ Never an item the
   move reported gone, whatever has its name now; ❌ never over a newer clipboard. `DETAILS.md` § "What a stopped move
   leaves".
 - **A whole marked cut tells its source** `Performed DropEffect` = NONE and `Paste Succeeded` = MOVE (❌ never `Performed
   DropEffect` = MOVE: that asks Explorer to delete).
-- **A marked cut whose files are all gone is used up** (Explorer pasted it): the paste reads no files. Gone needs the parent
-  folder still there: a missing drive also reads "not found", and its cut must stay. `DETAILS.md` § Windows.
+- **A marked cut whose files are all gone is used up** (Explorer pasted it). Gone needs the parent folder still there: a
+  missing drive also reads "not found", and its cut must stay. `DETAILS.md` § Windows.
 - **Paths coming IN pass the plain-form rule too**: a plain `C:\x\a.` or `C:\x\CON` from another app refuses the whole
-  paste (`UnreadablePath`), ❌ never a subset. A refused cut disarms the earlier one, so Ctrl+V never moves stale files.
-- **Cut state lives in Rust.** A clipboard that no longer matches it clears it and pastes as a copy.
+  paste (`UnreadablePath`), ❌ never a subset. A refused cut disarms the earlier one.
+- ❗ **The newest press wins**: a cut moves only from the very write that made it (`state.rs`: macOS' `changeCount`,
+  Windows' cut mark). ❌ Never by paths alone. In doubt a paste copies or asks.
+- ❗ **What Cmdr moves or deletes another way comes off a waiting cut** (F6, F8, F2, a Retry). A new mutation that reports no
+  sources calls `note_moved_away`.
 - **A scheme path never becomes a file URL**: `native_rows` refuses it. A server's or a phone's rows go through
   `remote.rs`; the frontend refuses archives and other routed panes.
 - ❗ **An entry of `remote.rs` is outside input**, seal or no seal: any app can put an old one back. ❌ Never let it
   spell a volume or root, ❌ never put more in it than the pane shows. A move of any but this process's last asks first
   (`written_by_this_run`). `DETAILS.md` § "Files on a server or a phone".
-- **Paste-content-as-file uses a SEPARATE `ClipboardData` static**: merged, it would clobber a pending file copy.
+- **Paste-content-as-file has its OWN `ClipboardData` static**: merged, it would clobber a file copy.
 - **Runtime `CMDR_CLIPBOARD_BACKEND=mock`** lives in `pasteboard.rs` (macOS): `docs/tooling/instance-isolation.md`.
 
-Full details (why `objc2`, why the plain Windows clipboard API over `OleSetClipboard`, the E2E mock
-as a `cfg` swap, the cut handshake): `DETAILS.md`.
+Full details and decisions: `DETAILS.md`.

@@ -35,7 +35,7 @@ use windows::Win32::UI::Shell::{
 use windows::core::{PCWSTR, w};
 
 use super::super::remote::{CarriedFiles, EntryMark};
-use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft};
+use super::super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, HeldEntry, WriteCount};
 use super::shell_formats::{self, DROPEFFECT_COPY, DROPEFFECT_MOVE, DROPEFFECT_NONE};
 
 pub(crate) use super::arboard_text::{read_text, write_text};
@@ -205,13 +205,14 @@ fn units(path: &std::path::Path) -> Vec<u16> {
 }
 
 /// Puts `paths` on the clipboard as files for `intent`, with their text. The caller crossed them
-/// to their plain form (`to_native_plain`), the one other apps read.
+/// to their plain form (`to_native_plain`), the one other apps read. No count: the clipboard's own
+/// mark says whether the newest write was a cut.
 pub(crate) fn write_file_urls(
     _app: AppHandle,
     paths: Vec<PathBuf>,
     intent: ClipboardIntent,
-) -> Result<(), ClipboardFilesError> {
-    write_files(&paths, intent)
+) -> Result<WriteCount, ClipboardFilesError> {
+    write_files(&paths, intent).map(|()| None)
 }
 
 fn write_files(paths: &[PathBuf], intent: ClipboardIntent) -> Result<(), ClipboardFilesError> {
@@ -263,13 +264,39 @@ fn read_marked_files(open: &OpenClipboardGuard, effect_format: u32) -> Result<Cl
 const REMOTE_ENTRY_FORMAT: PCWSTR = w!("Cmdr remote files");
 
 /// Puts the entry on the clipboard in Cmdr's own format, and the names as text for every other app.
-pub(crate) fn write_remote_entry(_app: AppHandle, files: CarriedFiles) -> Result<(), ClipboardFilesError> {
-    write_entry(&files)
+pub(crate) fn write_remote_entry(_app: AppHandle, files: CarriedFiles) -> Result<WriteCount, ClipboardFilesError> {
+    write_entry(&files).map(Some)
 }
 
-fn write_entry(files: &CarriedFiles) -> Result<(), ClipboardFilesError> {
+/// Answers which write this was.
+fn write_entry(files: &CarriedFiles) -> Result<isize, ClipboardFilesError> {
     let entry_format = registered_format(REMOTE_ENTRY_FORMAT)?;
-    put_entry(&OpenClipboardGuard::acquire()?, entry_format, files)
+    let written = {
+        let open = OpenClipboardGuard::acquire()?;
+        put_entry(&open, entry_format, files)?;
+        sequence()
+    };
+    Ok(count_once_closed(entry_format, &files.entry, written))
+}
+
+/// The clipboard's count of changes.
+fn sequence() -> isize {
+    // SAFETY: takes no arguments.
+    unsafe { GetClipboardSequenceNumber() as isize }
+}
+
+/// The count that names the write of `entry`, which was `written` before the clipboard closed: closing
+/// may add the formats Windows makes itself. ❗ Read only while the clipboard still holds that entry.
+/// Otherwise `written` stays, which another app's write has moved past.
+fn count_once_closed(entry_format: u32, entry: &[u8], written: isize) -> isize {
+    match OpenClipboardGuard::acquire() {
+        Ok(open) if held_entry(&open, entry_format).as_deref() == Some(entry) => sequence(),
+        _ => written,
+    }
+}
+
+fn held_entry(open: &OpenClipboardGuard, entry_format: u32) -> Option<Vec<u8>> {
+    read_format(open, entry_format).map(shell_formats::entry_of_block)
 }
 
 /// [`write_entry`] on the open clipboard.
@@ -282,10 +309,15 @@ fn put_entry(open: &OpenClipboardGuard, entry_format: u32, files: &CarriedFiles)
 }
 
 /// The entry on the clipboard, or `None` when it holds something else.
-pub(crate) fn read_remote_entry(_app: AppHandle) -> Result<Option<Vec<u8>>, ClipboardFilesError> {
+pub(crate) fn read_remote_entry(_app: AppHandle) -> Result<Option<HeldEntry>, ClipboardFilesError> {
+    read_entry()
+}
+
+fn read_entry() -> Result<Option<HeldEntry>, ClipboardFilesError> {
     let entry_format = registered_format(REMOTE_ENTRY_FORMAT)?;
     let open = OpenClipboardGuard::acquire()?;
-    Ok(read_format(&open, entry_format).map(shell_formats::entry_of_block))
+    let write_count = Some(sequence());
+    Ok(held_entry(&open, entry_format).map(|bytes| HeldEntry { bytes, write_count }))
 }
 
 /// Runs `work` on a thread of its own: opening the clipboard can wait for another app.
@@ -310,15 +342,21 @@ pub(crate) fn end_remote_cut(_app: AppHandle, mark: EntryMark, left: Option<Carr
 fn end_entry(mark: &EntryMark, left: Option<&CarriedFiles>) -> Result<(), ClipboardFilesError> {
     let entry_format = registered_format(REMOTE_ENTRY_FORMAT)?;
     let open = OpenClipboardGuard::acquire()?;
-    let held = read_format(&open, entry_format).map(|block| EntryMark::of(&shell_formats::entry_of_block(block)));
+    let before = sequence();
+    let held = held_entry(&open, entry_format).map(|entry| EntryMark::of(&entry));
     if held.as_ref() != Some(mark) {
         return Ok(());
     }
-    match left {
-        Some(files) => put_entry(&open, entry_format, files),
+    let Some(files) = left else {
         // SAFETY: the clipboard is open on this thread (`open`).
-        None => unsafe { EmptyClipboard() }.map_err(|e| unexpected("EmptyClipboard", &e)),
-    }
+        return unsafe { EmptyClipboard() }.map_err(|e| unexpected("EmptyClipboard", &e));
+    };
+    put_entry(&open, entry_format, files)?;
+    let written = sequence();
+    drop(open);
+    let now = count_once_closed(entry_format, &files.entry, written);
+    super::super::state::entry_rewritten(&EntryMark::of(&files.entry), Some(before), Some(now));
+    Ok(())
 }
 
 /// The app path for a path another app put in `CF_HDROP`, or `None` when it names no file for
@@ -343,10 +381,20 @@ pub(crate) fn drop_cut_mark(paths: Vec<PathBuf>) -> Result<(), ClipboardFilesErr
 /// A cut that moved whole ends with the handshake; else the rest takes its place. Another app's cut
 /// is Cmdr's from then on, and that app's ghosted icons clear, since its clipboard is gone.
 pub(crate) fn end_cut(_app: AppHandle, was: ClipboardFiles, left: CutLeft) {
-    later(move || match left {
-        CutLeft::UsedUp => settle_cut(&was.paths),
-        CutLeft::Files(rest) => leave_rest(&was.paths, rest),
+    later(move || {
+        let ended = match left {
+            CutLeft::UsedUp => settle_cut(&was.paths),
+            CutLeft::Files(rest) => leave_rest(&was.paths, rest),
+        };
+        // Whatever wasn't put back as a waiting cut is over.
+        super::super::state::end_handed_over(&was.paths);
+        ended
     });
+}
+
+/// The clipboard's mark would let any app, and Cmdr's next run, move what has those names now.
+pub(crate) fn take_off_cut(was: Vec<PathBuf>, rest: Vec<PathBuf>) {
+    later(move || leave_rest(&was, rest));
 }
 
 /// Puts `rest` on the clipboard, cut, if it still holds the cut of `paths`; empties it when nothing's
@@ -359,7 +407,7 @@ fn leave_rest(paths: &[PathBuf], rest: Vec<PathBuf>) -> Result<(), ClipboardFile
     let open = OpenClipboardGuard::acquire()?;
     if holds_cut(&open, effect_format, paths)? {
         put_files(&open, effect_format, &rest, ClipboardIntent::Cut)?;
-        super::super::set_cut_state(rest);
+        super::super::state::leave_cut(rest, None);
     }
     Ok(())
 }
@@ -473,6 +521,7 @@ fn set_effect(data: &IDataObject, format: u32, effect: u32) -> Result<(), Clipbo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Ole::CF_TEXT;
 
     /// A clipboard path reads as its app path only when it names its file for certain.
     #[test]
@@ -568,6 +617,18 @@ mod tests {
         write_entry(&files).expect("entry");
         assert!(read_back().paths.is_empty(), "the files went");
         assert_eq!(entry_back(), Some(files.entry.clone()));
+
+        // The count tells one write from the next, the very same bytes included, and reading moves
+        // nothing on, not even a text format Windows makes itself.
+        let count_now = || read_entry().expect("read").expect("an entry").write_count;
+        let ours = write_entry(&files).expect("entry");
+        assert_eq!(count_now(), Some(ours));
+        let _ = read_format(&OpenClipboardGuard::acquire().expect("open"), u32::from(CF_TEXT.0));
+        assert_eq!(count_now(), Some(ours), "reading isn't a write");
+        let again = write_entry(&files).expect("entry");
+        assert_ne!(again, ours);
+        assert_eq!(count_now(), Some(again));
+
         let rest = CarriedFiles {
             entry: br#"{"version":2}"#.to_vec(),
             names: vec!["b 🦀.jpg".into()],

@@ -13,10 +13,10 @@ use gtk::{Clipboard, TargetEntry, TargetFlags};
 use tauri::AppHandle;
 
 use super::super::remote::{CarriedFiles, EntryMark};
-use super::super::{ClipboardFilesError, ClipboardIntent};
+use super::super::{ClipboardFilesError, ClipboardIntent, HeldEntry, WriteCount};
 
 pub(crate) use super::arboard_text::{read_text, write_text};
-pub(crate) use super::unsupported::{app_text, drop_cut_mark, end_cut, paste_as_file, read_file_urls};
+pub(crate) use super::unsupported::{app_text, drop_cut_mark, end_cut, paste_as_file, read_file_urls, take_off_cut};
 
 /// The entry's MIME type (`clipboard::remote`). Every Cmdr build shares it.
 const REMOTE_ENTRY_TYPE: &str = "application/x-cmdr-remote-files";
@@ -111,7 +111,7 @@ pub(crate) fn write_file_urls(
     app: AppHandle,
     _paths: Vec<PathBuf>,
     _intent: ClipboardIntent,
-) -> Result<(), ClipboardFilesError> {
+) -> Result<WriteCount, ClipboardFilesError> {
     on_main(&app, move |tx| {
         drop_entry(&clipboard(), move || {
             let _ = tx.send(());
@@ -120,23 +120,27 @@ pub(crate) fn write_file_urls(
     Err(ClipboardFilesError::NotSupported)
 }
 
-/// Takes the clipboard for the entry and the names, on GTK's main thread.
-pub(crate) fn write_remote_entry(app: AppHandle, files: CarriedFiles) -> Result<(), ClipboardFilesError> {
+/// Takes the clipboard for the entry and the names, on GTK's main thread. ❗ No count of the write: GTK
+/// has none, so an app that puts the very same entry back can't be told from Cmdr.
+pub(crate) fn write_remote_entry(app: AppHandle, files: CarriedFiles) -> Result<WriteCount, ClipboardFilesError> {
     let taken = on_main(&app, move |tx| {
         let _ = tx.send(offer(&clipboard(), files));
     })?;
     if taken {
-        Ok(())
+        Ok(None)
     } else {
         Err(unexpected("GTK didn't take the clipboard"))
     }
 }
 
 /// Asks the clipboard's owner for the entry, on GTK's main thread.
-pub(crate) fn read_remote_entry(app: AppHandle) -> Result<Option<Vec<u8>>, ClipboardFilesError> {
+pub(crate) fn read_remote_entry(app: AppHandle) -> Result<Option<HeldEntry>, ClipboardFilesError> {
     on_main(&app, move |tx| {
         request(&clipboard(), move |_, entry| {
-            let _ = tx.send(entry);
+            let _ = tx.send(entry.map(|bytes| HeldEntry {
+                bytes,
+                write_count: None,
+            }));
         });
     })
 }

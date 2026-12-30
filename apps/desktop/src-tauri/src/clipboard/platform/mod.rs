@@ -8,7 +8,9 @@ use cmdr_operations::MutationError;
 use tauri::AppHandle;
 
 use super::remote::{CarriedFiles, EntryMark};
-use super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, PasteClipboardReply};
+use super::{
+    ClipboardFiles, ClipboardFilesError, ClipboardIntent, CutLeft, HeldEntry, PasteClipboardReply, WriteCount,
+};
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -37,15 +39,16 @@ mod shell_formats;
 
 /// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
 fn _signatures() {
-    let _: fn(AppHandle, Vec<PathBuf>, ClipboardIntent) -> Result<(), ClipboardFilesError> = write_file_urls;
+    let _: fn(AppHandle, Vec<PathBuf>, ClipboardIntent) -> Result<WriteCount, ClipboardFilesError> = write_file_urls;
     let _: fn(AppHandle) -> Result<ClipboardFiles, ClipboardFilesError> = read_file_urls;
     let _: fn(&AppHandle, String) -> Result<(), String> = write_text;
     let _: fn(AppHandle) -> Result<Option<String>, String> = read_text;
     let _: fn(AppHandle, ClipboardFiles, CutLeft) = end_cut;
     let _: fn(&std::path::Path) -> Option<String> = app_text;
     let _: fn(Vec<PathBuf>) -> Result<(), ClipboardFilesError> = drop_cut_mark;
-    let _: fn(AppHandle, CarriedFiles) -> Result<(), ClipboardFilesError> = write_remote_entry;
-    let _: fn(AppHandle) -> Result<Option<Vec<u8>>, ClipboardFilesError> = read_remote_entry;
+    let _: fn(Vec<PathBuf>, Vec<PathBuf>) = take_off_cut;
+    let _: fn(AppHandle, CarriedFiles) -> Result<WriteCount, ClipboardFilesError> = write_remote_entry;
+    let _: fn(AppHandle) -> Result<Option<HeldEntry>, ClipboardFilesError> = read_remote_entry;
     let _: fn(AppHandle, EntryMark, Option<CarriedFiles>) = end_remote_cut;
     // An `async fn` doesn't coerce to a fn pointer, so this pin names its arguments and the output its
     // future resolves to.
@@ -57,14 +60,16 @@ fn _signatures() {
 
 /// Puts `paths` (native, plain form) on the clipboard as files for `intent`, and as their text,
 /// one per line. Blocks until the OS answers, retrying a clipboard another app holds open, so
-/// the command runs it off the async runtime (`spawn_blocking`).
+/// the command runs it off the async runtime (`spawn_blocking`). Answers which write this was, where
+/// the OS counts them.
 pub(crate) use imp::write_file_urls;
 
 /// The files on the clipboard, and whether it marks them cut. Blocks as [`write_file_urls`] does.
 pub(crate) use imp::read_file_urls;
 
 /// Puts files on a server or a phone on the clipboard, replacing what it held: the entry in a format
-/// of Cmdr's own, and the names as text for every other app. Blocks as [`write_file_urls`] does.
+/// of Cmdr's own, and the names as text for every other app. Blocks and answers as
+/// [`write_file_urls`] does.
 pub(crate) use imp::write_remote_entry;
 
 /// The entry [`write_remote_entry`] put there (this Cmdr, another one, or an app that made it up:
@@ -100,6 +105,11 @@ pub(crate) use imp::app_text;
 /// newer cut was refused: the next paste mustn't move the earlier files. Windows empties the
 /// clipboard when it still holds exactly that cut; macOS and Linux have no mark to drop.
 pub(crate) use imp::drop_cut_mark;
+
+/// Files of Cmdr's own cut of `was` moved or went another way, and `rest` is what's still cut (can be
+/// empty). Windows, whose clipboard says "cut" to every app and outlives this process, then holds
+/// `rest`, if it still holds that very cut; elsewhere the cut is only in `state.rs`. Returns at once.
+pub(crate) use imp::take_off_cut;
 
 /// Writes the clipboard's highest-intent non-file content (image, PDF, text) into `directory`
 /// as a new `pasted.<ext>` file, under the instant-mutation reply deadline.
