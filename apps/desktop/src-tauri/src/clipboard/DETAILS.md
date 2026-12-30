@@ -97,21 +97,21 @@ How each clipboard tells (`WriteCount`, `state.rs`):
 F6, F8, or a Retry on a cut file empties its place, and whatever has that name later is somebody else's.
 
 - Every operation's sink reports the sources that left (`terminal_effects::source_done`), and `left_places.rs` keeps the
-  ones that are places of the last cut or folders above them. An instant rename and an
-  Undo report none, so the engine says each place through `EngineEvents::item_left`, whoever asked; the single trash's
-  command calls `note_moved_away`. A move Cmdr didn't make (Finder, a terminal) isn't seen.
+  ones that are places of the last cut or folders above them. An instant rename and an Undo report none, so the engine
+  says each place through `EngineEvents::item_left`, whoever asked; the single trash's command calls `note_moved_away`.
+  A move Cmdr didn't make (Finder, a terminal) isn't seen.
 - The paste's read leaves them out. Nothing left: the clipboard is emptied, and the paste finds no files.
 - An operation that put everything back puts them back on the cut, unless another one took them since: every operation
   that emptied a place counts. A later Undo from the log doesn't put them back.
 - While a paste's own move has the cut, the places are still watched, so a Retry that starts before the rest is back on
   the clipboard counts.
 - **On Windows the clipboard is rewritten too** (`take_off_cut`), since its mark lets any app, and Cmdr's next run, move
-  what has those names. An Explorer cut Cmdr hasn't pasted isn't followed. Once
-  the clipboard no longer holds the cut, `state.rs::end_shrunk` ends it: Explorer's cut of a newcomer with an old name is
-  told from Cmdr's by its paths alone.
+  what has those names. An Explorer cut Cmdr hasn't pasted isn't followed. Once the clipboard no longer holds the cut,
+  `state.rs::end_shrunk` ends it: Explorer's cut of a newcomer with an old name is told from Cmdr's by its paths alone.
 - Places compare as text, this computer's in either case where its disks do (a folder opened by a typed path keeps the
-  typed case). Two spellings through a link (`/tmp/x`, `/private/tmp/x`) are two places. A phone's rows (`/DCIM/x`) look like this computer's paths, so an operation on one can take the
-  other's off: the paste then leaves a file out, ❌ never the wrong one in.
+  typed case). Two spellings through a link (`/tmp/x`, `/private/tmp/x`) are two places. A phone's rows (`/DCIM/x`) look
+  like this computer's paths, so an operation on one can take the other's off: the paste then leaves a file out, ❌ never
+  the wrong one in.
 
 ## What a stopped move leaves
 
@@ -138,12 +138,13 @@ paste takes the rest. Nothing left, and it's empty. The same on every OS for an 
 A folder that merged, or kept files a Skip left in it, is still at its source, so it stays on the cut. On Windows the rest of
 an Explorer cut becomes Cmdr's: Explorer gets no word, since `Paste Succeeded` speaks for every file.
 
-Until step 5 lands, a paste reads the old entry, less what the ledger knows is off it (`cut_paste.rs::still_on`, from the
-terminal event on). Two pastes of one entry share its line there: each end replaces whatever entry holds the rest by then, and
-names nothing the other took. Paths compare composed: a paste from a share names its files as the server spells them, and an
-unclaimed cut would stay armed on files that are gone. Until step 4's answer is in,
-a paste asks first (`entry_is_asked_about`): a phone can take minutes, and nobody knows yet what's unsure. The questions of step 4 have no deadline (dropping a phone's answer wedges
-the phone); a late one finds the clipboard moved on and changes nothing.
+Until step 5 lands, a paste reads the old entry, less what the ledger knows is off it (`cut_paste.rs::still_on`, from
+the terminal event on). Two pastes of one entry share its line there: each end replaces whatever entry holds the rest by
+then, and names nothing the other took. Paths compare composed: a paste from a share names its files as the server
+spells them, and an unclaimed cut would stay armed on files that are gone. Until step 4's answer is in, a paste asks
+first (`entry_is_asked_about`): a phone can take minutes, and nobody knows yet what's unsure. The questions of step 4
+have no deadline (dropping a phone's answer wedges the phone); a late one finds the clipboard moved on and changes
+nothing.
 
 ## Windows
 
