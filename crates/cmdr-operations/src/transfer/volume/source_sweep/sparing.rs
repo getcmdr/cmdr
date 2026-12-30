@@ -10,7 +10,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::super::super::super::held_by_archive::HeldByArchive;
 use super::super::super::super::locked_sources::LockedPlan;
-use super::super::super::super::stream_losses::would_lose_on_volume;
+use super::super::super::super::volume_streams::would_lose_on_volume;
 use super::super::transfer_error::{AtPath, PathedVolumeError};
 use super::super::undated_originals::UndatedCheck;
 use super::{Cut, FolderLeftovers, Sweep};

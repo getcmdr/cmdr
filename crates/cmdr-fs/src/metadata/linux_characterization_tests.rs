@@ -54,6 +54,7 @@ fn apply_staged_on_a_file_puts_on_xattrs_mode_and_the_mtime() {
             name: "user.cmdr-test".into(),
             value: b"v".to_vec(),
         }],
+        ..CarriedMetadata::default()
     };
     let times = StagedTimes {
         modified: Some(at(2_000_000)),
@@ -84,8 +85,7 @@ fn apply_staged_on_a_link_takes_no_mode_and_no_dates() {
     let carried = CarriedMetadata {
         created: None,
         mode: Some(0o600),
-        flags: UserFlags::NONE,
-        xattrs: Vec::new(),
+        ..CarriedMetadata::default()
     };
     let times = StagedTimes {
         modified: Some(at(2_000_000)),

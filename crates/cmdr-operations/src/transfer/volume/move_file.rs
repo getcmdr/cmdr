@@ -14,7 +14,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
-use super::super::super::stream_losses::holds_more_streams;
+use super::super::super::volume_streams::holds_more_streams;
 use super::super::transfer_driver::FileProgress;
 #[cfg(not(target_family = "wasm"))]
 use super::move_file_native::NativeEnds;

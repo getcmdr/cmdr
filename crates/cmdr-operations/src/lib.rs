@@ -307,6 +307,7 @@ mod undated_originals_tests;
 mod undo_test_support;
 mod unique_name;
 mod validation;
+mod volume_streams;
 #[cfg(test)]
 mod volume_undo_tests;
 #[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.

@@ -48,12 +48,12 @@ use cmdr_operation_log::types::{OpKind, OperationId};
 
 use super::event_sinks::OperationEventSink;
 use super::state::{StopMeans, WriteOperationState};
-use super::stream_losses::holds_more_streams;
 use super::transfer::volume::{
     MoveFileRefusal, flush_landed_natively, land_file, move_file_across_volumes, prove_durable, remove_landed_source,
 };
 use super::types::{WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::NodeKind;
+use super::volume_streams::holds_more_streams;
 
 /// Starting a reversal as a managed operation, and the claim it gives back when it never ran.
 mod dispatch;
