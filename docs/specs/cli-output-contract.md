@@ -104,7 +104,7 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
   `needsPerson`, `noWindow`, `dialogOpen`, and `request-access` answering `declined` or `pending`.
 - **6**: it isn't there, or can't be read. `miss` (`sizes` and `inspect`: on every row), a job in `state: "unknown"`,
   `sourceUnavailable`, `parentNotFound`, `volumeNotFound`, `unknownOperation`, `notControllable`.
-- **7**: Cmdr can't be reached, or is too old. The seven `Unreachable` tokens, new `socketBlocked` and `unknownTool`.
+- **7**: Cmdr can't be reached, or is too old. The eight `Unreachable` tokens, and new `unknownTool`.
 - **8**: **queued for a person, and nothing has changed.** `state: "queued"` with a `proposalId`.
 - **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
   skipped, too); a partial rollback or tag.
@@ -157,11 +157,11 @@ the grant answer itself. No exception in `admit`; like any first command, it rai
 
 ### A sandboxed shell
 
-Some agents run commands that may not open a socket or start an app. Today that reads as `couldNotConnect` ("quit and
-reopen Cmdr"), or `cmdrNotFound` when `open` is blocked, and both mislead. The OS refusing the socket (`EPERM`,
-`EACCES`) becomes `socketBlocked`, whose sentence names the one to allow, `agent-socket/cmdr.sock` in Cmdr's data
-folder. `cmdrNotFound` also says to open Cmdr by hand. The reference page adds that the grant then decides what's
-reachable. ❌ No fallback over TCP or files.
+Some agents run commands that may not open a socket or start an app. When the OS refuses the socket, the answer is
+`socketBlocked`, whose sentence names the one to allow, `agent-socket/cmdr.sock` in Cmdr's data folder. When it refuses
+`open`, the answer is `cmdrNotFound`, whose sentence says to open Cmdr by hand. Both are built, for `cmdr mcp`:
+`crates/cmdr-cli/DETAILS.md` § Reaching Cmdr. The reference page adds that the grant then decides what's reachable. ❌
+No fallback over TCP or files.
 
 ## Five commands
 
@@ -202,7 +202,7 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
 4. **Plain output and help (S).** Blocked by 3.
 5. **Waiting (M)**: the wait every change has, `--no-wait`, `job --wait`, `--timeout`, `--jsonl`, and `untilProgress`,
    MCP progress included. The tool half is free; the rest needs 3.
-6. **The sandbox: `socketBlocked` and its sentence (S).** Free, and helps `cmdr mcp` today.
+6. **The sandbox: `socketBlocked` and its sentence (S).** Done, and helps `cmdr mcp` today.
 7. **`status`, `request-access`, and the license in `initialize` (S).** The license is free; the rest needs 3 and G6a.
 8. **Queued changes: code 8 (S).** Blocked by 3 and #1994's G9a, and lands with it: a day later, queued reads as 0.
 9. **`rollback` (S).** Blocked by 3 and #1994's G10.

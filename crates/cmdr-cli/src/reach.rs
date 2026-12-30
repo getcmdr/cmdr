@@ -2,6 +2,7 @@
 //! Every way this can end short of a connection is a typed [`Unreachable`], which `cmdr mcp`
 //! hands the agent as `data.refusal` (`unreachable.rs`).
 
+use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use crate::locate::Place;
@@ -22,7 +23,7 @@ pub(crate) enum Unreachable {
     NoDataDir,
     /// The data dir is so deep the socket path overflows the kernel's limit.
     AddressTooLong,
-    /// Nothing to start: no bundle answered `open`.
+    /// Starting Cmdr didn't work: no bundle answered `open`, or this process may not run it.
     NotFound,
     /// Cmdr was started, but it didn't come up in [`START_BUDGET`].
     DidNotStart,
@@ -34,6 +35,8 @@ pub(crate) enum Unreachable {
     /// Something answers at the address, but it isn't this user's Cmdr, or the connection broke
     /// on the way in.
     CouldNotConnect,
+    /// The OS refused this process Cmdr's address: a sandbox around the shell, most likely.
+    SocketBlocked,
 }
 
 impl Unreachable {
@@ -47,12 +50,14 @@ impl Unreachable {
             Unreachable::NotAccepting => "notAcceptingAgents",
             Unreachable::CantStartHere => "cmdrNotRunning",
             Unreachable::CouldNotConnect => "couldNotConnect",
+            Unreachable::SocketBlocked => "socketBlocked",
         }
     }
 
     /// The sentence a person (or the agent) reads: what happened and what to do next.
-    pub(crate) fn message(self) -> &'static str {
-        match self {
+    /// `place` is where Cmdr was looked for, for the one that names the address to allow.
+    pub(crate) fn message(self, place: &Place) -> Cow<'static, str> {
+        let fixed = match self {
             Unreachable::NoDataDir => {
                 "Can't tell where Cmdr keeps its data: neither HOME nor CMDR_DATA_DIR is set for this command."
             }
@@ -60,7 +65,7 @@ impl Unreachable {
                 "Cmdr's data folder is too deep for a local socket. Point CMDR_DATA_DIR at a shorter path, or use the default one."
             }
             Unreachable::NotFound => {
-                "Couldn't find Cmdr to start it. Install it from https://getcmdr.com, then try again."
+                "Couldn't start Cmdr from here. If it's installed, open it by hand. If not, get it from https://getcmdr.com. Then try again."
             }
             Unreachable::DidNotStart => "Cmdr didn't start in time. Open Cmdr, then try again.",
             Unreachable::NotAccepting => {
@@ -72,7 +77,14 @@ impl Unreachable {
             Unreachable::CouldNotConnect => {
                 "Couldn't connect to Cmdr: something else answered at its address, or the connection broke. Quit and reopen Cmdr, then try again."
             }
-        }
+            Unreachable::SocketBlocked => {
+                let address = place.data_dir.as_deref().map(platform::address).unwrap_or_default();
+                return Cow::Owned(format!(
+                    "This command isn't allowed to connect to Cmdr, probably because it runs in a sandbox. Allow it to open {address}, then try again."
+                ));
+            }
+        };
+        Cow::Borrowed(fixed)
     }
 }
 
@@ -109,6 +121,7 @@ impl From<ConnectError> for Unreachable {
         match error {
             ConnectError::NotListening => Unreachable::DidNotStart,
             ConnectError::AddressTooLong => Unreachable::AddressTooLong,
+            ConnectError::Blocked => Unreachable::SocketBlocked,
             ConnectError::NotOurs | ConnectError::Other => Unreachable::CouldNotConnect,
         }
     }
@@ -128,16 +141,41 @@ mod tests {
             Unreachable::NotAccepting,
             Unreachable::CantStartHere,
             Unreachable::CouldNotConnect,
+            Unreachable::SocketBlocked,
         ];
         let mut tokens: Vec<&str> = all.iter().map(|why| why.token()).collect();
         tokens.sort_unstable();
         tokens.dedup();
         assert_eq!(tokens.len(), all.len());
         for why in all {
-            let message = why.message().to_lowercase();
+            let message = why.message(&place_on("/data")).to_lowercase();
             // allowed-error-string-match: checks our own copy for the style guide's banned words
             assert!(!message.contains("error") && !message.contains("failed"), "{message}");
         }
+    }
+
+    fn place_on(data_dir: &str) -> Place {
+        Place {
+            bundle: None,
+            bundle_id_override: None,
+            data_dir: Some(data_dir.into()),
+        }
+    }
+
+    /// Whoever runs the sandbox has to know what to allow, and nothing else tells them.
+    #[test]
+    fn a_blocked_socket_says_which_one_to_allow() {
+        assert_eq!(Unreachable::from(ConnectError::Blocked).token(), "socketBlocked");
+        let place = place_on("/Users/test_user_1/cmdr-data");
+        let address = platform::address(place.data_dir.as_deref().expect("a data dir"));
+        assert_eq!(
+            Unreachable::SocketBlocked.message(&place),
+            format!(
+                "This command isn't allowed to connect to Cmdr, probably because it runs in a sandbox. Allow it to open {address}, then try again."
+            )
+        );
+        #[cfg(unix)]
+        assert_eq!(address, "/Users/test_user_1/cmdr-data/agent-socket/cmdr.sock");
     }
 
     #[test]

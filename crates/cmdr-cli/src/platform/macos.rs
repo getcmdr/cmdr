@@ -12,7 +12,7 @@ use cmdr_cli::launch_mode::BACKGROUND_ARG;
 use crate::locate::{Place, plist_value};
 use crate::reach::Unreachable;
 
-pub(crate) use super::unix::{Connection, connect, run};
+pub(crate) use super::unix::{Connection, address, connect, run};
 
 /// The script, relative to the bundle. Pinned with `cli::install::BUNDLE_SCRIPT` in the app.
 const BUNDLE_SCRIPT: &str = "Contents/Resources/bin/cmdr";

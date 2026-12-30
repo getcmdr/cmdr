@@ -24,13 +24,23 @@ pub(crate) fn connect(data_dir: &Path) -> Result<Connection, ConnectError> {
         // SAFETY: a plain call with no arguments.
         Ok(meta) if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } => return Err(ConnectError::NotOurs),
         Ok(_) => {}
-        Err(err) if err.kind() == ErrorKind::NotFound => return Err(ConnectError::NotListening),
-        Err(_) => return Err(ConnectError::Other),
+        Err(err) => return Err(why_not(&err)),
     }
-    UnixStream::connect(&path).map_err(|err| match err.kind() {
+    UnixStream::connect(&path).map_err(|err| why_not(&err))
+}
+
+/// What the OS's answer to a look at the folder, or to a `connect`, says about the socket.
+fn why_not(err: &io::Error) -> ConnectError {
+    match err.kind() {
         ErrorKind::NotFound | ErrorKind::ConnectionRefused => ConnectError::NotListening,
+        // `EPERM` and `EACCES`: macOS's sandbox says the first, a mode or Landlock the second.
+        ErrorKind::PermissionDenied => ConnectError::Blocked,
         _ => ConnectError::Other,
-    })
+    }
+}
+
+pub(crate) fn address(data_dir: &Path) -> String {
+    socket_path(data_dir).display().to_string()
 }
 
 /// Pump until Cmdr closes its end. Stdin's EOF half-closes the socket, so Cmdr finishes what's in
@@ -96,6 +106,38 @@ mod tests {
         let dir = short_tempdir();
         std::fs::write(socket_dir(dir.path()), b"").expect("a file where the folder goes");
         assert_eq!(connect(dir.path()).err(), Some(ConnectError::NotOurs));
+    }
+
+    #[test]
+    fn a_refusal_by_the_os_is_blocked_and_nothing_else_is() {
+        for (code, expected) in [
+            (libc::EPERM, ConnectError::Blocked),
+            (libc::EACCES, ConnectError::Blocked),
+            (libc::ENOENT, ConnectError::NotListening),
+            (libc::ECONNREFUSED, ConnectError::NotListening),
+            (libc::ENOTSOCK, ConnectError::Other),
+        ] {
+            assert_eq!(why_not(&io::Error::from_raw_os_error(code)), expected, "errno {code}");
+        }
+    }
+
+    /// Somebody listens, and this process may not get to it.
+    #[test]
+    fn a_socket_the_os_keeps_from_us_is_blocked() {
+        // SAFETY: a plain call with no arguments.
+        if unsafe { libc::geteuid() } == 0 {
+            return; // Modes don't hold root back.
+        }
+        let dir = short_tempdir();
+        let folder = socket_dir(dir.path());
+        std::fs::create_dir_all(&folder).expect("mkdir");
+        let _listener = UnixListener::bind(socket_path(dir.path())).expect("bind");
+        let set_mode = |mode| std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode)).expect("chmod");
+        set_mode(0o000);
+        let answer = connect(dir.path()).err();
+        // Before the assert, so the folder can go either way.
+        set_mode(0o700);
+        assert_eq!(answer, Some(ConnectError::Blocked));
     }
 
     #[test]

@@ -7,6 +7,7 @@ use std::io::{BufRead, Write};
 
 use serde_json::{Value, json};
 
+use crate::locate::Place;
 use crate::reach::Unreachable;
 
 /// JSON-RPC's internal error, the code a tool's `outcome`-style failures carry too.
@@ -14,12 +15,12 @@ const INTERNAL_ERROR: i64 = -32603;
 
 /// Answer every request on `input` (newline-delimited JSON-RPC, MCP's stdio framing) until it
 /// closes. Notifications and lines that aren't JSON get no answer, as JSON-RPC says.
-pub(crate) fn answer_every_request(why: Unreachable, input: impl BufRead, mut output: impl Write) {
+pub(crate) fn answer_every_request(why: Unreachable, place: &Place, input: impl BufRead, mut output: impl Write) {
     for line in input.lines() {
         let Ok(line) = line else {
             return;
         };
-        let Some(answer) = answer_for(why, &line) else {
+        let Some(answer) = answer_for(why, place, &line) else {
             continue;
         };
         if writeln!(output, "{answer}").and_then(|()| output.flush()).is_err() {
@@ -29,7 +30,7 @@ pub(crate) fn answer_every_request(why: Unreachable, input: impl BufRead, mut ou
 }
 
 /// The error for one line, or `None` for a notification or anything that isn't a request.
-fn answer_for(why: Unreachable, line: &str) -> Option<Value> {
+fn answer_for(why: Unreachable, place: &Place, line: &str) -> Option<Value> {
     let request: Value = serde_json::from_str(line).ok()?;
     let id = request
         .get("id")
@@ -40,7 +41,7 @@ fn answer_for(why: Unreachable, line: &str) -> Option<Value> {
         "id": id,
         "error": {
             "code": INTERNAL_ERROR,
-            "message": why.message(),
+            "message": why.message(place),
             "data": { "refusal": why.token() },
         },
     }))
@@ -49,6 +50,14 @@ fn answer_for(why: Unreachable, line: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn nowhere() -> Place {
+        Place {
+            bundle: None,
+            bundle_id_override: None,
+            data_dir: None,
+        }
+    }
 
     #[test]
     fn each_request_gets_a_typed_error_and_nothing_else_does() {
@@ -62,7 +71,7 @@ mod tests {
             "\n",
         );
         let mut output = Vec::new();
-        answer_every_request(Unreachable::NotAccepting, input.as_bytes(), &mut output);
+        answer_every_request(Unreachable::NotAccepting, &nowhere(), input.as_bytes(), &mut output);
 
         let answers: Vec<Value> = String::from_utf8(output)
             .expect("utf-8")
@@ -79,13 +88,13 @@ mod tests {
     #[test]
     fn a_null_or_float_id_isnt_a_request_to_answer() {
         assert_eq!(
-            answer_for(Unreachable::DidNotStart, r#"{"id":null,"method":"ping"}"#),
+            answer_for(Unreachable::DidNotStart, &nowhere(), r#"{"id":null,"method":"ping"}"#),
             None
         );
         assert_eq!(
-            answer_for(Unreachable::DidNotStart, r#"{"id":1.5,"method":"ping"}"#),
+            answer_for(Unreachable::DidNotStart, &nowhere(), r#"{"id":1.5,"method":"ping"}"#),
             None
         );
-        assert_eq!(answer_for(Unreachable::DidNotStart, r#"{"id":3}"#), None);
+        assert_eq!(answer_for(Unreachable::DidNotStart, &nowhere(), r#"{"id":3}"#), None);
     }
 }

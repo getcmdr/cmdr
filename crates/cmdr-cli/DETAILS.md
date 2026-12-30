@@ -25,7 +25,9 @@ can't name it differently.
 ## Reaching Cmdr (`reach.rs`)
 
 1. Connect. A missing or refused socket is `NotListening`; a path past `sun_path` is `AddressTooLong`; on Windows a pipe
-   served by another user is `NotOurs` (a pipe name is machine-wide).
+   served by another user is `NotOurs` (a pipe name is machine-wide). An address the OS refuses this process (`EPERM`,
+   `EACCES`, or access denied on a pipe) is `Blocked`, and nothing gets started: a sandbox around the shell wouldn't let
+   the next try through either.
 2. The socket folder isn't a folder this user owns: `NotOurs`, whoever answers in it.
 3. Nobody listening, and this bundle's main executable is already running (`proc_listallpids` + `proc_pidpath` against
    `Contents/MacOS/<CFBundleExecutable>`): `NotAccepting` at once, since the setting is off.
@@ -38,8 +40,15 @@ Off macOS there's no bundle with this binary in it yet, so step 4 answers `CantS
 
 **Decision: an in-band typed error, not an exit.** When Cmdr can't be reached, `cmdr mcp` stays up and answers each
 request with JSON-RPC `-32603`, a sentence, and `data.refusal` (`noDataDir`, `addressTooLong`, `cmdrNotFound`,
-`cmdrDidNotStart`, `notAcceptingAgents`, `cmdrNotRunning`, `couldNotConnect`), the same shape a tool refusal has. Most
-clients show a bare exit as "the server crashed"; an answer to `initialize` reaches the agent and its person.
+`cmdrDidNotStart`, `notAcceptingAgents`, `cmdrNotRunning`, `couldNotConnect`, `socketBlocked`), the same shape a tool
+refusal has. Most clients show a bare exit as "the server crashed"; an answer to `initialize` reaches the agent and its
+person.
+
+**A sandboxed shell** gets one of two answers. `socketBlocked` names the full address to allow (the socket's path, or
+the pipe's name, which nobody could guess from its hash). `cmdrNotFound` covers `open` being blocked as well as finding
+no app, since `open`'s exit doesn't tell the two apart, so its sentence says to open Cmdr by hand first. On Windows,
+access denied can also mean Cmdr runs as administrator and this command doesn't, which is why the sentence says
+"probably".
 
 ### What the app does with the argument
 

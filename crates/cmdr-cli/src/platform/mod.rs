@@ -27,7 +27,10 @@ pub(crate) enum ConnectError {
     /// Whoever holds the address isn't this user: the socket folder is someone else's, or the
     /// pipe's server runs as another user (a pipe name is machine-wide).
     NotOurs,
-    /// Anything else: permissions on the socket, a broken handshake.
+    /// The OS refused this process the address (`EPERM` or `EACCES`, access denied on a pipe), as a
+    /// sandbox around a shell does.
+    Blocked,
+    /// Anything else, like a file that isn't a socket.
     Other,
 }
 
@@ -37,6 +40,10 @@ pub(crate) use imp::Connection;
 const _: fn(&Path) -> Result<Connection, ConnectError> = connect;
 /// Connect to the agent socket of the Cmdr on `data_dir`.
 pub(crate) use imp::connect;
+
+const _: fn(&Path) -> String = address;
+/// What [`connect`] opens for `data_dir`, as a person would name it in a sandbox's settings.
+pub(crate) use imp::address;
 
 const _: fn(Connection) -> io::Result<()> = run;
 /// Copy stdin to the connection and the connection to stdout until either side closes.

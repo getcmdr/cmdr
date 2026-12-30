@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use crate::locate::Place;
 use crate::reach::Unreachable;
 
-pub(crate) use super::unix::{Connection, connect, run};
+pub(crate) use super::unix::{Connection, address, connect, run};
 
 /// No package ships this command here yet, so there's nothing it knows how to start. A
 /// `CMDR_BUNDLE_ID` names an app this OS has no way to find by id.

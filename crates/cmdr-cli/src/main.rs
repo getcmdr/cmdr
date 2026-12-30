@@ -45,8 +45,8 @@ fn mcp() -> ExitCode {
             }
         },
         Err(why) => {
-            let _ = writeln!(std::io::stderr(), "cmdr: {}", why.message());
-            unreachable::answer_every_request(why, std::io::stdin().lock(), std::io::stdout().lock());
+            let _ = writeln!(std::io::stderr(), "cmdr: {}", why.message(&place));
+            unreachable::answer_every_request(why, &place, std::io::stdin().lock(), std::io::stdout().lock());
             ExitCode::FAILURE
         }
     }

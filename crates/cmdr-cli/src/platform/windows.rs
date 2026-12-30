@@ -16,7 +16,7 @@ use cmdr_cli::address::pipe_name;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 use tokio::runtime::{Builder, Runtime};
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HANDLE};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HANDLE};
 use windows_sys::Win32::Security::{GetLengthSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
 use windows_sys::Win32::System::Pipes::{GetNamedPipeServerProcessId, WaitNamedPipeW};
 use windows_sys::Win32::System::Threading::{
@@ -59,19 +59,35 @@ pub(crate) fn connect(data_dir: &Path) -> Result<Connection, ConnectError> {
             // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the call.
             let freed = unsafe { WaitNamedPipeW(wide.as_ptr(), wait_ms) } != 0;
             match freed {
-                true => ClientOptions::new()
-                    .open(&name)
-                    .map_err(|_| ConnectError::NotListening)?,
+                true => ClientOptions::new().open(&name).map_err(|err| match why_not(&err) {
+                    ConnectError::Blocked => ConnectError::Blocked,
+                    // Another client took the free instance, or the server left.
+                    _ => ConnectError::NotListening,
+                })?,
                 false => return Err(ConnectError::NotListening),
             }
         }
-        Err(err) if is_os_error(&err, ERROR_FILE_NOT_FOUND) => return Err(ConnectError::NotListening),
-        Err(_) => return Err(ConnectError::Other),
+        Err(err) => return Err(why_not(&err)),
     };
     match served_by_this_user(pipe.as_raw_handle()) {
         true => Ok(Connection { pipe }),
         false => Err(ConnectError::NotOurs),
     }
+}
+
+/// What the OS's answer to opening the pipe says about it.
+fn why_not(err: &io::Error) -> ConnectError {
+    if is_os_error(err, ERROR_FILE_NOT_FOUND) {
+        ConnectError::NotListening
+    } else if is_os_error(err, ERROR_ACCESS_DENIED) {
+        ConnectError::Blocked
+    } else {
+        ConnectError::Other
+    }
+}
+
+pub(crate) fn address(data_dir: &Path) -> String {
+    pipe_name(data_dir)
 }
 
 /// Pump until either side closes. A pipe has no half-close, so stdin's EOF (the client is done,
@@ -190,4 +206,29 @@ pub(crate) fn os_data_dir() -> Option<PathBuf> {
         .filter(|value| !value.is_empty())
         // allowed-native-text: APPDATA is a native path the OS hands over
         .map(PathBuf::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::net::windows::named_pipe::ServerOptions;
+
+    #[test]
+    fn no_pipe_reads_as_nobody_listening() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert_eq!(connect(dir.path()).err(), Some(ConnectError::NotListening));
+    }
+
+    /// A pipe that hands nothing out denies a client that asks to read, with the code a sandbox's
+    /// refusal has.
+    #[test]
+    fn a_pipe_that_denies_access_is_blocked() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let _entered = runtime().expect("a runtime").enter();
+        let _server = ServerOptions::new()
+            .access_outbound(false)
+            .create(pipe_name(dir.path()))
+            .expect("a pipe");
+        assert_eq!(connect(dir.path()).err(), Some(ConnectError::Blocked));
+    }
 }
