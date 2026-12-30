@@ -34,7 +34,43 @@ pub(crate) enum ConnectError {
     Other,
 }
 
-/// An open connection to the agent socket.
+/// What a path someone typed starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Start {
+    /// A root, so it's whole.
+    Whole,
+    /// `~` or `~/…`, or a scheme (`mtp://…`), which Cmdr reads itself.
+    HomeOrScheme,
+    /// The shell's folder.
+    Here,
+    /// A place only the shell knows, like the current folder of another drive (`C:notes`).
+    Unclear,
+}
+
+const _: fn(&str) -> Start = start_of;
+/// What `typed` starts from, as this OS reads a path.
+pub(crate) use imp::start_of;
+
+const _: &[char] = SEPARATORS;
+/// The characters that end a name in a path.
+pub(crate) use imp::SEPARATORS;
+
+const _: &str = SEPARATOR;
+/// The one to put between a folder and a name.
+pub(crate) use imp::SEPARATOR;
+
+const _: &[char] = SCOPE_ESCAPES;
+/// The characters that make the next one plain in a search's scope.
+pub(crate) use imp::SCOPE_ESCAPES;
+
+const _: fn(&str) -> String = escaped_for_a_scope;
+/// A path spelled so a search's scope reads it back as one folder (`escape_scope_value` in
+/// `cmdr-search`).
+pub(crate) use imp::escaped_for_a_scope;
+
+fn _talks<C: io::Read + io::Write>() {}
+const _: fn() = _talks::<Connection>;
+/// An open connection to the agent socket. Reading and writing it take turns: a verb asks, then reads.
 pub(crate) use imp::Connection;
 
 const _: fn(&Path) -> Result<Connection, ConnectError> = connect;
@@ -58,7 +94,7 @@ const _: fn(&Place) -> bool = already_running;
 pub(crate) use imp::already_running;
 
 const _: fn(&[OsString]) -> ExitCode = delegate;
-/// Everything but `cmdr mcp`: hand the arguments to the bundle's `cmdr <path>` script.
+/// Everything but `cmdr mcp` and the verbs: hand the arguments to the bundle's `cmdr <path>` script.
 pub(crate) use imp::delegate;
 
 const _: fn() -> Option<PathBuf> = os_data_dir;

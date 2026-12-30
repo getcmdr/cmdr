@@ -1,7 +1,7 @@
 # The `cmdr` terminal command
 
 `cmdr <path>` in a terminal shows that file or folder in Cmdr, like VS Code's `code`. The `cmdr` on PATH is the binary
-at `Cmdr.app/Contents/Helpers/cmdr` (`crates/cmdr-cli/`), which speaks `cmdr mcp` itself and hands everything else to a
+at `Cmdr.app/Contents/Helpers/cmdr` (`crates/cmdr-cli/`), which speaks `cmdr mcp` and the verbs itself and hands everything else to a
 POSIX `sh` script shipped in the bundle (`../../resources/bin/cmdr`, at `Cmdr.app/Contents/Resources/bin/cmdr`); this
 module is the app's half. macOS-only, gated in `lib.rs`.
 

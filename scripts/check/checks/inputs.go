@@ -262,6 +262,7 @@ var rustEmbeddedInputs = []string{
 	"apps/desktop/src/lib/units/drive-figure-cases.json",
 	"apps/desktop/src/lib/units/free-percent-cases.json",
 	"apps/desktop/test/fixtures/encodings/**",
+	"apps/desktop/src-tauri/resources/bin/cmdr", // `cmdr-cli/src/verbs.rs` holds its list of verbs to `verbs.json`
 	"apps/desktop/src-tauri/resources/security-advisories.json",
 	// `generate_context!` embeds the config merged with the target's `tauri.<os>.conf.json`.
 	"apps/desktop/src-tauri/tauri*.conf.json",

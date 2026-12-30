@@ -23,8 +23,10 @@ path = "src/lib.rs"
 [dependencies]
 # The pipe name hashes the data dir, as the launch pipe does (`shell_open/platform/windows/native.rs`).
 sha2 = "0.11"
-# The answer `cmdr mcp` gives when it can't reach Cmdr: it reads a request's `id` and writes a
-# JSON-RPC error carrying a typed `data.refusal`.
+# Reads `verbs.json`, which the binary embeds.
+serde = { version = "1", features = ["derive"] }
+# A verb's call and its answer, and the answer `cmdr mcp` gives when it can't reach Cmdr: it reads a
+# request's `id` and writes a JSON-RPC error carrying a typed `data.refusal`.
 serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]

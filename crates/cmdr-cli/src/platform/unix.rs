@@ -9,9 +9,36 @@ use std::path::Path;
 
 use cmdr_cli::address::{fits_in_a_socket_address, socket_dir, socket_path};
 
-use super::ConnectError;
+use super::{ConnectError, Start};
+use crate::shell_path::has_a_scheme;
 
 pub(crate) type Connection = UnixStream;
+
+pub(crate) const SEPARATORS: &[char] = &['/'];
+pub(crate) const SEPARATOR: &str = "/";
+pub(crate) const SCOPE_ESCAPES: &[char] = &['\\'];
+
+/// `C:\x` and `~x` are names like any other here.
+pub(crate) fn start_of(typed: &str) -> Start {
+    if typed.starts_with('/') {
+        Start::Whole
+    } else if typed == "~" || typed.starts_with("~/") || has_a_scheme(typed) {
+        Start::HomeOrScheme
+    } else {
+        Start::Here
+    }
+}
+
+pub(crate) fn escaped_for_a_scope(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for c in path.chars() {
+        if matches!(c, '\\' | ',' | '"' | '\'') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
 
 /// The socket's folder must be this user's (the app makes it `0700`); one owned by anyone else
 /// isn't Cmdr's, whoever answers in it.

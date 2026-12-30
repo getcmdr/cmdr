@@ -1,0 +1,156 @@
+//! `verbs.json`, embedded: every `cmdr <verb>` with what it takes, and the exit code of each refusal.
+//! `cmdr-tools`' tests write the file from the tool table (`crates/cmdr-tools/src/cli.rs`), so the
+//! command line reads the same with Cmdr closed.
+
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+use serde_json::Value;
+
+const FILE: &str = include_str!("verbs.json");
+
+/// The file. A key this doesn't know fails the tests, so nothing the table says is dropped in silence.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Verbs {
+    #[serde(rename = "about")]
+    _about: String,
+    /// Words that have no verb yet. Until they do, they're paths like any other word.
+    #[serde(rename = "reserved")]
+    _reserved: Vec<String>,
+    /// The exit code of each refusal token that has one of its own.
+    pub(crate) exit_codes: BTreeMap<String, u8>,
+    pub(crate) verbs: Vec<Verb>,
+}
+
+/// One `cmdr <name>`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Verb {
+    pub(crate) name: String,
+    /// The MCP tool it runs.
+    pub(crate) tool: String,
+    pub(crate) does: Does,
+    #[serde(rename = "brief")]
+    _brief: String,
+    #[serde(rename = "needs")]
+    _needs: Option<String>,
+    /// Fields it fixes: `pause` is `queue` with `action: "pause"`.
+    #[serde(default)]
+    pub(crate) sets: BTreeMap<String, Value>,
+    /// What it takes by position, in order. At most one of them is a list.
+    pub(crate) args: Vec<Field>,
+    pub(crate) flags: Vec<Field>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Does {
+    Reads,
+    Changes,
+}
+
+/// An argument or a flag, and the tool's field it fills.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Field {
+    pub(crate) name: String,
+    /// Where it sits in the params: `paths`, `find/query`, `renames/0/path`.
+    pub(crate) field: String,
+    /// The field its last part fills, for the path of something to create.
+    pub(crate) last_part_field: Option<String>,
+    #[serde(rename = "type")]
+    pub(crate) kind: Kind,
+    #[serde(default)]
+    pub(crate) many: bool,
+    #[serde(default)]
+    pub(crate) required: bool,
+    /// Left out, it's the shell's folder.
+    #[serde(default)]
+    pub(crate) or_here: bool,
+    /// The only values it takes.
+    pub(crate) values: Option<Vec<String>>,
+    pub(crate) holds: Option<Holds>,
+    #[serde(rename = "help")]
+    _help: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Kind {
+    String,
+    Integer,
+    Number,
+    Boolean,
+}
+
+/// What a field's text names, when `cmdr` completes it with the shell's folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Holds {
+    Path,
+    /// `search`'s comma-separated folders, with `!` before what to leave out.
+    Scope,
+}
+
+impl Verbs {
+    pub(crate) fn read() -> serde_json::Result<Self> {
+        serde_json::from_str(FILE)
+    }
+
+    pub(crate) fn find(&self, name: &str) -> Option<&Verb> {
+        self.verbs.iter().find(|verb| verb.name == name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Everything the file says is something the parser knows how to do.
+    #[test]
+    fn the_embedded_file_reads_whole() {
+        let verbs = Verbs::read().expect("the embedded file reads");
+        assert!(verbs.find("copy").is_some_and(|copy| copy.does == Does::Changes));
+        assert!(verbs.find("list").is_some_and(|list| list.does == Does::Reads));
+        for verb in &verbs.verbs {
+            let lists = verb.args.iter().filter(|arg| arg.many).count();
+            assert!(lists <= 1, "`{}` takes two lists by position", verb.name);
+            assert!(
+                verb.args.iter().skip_while(|arg| arg.required).all(|arg| !arg.required),
+                "`{}` takes something required after something that isn't",
+                verb.name
+            );
+        }
+    }
+
+    /// A link from before the binary shipped points at the script, which hands each verb over. A verb it
+    /// didn't know would open a folder of that name instead.
+    #[test]
+    fn the_script_hands_over_every_verb_and_its_help_lists_them() {
+        let verbs = Verbs::read().expect("the embedded file reads");
+        let names: Vec<&str> = verbs.verbs.iter().map(|verb| verb.name.as_str()).collect();
+        // Read here, not embedded: a lane that only looks at this crate's shape needn't watch the script.
+        let script = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../apps/desktop/src-tauri/resources/bin/cmdr"
+        );
+        let script = std::fs::read_to_string(script)
+            .expect("the script")
+            .replace("\r\n", "\n");
+
+        let after = script.split_once("\nVERBS='").expect("the script's list").1;
+        let handed: Vec<&str> = after.split_once('\'').expect("its end").0.split_whitespace().collect();
+        assert_eq!(
+            handed, names,
+            "the script's `VERBS` has to be the verbs of verbs.json, in its order"
+        );
+
+        let help = script.split_once("cat <<'EOF'").expect("the help").1;
+        let help = help.split_once("\nEOF\n").expect("its end").0;
+        let words: Vec<&str> = help.split([' ', ',', '.', '\n']).collect();
+        for name in names {
+            assert!(words.contains(&name), "`cmdr --help` doesn't list `{name}`");
+        }
+    }
+}

@@ -4,15 +4,23 @@
 //!   It holds no logic and no secrets, and starts in milliseconds: no async runtime off Windows,
 //!   no Tauri, no index. If Cmdr isn't running, it starts it with no window and waits for the
 //!   socket; when it can't, it answers each request with a typed error (`unreachable.rs`).
+//! - `cmdr <verb>` (`verbs.json`) checks its words (`command_line`), makes its paths whole
+//!   (`shell_path`), asks the same socket to run one MCP tool (`forward`), and ends with the exit code
+//!   of the answer (`run`). What a verb may do is the app's to say, as it is for `cmdr mcp`.
 //! - Anything else (`cmdr <path>`, `--help`, `--version`) goes to the `sh` script that ships beside
 //!   it in the bundle (`platform::delegate`), which has owned `cmdr <path>` since getcmdr/cmdr#95.
 //!
 //! Docs: `crates/cmdr-cli/DETAILS.md`.
 
+mod command_line;
+mod forward;
 mod locate;
 mod platform;
 mod reach;
+mod run;
+mod shell_path;
 mod unreachable;
+mod verbs;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -29,7 +37,19 @@ fn main() -> ExitCode {
             let _ = writeln!(std::io::stderr(), "cmdr: `cmdr mcp` takes no options");
             ExitCode::from(2)
         }
-        _ => platform::delegate(&args),
+        // The first word alone decides, ❌ never what's in the folder: a file named `copy` is `./copy`.
+        Some(word) => match verbs::Verbs::read() {
+            Ok(verbs) => match verbs.find(word) {
+                Some(verb) => run::verb(&verbs, verb, &args[1..]),
+                None => platform::delegate(&args),
+            },
+            // The file is embedded and tested. ❌ Never open a folder for what may be a verb.
+            Err(err) => {
+                let _ = writeln!(std::io::stderr(), "cmdr: this copy of the command is broken: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        None => platform::delegate(&args),
     }
 }
 

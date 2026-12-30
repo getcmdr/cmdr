@@ -16,7 +16,7 @@ const START_BUDGET: Duration = Duration::from_secs(20);
 /// How often to look for the socket while Cmdr starts.
 const POLL_EVERY: Duration = Duration::from_millis(50);
 
-/// Why `cmdr mcp` couldn't reach Cmdr. [`Unreachable::token`] is what a caller branches on.
+/// Why `cmdr` couldn't reach Cmdr. [`Unreachable::token`] is what a caller branches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unreachable {
     /// No data dir to look in: no `HOME` (or `APPDATA`), and no `CMDR_DATA_DIR`.
@@ -37,6 +37,9 @@ pub(crate) enum Unreachable {
     CouldNotConnect,
     /// The OS refused this process Cmdr's address: a sandbox around the shell, most likely.
     SocketBlocked,
+    /// The Cmdr that answered doesn't say how a verb ended (`cmdr_cli::answer_code`), so no verb runs
+    /// there. `cmdr mcp` never asks.
+    TooOld,
 }
 
 impl Unreachable {
@@ -51,6 +54,7 @@ impl Unreachable {
             Unreachable::CantStartHere => "cmdrNotRunning",
             Unreachable::CouldNotConnect => "couldNotConnect",
             Unreachable::SocketBlocked => "socketBlocked",
+            Unreachable::TooOld => "cmdrTooOld",
         }
     }
 
@@ -76,6 +80,9 @@ impl Unreachable {
             }
             Unreachable::CouldNotConnect => {
                 "Couldn't connect to Cmdr: something else answered at its address, or the connection broke. Quit and reopen Cmdr, then try again."
+            }
+            Unreachable::TooOld => {
+                "The Cmdr that's running is older than this command, so nothing happened. Quit and reopen Cmdr, or update it, then try again."
             }
             Unreachable::SocketBlocked => {
                 let address = place.data_dir.as_deref().map(platform::address).unwrap_or_default();
@@ -142,6 +149,7 @@ mod tests {
             Unreachable::CantStartHere,
             Unreachable::CouldNotConnect,
             Unreachable::SocketBlocked,
+            Unreachable::TooOld,
         ];
         let mut tokens: Vec<&str> = all.iter().map(|why| why.token()).collect();
         tokens.sort_unstable();

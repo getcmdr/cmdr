@@ -9,7 +9,9 @@ use std::process::ExitCode;
 use crate::locate::Place;
 use crate::reach::Unreachable;
 
-pub(crate) use super::unix::{Connection, address, connect, run};
+pub(crate) use super::unix::{
+    Connection, SCOPE_ESCAPES, SEPARATOR, SEPARATORS, address, connect, escaped_for_a_scope, run, start_of,
+};
 
 /// No package ships this command here yet, so there's nothing it knows how to start. A
 /// `CMDR_BUNDLE_ID` names an app this OS has no way to find by id.
@@ -27,7 +29,7 @@ pub(crate) fn already_running(_place: &Place) -> bool {
 pub(crate) fn delegate(_args: &[OsString]) -> ExitCode {
     let _ = writeln!(
         std::io::stderr(),
-        "cmdr: on this system the command only knows `cmdr mcp` so far"
+        "cmdr: on this system the command knows `cmdr mcp` and its verbs so far, and can't open a path yet"
     );
     ExitCode::from(2)
 }

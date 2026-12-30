@@ -8,6 +8,7 @@ Up: `CLAUDE.md`. Issue: [#1992](https://github.com/getcmdr/cmdr/issues/1992). Pl
   and the socket to stdout until Cmdr closes. On stdin's EOF it half-closes the socket, so Cmdr answers what's in flight
   and closes (Unix); a pipe has no half-close, so on Windows stdin's EOF ends the process (MCP's stdio shutdown says the
   client is done then).
+- `cmdr <verb>`: check the words, connect to the same socket, make one `tools/call`, print, and exit (§ The verbs).
 - Anything else: `exec` the bundle's `Contents/Resources/bin/cmdr` with the same arguments and `argv[0]` set to the
   script's path, so the script finds its bundle exactly as when a link points at it.
 - An agent's whole config is the command `cmdr mcp` (or the binary's full path, for a GUI agent whose PATH lacks
@@ -44,6 +45,8 @@ request with JSON-RPC `-32603`, a sentence, and `data.refusal` (`noDataDir`, `ad
 refusal has. Most clients show a bare exit as "the server crashed"; an answer to `initialize` reaches the agent and its
 person.
 
+`cmdrTooOld` is a verb's alone (§ The verbs).
+
 **A sandboxed shell** gets one of two answers. `socketBlocked` names the full address to allow (the socket's path, or
 the pipe's name, which nobody could guess from its hash). `cmdrNotFound` covers `open` being blocked as well as finding
 no app, since `open`'s exit doesn't tell the two apart, so its sentence says to open Cmdr by hand first. On Windows,
@@ -71,19 +74,51 @@ socket that answers one line took 8.9 ms each on average, against 7.6 ms for `ec
 shell. So `cmdr mcp` costs about 1.4 ms over spawning a process, connect and round trip included. The binary is about
 610 KB.
 
+A verb costs about 0.3 ms more than `cmdr mcp`: three rounds of 500 interleaved runs each of `cmdr list --json` and
+`echo {} | cmdr mcp` against one stand-in server took 2.7 ms and 2.5 ms at the median (`/bin/echo`: 1.6 ms; Linux
+container, release build, 2026-12-30). It reads `verbs.json` and makes one more round trip, `initialize`. The binary
+grew to about 970 KB there.
+
 ## Why the script still owns `cmdr <path>`
 
 The `sh` script has carried `cmdr <path>` since #95: percent-encoding, `..` as `cd` reads it, the stray-path warning,
 `--print-url`, and `script_tests.rs` pinning its round trip with the app's parser. Delegating keeps that byte for byte
-while the binary becomes the one entry on PATH; the script in turn forwards `mcp` to the binary, so a link made before
-the binary shipped also gets `cmdr mcp`. Porting `cmdr <path>` into Rust belongs with the generated verbs
-(getcmdr/cmdr#1995), when the CLI grows past `mcp`.
+while the binary becomes the one entry on PATH; the script in turn forwards `mcp` and the verbs to the binary, so a link
+made before the binary shipped gets them too. Its list of verbs (`VERBS`) and its help are held to `verbs.json` by
+`src/verbs.rs`'s tests. Neither can send the other in circles: only a first word that's a verb goes to the binary, and
+the binary hands back only first words that aren't. Porting `cmdr <path>` into Rust is card 12 of
+`docs/specs/cli-output-contract.md`.
 
-## The verbs (`verbs.json`)
+## The verbs
 
-`src/verbs.json` lists every `cmdr <verb>` with its arguments and flags. `cmdr-tools`' tests write it from the tool
-table (`crates/cmdr-tools/src/cli.rs`), so ❌ never edit it by hand. The binary doesn't read it yet, and no verb runs:
-that's card 3 of `docs/specs/cli-output-contract.md`.
+What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it's done.
+
+- **`src/verbs.json`** lists every verb with its arguments and flags, and the exit code of each refusal token that has
+  one of its own. `cmdr-tools`' tests write it from the tool table and `refusal_tokens.rs`
+  (`crates/cmdr-tools/src/cli.rs`), so ❌ never edit it by hand. It's embedded, and its types refuse a key they don't
+  know, so a new kind of field fails a test here before it's dropped in silence.
+- **The first word decides** (`main.rs`), ❌ never what's in the folder. A word that isn't a verb goes to the script,
+  which opens it if it's there and says it's no verb if it isn't. So a typo opens Cmdr at most, and changes nothing.
+- **The words** (`command_line.rs`): every one has to have a place, or the line is refused. The one list takes what the
+  arguments after it leave. An empty word is an unset variable, so it's refused everywhere. A flag's value that starts
+  with a dash needs `=`, since `--on-conflict --dry-run` is a forgotten value. Flags the contract promises and nothing
+  does yet (`--no-wait`, `--help`, …) are refused too: ignored, they'd change what an exit code means.
+- **Paths** (`shell_path.rs`): `getcwd()` goes in front, not `$PWD`, so a path names what `rm` would act on with it.
+  Nothing else changes, trailing slashes and `..` included. Refused, since they can't go on exactly: bytes that aren't
+  Unicode (the call is JSON), a relative path beside a volume, a drive-relative one on Windows, and a `~` or a scheme
+  whose first name is also something in this folder. That last one is `cmdr trash *` where a file is named `~`: the
+  shell expands a bare `~` itself, so one that gets here was quoted or came from a `*`. A `~name` is a name.
+- **`search`'s scope** is split as `cmdr-search`'s `split_scope_segments` does, and spelled as `escape_scope_value`
+  does. Both are copied, since that crate would cost the start; change them together.
+- **The call** (`forward.rs`): `initialize`, `notifications/initialized`, `tools/call`. The app's `initialize` names the
+  experimental capability `answer_code::CAPABILITY`. Without it the app is older than its command (updated, not
+  restarted), couldn't say whether a change was done, and is never asked: `cmdrTooOld`. A connection that breaks before
+  the call went out is `couldNotConnect` (7), after it `outcomeUnknown` (11).
+- **No limit on the wait**: a person may take the app's five minutes. A change with no answer after two seconds says on
+  stderr that Cmdr may be asking. Ctrl-C ends the process, so the connection, so the question.
+- **The code** (`run.rs`): an answer's comes in its `_meta`, a refusal's from its token through `verbs.json`. An unknown
+  token is 3, an answer with no code 11, and an answer that couldn't be printed never 0.
+- **Without `--json`** stdout has the tool's answer as MCP carries it. Plain output is card 4.
 
 ## Bundling and signing
 
@@ -99,5 +134,5 @@ case-insensitive volume.
 
 - The signed, notarized bundle with `Helpers/cmdr` comes out of the first release built with this workflow; the steps
   mirror the Finder extension's, which notarizes today.
-- Windows and Linux: the pump and the pipe check compile (`clippy-windows`) but haven't run; neither OS ships the binary
-  yet.
+- Windows and Linux: the pump, the pipe check, and a verb's turns on the pipe compile (`clippy-windows`) but haven't
+  run; neither OS ships the binary yet. (The verbs' own tests run on Linux, over a real socket.)

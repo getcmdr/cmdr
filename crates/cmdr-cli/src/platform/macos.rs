@@ -12,7 +12,9 @@ use cmdr_cli::launch_mode::BACKGROUND_ARG;
 use crate::locate::{Place, plist_value};
 use crate::reach::Unreachable;
 
-pub(crate) use super::unix::{Connection, address, connect, run};
+pub(crate) use super::unix::{
+    Connection, SCOPE_ESCAPES, SEPARATOR, SEPARATORS, address, connect, escaped_for_a_scope, run, start_of,
+};
 
 /// The script, relative to the bundle. Pinned with `cli::install::BUNDLE_SCRIPT` in the app.
 const BUNDLE_SCRIPT: &str = "Contents/Resources/bin/cmdr";
@@ -80,7 +82,7 @@ pub(crate) fn delegate(args: &[OsString]) -> ExitCode {
     let Some(bundle) = place.bundle else {
         let _ = writeln!(
             std::io::stderr(),
-            "cmdr: this copy of the command isn't inside Cmdr.app, so it only knows `cmdr mcp`"
+            "cmdr: this copy of the command isn't inside Cmdr.app, so it only knows `cmdr mcp` and the verbs"
         );
         return ExitCode::from(2);
     };

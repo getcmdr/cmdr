@@ -5,7 +5,7 @@
 //! agent sends. [`connect`] therefore checks that the pipe's server runs as this user.
 
 use std::ffi::OsString;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -23,9 +23,10 @@ use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
-use super::ConnectError;
+use super::{ConnectError, Start};
 use crate::locate::Place;
 use crate::reach::Unreachable;
+use crate::shell_path::has_a_scheme;
 
 /// The longest pipe name Windows takes, `\\.\pipe\` included.
 const MAX_PIPE_NAME: usize = 256;
@@ -35,6 +36,67 @@ const BUSY_WAIT: Duration = Duration::from_secs(1);
 
 pub(crate) struct Connection {
     pipe: NamedPipeClient,
+}
+
+/// One at a time, each waited out on the runtime: a verb asks, then reads, so nothing waits on both.
+impl Read for Connection {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
+        match runtime.block_on(self.pipe.read(buffer)) {
+            // A pipe's end is an error here, where a socket's is a read of nothing.
+            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(0),
+            read => read,
+        }
+    }
+}
+
+impl Write for Connection {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
+        runtime.block_on(self.pipe.write(bytes))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
+        runtime.block_on(self.pipe.flush())
+    }
+}
+
+pub(crate) const SEPARATORS: &[char] = &['\\', '/'];
+pub(crate) const SEPARATOR: &str = r"\";
+/// A `\` separates in a scope too, so quotes alone make a character plain.
+pub(crate) const SCOPE_ESCAPES: &[char] = &[];
+
+/// A `/x` is a path on a share or a phone to Cmdr, so it's whole. A `\x` and a `C:x` start from a drive's
+/// current folder, which only the shell knows.
+pub(crate) fn start_of(typed: &str) -> Start {
+    let after_a_drive = match typed.as_bytes() {
+        [drive, b':', ..] if drive.is_ascii_alphabetic() => Some(&typed[2..]),
+        _ => None,
+    };
+    if typed.starts_with('/') || typed.starts_with(r"\\") {
+        return Start::Whole;
+    }
+    if let Some(rest) = after_a_drive {
+        return match rest.starts_with(SEPARATORS) {
+            true => Start::Whole,
+            false => Start::Unclear,
+        };
+    }
+    if typed.starts_with('\\') {
+        Start::Unclear
+    } else if typed == "~" || typed.starts_with("~/") || typed.starts_with(r"~\") || has_a_scheme(typed) {
+        Start::HomeOrScheme
+    } else {
+        Start::Here
+    }
+}
+
+pub(crate) fn escaped_for_a_scope(path: &str) -> String {
+    match path.contains([',', '"', '\'']) {
+        true => format!("\"{}\"", path.replace('"', r#""'"'""#)),
+        false => path.to_string(),
+    }
 }
 
 fn runtime() -> Option<&'static Runtime> {
@@ -195,7 +257,7 @@ pub(crate) fn already_running(_place: &Place) -> bool {
 pub(crate) fn delegate(_args: &[OsString]) -> ExitCode {
     let _ = writeln!(
         io::stderr(),
-        "cmdr: on this system the command only knows `cmdr mcp` so far"
+        "cmdr: on this system the command knows `cmdr mcp` and its verbs so far, and can't open a path yet"
     );
     ExitCode::from(2)
 }
@@ -212,6 +274,27 @@ pub(crate) fn os_data_dir() -> Option<PathBuf> {
 mod tests {
     use super::*;
     use tokio::net::windows::named_pipe::ServerOptions;
+
+    #[test]
+    fn a_path_starts_where_windows_says() {
+        for (typed, start) in [
+            (r"C:\notes", Start::Whole),
+            ("c:/notes", Start::Whole),
+            (r"\\testnas.local\share", Start::Whole),
+            ("/DCIM", Start::Whole),
+            ("C:notes", Start::Unclear),
+            ("C:", Start::Unclear),
+            (r"\notes", Start::Unclear),
+            (r"~\notes", Start::HomeOrScheme),
+            ("mtp://phone/DCIM", Start::HomeOrScheme),
+            ("~notes", Start::Here),
+            (r"notes\a.txt", Start::Here),
+        ] {
+            assert_eq!(start_of(typed), start, "{typed}");
+        }
+        assert_eq!(escaped_for_a_scope(r"C:\a,b"), r#""C:\a,b""#);
+        assert_eq!(escaped_for_a_scope(r"C:\a b"), r"C:\a b");
+    }
 
     #[test]
     fn no_pipe_reads_as_nobody_listening() {

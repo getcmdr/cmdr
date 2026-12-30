@@ -3,8 +3,8 @@
 #
 # Shipped inside the app at Cmdr.app/Contents/Resources/bin/cmdr. The `cmdr` on PATH is the
 # binary beside it (Contents/Helpers/cmdr, from Homebrew's cask or the app menu's "Install
-# 'cmdr' command"), which runs this script for everything but `cmdr mcp`; older links point
-# here directly. It makes every path absolute itself, then hands Cmdr one
+# 'cmdr' command"), which runs this script for everything but `cmdr mcp` and the verbs; older
+# links point here directly. It makes every path absolute itself, then hands Cmdr one
 # `cmdr-cli://open?...` URL through `open -a <this very bundle>`, so the copy of Cmdr that
 # shipped this script is the one that answers.
 #
@@ -22,9 +22,16 @@ unset CDPATH
 SCHEME=cmdr-cli
 PRODUCTION_BUNDLE_ID=com.veszelovszki.cmdr
 
+# The verbs, which belong to the binary. The tests of crates/cmdr-cli hold this list, and the one
+# in the help below, to its verbs.json.
+VERBS='search pause resume cancel start-now skip-missing skip-locked pause-all
+resume-all eject jobs job-items ocr read list size importance volumes connect
+job mkdir create-file tag untag copy rename compress move trash extract'
+
 usage() {
     cat <<'EOF'
 Usage: cmdr [options] [path ...]
+       cmdr <verb> [options] [arguments]
        cmdr mcp
 
 Show a file or folder in Cmdr. A folder opens in the pane; a file opens the
@@ -40,6 +47,19 @@ Options:
   -h, --help     Show this help
 
 Starts Cmdr if it isn't running.
+
+Verbs run in Cmdr and answer here (add --json for one line of JSON):
+  Look     list, search, size, read, ocr, importance, volumes, jobs, job,
+           job-items
+  Change   copy, move, trash, rename, compress, extract, mkdir, create-file,
+           tag, untag
+  Jobs     pause, resume, cancel, start-now, skip-missing, skip-locked,
+           pause-all, resume-all
+  Connect  connect, eject
+
+The first word decides. To show a file or folder that has a verb's name, write
+`cmdr ./copy` or `cmdr -- copy`. For a name that starts with a dash, write
+`./-name`, or `--` before it.
 
 `cmdr mcp` connects an AI agent to Cmdr: it speaks MCP on stdin and stdout.
 EOF
@@ -114,18 +134,28 @@ absolute() {
     printf '%s\n' "$out"
 }
 
-# `cmdr mcp` belongs to the `cmdr` binary beside this script (Contents/Helpers/cmdr), which
-# hands everything else back here. A link made before the binary shipped points at this
-# script, so it forwards the one verb it doesn't speak.
-if [ "${1:-}" = mcp ]; then
+# `cmdr mcp` and the verbs belong to the `cmdr` binary beside this script
+# (Contents/Helpers/cmdr), which hands everything else back here. A link made before the binary
+# shipped points at this script, so it hands those over. ❗ Only the first word counts, so
+# `./copy` and `-- copy` stay paths, and the binary never gets back what it sent here.
+belongs_to_the_binary() {
+    [ "$1" = mcp ] && return 0
+    for verb in $VERBS; do
+        [ "$1" = "$verb" ] && return 0
+    done
+    return 1
+}
+
+if belongs_to_the_binary "${1:-}"; then
     bundle=$(find_bundle)
     if [ -n "$bundle" ] && [ -x "$bundle/Contents/Helpers/cmdr" ]; then
         exec "$bundle/Contents/Helpers/cmdr" "$@"
     fi
-    say "this copy of Cmdr has no 'cmdr mcp' yet. Update Cmdr, then try again."
+    say "this copy of Cmdr has no 'cmdr $1' yet. Update Cmdr, then try again."
     exit 1
 fi
 
+first_word=${1:-}
 pane=
 new_tab=
 print_url=
@@ -138,7 +168,12 @@ query=
 
 add_path() {
     if ! resolved=$(absolute "$1"); then
-        say "there's no file or folder at $1"
+        [ "$1" = "$first_word" ] || first_word=
+        # A first word with no slash in it may be a verb with a typo.
+        case $first_word in
+            '' | */*) say "there's no file or folder at $1" ;;
+            *) say "there's no '$1' verb, and no file or folder with that name here. 'cmdr --help' lists the verbs." ;;
+        esac
         exit 1
     fi
     query="$query&path=$(urlencode "$resolved")"

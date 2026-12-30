@@ -17,10 +17,11 @@ Up: `CLAUDE.md`. Issue: [#95](https://github.com/getcmdr/cmdr/issues/95).
 
 ## Who runs the script
 
-The `cmdr` on PATH is the binary (`Contents/Helpers/cmdr`, `crates/cmdr-cli/DETAILS.md`). It handles `cmdr mcp` and
-`exec`s this script for everything else, with `argv[0]` set to the script's path, so `find_bundle` works as before. A
-link made before the binary shipped points at the script itself, which forwards `mcp` to the binary (or says the copy
-of Cmdr is too old). Install links the binary when the bundle has it (every release does), else the script; both count
+The `cmdr` on PATH is the binary (`Contents/Helpers/cmdr`, `crates/cmdr-cli/DETAILS.md`). It handles `cmdr mcp`
+and the verbs, and `exec`s this script for everything else, with `argv[0]` set to the script's path, so `find_bundle` works as before. A
+link made before the binary shipped points at the script itself, which forwards `mcp` and every
+verb in its `VERBS` to the binary (or says the copy of Cmdr is too old). The first word alone decides, so a folder named
+`copy` opens as `./copy` or `-- copy`. A first word that's neither a verb nor a path here is refused as both. Install links the binary when the bundle has it (every release does), else the script; both count
 as ours.
 
 ## The transport
