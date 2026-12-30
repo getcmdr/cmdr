@@ -38,7 +38,7 @@ use super::super::staged_write::Replaces;
 use super::super::volume_outage::through_outages;
 use crate::share_links::refuse_picked_links;
 
-use super::conflict_conditional::reduce_volume_conditional_resolution;
+use super::conflict_conditional::{reduce_volume_conditional_resolution, was_brought_before};
 use super::conflict_prompt::{PromptedClash, ask_a_person};
 use super::displaced_destination::{DisplacedDestination, displace_destination};
 use super::item_identity::{is_the_same_item, is_this_runs_own};
@@ -281,6 +281,11 @@ async fn decide_volume_conflict(
         }));
     }
 
+    let (from, to) = ((source_volume, source_app), (dest_volume, dest_app));
+    if !source_is_directory && !destination_is_directory && was_brought_before(state, from, to).await? {
+        return Ok(ClashOutcome::Leave(LeftOut::AlreadyThere));
+    }
+
     // Dir-vs-dir left above and self-collision left before it, so the two sides
     // differing means one is a folder and the other a leaf.
     let kind = ClashKind::of(
@@ -296,7 +301,6 @@ async fn decide_volume_conflict(
     let resolution = resolution_for_clash(latched, config.conflict_resolution, kind, LogPrivate::path(dest_app));
     // An entry this operation placed itself, or was asked to carry, is never replaced by
     // another item of it, and nobody is asked (`resolution_onto_own_landing`, #1691).
-    let (from, to) = ((source_volume, source_app), (dest_volume, dest_app));
     let keeps = is_this_runs_own(state, resolution, from, to).await?;
     // What a Skip is for from here on.
     let why = keeps.unwrap_or(LeftOut::AlreadyThere);

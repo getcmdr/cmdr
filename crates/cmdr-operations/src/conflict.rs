@@ -14,6 +14,7 @@ use cmdr_operation_log::types::SkipReason;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::brought_before::is_there_already;
 use super::conflict_compare::{self, ClashCompare};
 use super::endings::LeftOut;
 use super::error_classification::classify_io_error;
@@ -550,6 +551,10 @@ fn decide_conflict(
     // the link. `validation::is_real_directory` holds the why.
     let destination_is_real_dir = path_exists_or_is_symlink(dest_path).then(|| is_real_directory(dest_path));
     let kind = ClashKind::of(incoming, destination_is_real_dir);
+    let brought = state.placed.before.get();
+    if incoming == IncomingItem::Leaf && brought.is_some_and(|before| is_there_already(before, source, dest_path)) {
+        return Ok(None);
+    }
 
     // Determine effective conflict resolution. A policy nobody looked at per
     // item — the config's, or a same-kind "* all" reaching across types — never

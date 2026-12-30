@@ -33,7 +33,7 @@ pub(crate) trait StartAgain: Send + Sync {
     fn of_what_stayed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>>;
 
     /// The whole start again, for an operation that failed, kept from replacing what that one landed.
-    /// `None` where this start as it is never would.
+    /// `None` where this start as it is never would, and there is nothing it could leave alone.
     fn sparing_what_landed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>>;
 }
 

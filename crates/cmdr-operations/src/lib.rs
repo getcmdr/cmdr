@@ -84,6 +84,7 @@ use criterion as _;
 mod archive_edit;
 mod attributes;
 mod attributes_request;
+mod brought_before;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
 mod carried_protected;

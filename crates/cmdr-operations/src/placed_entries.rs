@@ -24,12 +24,13 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use crate::picked_items::{Pair, PickedPath, is_one_entry};
+use crate::types::Brought;
 use crate::wire_paths::engine_app;
 
 /// What this operation placed at its destination, for its own conflict
@@ -40,6 +41,10 @@ use crate::wire_paths::engine_app;
 pub(crate) struct PlacedEntries {
     paths: Mutex<Landings<PathBuf>>,
     apps: Mutex<Landings<AppPathBuf>>,
+    /// Its files by where each came from, for the run that takes the rest.
+    brought: Mutex<Brought>,
+    /// What the stopped job this one repeats landed (`brought_before.rs`).
+    pub(crate) before: OnceLock<Arc<Brought>>,
 }
 
 impl PlacedEntries {
@@ -47,6 +52,12 @@ impl PlacedEntries {
     /// link, a folder it created, an item it renamed in).
     pub(crate) fn note(&self, path: &Path) {
         self.paths.lock_ignore_poison().insert(path.to_path_buf());
+    }
+
+    /// [`Self::note`] for a file that came from `source`.
+    pub(crate) fn note_from(&self, source: &Path, path: &Path) {
+        self.note(path);
+        self.brought.lock_ignore_poison().note(source, path);
     }
 
     /// Whether the entry at `path` is this operation's own: it placed `path`
@@ -60,6 +71,12 @@ impl PlacedEntries {
     /// [`Self::note`] for a volume path.
     pub(crate) fn note_app(&self, path: &AppPath) {
         self.apps.lock_ignore_poison().insert(path.to_owned());
+    }
+
+    /// [`Self::note_from`] for a volume's paths.
+    pub(crate) fn note_app_from(&self, source: &AppPath, path: &AppPath) {
+        self.note_app(path);
+        self.brought.lock_ignore_poison().note_app(source, path);
     }
 
     /// Whether this operation placed something under the very name `path`, or a folder above it. It
@@ -76,6 +93,12 @@ impl PlacedEntries {
 }
 
 impl PlacedEntries {
+    /// Everything this operation landed, and the runs before it, for the one that takes the rest.
+    pub(crate) fn all_so_far(&self) -> Arc<Brought> {
+        let before = self.before.get().map(|before| (**before).clone());
+        Arc::new(before.unwrap_or_default().and(&self.brought.lock_ignore_poison()))
+    }
+
     /// Every entry this operation placed at one of `places` or in it, in whatever spelling, for a Retry
     /// headed there.
     pub(crate) fn at_or_in(&self, places: &[AppPathBuf]) -> Vec<AppPathBuf> {

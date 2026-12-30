@@ -21,7 +21,6 @@
 //! every caller keeps its `types::WriteProgressEvent` / `types::WriteOperationError`
 //! path.
 
-use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::name_filter::NameFilter;
 use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
@@ -36,6 +35,7 @@ mod extract;
 mod kept_aside;
 mod kept_leftovers;
 mod known_size;
+mod landed_before;
 mod left_out;
 mod leftovers;
 mod link_doubt;
@@ -62,6 +62,7 @@ pub use extract::{ArchiveExamination, ExtractLanding};
 pub(crate) use kept_aside::*;
 pub use kept_leftovers::*;
 pub use known_size::KnownSize;
+pub(crate) use landed_before::{Brought, LandedBefore};
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason, Unpackable};
 pub(crate) use leftovers::*;
 pub use link_doubt::LinkDoubt;
@@ -533,10 +534,9 @@ pub struct WriteOperationConfig {
     /// What a Retry of just what stayed found gone, for its list. ❌ Never on the wire.
     #[serde(skip)]
     pub already_gone: Vec<Headed>,
-    /// What the operation this repeats landed where an item of this one is headed: ❗ this one's own, so never
-    /// replaced (`placed_entries.rs`). ❌ Never on the wire.
+    /// What the operation this repeats landed (`types/landed_before.rs`). ❌ Never on the wire.
     #[serde(skip)]
-    pub landed_before: Vec<AppPathBuf>,
+    pub landed_before: LandedBefore,
 }
 
 impl Default for WriteOperationConfig {
@@ -559,7 +559,7 @@ impl Default for WriteOperationConfig {
             accept_hidden_links: false,
             answers: None,
             already_gone: Vec::new(),
-            landed_before: Vec::new(),
+            landed_before: LandedBefore::default(),
         }
     }
 }
@@ -724,10 +724,9 @@ pub struct VolumeCopyConfig {
     /// What a Retry of just what stayed found gone, for its list. ❌ Never on the wire.
     #[serde(skip)]
     pub already_gone: Vec<Headed>,
-    /// What the operation this repeats landed where an item of this one is headed: ❗ this one's own, so never
-    /// replaced (`placed_entries.rs`). ❌ Never on the wire.
+    /// What the operation this repeats landed (`types/landed_before.rs`). ❌ Never on the wire.
     #[serde(skip)]
-    pub landed_before: Vec<AppPathBuf>,
+    pub landed_before: LandedBefore,
 }
 
 impl VolumeCopyConfig {
@@ -766,7 +765,7 @@ impl Default for VolumeCopyConfig {
             first_started_by_agent: false,
             answers: None,
             already_gone: Vec::new(),
-            landed_before: Vec::new(),
+            landed_before: LandedBefore::default(),
         }
     }
 }

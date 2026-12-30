@@ -271,7 +271,8 @@ The full top-level inventory is here:
   `conflict.rs` (policy), `conflict_preflight.rs` (the transfer dialog's BEFORE-the-write check, § "The pre-flight
   conflict check") with `conflict_checks.rs` (its cancel registry), `unique_name.rs` (the ` (N)` namer),
   `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
-  "An item the batch itself placed"), `picked_items.rs` (what the person picked for the run, which no other item of it
+  "An item the batch itself placed"), `brought_before.rs` (what the stopped job this one repeats had brought over, §
+  "The rest of a stopped job"), `picked_items.rs` (what the person picked for the run, which no other item of it
   replaces: same section), `same_places.rs` (which folders a move runs between turned out to be one:
   `src/transfer/volume/DETAILS.md`), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
   `conflict_compare.rs` (comparing a clash's two files while its question is up, § "Comparing a clash's files"),
@@ -2802,8 +2803,28 @@ first one's policy and "Only some files", that meets clashes afresh, and a move'
 - **`operations.retried_as` ties the two** in the history (`crates/cmdr-operation-log/DETAILS.md`), for every Retry that
   started, a failed operation's too.
 - **A "not sure" item never gets here**: it stops its operation, so it's on a `Failed` row, whose Retry is the whole
-  start again and meets what landed as a clash.
+  start again (§ "The rest of a stopped job") and meets that item as a clash.
 - A move's Retry leaves the source folder the items were in, emptied or not: it isn't one of its sources.
+
+### The rest of a stopped job
+
+A `Failed` row's Retry ("Copy the rest", "Move the rest") is the whole start again (`sparing_what_landed`), so it meets
+every file the first run landed. Each that hasn't changed since on either side stays as it is and counts as skipped,
+whatever the policy: no question, no second copy, no ` (1)` beside it (`brought_before.rs`). One that changed is a clash
+like any other, and so is a file the first run never landed.
+
+- **What's known**: which file landed where, by source AND place (`types/landed_before.rs::Brought`, noted by
+  `PlacedEntries::note_from` / `note_app_from`), through a Retry of a Retry too. By place alone, a second picked item of
+  the same name, size, and date would read as the one that landed. A landing route that notes only the place, like an
+  extract's or a folder's, leaves its files to the policy.
+- **"Unchanged"**: both are files of one size, and the landed one has the original's date as near as its disk keeps it.
+  Links on the local disk compare where they lead. Without a size or a date nobody can tell, so the policy decides.
+- **❗ Not after a drive was pulled out or didn't confirm a write** (`landed_whole`): the name, the size, and the date
+  can be there with the bytes lost, so the policy decides there too.
+- **❗ It only ever leaves both files alone.** For a move, a file still in both places stays in both: a size and a date
+  are no proof that its original may go.
+- It's asked in the two clash resolvers, right before the policy (`conflict.rs::decide_conflict`,
+  `src/transfer/volume/conflict.rs::decide_volume_conflict`). Pinned by `brought_before_tests.rs`.
 
 **Decision: retention lives in the manager, not the frontend. Why.** The failure has to reach two separate webviews, and
 it can land while either is closed. A store in the queue window misses it outright (that window is closed in the exact

@@ -30,6 +30,8 @@ pub(crate) struct WhatStayed {
     pub(crate) items: Stayed,
     /// What it did land. ❗ No Retry of it may replace any of that.
     pub(crate) landed: Arc<PlacedEntries>,
+    /// Whether that's sure to be whole (`brought_before.rs::landed_whole`).
+    pub(crate) landed_whole: bool,
 }
 
 impl Stayed {

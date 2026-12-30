@@ -4,14 +4,14 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::WriteOperationState;
 use crate::carry_on::FailedItem;
 use crate::endings::NotLanded;
 use crate::stayed::WhatStayed;
-use crate::types::{Headed, TransferTally, WriteOperationError};
+use crate::types::{Headed, LandedBefore, TransferTally, WriteOperationError};
 use crate::wire_paths::start_native;
 
 impl WriteOperationState {
@@ -44,12 +44,17 @@ impl WriteOperationState {
     }
 
     /// Goes on from the operation it's a Retry of: with `gone` on its list, each counted as one that failed
-    /// ([`CarryOn::already_gone`]), and with what that one `landed` as its own. ❗ After a move that's the
-    /// only copy, which an Overwrite here would replace.
+    /// ([`CarryOn::already_gone`]), and with what that one `landed`: its own where they
+    /// are headed (❗ after a move that's the only copy, which an Overwrite here would replace), and left
+    /// alone as it is for the rest of a stopped one.
     ///
     /// [`CarryOn::already_gone`]: crate::carry_on::CarryOn::already_gone
-    pub(crate) fn goes_on_from(&self, gone: &[Headed], landed: &[AppPathBuf]) {
-        for landed in landed {
+    pub(crate) fn goes_on_from(&self, gone: &[Headed], landed: &LandedBefore) {
+        if let Some(all) = &landed.all {
+            // Set once, before anything lands.
+            let _ = self.placed.before.set(Arc::clone(all));
+        }
+        for landed in &landed.never_replaced {
             self.placed.note_app(landed);
             if let Ok(native) = start_native(landed) {
                 self.placed.note(&native);
@@ -83,6 +88,7 @@ impl WriteOperationState {
             lands_in,
             items,
             landed: Arc::clone(&self.placed),
+            landed_whole: true,
         })
     }
 

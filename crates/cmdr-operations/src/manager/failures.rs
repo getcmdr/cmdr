@@ -6,6 +6,7 @@ use super::super::types::{
 };
 use super::retry::{RetainedFailure, starts_again};
 use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
+use crate::brought_before::landed_whole;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
@@ -85,6 +86,9 @@ impl OperationManager {
             state.as_ref().and_then(|state| state.transfer_tally()),
         );
         let mut stayed = state.filter(|_| may_retry).and_then(|state| state.what_stayed());
+        if let (Some(stayed), Some(error)) = (&mut stayed, error) {
+            stayed.landed_whole = landed_whole(error);
+        }
         let status = match error {
             Some(_) => LifecycleStatus::Failed,
             None => LifecycleStatus::PartlyDone,

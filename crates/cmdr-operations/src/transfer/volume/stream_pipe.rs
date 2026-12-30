@@ -233,7 +233,7 @@ pub(super) async fn stream_pipe_source(
         ServerSideCopy::Landed(piped) => {
             // Landed, so a ` (N)` placeholder at the name is filled, not ours to take back.
             state.claimed_names.release_placeholder(dest_app);
-            state.placed.note_app(dest_app);
+            state.placed.note_app_from(source_app, dest_app);
             until_sure.landed();
             return Ok(piped.or_listed_at(listed_at));
         }
@@ -511,7 +511,7 @@ impl FileRun<'_> {
         let before = self.state.carry_on.before_a_read();
         let ran = self.run_checkpoints(fault).await;
         if let Ok(piped) = &ran {
-            self.state.placed.note_app(self.dest_app);
+            self.state.placed.note_app_from(self.source_app, self.dest_app);
             self.state.carry_on.read_whole(before, piped.bytes);
         }
         ran.map(|piped| PipedFile {

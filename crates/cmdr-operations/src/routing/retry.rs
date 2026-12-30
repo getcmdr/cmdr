@@ -38,6 +38,9 @@
 //! **❗ No retry replaces what the first run landed** (`VolumeCopyConfig::landed_before`): two picked items
 //! can share a name, and after a move the one that landed is the only copy.
 //!
+//! **A stopped operation's retry is the whole start again, and leaves alone what the first run brought over**
+//! and nobody changed since (`brought_before.rs`): the rest is all the person asked for.
+//!
 //! Everything else a start does, the retry does too, because it IS a start: it
 //! queues behind a busy lane like any operation, and one that waited checks its
 //! sources when admitted and asks "move the rest / cancel" about any that left
@@ -56,7 +59,8 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
 use super::super::stayed::{Stayed, WhatStayed};
 use super::super::types::{
-    ExtractLanding, Headed, TransferLeaves, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult,
+    ExtractLanding, Headed, LandedBefore, TransferLeaves, VolumeCopyConfig, WriteOperationError,
+    WriteOperationStartResult,
 };
 use crate::transfer::volume::{TopLevel, lands_at};
 use crate::wire_paths::app_below;
@@ -254,7 +258,10 @@ impl RetryRecipe {
                 leaves: TransferLeaves::headed(places),
                 source_kinds: None,
                 already_gone: Vec::new(),
-                landed_before: stayed.landed.at_or_in(&wanted),
+                landed_before: LandedBefore {
+                    never_replaced: stayed.landed.at_or_in(&wanted),
+                    all: None,
+                },
                 ..self.config.clone()
             },
             stayed: Some(headed.into_iter().map(|(headed, _)| headed).collect()),
@@ -366,15 +373,15 @@ impl StartAgain for RetryRecipe {
 
     fn sparing_what_landed(&self, stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
         // An extract started again lands in a folder of its own, or meets its own files as any copy does.
-        let landed_before = match self.start {
+        let never_replaced = match self.start {
             RetryStart::Extract(_) => Vec::new(),
             RetryStart::Copy | RetryStart::Move => stayed.landed.at_or_in(&self.may_meet_its_own(stayed)),
         };
-        if landed_before.is_empty() {
-            return None;
-        }
         let config = VolumeCopyConfig {
-            landed_before,
+            landed_before: LandedBefore {
+                never_replaced,
+                all: stayed.landed_whole.then(|| stayed.landed.all_so_far()),
+            },
             ..self.config.clone()
         };
         Some(Arc::new(Self { config, ..self.clone() }))
@@ -510,6 +517,7 @@ mod tests {
             lands_in: app_path_buf("/to"),
             items: Stayed::Items(items.iter().map(headed).collect()),
             landed: Arc::default(),
+            landed_whole: true,
         }
     }
 

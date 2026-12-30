@@ -9,6 +9,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
 
+use super::super::super::brought_before::looks_like_its_copy;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::ConflictResolution;
 use super::super::volume_outage::through_outages;
@@ -109,6 +110,26 @@ pub(super) async fn reduce_volume_conditional_resolution(
         }
         other => other,
     })
+}
+
+/// Whether the stopped job this one takes the rest of brought `source`, headed for the taken `dest`, over
+/// already, and neither side changed since (`../../brought_before.rs`).
+pub(super) async fn was_brought_before(
+    state: &Arc<WriteOperationState>,
+    source: (&Arc<dyn Volume>, &AppPath),
+    dest: (&Arc<dyn Volume>, &AppPath),
+) -> Result<bool, PathedVolumeError> {
+    let before = state.placed.before.get();
+    let Some(landed) = before.and_then(|before| before.app_place_of(source.1, dest.1)) else {
+        return Ok(false);
+    };
+    let side = |volume, path, role| Side { volume, path, role };
+    let from = side(source.0, source.1, PathRole::Source).stat(state).await?;
+    let to = side(dest.0, landed, PathRole::Destination).stat(state).await?;
+    let (Some(from), Some(to)) = (from, to) else {
+        return Ok(false);
+    };
+    Ok(looks_like_its_copy(&from, &to))
 }
 
 /// One side of a conditional's comparison, stat'd for the facts it compares.

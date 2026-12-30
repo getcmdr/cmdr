@@ -665,7 +665,7 @@ pub(in crate::transfer) fn move_with_staging(
                             message: format!("Failed to move from staging: {}", e).into(),
                         },
                     })?;
-                    state.placed.note(&final_path);
+                    state.placed.note_from(source, &final_path);
                 }
                 Ok(())
             };
