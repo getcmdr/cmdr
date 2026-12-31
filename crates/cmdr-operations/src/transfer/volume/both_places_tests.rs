@@ -42,6 +42,7 @@ async fn are_the_same(source: &Arc<dyn Volume>, destination: &Arc<dyn Volume>) -
         original: app_path_buf("/a.txt"),
         copy: app_path_buf("/a.txt"),
         size: 9,
+        link_to: None,
     };
     let progress = ComparingProgress::new(&events, &state, &id, (1, pair.size));
     let compared = compare(&state, source, destination, &pair.original, &pair, &progress).await;

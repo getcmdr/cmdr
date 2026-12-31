@@ -12,14 +12,20 @@
 //! 5. The original is where the person picked it, ❌ not behind a link to a folder, whose files a move leaves.
 //! 6. Neither changed since right before the comparison, asked again right before the delete.
 //!
+//! A link has no bytes to compare: it goes when both lead to the same place, by their own words, and 2, 4, 5, and 6
+//! hold. ❗ Never anything behind it. A volume move takes its links on its walk already
+//! (`transfer/volume/merge_leaves.rs::take_landed_link`).
+//!
 //! Each engine does it by its own ways to read and delete: `transfer/volume/both_places.rs` and
 //! `transfer/move_op/both_places.rs`. This is what they share, with `comparing_progress.rs`.
 //! `DETAILS.md` § "Files in both places".
 
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::durable;
 use cmdr_fs::file_identity::device_at;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
@@ -33,6 +39,8 @@ pub(crate) struct InBoth<P> {
     /// Where the stopped move put its copy, under another name than the original's too.
     pub(crate) copy: P,
     pub(crate) size: u64,
+    /// For two links, which only the local move has here: where both lead, in their own words.
+    pub(crate) link_to: Option<PathBuf>,
 }
 
 /// How finishing one of them ended.
@@ -70,6 +78,7 @@ impl BothPlaces {
                 original: original.to_owned(),
                 copy: copy.to_owned(),
                 size,
+                link_to: None,
             });
         }
     }
@@ -114,9 +123,9 @@ impl BothPlaces {
 /// The folders on `path`'s own drive whose entries lead to it, the nearest first. ❗ All of them: a move
 /// that stopped before its closing flush synced none of the folders it made, and a disk without a journal
 /// (FAT, exFAT) loses the whole folder with its entry.
-fn folders_to_sync(path: &std::path::Path) -> Vec<&std::path::Path> {
+fn folders_to_sync(path: &Path) -> Vec<&Path> {
     // ❗ By path: Windows answers no device from a file's metadata.
-    let drive_of = |path: &std::path::Path| device_at(path);
+    let drive_of = |path: &Path| device_at(path);
     let folders = path.ancestors().skip(1).filter(|folder| !folder.as_os_str().is_empty());
     let drive = path.parent().and_then(drive_of);
     folders
@@ -132,12 +141,28 @@ fn folders_to_sync(path: &std::path::Path) -> Vec<&std::path::Path> {
 /// # Errors
 ///
 /// The drive's own. A drive that has no such sync to offer is no error, as for every copy.
-pub(crate) fn sync_copy(path: &std::path::Path) -> std::io::Result<()> {
-    use cmdr_fs::durable;
-    let or_unsupported = |synced: std::io::Result<()>| match synced {
+pub(crate) fn sync_copy(path: &Path) -> std::io::Result<()> {
+    sync_folders_to(path)?;
+    let file = durable::open_to_sync(path)?;
+    or_unsupported(durable::sync_to_drive(&file))?;
+    or_unsupported(durable::device_barrier(&file))
+}
+
+/// [`sync_copy`] for a link, which is all in its folder's entry. ❌ Never opened: that's what it leads to.
+pub(crate) fn sync_link(path: &Path) -> std::io::Result<()> {
+    sync_folders_to(path)?;
+    let folder = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    or_unsupported(durable::device_barrier(&durable::open_dir_to_sync(folder)?))
+}
+
+fn or_unsupported(synced: std::io::Result<()>) -> std::io::Result<()> {
+    match synced {
         Err(e) if !durable::is_sync_unsupported(&e) => Err(e),
         _ => Ok(()),
-    };
+    }
+}
+
+fn sync_folders_to(path: &Path) -> std::io::Result<()> {
     for (above, folder) in folders_to_sync(path).into_iter().enumerate() {
         let synced = durable::open_dir_to_sync(folder).and_then(|folder| durable::sync_dir_to_drive(&folder));
         match synced {
@@ -146,9 +171,7 @@ pub(crate) fn sync_copy(path: &std::path::Path) -> std::io::Result<()> {
             synced => or_unsupported(synced)?,
         }
     }
-    let file = durable::open_to_sync(path)?;
-    or_unsupported(durable::sync_to_drive(&file))?;
-    or_unsupported(durable::device_barrier(&file))
+    Ok(())
 }
 
 #[cfg(test)]

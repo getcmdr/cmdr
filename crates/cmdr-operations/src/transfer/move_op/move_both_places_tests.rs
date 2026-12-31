@@ -121,6 +121,34 @@ fn the_rest_of_a_folder_finishes_the_files_in_it() {
     }
 }
 
+/// A link that was in both places has its row, so an undo of the rest brings it home, still leading where it did.
+#[cfg(unix)] // Making a symlink takes a privilege on Windows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_rest_of_a_link_finishes_and_undoes() {
+    let mut fixture = MoveLoop::new("op-first");
+    let mut sources = vec![fixture.write("src/a.txt", b"a")];
+    let target = fixture.write("elsewhere/x.txt", b"behind");
+    // Loose ones: a folder's rest merges, which ends the undo.
+    for link in ["src/one", "src/two"] {
+        std::os::unix::fs::symlink(&target, fixture.path(link)).expect("a link");
+        sources.push(fixture.path(link));
+    }
+    let before = stopped(&fixture, &sources);
+    assert_eq!(fixture.names_in("src"), ["one", "two"]);
+
+    move_the_rest(&mut fixture, "op-rest", before, &sources);
+
+    assert_eq!(fixture.names_in("src"), Vec::<String>::new(), "❗ nothing is left");
+    assert_eq!(std::fs::read(&target).expect("❗ it stays"), b"behind");
+
+    let undo = fixture.attempt_rollback().await.expect("it can be undone");
+    assert_eq!(undo.skipped, 0, "{undo:?}");
+    for link in ["src/one", "src/two"] {
+        let leads_to = std::fs::read_link(fixture.path(link)).expect("❗ home again");
+        assert_eq!(leads_to, target, "{link}");
+    }
+}
+
 /// ❗ A folder's flags and a file's ACL go on after everything is in place. A move that stops before
 /// that owes them to what landed, since its originals, the only ones to wear them, go now.
 #[cfg(target_os = "macos")]

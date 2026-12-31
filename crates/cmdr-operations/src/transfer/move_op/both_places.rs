@@ -18,7 +18,7 @@ use cmdr_fs::staging::StagingTemp;
 use cmdr_fs::volume::NodeIdentity;
 use cmdr_operation_log::types::{EntryType, ItemOutcome};
 
-use crate::both_places::{InBoth, sync_copy};
+use crate::both_places::{InBoth, sync_copy, sync_link};
 use crate::brought_before::is_there_already;
 use crate::comparing_progress::ComparingProgress;
 use crate::endings::NotLanded;
@@ -39,7 +39,7 @@ pub(super) struct InBothPlaces(RefCell<Vec<InBoth<PathBuf>>>);
 
 impl InBothPlaces {
     /// Whether the stopped move this one takes the rest of brought the file `original`, headed for
-    /// `place`, over already. Noted then, a link apart: that one only stays.
+    /// `place`, over already. Noted then.
     pub(super) fn note(&self, state: &WriteOperationState, original: &Path, place: &Path) -> bool {
         let Some(before) = state.placed.before.get() else {
             return false;
@@ -47,13 +47,17 @@ impl InBothPlaces {
         if !is_there_already(before, original, place) {
             return false;
         }
-        if let (Some(copy), Ok(metadata)) = (before.place_of(original, place), fs::symlink_metadata(original))
-            && metadata.is_file()
-        {
+        let (Some(copy), Ok(metadata)) = (before.place_of(original, place), fs::symlink_metadata(original)) else {
+            return true;
+        };
+        let link_to = metadata.is_symlink().then(|| fs::read_link(original).ok()).flatten();
+        if metadata.is_file() || link_to.is_some() {
             self.0.borrow_mut().push(InBoth {
                 original: original.to_path_buf(),
                 copy: copy.to_path_buf(),
-                size: metadata.len(),
+                // A link has no bytes to compare.
+                size: if link_to.is_some() { 0 } else { metadata.len() },
+                link_to,
             });
         }
         true
@@ -110,7 +114,10 @@ pub(super) fn compare(
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
     progress.begin(name, pair.size);
-    let kept = check(state, source, pair, progress);
+    let kept = match &pair.link_to {
+        Some(leads_to) => check_link(state, source, pair, leads_to),
+        None => check(state, source, pair, progress),
+    };
     // A stop cuts a look or a read short, so its answer says nothing then, and the bar stays put.
     if state.work_stopped() {
         return Compared::Stopped;
@@ -136,7 +143,9 @@ fn check(
     pair: &InBoth<PathBuf>,
     progress: &ComparingProgress<'_>,
 ) -> Result<(), &'static str> {
-    let InBoth { original, copy, size } = pair;
+    let InBoth {
+        original, copy, size, ..
+    } = pair;
     let look = |path: &Path| {
         if state.mounted_dates.settle(path) == Settled::Refused {
             return None;
@@ -182,15 +191,54 @@ fn check(
     if !is_still(&copy_before, copy_now) || !is_still(&before, now) || are_one_node(original, copy) {
         return Err("one of the two changed during the comparison");
     }
-    // One of them may have turned into a link meanwhile, to where the file was moved.
+    is_where_it_was_picked(source, original)
+}
+
+/// [`check`] for two links, which lead to `leads_to`, both. ❌ Nothing here follows either of them: what's behind them
+/// is no part of the move.
+fn check_link(
+    state: &Arc<WriteOperationState>,
+    source: &Path,
+    pair: &InBoth<PathBuf>,
+    leads_to: &Path,
+) -> Result<(), &'static str> {
+    let InBoth { original, copy, .. } = pair;
+    if let Err(e) = sync_link(copy) {
+        log::warn!(target: "write_durability", "in both places: couldn't sync a link: {e}");
+        return Err("its copy isn't proven durable");
+    }
+    let are_two = match on_this_computer(original, copy, Follow::NotLinks) {
+        Sameness::Same => false,
+        Sameness::Different => true,
+        Sameness::Unknown => shows_a_scratch_file(state, original, copy) == Some(false),
+    };
+    if !are_two {
+        return Err("nothing proves that the two aren't one link");
+    }
+    is_where_it_was_picked(source, original)?;
+    // The original's own look is the last one.
+    match [copy, original].into_iter().all(|link| leads_there(link, leads_to)) {
+        true => Ok(()),
+        false => Err("one of the two leads elsewhere, or isn't a link any more"),
+    }
+}
+
+fn leads_there(link: &Path, leads_to: &Path) -> bool {
+    fs::symlink_metadata(link).is_ok_and(|metadata| metadata.is_symlink())
+        && fs::read_link(link).is_ok_and(|now| now == leads_to)
+}
+
+/// Whether `original` is still under `source` by folders alone. One of them may have turned into a link meanwhile, to
+/// where the file was moved.
+fn is_where_it_was_picked(source: &Path, original: &Path) -> Result<(), &'static str> {
     let mut folders = original
         .ancestors()
         .skip(1)
         .take_while(|folder| folder.starts_with(source));
-    if !folders.all(is_real_directory) {
-        return Err("it's behind a link to a folder");
+    match folders.all(is_real_directory) {
+        true => Ok(()),
+        false => Err("it's behind a link to a folder"),
     }
-    Ok(())
 }
 
 /// Whether the two hold the same `size` bytes, asking `stops` before each window.
@@ -272,7 +320,8 @@ pub(super) fn journal_finished(state: &WriteOperationState, pair: &InBoth<PathBu
         EntryType::File,
         &pair.original,
         Some(&pair.copy),
-        i64::try_from(pair.size).ok(),
+        // A volume lists none for a link, and an undo asks it.
+        i64::try_from(pair.size).ok().filter(|_| pair.link_to.is_none()),
         modified,
         modified,
         false,

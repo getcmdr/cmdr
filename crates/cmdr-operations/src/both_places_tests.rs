@@ -227,6 +227,8 @@ struct OnDisk {
     dir: TestDir,
     before: Brought,
     kind: Engine,
+    /// Loose items in `from` beside `f` and `loose.txt`.
+    also_picked: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,6 +272,7 @@ impl OnDisk {
             dir: TestDir::new("both-places"),
             before: Brought::default(),
             kind,
+            also_picked: Vec::new(),
         };
         rig.engine.register_local_root();
         rig.in_both("from/f/a.txt", "to/f/a.txt");
@@ -328,7 +331,8 @@ impl OnDisk {
             inner: Arc::clone(&inner),
             act: Mutex::new(Some(Box::new(move || act(&operations)))),
         });
-        let sources = [self.path("from/f"), self.path("from/loose.txt")];
+        let picked = ["f", "loose.txt"].iter().chain(&self.also_picked);
+        let sources: Vec<PathBuf> = picked.map(|name| self.path("from").join(name)).collect();
         let id = OperationId::from_wire(OP);
         let ended = match self.kind {
             Engine::Local => {
@@ -349,7 +353,7 @@ impl OnDisk {
                     &id,
                     &state,
                     scratch_disk_root(),
-                    &sources.map(|source| app_path_of(&source)),
+                    &sources.iter().map(|source| app_path_of(source)).collect::<Vec<_>>(),
                     scratch_disk_root(),
                     &app_path_of(&self.path("to")),
                     &config,
@@ -646,4 +650,121 @@ async fn a_file_that_the_stopped_move_did_not_bring_is_never_compared() {
         let compared = progress.iter().any(|e| e.phase == WriteOperationPhase::ComparingBoth);
         assert!(!compared, "{kind:?}");
     }
+}
+
+/// Makes a link at `original` that says `target`, and another at `copy`, as a stopped move leaves them.
+#[cfg(unix)] // Making a symlink takes a privilege on Windows.
+impl OnDisk {
+    fn link_in_both(&mut self, original: &str, copy: &str, target: &Path) {
+        for path in [original, copy] {
+            let path = self.path(path);
+            std::fs::create_dir_all(path.parent().expect("a folder")).expect("mkdir");
+            std::os::unix::fs::symlink(target, path).expect("a link");
+        }
+        self.brought(original, copy);
+    }
+
+    fn leads_to(&self, path: &str) -> Option<PathBuf> {
+        std::fs::read_link(self.path(path)).ok()
+    }
+}
+
+/// ❗ The links go, and nothing behind them: neither a file, nor a folder, nor what's in it. Between a disk and a server
+/// the walk takes them (`transfer/volume/merge_leaves.rs::take_landed_link`).
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_leads_to_the_same_place_as_its_copy_goes_and_what_is_behind_it_stays() {
+    let mut rig = OnDisk::new(Engine::Local);
+    rig.write("elsewhere/x.txt", b"behind");
+    let targets = [
+        ("z-folder", rig.path("elsewhere")),
+        ("z-file", rig.path("elsewhere/x.txt")),
+        ("z-gone", PathBuf::from("/nowhere/at/all")),
+        // By its own text, as a move carries it.
+        ("z-beside", PathBuf::from("a.txt")),
+    ];
+    for (name, target) in &targets {
+        for at in ["", "f/"] {
+            rig.link_in_both(&format!("from/{at}{name}"), &format!("to/{at}{name}"), target);
+        }
+        rig.also_picked.push(name);
+    }
+
+    let events = rig.move_the_rest().await;
+
+    assert!(!rig.stands("from/f"), "❗ nothing keeps the folder");
+    for (name, target) in &targets {
+        assert!(!rig.stands(&format!("from/{name}")), "❗ {name}: a picked one");
+        for at in ["", "f/"] {
+            let landed = rig.leads_to(&format!("to/{at}{name}"));
+            assert_eq!(landed.as_ref(), Some(target), "❗ {at}{name}");
+        }
+    }
+    let behind = std::fs::read(rig.path("elsewhere/x.txt")).expect("❗ what's behind them stays");
+    assert_eq!(behind, b"behind");
+    let done = events.complete.lock_ignore_poison()[0].clone();
+    assert_eq!((done.files_skipped, done.files_brought_before), (0, 0), "{done:?}");
+}
+
+/// ❗ Any doubt keeps the link, whenever it comes up.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_whose_copy_is_no_longer_its_copy_stays() {
+    use std::os::unix::fs::symlink;
+    type Change = fn(original: &Path, copy: &Path);
+    let changes: [(&str, Change); 5] = [
+        ("the copy leads elsewhere", |_, copy| {
+            std::fs::remove_file(copy).expect("it goes");
+            symlink("/somewhere/else", copy).expect("a link");
+        }),
+        ("the original leads elsewhere", |original, _| {
+            std::fs::remove_file(original).expect("it goes");
+            symlink("/somewhere/else", original).expect("a link");
+        }),
+        ("the copy is gone", |_, copy| {
+            std::fs::remove_file(copy).expect("it goes")
+        }),
+        ("the copy is a file now", |_, copy| {
+            std::fs::remove_file(copy).expect("it goes");
+            std::fs::write(copy, "no link").expect("write");
+        }),
+        ("the original is a file now", |original, _| {
+            std::fs::remove_file(original).expect("it goes");
+            std::fs::write(original, "the only one").expect("write");
+        }),
+    ];
+    for (cell, change) in changes {
+        let mut rig = OnDisk::new(Engine::Local);
+        // After `a.txt`, whose comparison is when it happens.
+        rig.link_in_both("from/f/z", "to/f/z", Path::new("/some/place"));
+        let (original, copy) = (rig.path("from/f/z"), rig.path("to/f/z"));
+        rig.move_the_rest_with(move |_| change(&original, &copy)).await;
+        assert!(rig.stands("from/f/z"), "❗ {cell}");
+        assert!(!rig.stands("from/f/a.txt"), "{cell}: the control");
+    }
+}
+
+/// ❗ "The other link" is the very same one, reached another way: taking it would take the only one.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_link_by_two_routes_is_no_second_link() {
+    let mut rig = OnDisk::new(Engine::Local);
+    rig.link_in_both("from/f/z", "to/f/z", Path::new("/some/place"));
+    std::fs::remove_dir_all(rig.path("to/f")).expect("it goes");
+    std::os::unix::fs::symlink(rig.path("from/f"), rig.path("to/f")).expect("a link");
+
+    rig.move_the_rest().await;
+
+    assert_eq!(rig.leads_to("from/f/z"), Some(PathBuf::from("/some/place")), "❗");
+
+    // And while the files are compared.
+    let mut rig = OnDisk::new(Engine::Local);
+    rig.link_in_both("from/f/z", "to/f/z", Path::new("/some/place"));
+    let (from, to) = (rig.path("from/f"), rig.path("to/f"));
+    rig.move_the_rest_with(move |_| {
+        std::fs::remove_dir_all(&to).expect("it goes");
+        std::os::unix::fs::symlink(&from, &to).expect("a link");
+    })
+    .await;
+    assert_eq!(rig.leads_to("from/f/z"), Some(PathBuf::from("/some/place")), "❗");
 }

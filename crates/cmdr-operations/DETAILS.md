@@ -2850,7 +2850,7 @@ is a file the first run never landed.
   undo brings it back.
 - **❗ Not after a drive was pulled out or didn't confirm a write** (`landed_whole`): the name, the size, and the date
   can be there with the bytes lost, so the policy decides there too.
-- **❗ It only ever leaves both files alone**: a size and a date are no proof that an original may go. A move goes on to
+- **❗ It only ever leaves both alone**: a size and a date are no proof that an original may go. A move goes on to
   compare the two (next section).
 - It's asked in the two clash resolvers, right before the policy (`conflict.rs::decide_conflict`,
   `src/transfer/volume/conflict.rs::decide_volume_conflict`), and by a staged local move before it stages a file, so
@@ -2903,6 +2903,9 @@ compares nothing.
 - **What has to hold** is the list on top of `both_places.rs`. Any doubt keeps both, and the file stays "already there":
   other bytes, a side that can't be read, a file whose bytes a cloud provider would have to download, other tags or
   attributes, a drive that won't sync the copy, or a delete the volume refuses.
+- **A link has no bytes**, so between disks it goes when it and its copy lead to the same place by their own words, are
+  two links, and the copy's folders are synced (`move_op/both_places.rs::check_link`), and ❗ never anything behind it.
+  A volume move takes its links on its walk (§ "The rest of a stopped job").
 - **What the two wear** is compared too: on this computer by `cmdr_fs::metadata::wears_what_its_copy_does`, where a
   failed read is a no, and with a server by what the two streams report, as a copy asks them. What the copy's side has
   no place for goes with the original, and `metadata_losses.rs` tells the person: the stopped run never did.
