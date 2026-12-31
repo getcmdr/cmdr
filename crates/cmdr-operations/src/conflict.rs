@@ -987,15 +987,9 @@ pub(super) fn calculate_dest_path(
 }
 
 /// Creates ConflictInfo for a source/destination pair.
-pub(super) fn create_conflict_info(
-    source: &Path,
-    dest: &Path,
-    source_metadata: &fs::Metadata,
-) -> Result<Option<ConflictInfo>, WriteOperationError> {
-    let dest_metadata = match fs::symlink_metadata(dest) {
-        Ok(m) => m,
-        Err(_) => return Ok(None), // No conflict if dest doesn't exist
-    };
+pub(super) fn create_conflict_info(source: &Path, dest: &Path, source_metadata: &fs::Metadata) -> Option<ConflictInfo> {
+    // No conflict if dest doesn't exist
+    let dest_metadata = fs::symlink_metadata(dest).ok()?;
 
     let source_modified = source_metadata
         .modified()
@@ -1014,7 +1008,7 @@ pub(super) fn create_conflict_info(
         _ => false,
     };
 
-    Ok(Some(ConflictInfo {
+    Some(ConflictInfo {
         source_path: crate::wire_paths::engine_text(source),
         destination_path: crate::wire_paths::engine_text(dest),
         source_size: source_metadata.len(),
@@ -1023,7 +1017,7 @@ pub(super) fn create_conflict_info(
         destination_modified: dest_modified,
         destination_is_newer,
         is_directory: source_metadata.is_dir(),
-    }))
+    })
 }
 
 /// Samples conflicts if there are too many, using reservoir sampling.

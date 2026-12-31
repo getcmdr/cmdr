@@ -272,7 +272,7 @@ impl DryRun<'_> {
             // Check for conflict
             if !self.lands_on_itself
                 && (fs::exists(&dest_path) || fs::symlink_metadata(&dest_path).is_ok())
-                && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)?
+                && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)
             {
                 // Emit conflict event for streaming
                 self.events.emit_scan_conflict(conflict.clone());
@@ -306,7 +306,7 @@ impl DryRun<'_> {
             if !self.lands_on_itself
                 && fs::exists(&dest_path)
                 && !fs::is_dir(&dest_path)
-                && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)?
+                && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)
             {
                 self.events.emit_scan_conflict(conflict.clone());
                 self.conflicts.push(conflict);
