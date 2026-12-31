@@ -58,7 +58,13 @@ What the bundled `cmdr mcp` (`crates/cmdr-cli/DETAILS.md`) forwards to, and the 
 - **For `cmdr <verb>`** (`handler.rs`): `initialize` names the experimental capability `cmdr_cli::answer_code::CAPABILITY`,
   and the result of a tool that has a verb carries its exit code in `_meta` (`ToolId::exit_code_after`), with the jobs it
   left going, which `cmdr` waits for. Both doors send
-  both, and other clients ignore them. ❌ Never drop either: `cmdr` then refuses every verb.
+  both, and other clients ignore them. ❌ Never drop either: `cmdr` then refuses every verb. The capability also says how
+  the person's window writes sizes (`answer_code::SIZE_UNITS`, from `appearance.fileSizeFormat`).
+- **A verb's call ends with its connection.** `rmcp` lets a call go on for five seconds after the client's side ended,
+  for one that only closed its half (`cmdr mcp` does, and still wants what's in flight). A verb never does that, and
+  says so in its own `initialize` (`answer_code::LEAVES_WITH_ITS_INPUT`): once `PinnedReader` sees the end, its calls
+  are cancelled at once, so a question whose command was killed comes down before anyone can say yes to it. The kernel
+  closes the socket however the process ended, so this covers what no signal handler can (`kill -9`, a crash).
 - **Progress** (`progress.rs`): a client that sends a progress token with an `operation_status` that waits gets
   `notifications/progress` for each step, and the one answer at the end. It asks the tool with `untilProgress` over and
   over, so the steps are the tool's own. MCP wants a number that only grows, so a step that didn't isn't sent.

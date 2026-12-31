@@ -171,9 +171,17 @@ refusal is a sentence on stderr and stdout stays empty. Only color and live prog
 (with `operationId`, `state`, and `progress`, the fields `job` answers), and last, always, `end` with `exit` and
 `answer` (what `--json` would print), unless Ctrl-C came before there was an answer. Skip events you don't know.
 
-**Plain** is made from the same JSON: `rows` in the table names the list and columns to show, everything else prints as
-`field: value`, with `…Human` in place of raw numbers. Control characters in a name are escaped, and so are line
-separators and direction marks. An empty table prints nothing on stdout and says so on stderr.
+**Plain** is made from the same JSON:
+
+- **A change that's over is one sentence**, "Copied 3 files, 2.93 MB.", and so is `cmdr job`. What was left out,
+  skipped, or couldn't be done follows as a short list with the reason of each, only if there is any. One that a
+  rollback undid since says so.
+- **A read is a table** where the verb has `rows`, which names the list and its columns, and `field: value` lines
+  otherwise. A folder's name in `list` ends with `/`, a link's never does.
+- **Sizes are Cmdr's window's**: its units, as the person set them (`appearance.fileSizeFormat`), and its two decimals.
+  The `…Human` fields of `--json` are for a model and always in MiB, so the two differ on purpose.
+- Control characters in a name are escaped, and so are line separators and direction marks. An empty table prints
+  nothing on stdout and says so on stderr.
 
 ### Exit codes
 
@@ -201,14 +209,19 @@ separators and direction marks. An empty table prints nothing on stdout and says
   queued, running, or paused. The job goes on: `cmdr job <id> --wait` picks it up.
 - **11**: nobody knows if it happened, so look before retrying. The connection broke after the call was sent
   (`outcomeUnknown`), `outcome: "unknown"`, an eject that ran out of time (`timedOut`: it may still land), an answer
-  that came with no code, a copy that ended with no list left of what it left out (`leftOut: null`), or one whose drive
-  never confirmed the last writes (`notConfirmed`).
+  that came with no code, a job nobody knows the left-out items of any more (`leftOut: null`), or one whose drive never
+  confirmed the last writes (`notConfirmed`).
 
-`cmdr job <id>` uses them too. Ctrl-C ends with 130 (before an answer, read it like 11), whatever became of the job. On
-macOS and Linux the signal itself ends the command, so a script around it stops too, as with `cp`. The shell keeps 126
-and up; ours stay below 64. **A token never moves to another code**: its code stands beside it in `refusal_tokens.rs`,
-and the generator hands the list to `cmdr`. For an answer, the app picks the code (`crates/cmdr-tools/src/exit_code.rs`)
-and sends it in the MCP result's `_meta`, so `cmdr` never guesses.
+`cmdr job <id>` uses them too, however long ago the job ended: the journal keeps what it left out, with the links an
+extract and the swaps a batch rename never took on (`archiveLinksLeftOut`, `swapsLeftOut`), across a restart of Cmdr.
+**A copy, move, trash, or change to an archive from before the journal kept it is 11**, unless its counts say already
+that something stayed (9), and so is one that ended as Cmdr crashed.
+
+Ctrl-C ends with 130 (before an answer, read it like 11), whatever became of the job. On macOS and Linux the signal
+itself ends the command, so a script around it stops too, as with `cp`. The shell keeps 126 and up; ours stay below 64.
+**A token never moves to another code**: its code stands beside it in `refusal_tokens.rs`, and the generator hands the
+list to `cmdr`. For an answer, the app picks the code (`crates/cmdr-tools/src/exit_code.rs`) and sends it in the MCP
+result's `_meta`, so `cmdr` never guesses.
 
 ## Changes, waiting, and people
 
@@ -238,7 +251,10 @@ and sends it in the MCP result's `_meta`, so `cmdr` never guesses.
   command returns at once.
 - **A question in Cmdr's window** (a create outside the grant; until G6a every change but creates and tags) blocks the
   command for up to five minutes, with `--no-wait` too, since nothing has started yet. After two seconds stderr says so.
-  Ctrl-C takes the question down. After a `kill` it stays up for about five seconds more, and a yes then still counts.
+  Ctrl-C takes the question down, and so does whatever else ends the command: a second Ctrl-C, a closed terminal, a
+  `kill`. Cmdr sees the connection end, so no yes that comes later starts anything.
+- **The question says that the destination is new** when nothing is there yet: `cmdr copy one.txt nowhere` makes a
+  folder `nowhere`.
 
 ### A new agent's first command
 
@@ -272,9 +288,9 @@ Laid out by hand, since no verb exists. 1 to 3 hold what the tools on `main` ans
 
 ```console
 $ cmdr list ~/docs --sort-by size --limit 2                      # 1: exit 0
-NAME   SIZE    MODIFIED
-b.txt  1000 B  2023-11-14
-a.txt  3 B     2023-11-14
+NAME   SIZE     MODIFIED
+b.txt  1.00 kB  2023-11-14
+a.txt  3 bytes  2023-11-14
 cmdr: 2 of 3 shown. Go on with --offset 2.                       # stderr
 $ cmdr copy a.txt b.txt ~/out --json                             # 2: exit 9, waited, b.txt was taken
 {"operationId":"01a2ba38-f07d-712f-b3cc-9418dc0b34bd","state":"settled","kind":"copy","startedBy":"aiClient","outcome":{"ending":"completed","filesDone":1,"filesSkipped":1,"bytesDone":2048,"bytesDoneHuman":"2 KiB","leftOut":{"total":1,"items":[{"path":"/Users/test_user_1/out/b.txt","reason":{"kind":"conflict","destination":"file","destinationSize":null}}]},"next":"1 item not copied. Compare both places to see which, and tell the user."},"rollbackState":"rollbackable"}
@@ -285,6 +301,24 @@ $ cmdr list ~/docs --json                                        # 4: exit 4, a 
 $ cmdr move ~/docs/a.txt /Volumes/test_drive --json              # 5: exit 8, outside the grant (G9a)
 {"state":"queued","proposalId":12,"why":"outsideGrant"}
 ```
+
+Without `--json`, 2 reads (stdout, exit 9):
+
+```console
+$ cmdr copy a.txt b.txt ~/out
+Copied 1 file, 2.05 kB.
+Left out 1 item:
+  /Users/test_user_1/out/b.txt: something there has its name
+```
+
+### When the data folder's path is too long
+
+A socket's address holds 103 bytes on a Mac. The default folder leaves 23 of them for the account's name
+(`/Users/<name>/Library/Application Support/com.veszelovszki.cmdr/agent-socket/cmdr.sock`), so **this can happen to
+people**: with an account name of 24 characters or more, as a company's directory makes from a full name, or a home
+folder that isn't right under `/Users`. A developer meets it with a long worktree name. `cmdr` answers `addressTooLong`
+(7), by how much, and what to do: a shorter `CMDR_DATA_DIR`, for Cmdr and the command alike. That starts with fresh
+settings, so it's no real answer for a person. One would be a second, short address for such a folder.
 
 ## Cards
 
@@ -297,8 +331,8 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
 3. **Run a verb (M)**: Done: `crates/cmdr-cli/DETAILS.md` § The verbs. Left out: `--params`. An agent's name is still
    the program right above `cmdr`, which for a verb is the shell: #1994's rule for that has to land before a release
    with verbs.
-4. **Plain output and help (S).** Done: `crates/cmdr-cli/DETAILS.md` § The verbs. A verb's table (`showing`) and its own
-   words (`saying`, `explaining`) stand in the column.
+4. **Plain output and help (S).** Done, with a sentence for each change: `crates/cmdr-cli/DETAILS.md` § The verbs. A
+   verb's table (`showing`) and its own words (`saying`, `explaining`) stand in the column.
 5. **Waiting (M)**: Done: `crates/cmdr-cli/DETAILS.md` § The verbs, and `untilProgress` and MCP progress in
    `crates/cmdr-agent-tools/DETAILS.md`.
 6. **The sandbox: `socketBlocked` and its sentence (S).** Done, and helps `cmdr mcp` today.

@@ -28,7 +28,8 @@ can't name it differently.
 1. Connect. A missing or refused socket is `NotListening`; a path past `sun_path` is `AddressTooLong`; on Windows a pipe
    served by another user is `NotOurs` (a pipe name is machine-wide). An address the OS refuses this process (`EPERM`,
    `EACCES`, or access denied on a pipe) is `Blocked`, and nothing gets started: a sandbox around the shell wouldn't let
-   the next try through either.
+   the next try through either. When a path gets too long, for whom, and what's missing:
+   `docs/specs/cli-output-contract.md` § When the data folder's path is too long.
 2. The socket folder isn't a folder this user owns: `NotOurs`, whoever answers in it.
 3. Nobody listening, and this bundle's main executable is already running (`proc_listallpids` + `proc_pidpath` against
    `Contents/MacOS/<CFBundleExecutable>`): `NotAccepting` at once, since the setting is off.
@@ -136,9 +137,9 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   - ❗ **Every way out but "Cmdr calls it done" has a code of its own**: a question or a pause 10, `--timeout` 10, a job
     Cmdr has forgotten 11, a broken connection 11, a refusal to say how it's going 11 (its own token's code would say
     that nothing changed). `src/run/tests.rs` goes through them.
-  - **What the call left out before the job began** (an archive's links) is in no outcome, so the answer brings a
-    sentence about it (`leftOut`) and the code that stands in for the job's 0 (`exit`). ❗ `extract --no-wait` says it
-    on stderr alone: a later `cmdr job <id>` doesn't know.
+  - **What the call left out before the job began** (an archive's links) comes with the answer too, as a sentence
+    (`leftOut`) and the code that stands in for the job's 0 (`exit`), so a person hears it before the wait. The job's
+    outcome has it as well, for a later `cmdr job <id>`.
   - `cancel` waits until what it cancelled has stopped. Cmdr forgets a queued job that's cancelled, so there `unknown`
     counts as stopped. The one look that repeats on a timer is at a job that was paused: Cmdr answers at once about it,
     and it stays paused until it has stopped, which takes milliseconds.
@@ -149,8 +150,10 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   too; a question doesn't answer by then, and is taken back.
   - ❗ **`Talk::take_back` stays until Cmdr has read it** (`notifications/cancelled`, then a `ping`, whose answer says
     that what came before it was read). Cmdr checks who sent a message as it reads it, so one from a process that has
-    ended is dropped, and `rmcp` keeps a call going for five seconds after its connection ends. A yes in those seconds
-    would still copy the file. After a `kill` or a second Ctrl-C the question does stand that long.
+    ended is dropped.
+  - **Any other end takes the question down too**, a `kill -9` included: a verb says in its `initialize` that it leaves
+    with its input (`answer_code::LEAVES_WITH_ITS_INPUT`), so Cmdr stops its call as the connection ends, where `rmcp`
+    lets another client's go on for five seconds. ❌ Never a signal handler for it here: it can't catch every end.
   - **One that comes with the last answer** still ends with 130 (`CtrlC::is_over`): a 0 would let `&& rm a` run.
   - ❗ **The command ends by the signal itself** on Unix, not with a 130 of its own: a shell stops the script around a
     command only if the signal is what ended it, so `cmdr move a b; rm -r c` stops there as it does with `mv`. Windows
@@ -164,9 +167,16 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   it again.
 - **The code** (`run.rs`): an answer's comes in its `_meta`, a refusal's from its token through `verbs.json`. An unknown
   token is 3, an answer with no code 11, and an answer that couldn't be printed never 0.
-- **Without `--json`** (`plain.rs`) stdout has a table where the verb has `rows` in `verbs.json` (a column takes the
-  first of its fields that a row has, so a folder with no size says why), else a `field: value` line each. `…Human`
-  stands in for the raw number. An empty table is nothing on stdout and a line on stderr.
+- **Without `--json`** a change, and a job, is a sentence with what stayed below it (`sentences.rs`). ❗ Whatever makes
+  the code more than 0 is said there, and a kind, reason, or error it doesn't know shows as the words of its token, ❌
+  never as nothing. Its test goes through every verb that changes something, so a new one needs words. A read
+  (`plain.rs`) is a table where the verb has `rows` in `verbs.json` (a column takes the first of its fields that a row
+  has, so a folder with no size says why), else a `field: value` line each. `…Human` stands in for the raw number. An
+  empty table is nothing on stdout and a line on stderr.
+- **Sizes are written as in Cmdr's window** (`sizes.rs`, which mirrors `apps/desktop/src/lib/units/byte-size.ts`): two
+  decimals, in the units Cmdr names in its `initialize` (`answer_code::SIZE_UNITS`). An answer's `…Human` size is for a
+  model and always in MiB, so plain output writes the raw number beside it anew and keeps the `≥` or `~`. The live
+  progress line rounds as the window's live sizes do.
 - **Names are anyone's text.** `shown` escapes control characters, line separators, and direction marks in everything
   plain, notes and refusals included, so a name never ends a line, moves the cursor, or turns the text around. `--json`
   writes the same characters as `\uXXXX`, which reads back the same. A backslash stays as it is: a name with `\n`

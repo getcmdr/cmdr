@@ -5,8 +5,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use cmdr_cli::answer_code::{CAPABILITY, META_KEY, WAIT_KEY};
+use cmdr_cli::answer_code::{CAPABILITY, LEAVES_WITH_ITS_INPUT, META_KEY, SIZE_UNITS, WAIT_KEY};
 use serde_json::{Value, json};
+
+use crate::sizes::Units;
 
 /// The MCP version `cmdr` speaks.
 const PROTOCOL: &str = "2025-06-18";
@@ -109,6 +111,8 @@ pub(crate) struct Talk<W> {
     last_id: u64,
     /// The `ping` of a [`Self::take_back`].
     ping: Option<u64>,
+    /// How the person's window writes a size.
+    pub(crate) units: Units,
 }
 
 impl<W: Write> Talk<W> {
@@ -118,7 +122,7 @@ impl<W: Write> Talk<W> {
             "jsonrpc": "2.0", "id": HELLO_ID, "method": "initialize",
             "params": {
                 "protocolVersion": PROTOCOL,
-                "capabilities": {},
+                "capabilities": { "experimental": { LEAVES_WITH_ITS_INPUT: {} } },
                 "clientInfo": { "name": "cmdr", "version": env!("CARGO_PKG_VERSION") },
             },
         });
@@ -128,6 +132,7 @@ impl<W: Write> Talk<W> {
             heard,
             last_id: HELLO_ID,
             ping: None,
+            units: Units::default(),
         };
         // The limit is for all of it, so a Cmdr that keeps saying other things doesn't stretch it.
         let until = Instant::now() + limit;
@@ -141,9 +146,10 @@ impl<W: Write> Talk<W> {
             }
         };
         let info = welcome.get("result").ok_or(NotAsked::Gone)?;
-        if info["capabilities"]["experimental"].get(CAPABILITY).is_none() {
+        let Some(says) = info["capabilities"]["experimental"].get(CAPABILITY) else {
             return Err(NotAsked::TooOld);
-        }
+        };
+        talk.units = Units::from_setting(says[SIZE_UNITS].as_str());
         let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
         send(&mut talk.to_cmdr, &ready).map_err(|_| NotAsked::Gone)?;
         Ok(talk)

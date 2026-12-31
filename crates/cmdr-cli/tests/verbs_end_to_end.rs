@@ -12,7 +12,7 @@ use std::process::{Command, Output};
 use std::sync::mpsc::{self, Receiver};
 
 use cmdr_cli::address::{socket_dir, socket_path};
-use cmdr_cli::answer_code::{CAPABILITY, META_KEY, WAIT_KEY};
+use cmdr_cli::answer_code::{CAPABILITY, META_KEY, SIZE_UNITS, WAIT_KEY};
 use serde_json::{Value, json};
 // The package's other dependencies, which its library and binary use.
 use libc as _;
@@ -98,7 +98,8 @@ impl Cmdr {
                     let mut reply = json!({ "jsonrpc": "2.0", "id": message["id"] });
                     match message["method"].as_str() {
                         Some("initialize") => {
-                            reply["result"] = json!({ "capabilities": { "experimental": { CAPABILITY: {} } } });
+                            reply["result"] =
+                                json!({ "capabilities": { "experimental": { CAPABILITY: { SIZE_UNITS: "binary" } } } });
                         }
                         Some("tools/call") => {
                             let _ = heard.send(message["params"].clone());
@@ -268,7 +269,7 @@ fn ctrl_c_cancels_the_job_and_ends_the_command_by_the_signal() {
         [json!({ "name": "queue", "arguments": { "action": "cancel", "operationIds": ["op-1"] } })]
     );
     let out = stdout(&output);
-    assert!(out.contains("outcome.ending: cancelled"), "{out}");
+    assert_eq!(out, "Canceled.\n");
     assert!(
         stderr(&output).contains("nothing was rolled back"),
         "{}",
@@ -361,9 +362,9 @@ fn a_list_is_a_table_with_the_rest_of_it_named_on_stderr() {
     assert_eq!(
         stdout(&output),
         concat!(
-            "NAME                    SIZE    MODIFIED\n",
-            "b\\nc.txt  1 B\\u{1b}[2J  1000 B  2023-11-14\n",
-            "a.txt                   3 B     2023-11-14\n",
+            "NAME                    SIZE        MODIFIED\n",
+            "b\\nc.txt  1 B\\u{1b}[2J  1000 bytes  2023-11-14\n",
+            "a.txt                   3 bytes     2023-11-14\n",
         )
     );
     assert_eq!(stderr(&output), "cmdr: 2 of 3 shown. Go on with --offset 2.\n");

@@ -22,7 +22,9 @@ use crate::plain::{self, json_line};
 use crate::platform;
 use crate::reach::{self, Unreachable};
 use crate::said::{names_in, said};
+use crate::sentences;
 use crate::shell_path::Shell;
+use crate::sizes::Units;
 use crate::verbs::{Does, Verb, Verbs, Waits};
 use crate::voice::{Format, Voice};
 use crate::wait::{Ended, Waiting};
@@ -76,6 +78,7 @@ pub(crate) fn verb(verbs: &Verbs, verb: &Verb, words: &[OsString]) -> ExitCode {
         format: command_line::format(words),
         live,
         on_screen: 0,
+        units: Units::default(),
     };
     if command_line::asks_for_help(words) {
         let help = help::of(verbs, verb);
@@ -145,15 +148,18 @@ fn connect_and_run(verbs: &Verbs, verb: &Verb, line: &Line, voice: &mut Voice) -
     };
     forward::listen(from_cmdr, heard);
     match Talk::begin(connection, hears, HELLO_LIMIT) {
-        Ok(talk) => Command {
-            verbs,
-            verb,
-            line,
-            talk,
-            voice,
-            ctrl_c: &ctrl_c,
+        Ok(talk) => {
+            voice.units = talk.units;
+            Command {
+                verbs,
+                verb,
+                line,
+                talk,
+                voice,
+                ctrl_c: &ctrl_c,
+            }
+            .run()
         }
-        .run(),
         Err(NotAsked::Gone) => unreachable(Unreachable::CouldNotConnect),
         Err(NotAsked::Silent) => unreachable(Unreachable::NotResponding),
         Err(NotAsked::TooOld) => unreachable(Unreachable::TooOld),
@@ -239,11 +245,11 @@ impl<W: Write> Command<'_, '_, W> {
         let jobs = match &reply {
             Reply::Answer { jobs: Some(jobs), .. } => jobs.clone(),
             _ => {
-                let end = end_of(verbs, verb, &line.params, reply);
+                let end = end_of(verbs, verb, &line.params, reply, self.voice.units);
                 return if interrupted { End { code: CTRL_C, ..end } } else { end };
             }
         };
-        let mut end = end_of(verbs, verb, &line.params, reply);
+        let mut end = end_of(verbs, verb, &line.params, reply, self.voice.units);
         let started = verb.waits == Some(Waits::ForItsOwn);
         if started {
             self.voice.event(&json!({ "event": "started", "answer": end.answer }));
@@ -276,7 +282,8 @@ impl<W: Write> Command<'_, '_, W> {
 
     /// Waits for `jobs`, and ends the way they do. `answered` is what the verb's own call ended with.
     fn stay(mut self, answered: Option<End>, jobs: &Jobs, limit: Option<Duration>, interrupted: bool) -> End {
-        let (verbs, verb, line) = (self.verbs, self.verb, self.line);
+        let (verbs, verb, line, units) = (self.verbs, self.verb, self.line, self.voice.units);
+        let plain = self.voice.format == Format::Plain;
         let waits = verb.waits.unwrap_or(Waits::IfAsked);
         // The second one, once the first came before the job was known, ends the process.
         if !interrupted {
@@ -312,7 +319,7 @@ impl<W: Write> Command<'_, '_, W> {
             return broke_off(None);
         };
         let of_status = |status: &Value, code: u8, err: Vec<String>| {
-            let shown = answer_end(verbs, verb, &line.params, status.clone(), code);
+            let shown = answer_end(verbs, verb, &line.params, status.clone(), code, units);
             End { err, ..shown }
         };
         let end = match ended {
@@ -328,6 +335,8 @@ impl<W: Write> Command<'_, '_, W> {
                 };
                 let err = match code {
                     _ if interrupted => Vec::new(),
+                    // A person reads it in the answer itself, with what stayed and why.
+                    PARTLY_DONE if plain && sentences::of(verb, &status, units).is_some() => Vec::new(),
                     PARTLY_DONE => vec!["Not all of it was done, or not all of it still is.".to_string()],
                     NOBODY_KNOWS => {
                         vec!["Cmdr can't say whether all of it was done. Look before you delete anything.".to_string()]
@@ -382,7 +391,7 @@ impl<W: Write> Command<'_, '_, W> {
                 code: CTRL_C,
             },
             Ended::Refused(refusal) => {
-                let end = end_of(verbs, verb, &line.params, refusal);
+                let end = end_of(verbs, verb, &line.params, refusal, units);
                 // A refusal to say how a job is going isn't a refusal to run it, so its code would say that nothing
                 // changed.
                 match waits {
@@ -439,9 +448,9 @@ fn known(exit: Option<u8>) -> u8 {
 }
 
 /// What Cmdr said, as this command's end.
-fn end_of(verbs: &Verbs, verb: &Verb, params: &Value, reply: Reply) -> End {
+fn end_of(verbs: &Verbs, verb: &Verb, params: &Value, reply: Reply, units: Units) -> End {
     match reply {
-        Reply::Answer { text, exit, .. } => answer_end(verbs, verb, params, as_an_object(&text), known(exit)),
+        Reply::Answer { text, exit, .. } => answer_end(verbs, verb, params, as_an_object(&text), known(exit), units),
         Reply::Refusal { code, message, data } => {
             let mut facts = match data {
                 Value::Object(facts) => facts,
@@ -480,14 +489,20 @@ fn named_in(facts: &Map<String, Value>) -> Vec<&str> {
 }
 
 /// `answer` as this command's end.
-fn answer_end(verbs: &Verbs, verb: &Verb, params: &Value, mut answer: Value, code: u8) -> End {
+fn answer_end(verbs: &Verbs, verb: &Verb, params: &Value, mut answer: Value, code: u8, units: Units) -> End {
     let mut err = notes::of(verbs, verb, params, &answer);
     // A job somebody has to wait for, and nobody here did: a Cmdr that names no job to wait for.
     if verb.does == Does::Changes && code == NOT_OVER {
         err.push("It's started, and not done yet. `cmdr job <operation-id>` says how it's going.".to_string());
     }
-    // Nothing there, and why: a sentence on stderr, like any refusal, and nothing on stdout for a pipe to take.
-    if let (NOT_THERE, true, Some(why)) = (code, answer["miss"].is_string(), answer["detail"].as_str()) {
+    // Nothing there, or no connection, and why: a sentence on stderr, like any refusal, and nothing on stdout for
+    // a pipe to take.
+    let came_to_nothing = match code {
+        NOT_THERE => answer["miss"].is_string(),
+        REFUSED => true,
+        _ => false,
+    };
+    if let (true, Some(why)) = (came_to_nothing, answer["detail"].as_str()) {
         let mut named = Vec::new();
         names_in(params, &mut named);
         let why = said(verbs, verb, why, &named);
@@ -503,7 +518,8 @@ fn answer_end(verbs: &Verbs, verb: &Verb, params: &Value, mut answer: Value, cod
     }
     // With the counts alone, there are no rows to show.
     let rows = verb.rows.as_ref().filter(|_| params["countOnly"] != json!(true));
-    let plain = Some(plain::rendered(rows, &answer)).filter(|plain| !plain.is_empty());
+    let plain = sentences::of(verb, &answer, units).unwrap_or_else(|| plain::rendered(rows, &answer, units));
+    let plain = Some(plain).filter(|plain| !plain.is_empty());
     if plain.is_none() {
         err.push("Nothing to show.".to_string());
     }
