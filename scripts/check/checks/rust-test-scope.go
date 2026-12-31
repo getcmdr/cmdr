@@ -288,6 +288,7 @@ var rustTestScopeRules = []rustScopeRule{
 	{Glob: "scripts/check/checks/member-coverage-allowlist.json", Effect: scopeNothing, Why: "only the `workspace-member-coverage` check reads it"},
 	{Glob: "scripts/check/checks/module-cycles-allowlist.json", Effect: scopeNothing, Why: "only the `module-cycles` check reads it"},
 	{Glob: "scripts/check/checks/module-pairs-allowlist.json", Effect: scopeNothing, Why: "only the `module-pairs` check reads it"},
+	{Glob: "scripts/check/checks/operations-removals-allowlist.json", Effect: scopeNothing, Why: "only the `operations-removals` check reads it"},
 	{Glob: "scripts/check/checks/os-test-gate-reason-allowlist.json", Effect: scopeNothing, Why: "only the `os-test-gate-reason` check reads it"},
 	{Glob: "scripts/check/checks/platform-cfg-placement-allowlist.json", Effect: scopeNothing, Why: "only the `platform-cfg-placement` check reads it"},
 	{Glob: "scripts/check/checks/property-mutants-allowlist.json", Effect: scopeNothing, Why: "only the `property-mutants` check reads it"},

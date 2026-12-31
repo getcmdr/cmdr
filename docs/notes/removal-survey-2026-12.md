@@ -11,6 +11,9 @@ both" replaced whatever stood at the held name by the time it landed (`overwrite
 #2531) is in `removal/stamp.rs`: which routes ask it, and why the others keep their own comparison, is in
 `crates/cmdr-operations/DETAILS.md` § "One answer to 'is this still the same file?'".
 
+Part 5 is a check of ours, not a Clippy ban: `operations-removals` holds the list of every call with its reason, as the
+code is now, so section 1 below is history (`scripts/check/checks/DETAILS.md` § "Operations removals", #2657).
+
 ## The short version
 
 - **Two ways to lose a file were new**, both run on that commit and both fixed since:

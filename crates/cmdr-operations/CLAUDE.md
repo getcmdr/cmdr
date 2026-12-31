@@ -45,8 +45,8 @@ Full: `DETAILS.md` § "Must-knows, in full".
   `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act.
 - **What removes a folder asks `share_links.rs`; every start, `serving_root.rs`.**
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
-- **EVERY local write lands via `overwrite::stage_and_land_file`**, announced (`host::Announced`). ❌ Only a `temp`
-  leftover goes on sight.
+- **EVERY local write lands via `overwrite::stage_and_land_file`**, announced (`host::Announced`).
+- **Each delete, rename, or replace proves itself** (`operations-removals`).
 - **Every mutation journals through its `OpScope`**, a VOLUME op with its REAL volume id. ❌ No rotation temp as
   `ItemKind::Temp`. A landed row's node (`journal_landed.rs`) is read AFTER the item's last date write.
 - **A drive that LEFT: ask the mount table**, ❌ no errno.

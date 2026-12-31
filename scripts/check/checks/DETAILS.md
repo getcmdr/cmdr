@@ -1307,8 +1307,8 @@ Who may change an allowlist, and when. The short form is in `AGENTS.md` § Hard 
   when that's a genuine architectural win, bump otherwise. Every entry carries a `reason` for that call, or
   `TODO: <why it should be split, and how>` when the bump shouldn't stay; the commit says which.
 - **Every other allowlist needs David's explicit consent to loosen**: a new entry, a raised number, a new `exempt`. That
-  covers `module-cycles`, `module-pairs` and `app-globals` (following a module's rename or a move there isn't
-  loosening), the coverage allowlist, the E2E duration allowlist, and the error-level `docs-reachable` /
+  covers `module-cycles`, `module-pairs`, `app-globals`, and `operations-removals` (following a rename or a move there
+  isn't loosening), the coverage allowlist, the E2E duration allowlist, and the error-level `docs-reachable` /
   `desktop-i18n-doc-citations` (connect the orphan, or repoint the citation).
 - **Three carve-outs**: an i18n `decisionsBytes` budget rises when new rulings need room (distill first);
   `invariant-density` is mothballed (no lane runs it, its allowlist is hand-bumpable); an `index-crate-isolation`
@@ -2397,6 +2397,51 @@ grow; the message says so. A failing run leaves the list alone, so the entry to 
 **Blind spots**: a getter behind a re-export from another module, or behind a helper that returns its answer, counts
 once at most; a global made by a macro isn't seen; a new global can take a removed one's place in the same module.
 
+## Operations removals
+
+`operations-removals` (`IsFast`, `cmdr-operations` alone, #2657) lists every call in the write engine's shipped code
+that deletes, renames, or replaces, per file, with what proves it's safe there. A call that isn't on
+`operations-removals-allowlist.json`, or one more of a name, fails, and the message points to
+`crates/cmdr-operations/src/removal/`. It started at 131 calls in 64 files, with 82 reasons (2026-12-31), and takes ~0.1
+s for 545 files.
+
+**It can't tell whether a reason is true.** It makes sure that somebody wrote one, and that a review sees it change. A
+reason names the proof (the stamp compared, the record that Cmdr made the file, the person's answer), ❌ not what the
+call does. `TODO: ` marks one that still needs its proof named, and the success message counts those.
+
+What counts:
+
+- **`Volume`'s** `delete`, `delete_with_cancel`, `delete_directory`, `delete_files`, and `rename`, as a method on
+  anything but a bare `self`. The list spells a method with a dot (`.rename`) and a function without (`rename`).
+- **The disk's**: the removing and renaming functions of `cmdr_fs::disk`, `cmdr_fs::dir_read`, `cmdr_fs::metadata` (past
+  a lock), and `cmdr_local`, `std::fs`'s and the systems' own by name, and the trash calls of macOS, Windows, and the
+  `trash` crate. Called, or handed on as a value, under any `use … as`.
+- **The engine's wrappers that ask nothing** (`rename_no_replace`, `rename_exclusive`, `delete_clearing_blockers`): the
+  question is their callers', so each caller is listed too.
+
+**Decision: a scan by name, not by type.** Why: Clippy's `disallowed-methods` knows the types, but its `#[expect]`
+covers a whole function and every banned call in it, the `std::fs` ban included, and it sees one OS at a time.
+
+**Decision: a count per name, not per file.** Why: with one number, a replacing `rename` could take the place of a
+`rename_no_replace` unseen. A name sits in one entry per file, so a removed call has one count to lower.
+
+**Decision: a feature that never ships is test code here** (`cfgNode.neverShips`): `any(test, feature = "testing")` is
+this crate's usual test gate.
+
+**A file that moves takes its entry along by hand**, which needs no OK. A failing run leaves the list alone, so the
+entry is still there.
+
+**Blind spots**:
+
+- A call that changes what it's asked, not how often it's there: `force` turning `true`, a check above it going away.
+- One call swapped for another of the same name in the same file.
+- A route through one of the engine's bigger doors (`carry`, `stage_and_land_file`, `DisplacedDestination::discard`,
+  `delete_temp`): the call inside is listed once, its callers aren't.
+- A volume's method on a bare `self`, and a `.rename` with fewer than three arguments: a type's own.
+- What empties a file by writing it (`disk::create`, `truncate(true)`, a write in place on an object store).
+- Carbon's trash call and Finder's, which go by a looked-up symbol and an Apple event, and what a macro builds.
+- Everything below the engine: `cmdr-archive`, `cmdr-local`, `cmdr-operation-log`, and the backends.
+
 ## Two-way module pairs
 
 `desktop-rust-module-pairs` (`IsFast`, app tree only) stops two top-level modules of the app crate from starting to use
@@ -2942,10 +2987,11 @@ below it. A tracker that only knew the literal form would read six test doubles 
   operations-local-disk-boundary (`cmdr-operations` names `libc`, `cmdr_local`, `objc2`, `xattr`, `trash`, `dirs`, or
   `std::os::unix` only in `local_disk/` and the local-engine trees `operationsLocalDiskModules` lists, since the crate
   builds for the browser demo, which has no local disk; test files and `#[cfg(test)]` modules are exempt),
-  nextest-filter-coverage (every `test(...)` atom in `.config/nextest.toml` still selects a live test, so a per-test cap
-  or `test-group` can't be silently detached by a module move; it lists the workspace's tests with
-  `cargo nextest list --run-ignored all` and names where a stale atom's leaf went. It judges the HOST platform, so a
-  filter for a macOS-only test looks deleted on the Linux lane: those carry
+  operations-removals (every delete, rename, and replace in the write engine's shipped code is listed with what proves
+  it's safe, on shrink-only counts per file; § "Operations removals"), nextest-filter-coverage (every `test(...)` atom
+  in `.config/nextest.toml` still selects a live test, so a per-test cap or `test-group` can't be silently detached by a
+  module move; it lists the workspace's tests with `cargo nextest list --run-ignored all` and names where a stale atom's
+  leaf went. It judges the HOST platform, so a filter for a macOS-only test looks deleted on the Linux lane: those carry
   `# allowed-unmatched-nextest-filter: macos-only, <why>`, which excuses the filter everywhere except the platform it
   names, so the lane that does compile the test still catches a rename. Atoms are read from `filter =` declarations
   only, never from comments quoting one). The crates' code is also covered by the desktop Rust lanes above, which all

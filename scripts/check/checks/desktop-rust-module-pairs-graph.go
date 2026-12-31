@@ -68,6 +68,8 @@ type rustModuleFile struct {
 	literals       []rustLiteral
 	testSpans      [][2]int
 	inlineMods     []inlineRustMod
+	// isTestGate says which cfgs only a test build satisfies. The files below inherit it.
+	isTestGate func(*cfgNode) bool
 }
 
 // inlineRustMod is a `mod name { … }`, from its keyword to its closing brace.
@@ -139,7 +141,13 @@ func inParallel(n int, work func(i int)) {
 // walkRustModuleTree returns every production file of the crate, `lib.rs` first, then level by
 // level in source order.
 func walkRustModuleTree(srcDir string) ([]*rustModuleFile, error) {
-	level := []*rustModuleFile{{absPath: filepath.Join(srcDir, "lib.rs"), childDir: srcDir}}
+	return walkRustModuleTreeWithout(srcDir, (*cfgNode).isTestOnly)
+}
+
+// walkRustModuleTreeWithout is walkRustModuleTree for a caller with its own idea of which cfgs hold
+// test code.
+func walkRustModuleTreeWithout(srcDir string, isTestGate func(*cfgNode) bool) ([]*rustModuleFile, error) {
+	level := []*rustModuleFile{{absPath: filepath.Join(srcDir, "lib.rs"), childDir: srcDir, isTestGate: isTestGate}}
 	files := []*rustModuleFile{}
 	for len(level) > 0 {
 		children := make([][]*rustModuleFile, len(level))
@@ -196,7 +204,7 @@ func (f *rustModuleFile) findTestSpans() bool {
 	f.testSpans = findRustTestRegions(f.masked)
 	if strings.Contains(f.masked, "cfg") {
 		for _, c := range parsedCfgsIn(f.masked, f.source) {
-			if c.kind != "cfg" || !c.attr || !c.node.isTestOnly() {
+			if c.kind != "cfg" || !c.attr || !f.isTestGate(c.node) {
 				continue
 			}
 			if !c.inner {
@@ -256,7 +264,7 @@ func (f *rustModuleFile) children() ([]*rustModuleFile, error) {
 		add := func(path, dir string) {
 			if corpus.Exists(path) {
 				found++
-				out = append(out, &rustModuleFile{absPath: path, modPath: modPath, childDir: dir})
+				out = append(out, &rustModuleFile{absPath: path, modPath: modPath, childDir: dir, isTestGate: f.isTestGate})
 			}
 		}
 		paths, conditional := f.pathAttributes(at)

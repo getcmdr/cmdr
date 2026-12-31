@@ -2305,6 +2305,21 @@ var AllChecks = []CheckDefinition{
 		Run:    RunOperationsLocalDiskBoundary,
 	},
 	{
+		ID:          "operations-removals",
+		Nickname:    "removals",
+		DisplayName: "every delete and rename in the write engine says what makes it safe",
+		App:         AppCrates,
+		Tech:        "🦀 Rust",
+		IsFast:      true,
+		// The golden fixtures and cmdr-fs's `Volume` trait ride along as for the check above.
+		Inputs: inputs(
+			[]string{"crates/cmdr-operations/src/**", "crates/cmdr-operations/tests/golden/**", "crates/cmdr-fs/src/volume/mod.rs"},
+			runnerDataInputs("operations-removals-allowlist.json"),
+		),
+		Run:     RunOperationsRemovals,
+		NotInCI: "its step belongs in rust-lane.yml, beside operations-local-disk-boundary, and isn't there yet (#2657); until then `--fast` and the milestone runs hold it",
+	},
+	{
 		ID:          "ci-coverage",
 		DisplayName: "CI coverage",
 		App:         AppOther,
