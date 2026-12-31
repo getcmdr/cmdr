@@ -46,7 +46,7 @@ pub(crate) const QUEUE: Cli = Cli::Verbs(&[
         .saying("Go on with every paused job."),
 ]);
 
-/// `tag_items`' verbs. Here to keep the table short.
+/// `tag`'s verbs. Here to keep the table short.
 pub(crate) const TAG: Cli = Cli::Verbs(&[
     Verb::new("tag", &["paths"])
         .setting(&[("action", "set")])
@@ -65,7 +65,7 @@ pub(crate) const TAG: Cli = Cli::Verbs(&[
 /// Whatever a verb copies, moves, or packs is on one volume, and the schema's words are for a model.
 const DESTINATION: (&str, &str) = ("destination", "The folder they go in.");
 
-/// `copy_items`' verb.
+/// `copy`'s verb.
 pub(crate) const COPY: Cli = Cli::Verbs(&[Verb::new("copy", &["paths", "destination"])
     .waiting(Waits::ForItsOwn)
     .saying("Copy files and folders into a folder. A person confirms in Cmdr.")
@@ -74,7 +74,7 @@ pub(crate) const COPY: Cli = Cli::Verbs(&[Verb::new("copy", &["paths", "destinat
         DESTINATION,
     ])]);
 
-/// `move_items`' verb.
+/// `move`'s verb.
 pub(crate) const MOVE: Cli = Cli::Verbs(&[Verb::new("move", &["paths", "destination"])
     .waiting(Waits::ForItsOwn)
     .taking_away()
@@ -84,14 +84,14 @@ pub(crate) const MOVE: Cli = Cli::Verbs(&[Verb::new("move", &["paths", "destinat
         DESTINATION,
     ])]);
 
-/// `trash_items`' verb.
+/// `trash`'s verb.
 pub(crate) const TRASH: Cli = Cli::Verbs(&[Verb::new("trash", &["paths"])
     .waiting(Waits::ForItsOwn)
     .taking_away()
     .saying("Move files and folders to the Trash. A person confirms in Cmdr.")
     .explaining(&[("paths", "The files and folders to trash, all on one volume.")])]);
 
-/// `rename_items`' verb: one item, the first row of the tool's list.
+/// `rename`'s verb: one item, the first row of the tool's list.
 pub(crate) const RENAME: Cli = Cli::Verbs(&[Verb::new("rename", &["renames/0/path", "renames/0/newName"])
     .waiting(Waits::ForItsOwn)
     .taking_away()
@@ -101,7 +101,7 @@ pub(crate) const RENAME: Cli = Cli::Verbs(&[Verb::new("rename", &["renames/0/pat
         ("renames/0/newName", "Its new name: a name, not a path."),
     ])]);
 
-/// `compress_items`' verb.
+/// `compress`'s verb.
 pub(crate) const COMPRESS: Cli = Cli::Verbs(&[Verb::new("compress", &["paths", "destination"])
     .waiting(Waits::ForItsOwn)
     .saying("Pack files and folders into a new zip or 7z archive. A person confirms in Cmdr.")

@@ -1,4 +1,4 @@
-//! `move_items`: items move into a folder, by path, with no pane or dialog.
+//! `move`: items move into a folder, by path, with no pane or dialog.
 //!
 //! A thin tool over the transfer layer (`transfer.rs`): the layer places every end, runs the
 //! sensitive gate, holds the destination and the sources to what was planned, and starts the
@@ -37,7 +37,7 @@ impl Tool for MoveItems {
     }
 }
 
-/// `move_items`: move items into a folder, planned and gated first, credited to the caller.
+/// `move`: move items into a folder, planned and gated first, credited to the caller.
 pub async fn move_items(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<MoveItems>(host, ctx, params).await
 }

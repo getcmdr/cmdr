@@ -26,9 +26,9 @@ The handlers shared with outside clients. Dispatch (`execute_tool`) is generated
 - **Use `mcp_round_trip` when the backend can't fully validate preconditions or must wait on the OS.** It waits for the
   FE `mcp-response` (`{ requestId, ok, error? }`) so FE knowledge isn't replicated in Rust. Its users, and
   `resource_round_trip`: DETAILS.md.
-- **`move_cursor`, `select`, `nav_to_path`, `select_volume` flush the MCP state push before replying**; `tag` and the
-  dialog openers call `flush_pane_state`. ❌ Don't drop it: a `copy` would read stale state and reject "Nothing to
-  copy".
+- **`move_cursor`, `select`, `nav_to_path`, `select_volume` flush the MCP state push before replying**; `tag_in_pane`
+  and the dialog openers call `flush_pane_state`. ❌ Don't drop it: an `initiate_copy` would read stale state and reject
+  "Nothing to copy".
 - **Resolve names with `pane_target_paths`, ❌ never `row_named` alone.** Row numbers need `rowRevision`.
 - **Read filesystem path params through `user_path_param` / `expand_user_path`, ❌ never raw `params.get(...)`.** Agents
   send `~/Downloads`, and a literal `~` never matches. Validate existence via `validate_path_exists`, ❌ never bare

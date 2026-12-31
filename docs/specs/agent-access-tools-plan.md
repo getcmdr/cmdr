@@ -215,8 +215,8 @@ pub async fn handler(host: &Host, ctx: &CallCtx, params: &serde_json::Value) -> 
 - **Misses**: the resolver's `Ok` miss shape, plus `side: source | destination` on a write.
 - **Per kind** (scheme roots are whatever `list_volumes` reports as `root`):
   - **Local disks**: plain app paths; trash where `has_trash()`.
-  - **Network mounts, direct SMB, SFTP, WebDAV, S3, MTP, ADB**: no trash, so `trash_items` refuses `noTrashHere` before
-    start, ❌ never a delete. A saved volume that isn't connected is `volumeNotConnected`, pointing at `connect_volume`.
+  - **Network mounts, direct SMB, SFTP, WebDAV, S3, MTP, ADB**: no trash, so `trash` refuses `noTrashHere` before start,
+    ❌ never a delete. A saved volume that isn't connected is `volumeNotConnected`, pointing at `connect_volume`.
   - **Archives**: as a source, a copy is an extract (rollbackable like a copy). As a destination, or a rename or trash
     inside one, it's a zip edit: not rollbackable, known up front from routing.
 - **One source volume per call**: two volumes refuse `sourcesSpanVolumes`, naming the groups. One operation is one
@@ -265,16 +265,17 @@ Until grants ([#1994](https://github.com/getcmdr/cmdr/issues/1994)):
 
 - **`Read`**: `list_dir`, `search`, `folder_sizes`, `operation_status`, `operations_list`, `operations_get`.
 - **`ReadContents`**: `about_item`. **`AppState`**: `queue`.
-- **`LightWrite`**: `create_folder`, `create_file`, `tag_items` (the `mkdir` / `mkfile` / `tag` precedent).
-- **`Sensitive`**, with `plan_path_write`: `copy_items`, `move_items`, `extract_archive`, `trash_items`, `rename_items`,
-  `compress_items`, and the rollback tool. Direct mode (E2E, dev) runs them with nobody asked.
+- **`LightWrite`**: `create_folder`, `create_file`, `tag` (the `create_folder_in_pane` / `create_file_in_pane` /
+  `tag_in_pane` precedent).
+- **`Sensitive`**, with `plan_path_write`: `copy`, `move`, `extract_archive`, `trash`, `rename`, `compress`, and the
+  rollback tool. Direct mode (E2E, dev) runs them with nobody asked.
 - Every new tool is `Load::Deferred`.
 
 ### 9. Tool names (decided, David 2026-12-19: decision 4)
 
-`copy_items`, `move_items`, `extract_archive`, `trash_items`, `rename_items`, `compress_items`, `create_folder`,
-`create_file`, `tag_items`, `folder_sizes`, `operation_status`. Distinct from the pane tools (`copy` opens a dialog).
-Moved tools keep their names. #1995 generates `cmdr <verb>` from these.
+`copy`, `move`, `extract_archive`, `trash`, `rename`, `compress`, `create_folder`, `create_file`, `tag`, `folder_sizes`,
+`operation_status`. Distinct from the pane tools (`initiate_copy` opens a dialog). Moved tools keep their names. #1995
+generates `cmdr <verb>` from these.
 
 ## Rollbackability (question 4, settled by the note)
 
@@ -312,9 +313,9 @@ branches one at a time, each rebased on the last.
 - **Wave 2** (after M1; M3b also after M3a; M7 also after M2 and M8a): M3b ∥ M4 ∥ M6 ∥ M7. M4 needs M3a's `DiskAccess`.
 - **Wave 3**: M5 (after M3b) ∥ M8b1 (after M7 and M8a).
 - **Wave 4** (after M8b1): M8b2 ∥ M10a (M10a is engine-only).
-- **Wave 5** (after M8b2 and M10a): M8c ∥ M9a ∥ M9b. `move_items` and `compress_items` never ship without the halfway
-  rule: a race-born folder (a move) or a race-born archive (a compress: `ArchiveOverwrite` / `ZipEditUnsupported`) would
-  flip a `FullyRollbackable` verdict silently.
+- **Wave 5** (after M8b2 and M10a): M8c ∥ M9a ∥ M9b. `move` and `compress` never ship without the halfway rule: a
+  race-born folder (a move) or a race-born archive (a compress: `ArchiveOverwrite` / `ZipEditUnsupported`) would flip a
+  `FullyRollbackable` verdict silently.
 - **Wave 6**: M10b, then M11.
 
 **Hotspot files** (append-only; on a rebase conflict keep both sides and regenerate): `tools/table.rs`,
@@ -492,7 +493,7 @@ M3a `disk_access`; M3b `index_reads`, `live_listing`, `space`; M4 `live_search`;
 - **Scope**: `src/write/`: parsing sources and destination, placing both ends (live volume required),
   `sourcesSpanVolumes`, `WriteIntent` (kind, sources, destination, policy, reversibility, expected sources), `dryRun`,
   the start and outcome shapes. Answer the `Tags` seam over `crates/cmdr-file-tools/src/tags_io.rs` and
-  `tags_journal.rs`. Tools: `create_folder` (`parent` + `name`), `create_file`, `tag_items` (`needs: Needs::ColorTags`).
+  `tags_journal.rs`. Tools: `create_folder` (`parent` + `name`), `create_file`, `tag` (`needs: Needs::ColorTags`).
 - **Files**: crate `src/write/`, `src/schemas/`, `tools/hosted/` (the `Tags` answer), hotspots, `agent_path_tests.rs`
   (`PATH_SHAPED` gains `destination`).
 - **Landmines**: `destination` isn't in `PATH_SHAPED` today, so a missing `fields` entry would pass silently. A create's
@@ -503,7 +504,7 @@ M3a `disk_access`; M3b `index_reads`, `live_listing`, `space`; M4 `live_search`;
   `aiClient`; a `dryRun` starts nothing (no op, no journal row, no change on disk).
 - **DONE**: an outside client creates and tags by path in the dev app, and `operations_list` credits `aiClient`.
 
-**Built (2026-12-19), and where the code corrected the plan**: `create_folder`, `create_file`, and `tag_items` run from
+**Built (2026-12-19), and where the code corrected the plan**: `create_folder`, `create_file`, and `tag` run from
 `src/write/`, typed, with the `Tags` seam answered in `tools/hosted/tags/` (macOS only, behind a platform seam).
 
 - `WriteIntent` is filled with the engine's own `PlannedWrite`, `Reversibility`, and `ConflictResolution` (a create or a
@@ -513,8 +514,9 @@ M3a `disk_access`; M3b `index_reads`, `live_listing`, `space`; M4 `live_search`;
 - A dry run of a create can't vouch for a name (the volume checks it at write time): it says `nameChecked: false`.
 - A create into a zip is the engine's archive edit: the answer is `started` with that operation's id, told from an
   instant create by the plan's verdict.
-- The pane `mkdir` / `mkfile` keep their hand name checks (§ the tools' `DETAILS.md` says why). M8b1 wires
-  `ContentGate`'s `write_target` into the creates; M7 alone gates them no further than the engine's own refusals.
+- The pane tools `create_folder_in_pane` / `create_file_in_pane` keep their hand name checks (§ the tools' `DETAILS.md`
+  says why). M8b1 wires `ContentGate`'s `write_target` into the creates; M7 alone gates them no further than the
+  engine's own refusals.
 
 ### M8a: the engine answers at start (engine-only)
 
@@ -526,8 +528,8 @@ M3a `disk_access`; M3b `index_reads`, `live_listing`, `space`; M4 `live_search`;
   - **`plan_reversibility`** (§ Rollbackability).
   - **The leave-out hook** beside `os_junk_files`: a host-supplied check, per folder and per landed file, whose hits are
     left out and counted with reason `protected` (decided, David 2026-12-19: decision 1). It runs in the transfer walk
-    AND in fresh compression's plan walk (`archive_edit/fresh_plan.rs`), or `compress_items ~` makes an archive holding
-    `.ssh` that the gate can't see inside.
+    AND in fresh compression's plan walk (`archive_edit/fresh_plan.rs`), or `compress ~` makes an archive holding `.ssh`
+    that the gate can't see inside.
   - **Declare `requires_rollbackable`** on the start config, with no effect yet (M10a gives it one), so M8b1 compiles.
 - **Files**: `crates/cmdr-operations/` (`src/types.rs`, `src/conflict*.rs`, `src/conflict_preflight.rs`,
   `src/locked_sources.rs`, `src/queued_sources.rs`, `src/free_space.rs`, the per-source outcome path,
@@ -622,9 +624,9 @@ answers are `tools/hosted/content_gate.rs` and `ask_plans::path_write_plan`, and
   move whose merging folder would have been skipped. Accepted for now (David's call, 2026-12-20).
 - The start covers copy and move; trash, compress, and rename starts are M9's, over the gate fns built here.
 
-### M8b2: `copy_items`
+### M8b2: `copy`
 
-- **Scope**: the tool `copy_items` over M8b1's layer.
+- **Scope**: the tool `copy` over M8b1's layer.
 - **Files**: crate `src/write/copy.rs`, `src/schemas/`, hotspots.
 - **Test plan**: copy local→local and local→`InMemoryVolume` with both policies, journal rows, reversibility. A `dryRun`
   starts nothing (no op, no journal row, no queue entry, folder unchanged). Cancel mid-copy keeps what's written and
@@ -632,15 +634,15 @@ answers are `tools/hosted/content_gate.rs` and `ask_plans::path_write_plan`, and
 - **DONE**: with a window open and nothing selected, an outside client copies by path across two volume kinds after a
   tool-ask yes (none in direct mode), and `operation_status` follows it to the end.
 
-**Built (2026-12-20), and where the code corrected the plan**: `copy_items` is `src/write/copy.rs`, a typed `Tool` whose
+**Built (2026-12-20), and where the code corrected the plan**: `copy` is `src/write/copy.rs`, a typed `Tool` whose
 request, answer, and refusal are the transfer layer's (`TransferRequest`, `TransferAnswer`, `TransferRefusal`), so it
 adds no check of its own and every copy goes through M8b1's gate and scoped yes.
 
 - The table entry is `Access::Sensitive` with `ask: plan_copy_items`, so a person confirms first (an outside client off
   direct mode, and an agent turn), and direct mode asks nobody and refuses what needs a yes (`needsPerson`). No new
-  refusal token: the layer's were registered in M8b1. The rail reuses no pane label (`askCmdr.tool.copy.*` says "Opening
-  the copy dialog"); `askCmdr.tool.copyItems.*` is new, English only.
-- `dryRun` joined `TransferRequest` (so `move_items` has it too). It answers a fresh plan and starts nothing; its `ask:`
+  refusal token: the layer's were registered in M8b1. The rail reuses no pane label (`askCmdr.tool.initiateCopy.*` says
+  "Opening the copy dialog"); `askCmdr.tool.copy.*` is new, English only.
+- `dryRun` joined `TransferRequest` (so `move` has it too). It answers a fresh plan and starts nothing; its `ask:`
   returns `NoAsk`, since nothing runs. The gate refuses first, so a dry run never says "fine" for a refused copy.
 - **Review round (2026-12-20)**: `CallCtx::agreed` became `consent` (`Agreed`, `NobodyToAsk`, `NotAsked`), so a call
   whose ask plan saw a miss can't start unasked once the volume connects; `operation_status` answers `outcome.leftOut`
@@ -648,8 +650,8 @@ adds no check of its own and every copy goes through M8b1's gate and scoped yes.
   `landsBesideTaken`); the rail's `done` label is neutral ("Handled a copy request"). DONE ran in the dev app (an
   ordinary copy, a copy with a protected entry left out, and a copy behind a person's yes; `operation_status` after
   each), on the boot disk only: the second volume kind is covered by cells (`InMemoryVolume`), not the app.
-- Cancel mid-copy keeps what landed and journals it in the engine (`journal_capture_volume_tests`), which `copy_items`
-  calls unchanged; no tool-level cell repeats it.
+- Cancel mid-copy keeps what landed and journals it in the engine (`journal_capture_volume_tests`), which `copy` calls
+  unchanged; no tool-level cell repeats it.
 
 ### M8c: `extract_archive`
 
@@ -667,10 +669,10 @@ adds no check of its own and every copy goes through M8b1's gate and scoped yes.
 own.
 
 - **Path-addressed on the archive, not a source list**: `path` is the archive or a folder inside one; the tool names its
-  top-level entries as the copy's sources (up to 1,000, past `copy_items`' 200: a flat photo zip holds hundreds). The
-  layer's `plan` / `start` gained `plan_up_to` / `start_up_to` under `Terms` (source cap, byte budget, per-entry
-  landings); `plan`, `start`, and every other caller are unchanged. The refusal is `ExtractRefusal` (its own tokens, or
-  the layer's untagged), so M9's tokens never meet it. No new host seam: `cmdr-archive` is a direct dependency.
+  top-level entries as the copy's sources (up to 1,000, past `copy`' 200: a flat photo zip holds hundreds). The layer's
+  `plan` / `start` gained `plan_up_to` / `start_up_to` under `Terms` (source cap, byte budget, per-entry landings);
+  `plan`, `start`, and every other caller are unchanged. The refusal is `ExtractRefusal` (its own tokens, or the layer's
+  untagged), so M9's tokens never meet it. No new host seam: `cmdr-archive` is a direct dependency.
 - **Encrypted**: refused BEFORE the start by walking the subtree's index (a header-encrypted 7z fails to open and
   refuses the same way). Without it the engine would park a password prompt for a person.
 - **Hostile names** (cells in the crate with `FsGate`, and in the app with the real rules and routing): the reader drops
@@ -695,7 +697,7 @@ own.
   starts; `force: true` skips it and the limits, never the free-space stop. Signs and numbers:
   `crates/cmdr-agent-tools/DETAILS.md` § `extract_archive`.
 
-### M9a: `move_items` and `trash_items`
+### M9a: `move` and `trash`
 
 - **Scope**: both over M8b1's layer. Trash refuses `noTrashHere` where `has_trash()` is false, before start.
 - **Files**: crate `src/write/{move_items,trash}.rs`, hotspots.
@@ -708,9 +710,9 @@ own.
   move failing partway keeps its source; a race-born folder stops before the merge (M10a's rule, end to end).
 - **DONE**: move and trash by path in the dev app, rolled back from the window.
 
-**Built (2026-12-20), and where the code corrected the plan**: `move_items` is `src/write/move_items.rs`, the same thin
-typed `Tool` as `copy_items` over `TransferKind::Move` (the layer already held the move's gate, its scoped yes, the
-folder skip, and the rename walk from M8b1 and M10a); `trash_items` is `src/write/trash.rs`.
+**Built (2026-12-20), and where the code corrected the plan**: `move` is `src/write/move_items.rs`, the same thin typed
+`Tool` as `copy` over `TransferKind::Move` (the layer already held the move's gate, its scoped yes, the folder skip, and
+the rename walk from M8b1 and M10a); `trash` is `src/write/trash.rs`.
 
 - **Trash has no destination, so it has its own request and plan** (`TrashRequest`, `trash::plan`, the ask's
   `plan_trash`), reusing the layer's steps (`place_source_groups`, `intent_to_run`, `held_to_the_yes`, `answers_for`,
@@ -733,11 +735,11 @@ folder skip, and the rename walk from M8b1 and M10a); `trash_items` is `src/writ
   cautions match sources on the typed spelling (M9a review). The surface ceiling grew by five items (two schema fns, two
   handlers, `plan_trash`).
 
-### M9b: `rename_items` and `compress_items`
+### M9b: `rename` and `compress`
 
-- **Scope**: `rename_items`: `renames: [{ path, newName }]` (1–10,000, one parent volume), one row through
-  `rename_managed_as`, several through `start_renames`, ❌ never `force`. `compress_items`: `paths`, `destination`,
-  optional `format`; an existing archive refuses `destinationExists` (the note couldn't confirm what `Skip` does there).
+- **Scope**: `rename`: `renames: [{ path, newName }]` (1–10,000, one parent volume), one row through
+  `rename_managed_as`, several through `start_renames`, ❌ never `force`. `compress`: `paths`, `destination`, optional
+  `format`; an existing archive refuses `destinationExists` (the note couldn't confirm what `Skip` does there).
 - **Files**: crate `src/write/{rename,compress}.rs`, hotspots, `agent_path::fields` (`/renames/*/path`).
 - **Landmines**: every rename source passes `gate::check_leaving_sources` (`write_source` plus the ground under it) AND
   its new path passes `write_target` (renaming `~/.aws` to `~/aws` would put credentials where `inspect_file` reads
@@ -748,9 +750,9 @@ folder skip, and the rename walk from M8b1 and M10a); `trash_items` is `src/writ
   them, counted; cancel mid-compress; rollback of each.
 - **DONE**: both work by path in the dev app.
 
-**Built (2026-12-20), and where the code corrected the plan**: `rename_items` and `compress_items` are
+**Built (2026-12-20), and where the code corrected the plan**: `rename` and `compress` are
 `src/write/{rename,compress}.rs`, typed `Sensitive` tools sharing the transfer layer's gate, refusal enum, and (new)
-`start_from.rs` consent rules, which `copy_items`' start now calls too. DONE ran in the dev app (direct mode, a scratch
+`start_from.rs` consent rules, which `copy`' start now calls too. DONE ran in the dev app (direct mode, a scratch
 folder): a rename, a rename into a `.ssh` name and into a `LaunchAgents` place (both `writeProtected`), a compress of a
 folder holding `.env` and `.ssh` (the zip holds neither; `operation_status` `leftOut` lists both as `protected`).
 `operations_rollback` opens the person's dialog (M10b's), so rollback is proven by engine-level cells.
@@ -763,10 +765,10 @@ folder holding `.env` and `.ssh` (the zip holds neither; `operation_status` `lef
   walk fits a move into a folder, not a new name in the same one, so `gated` runs `cautions_under` on each folder's
   landing (`fsh` to `fish` plants `conf.d` into an anchored autostart rule). A `LandsInProtected` caution: a scoped yes,
   or `needsPerson` in direct mode.
-- **`compress_items` `destination` is the archive's own path** (`.zip` or `.7z`; `format` adds the ending to a bare
-  name, a disagreeing one is `invalidParams`), gated and held at the identity of its longest existing part. It can't sit
-  inside a source. An existing archive refuses `destinationExists` at plan and start (replacing one ends undo; the
-  engine overwrites by design for a person's dialog). The engine's compress binds no sources, so the start re-reads them
+- **`compress` `destination` is the archive's own path** (`.zip` or `.7z`; `format` adds the ending to a bare name, a
+  disagreeing one is `invalidParams`), gated and held at the identity of its longest existing part. It can't sit inside
+  a source. An existing archive refuses `destinationExists` at plan and start (replacing one ends undo; the engine
+  overwrites by design for a person's dialog). The engine's compress binds no sources, so the start re-reads them
   (`sourceChanged`).
 - **Nothing irreversible runs unasked** (`start_from.rs`, `notUndoable`), beyond the plan's text: strict for a rename
   and a compress, and for a copy or move only a verdict the engine knows is `Not(..)` (an unreachable check doesn't

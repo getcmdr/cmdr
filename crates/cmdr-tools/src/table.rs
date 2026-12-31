@@ -101,7 +101,7 @@ mcp_tools! {
     "move_cursor" => {
         id: MoveCursor,
         brief: "Move a pane's cursor to a row, by filename or index.",
-        desc: "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row; every other file tool needs a selection (select).",
+        desc: "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. initiate_rename then acts on this row; every other file tool needs a selection (select).",
         schema: schemas::move_cursor_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -128,7 +128,7 @@ mcp_tools! {
     "select" => {
         id: Select,
         brief: "Select files in a pane by name, by index range, or all of them.",
-        desc: "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following copy / move / delete / compress acts on this selection.",
+        desc: "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following initiate_copy / initiate_move / initiate_delete / initiate_compress acts on this selection.",
         schema: schemas::select_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -139,46 +139,46 @@ mcp_tools! {
     },
 
     // ── File operations ─────────────────────────────────────────────────────
-    "copy" => {
-        id: Copy,
+    "initiate_copy" => {
+        id: InitiateCopy,
         brief: "Open the copy dialog for a pane's selection, for a person to confirm.",
         desc: "Open the dialog that copies a pane's selection into the folder the other pane shows; already there duplicates each as name (1). A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected. onConflict presets the dialog's choice for clashes.",
         schema: schemas::copy_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
-        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs copy_items"),
+        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs copy"),
         load: Load::Core,
         run: ctx_params file_ops::execute_copy
     },
-    "move" => {
-        id: Move,
+    "initiate_move" => {
+        id: InitiateMove,
         brief: "Open the move dialog for a pane's selection, for a person to confirm.",
         desc: "Open the dialog that moves a pane's selection to the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected. onConflict presets the dialog's choice for clashes.",
         schema: schemas::move_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
-        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs move_items"),
+        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs move"),
         load: Load::Core,
         run: ctx_params file_ops::execute_move
     },
-    "compress" => {
-        id: Compress,
+    "initiate_compress" => {
+        id: InitiateCompress,
         brief: "Open the dialog that zips the selection, for a person to confirm.",
-        desc: "Open the dialog that zips a pane's selection into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; compress_items takes paths.",
+        desc: "Open the dialog that zips a pane's selection into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; the compress tool takes paths.",
         schema: schemas::compress_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
-        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs compress_items"),
+        cli: Cli::Not("opens a dialog on a pane's selection; the verb runs compress"),
         load: Load::Deferred,
         run: ctx_params file_ops::execute_compress
     },
-    "delete" => {
-        id: Delete,
+    "initiate_delete" => {
+        id: InitiateDelete,
         brief: "Open the delete dialog for a pane's selection, for a person to confirm.",
-        desc: "Open the dialog that deletes a pane's selection. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; trash_items takes paths. mode presets trash vs permanent; omit for the pane's default.",
+        desc: "Open the dialog that deletes a pane's selection. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; the trash tool takes paths. mode presets trash vs permanent; omit for the pane's default.",
         schema: schemas::delete_schema(),
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
@@ -187,8 +187,8 @@ mcp_tools! {
         load: Load::Core,
         run: ctx_params file_ops::execute_delete
     },
-    "change_attributes" => {
-        id: ChangeAttributes,
+    "initiate_change_attributes" => {
+        id: InitiateChangeAttributes,
         brief: "Open Change attributes prefilled, for a person to confirm.",
         desc: "Open the Change attributes dialog on a pane's selection, prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run. Refuses with nothing selected.",
         schema: schemas::change_attributes_schema(),
@@ -199,8 +199,8 @@ mcp_tools! {
         load: Load::Deferred,
         run: ctx_params attributes::execute_change_attributes
     },
-    "rename" => {
-        id: Rename,
+    "initiate_rename" => {
+        id: InitiateRename,
         brief: "Open the inline rename editor on an item, for a person to confirm.",
         desc: "Open the inline rename editor on an item (the named item, else the cursor item) in a pane, \
                prefilled with newName. A person confirms it, so nothing has happened yet when this returns.",
@@ -208,7 +208,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Initiate,
         reach: Reach::Pane,
-        cli: Cli::Not("opens an editor in a pane; the verb runs rename_items"),
+        cli: Cli::Not("opens an editor in a pane; the verb runs rename"),
         load: Load::Core,
         run: ctx_params file_ops::execute_rename
     },
@@ -227,8 +227,8 @@ mcp_tools! {
         load: Load::Deferred,
         run: ctx_params multi_rename::execute_multi_rename
     },
-    "mkdir" => {
-        id: Mkdir,
+    "create_folder_in_pane" => {
+        id: CreateFolderInPane,
         brief: "Create a folder by name, or open the naming dialog when you give no name.",
         desc: "Create a folder in a pane. A name creates it directly (errors on a name conflict); no name opens the \
                naming dialog for a person.",
@@ -240,8 +240,8 @@ mcp_tools! {
         load: Load::Core,
         run: ctx_params file_ops::execute_mkdir
     },
-    "mkfile" => {
-        id: Mkfile,
+    "create_file_in_pane" => {
+        id: CreateFileInPane,
         brief: "Create an empty file by name, or open the naming dialog when you give no name.",
         desc: "Create an empty file in a pane. A name creates it directly (errors on a name conflict); no name opens \
                the naming dialog for a person.",
@@ -265,8 +265,8 @@ mcp_tools! {
         load: Load::Deferred,
         run: app_only file_ops::execute_refresh
     },
-    "tag" => {
-        id: Tag,
+    "tag_in_pane" => {
+        id: TagInPane,
         brief: "Set, toggle, clear, add, remove, or rename macOS Finder tags. operations_rollback undoes it.",
         desc: "Change macOS Finder tags on files by name (else selection; refuses with neither). set: exact colors \
                (keeps colorless tags). toggle: flip each color. clear: remove all. add / remove: \
@@ -278,7 +278,7 @@ mcp_tools! {
         subject: SubjectSpec::Pane,
         access: Access::Sensitive,
         reach: Reach::Pane,
-        cli: Cli::Not("tags what a pane shows; the verb runs tag_items"),
+        cli: Cli::Not("tags what a pane shows; the verb runs tag"),
         load: Load::Deferred,
         needs: Needs::ColorTags,
         ask: ask_plans::plan_tag,
@@ -566,7 +566,7 @@ mcp_tools! {
         desc: "Answer the password prompt for a locked archive or backup repo in cmdr://state, naming its path. \
                A repo checks the password first: wrong_password means nothing was kept. \
                browse mode: it re-lists and you're in. transfer mode: it hands over the password ONLY, since \
-               supplying one never starts a write; run copy or move again to extract.",
+               supplying one never starts a write; run initiate_copy or initiate_move again to extract.",
         schema: schemas::unlock_schema(),
         subject: SubjectSpec::Path("path"),
         access: Access::AppState,
@@ -1102,8 +1102,8 @@ mcp_tools! {
         load: Load::Deferred,
         run: host_params cmdr_agent_tools::write::create_file
     },
-    "tag_items" => {
-        id: TagItems,
+    "tag" => {
+        id: Tag,
         brief: "Set, flip, or clear Finder color tags by path.",
         desc: "Change macOS Finder color tags on up to 200 files by path, on one volume. set makes the colors exactly those given (colorless tags stay); toggle flips each color; clear removes every tag. Answers how many changed and an operationId; operations_rollback puts every file's prior tags back. A file whose tags can't be read whole is left alone and named; if all are, the call is refused (nothingTagged). dryRun true answers which files it would tag and changes nothing.",
         schema: cmdr_agent_tools::schemas::tag_items(),
@@ -1115,8 +1115,8 @@ mcp_tools! {
         needs: Needs::ColorTags,
         run: host_params cmdr_agent_tools::write::tag_items
     },
-    "copy_items" => {
-        id: CopyItems,
+    "copy" => {
+        id: Copy,
         brief: "Copy items into a folder by path; a person confirms.",
         desc: "Copy up to 200 items (one volume) into a folder by path. A person confirms first and sees what you named; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) or keepBoth; never overwrites or follows a link inside a folder. Protected entries in a folder (credentials, .env) stay behind: operation_status outcome.leftOut lists them (null: unknown, check the destination), so tell the user. operations_rollback can undo it (dryRun's reversibility says). dryRun true plans only.",
         schema: cmdr_agent_tools::schemas::copy_items(),
@@ -1128,8 +1128,8 @@ mcp_tools! {
         ask: ask_plans::plan_copy_items,
         run: host_params cmdr_agent_tools::write::copy_items
     },
-    "rename_items" => {
-        id: RenameItems,
+    "rename" => {
+        id: Rename,
         brief: "Rename items by path; a person confirms.",
         desc: "Rename up to 10,000 items (one volume) by path: renames is a list of {path, newName}, each new name one plain name in the item's own folder. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). A taken name is refused (alreadyExists); swaps and chains work; nothing is replaced. Credentials, Cmdr's data, and program-start places are refused (protected, writeProtected). Several renames start an operation (operation_status). operations_rollback undoes it. dryRun plans only.",
         schema: cmdr_agent_tools::schemas::rename_items(),
@@ -1141,8 +1141,8 @@ mcp_tools! {
         ask: ask_plans::plan_rename_items,
         run: host_params cmdr_agent_tools::write::rename_items
     },
-    "compress_items" => {
-        id: CompressItems,
+    "compress" => {
+        id: Compress,
         brief: "Compress items into a zip or 7z by path; a person confirms.",
         desc: "Compress up to 200 items (one volume) into a NEW archive by path: destination is the archive's own path ending in .zip or .7z (or give format to add the ending), and nothing may be there yet (destinationExists). A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). Protected entries (credentials, .env) stay out: operation_status outcome.leftOut lists them (null: unknown), so tell the user. operations_rollback removes the archive. dryRun plans only.",
         schema: cmdr_agent_tools::schemas::compress_items(),
@@ -1154,8 +1154,8 @@ mcp_tools! {
         ask: ask_plans::plan_compress_items,
         run: host_params cmdr_agent_tools::write::compress_items
     },
-    "move_items" => {
-        id: MoveItems,
+    "move" => {
+        id: Move,
         brief: "Move items into a folder by path; a person confirms.",
         desc: "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. Protected entries (credentials, .env) move only with a yes, and never between volumes or on S3 (leavesBehind); Cmdr's own data never. outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
         schema: cmdr_agent_tools::schemas::move_items(),
@@ -1167,8 +1167,8 @@ mcp_tools! {
         ask: ask_plans::plan_move_items,
         run: host_params cmdr_agent_tools::write::move_items
     },
-    "trash_items" => {
-        id: TrashItems,
+    "trash" => {
+        id: Trash,
         brief: "Trash items by path; a person confirms.",
         desc: "Move up to 200 items (one volume) to the Trash by path, never a permanent delete. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). A place with no Trash (a share, a phone, a server, an archive) is refused (noTrashHere) and nothing is deleted. A folder holding protected entries (credentials, .env) goes only with the person's yes; Cmdr's own data never does. operations_rollback puts it back (dryRun's reversibility says). dryRun plans only.",
         schema: cmdr_agent_tools::schemas::trash_items(),

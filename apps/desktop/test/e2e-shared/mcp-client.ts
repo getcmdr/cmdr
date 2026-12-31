@@ -94,7 +94,7 @@ export function expectAwaitingPerson(result: string): string {
  * must say it pressed. Returns the confirm's answer, which carries the `operationId`.
  */
 async function mcpConfirmed(
-  tool: 'copy' | 'move' | 'compress' | 'delete',
+  tool: 'initiate_copy' | 'initiate_move' | 'initiate_compress' | 'initiate_delete',
   args: Record<string, unknown>,
   confirm: Record<string, unknown> = {},
 ): Promise<string> {
@@ -104,17 +104,17 @@ async function mcpConfirmed(
   return confirmed
 }
 
-/** `copy` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
+/** `initiate_copy` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
 export function mcpConfirmedCopy(pane: 'left' | 'right', confirm?: Record<string, unknown>): Promise<string> {
-  return mcpConfirmed('copy', { pane }, confirm)
+  return mcpConfirmed('initiate_copy', { pane }, confirm)
 }
 
-/** `move` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
+/** `initiate_move` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
 export function mcpConfirmedMove(pane: 'left' | 'right', confirm?: Record<string, unknown>): Promise<string> {
-  return mcpConfirmed('move', { pane }, confirm)
+  return mcpConfirmed('initiate_move', { pane }, confirm)
 }
 
-/** `delete` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
+/** `initiate_delete` a pane's selection, then press its dialog. See {@link mcpConfirmed}. */
 export function mcpConfirmedDelete(pane: 'left' | 'right', mode?: 'trash' | 'delete'): Promise<string> {
   return mcpConfirmed('delete', mode === undefined ? { pane } : { pane, mode })
 }

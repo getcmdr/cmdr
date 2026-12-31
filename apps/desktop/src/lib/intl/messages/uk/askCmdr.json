@@ -1790,76 +1790,76 @@
   "@askCmdr.tool.select.tried": {
     "sourceHash": "e87c070"
   },
-  "askCmdr.tool.copy.doing": "Відкриття діалогового вікна копіювання",
-  "@askCmdr.tool.copy.doing": {
+  "askCmdr.tool.initiateCopy.doing": "Відкриття діалогового вікна копіювання",
+  "@askCmdr.tool.initiateCopy.doing": {
     "sourceHash": "f12697b"
   },
-  "askCmdr.tool.copy.done": "Відкрито діалогове вікно копіювання",
-  "@askCmdr.tool.copy.done": {
+  "askCmdr.tool.initiateCopy.done": "Відкрито діалогове вікно копіювання",
+  "@askCmdr.tool.initiateCopy.done": {
     "sourceHash": "08643aa"
   },
-  "askCmdr.tool.copy.tried": "Спроба відкрити діалогове вікно копіювання",
-  "@askCmdr.tool.copy.tried": {
+  "askCmdr.tool.initiateCopy.tried": "Спроба відкрити діалогове вікно копіювання",
+  "@askCmdr.tool.initiateCopy.tried": {
     "sourceHash": "ca20124"
   },
-  "askCmdr.tool.copyItems.doing": "Копіювання файлів",
-  "@askCmdr.tool.copyItems.doing": {
+  "askCmdr.tool.copy.doing": "Копіювання файлів",
+  "@askCmdr.tool.copy.doing": {
     "sourceHash": "9d62832"
   },
-  "askCmdr.tool.copyItems.done": "Запит на копіювання опрацьовано",
-  "@askCmdr.tool.copyItems.done": {
+  "askCmdr.tool.copy.done": "Запит на копіювання опрацьовано",
+  "@askCmdr.tool.copy.done": {
     "sourceHash": "705edbe"
   },
-  "askCmdr.tool.copyItems.tried": "Спроба скопіювати файли",
-  "@askCmdr.tool.copyItems.tried": {
+  "askCmdr.tool.copy.tried": "Спроба скопіювати файли",
+  "@askCmdr.tool.copy.tried": {
     "sourceHash": "a1404a5"
   },
-  "askCmdr.tool.renameItems.doing": "Перейменування файлів",
-  "@askCmdr.tool.renameItems.doing": {
+  "askCmdr.tool.rename.doing": "Перейменування файлів",
+  "@askCmdr.tool.rename.doing": {
     "sourceHash": "c4c9db3"
   },
-  "askCmdr.tool.renameItems.done": "Запит на перейменування опрацьовано",
-  "@askCmdr.tool.renameItems.done": {
+  "askCmdr.tool.rename.done": "Запит на перейменування опрацьовано",
+  "@askCmdr.tool.rename.done": {
     "sourceHash": "5a9d1d4"
   },
-  "askCmdr.tool.renameItems.tried": "Спроба перейменувати файли",
-  "@askCmdr.tool.renameItems.tried": {
+  "askCmdr.tool.rename.tried": "Спроба перейменувати файли",
+  "@askCmdr.tool.rename.tried": {
     "sourceHash": "e139b10"
   },
-  "askCmdr.tool.compressItems.doing": "Архівування файлів",
-  "@askCmdr.tool.compressItems.doing": {
+  "askCmdr.tool.compress.doing": "Архівування файлів",
+  "@askCmdr.tool.compress.doing": {
     "sourceHash": "e73644e"
   },
-  "askCmdr.tool.compressItems.done": "Запит на архівування опрацьовано",
-  "@askCmdr.tool.compressItems.done": {
+  "askCmdr.tool.compress.done": "Запит на архівування опрацьовано",
+  "@askCmdr.tool.compress.done": {
     "sourceHash": "c4b01df"
   },
-  "askCmdr.tool.compressItems.tried": "Спроба заархівувати файли",
-  "@askCmdr.tool.compressItems.tried": {
+  "askCmdr.tool.compress.tried": "Спроба заархівувати файли",
+  "@askCmdr.tool.compress.tried": {
     "sourceHash": "3a751b9"
   },
-  "askCmdr.tool.moveItems.doing": "Переміщення файлів",
-  "@askCmdr.tool.moveItems.doing": {
+  "askCmdr.tool.move.doing": "Переміщення файлів",
+  "@askCmdr.tool.move.doing": {
     "sourceHash": "a5860e0"
   },
-  "askCmdr.tool.moveItems.done": "Запит на переміщення опрацьовано",
-  "@askCmdr.tool.moveItems.done": {
+  "askCmdr.tool.move.done": "Запит на переміщення опрацьовано",
+  "@askCmdr.tool.move.done": {
     "sourceHash": "2654aee"
   },
-  "askCmdr.tool.moveItems.tried": "Спроба перемістити файли",
-  "@askCmdr.tool.moveItems.tried": {
+  "askCmdr.tool.move.tried": "Спроба перемістити файли",
+  "@askCmdr.tool.move.tried": {
     "sourceHash": "3e4bfd6"
   },
-  "askCmdr.tool.trashItems.doing": "Вилучення файлів",
-  "@askCmdr.tool.trashItems.doing": {
+  "askCmdr.tool.trash.doing": "Вилучення файлів",
+  "@askCmdr.tool.trash.doing": {
     "sourceHash": "52d686d"
   },
-  "askCmdr.tool.trashItems.done": "Запит на вилучення опрацьовано",
-  "@askCmdr.tool.trashItems.done": {
+  "askCmdr.tool.trash.done": "Запит на вилучення опрацьовано",
+  "@askCmdr.tool.trash.done": {
     "sourceHash": "521b63b"
   },
-  "askCmdr.tool.trashItems.tried": "Спроба вилучити файли",
-  "@askCmdr.tool.trashItems.tried": {
+  "askCmdr.tool.trash.tried": "Спроба вилучити файли",
+  "@askCmdr.tool.trash.tried": {
     "sourceHash": "6003533"
   },
   "askCmdr.tool.extractArchive.doing": "Розпакування архіву",
@@ -1874,40 +1874,40 @@
   "@askCmdr.tool.extractArchive.tried": {
     "sourceHash": "d596bd7"
   },
-  "askCmdr.tool.move.doing": "Відкриття діалогового вікна переміщення",
-  "@askCmdr.tool.move.doing": {
+  "askCmdr.tool.initiateMove.doing": "Відкриття діалогового вікна переміщення",
+  "@askCmdr.tool.initiateMove.doing": {
     "sourceHash": "4320e9e"
   },
-  "askCmdr.tool.move.done": "Відкрито діалогове вікно переміщення",
-  "@askCmdr.tool.move.done": {
+  "askCmdr.tool.initiateMove.done": "Відкрито діалогове вікно переміщення",
+  "@askCmdr.tool.initiateMove.done": {
     "sourceHash": "dc9afd0"
   },
-  "askCmdr.tool.move.tried": "Спроба відкрити діалогове вікно переміщення",
-  "@askCmdr.tool.move.tried": {
+  "askCmdr.tool.initiateMove.tried": "Спроба відкрити діалогове вікно переміщення",
+  "@askCmdr.tool.initiateMove.tried": {
     "sourceHash": "6d259bf"
   },
-  "askCmdr.tool.compress.doing": "Відкриття діалогового вікна архівування",
-  "@askCmdr.tool.compress.doing": {
+  "askCmdr.tool.initiateCompress.doing": "Відкриття діалогового вікна архівування",
+  "@askCmdr.tool.initiateCompress.doing": {
     "sourceHash": "3a5f25d"
   },
-  "askCmdr.tool.compress.done": "Відкрито діалогове вікно архівування",
-  "@askCmdr.tool.compress.done": {
+  "askCmdr.tool.initiateCompress.done": "Відкрито діалогове вікно архівування",
+  "@askCmdr.tool.initiateCompress.done": {
     "sourceHash": "486c68f"
   },
-  "askCmdr.tool.compress.tried": "Спроба відкрити діалогове вікно архівування",
-  "@askCmdr.tool.compress.tried": {
+  "askCmdr.tool.initiateCompress.tried": "Спроба відкрити діалогове вікно архівування",
+  "@askCmdr.tool.initiateCompress.tried": {
     "sourceHash": "05ee679"
   },
-  "askCmdr.tool.changeAttributes.doing": "Відкриття діалогового вікна «Змінити атрибути»",
-  "@askCmdr.tool.changeAttributes.doing": {
+  "askCmdr.tool.initiateChangeAttributes.doing": "Відкриття діалогового вікна «Змінити атрибути»",
+  "@askCmdr.tool.initiateChangeAttributes.doing": {
     "sourceHash": "399541d"
   },
-  "askCmdr.tool.changeAttributes.done": "Відкрито діалогове вікно «Змінити атрибути»",
-  "@askCmdr.tool.changeAttributes.done": {
+  "askCmdr.tool.initiateChangeAttributes.done": "Відкрито діалогове вікно «Змінити атрибути»",
+  "@askCmdr.tool.initiateChangeAttributes.done": {
     "sourceHash": "c7d7a7e"
   },
-  "askCmdr.tool.changeAttributes.tried": "Спроба відкрити діалогове вікно «Змінити атрибути»",
-  "@askCmdr.tool.changeAttributes.tried": {
+  "askCmdr.tool.initiateChangeAttributes.tried": "Спроба відкрити діалогове вікно «Змінити атрибути»",
+  "@askCmdr.tool.initiateChangeAttributes.tried": {
     "sourceHash": "6c5e472"
   },
   "askCmdr.tool.compareFolders.doing": "Порівняння двох дерев папок",
@@ -1938,28 +1938,28 @@
   "@askCmdr.tool.proposeSync.tried": {
     "sourceHash": "7615a0d"
   },
-  "askCmdr.tool.delete.doing": "Відкриття діалогового вікна видалення",
-  "@askCmdr.tool.delete.doing": {
+  "askCmdr.tool.initiateDelete.doing": "Відкриття діалогового вікна видалення",
+  "@askCmdr.tool.initiateDelete.doing": {
     "sourceHash": "d32692c"
   },
-  "askCmdr.tool.delete.done": "Відкрито діалогове вікно видалення",
-  "@askCmdr.tool.delete.done": {
+  "askCmdr.tool.initiateDelete.done": "Відкрито діалогове вікно видалення",
+  "@askCmdr.tool.initiateDelete.done": {
     "sourceHash": "bb1551b"
   },
-  "askCmdr.tool.delete.tried": "Спроба відкрити діалогове вікно видалення",
-  "@askCmdr.tool.delete.tried": {
+  "askCmdr.tool.initiateDelete.tried": "Спроба відкрити діалогове вікно видалення",
+  "@askCmdr.tool.initiateDelete.tried": {
     "sourceHash": "f713143"
   },
-  "askCmdr.tool.rename.doing": "Відкриття редактора перейменування",
-  "@askCmdr.tool.rename.doing": {
+  "askCmdr.tool.initiateRename.doing": "Відкриття редактора перейменування",
+  "@askCmdr.tool.initiateRename.doing": {
     "sourceHash": "c808a09"
   },
-  "askCmdr.tool.rename.done": "Відкрито редактор перейменування",
-  "@askCmdr.tool.rename.done": {
+  "askCmdr.tool.initiateRename.done": "Відкрито редактор перейменування",
+  "@askCmdr.tool.initiateRename.done": {
     "sourceHash": "4e17e71"
   },
-  "askCmdr.tool.rename.tried": "Спроба відкрити редактор перейменування",
-  "@askCmdr.tool.rename.tried": {
+  "askCmdr.tool.initiateRename.tried": "Спроба відкрити редактор перейменування",
+  "@askCmdr.tool.initiateRename.tried": {
     "sourceHash": "576a72e"
   },
   "askCmdr.tool.multiRename.doing": "Добір нових назв",
@@ -1974,28 +1974,28 @@
   "@askCmdr.tool.multiRename.tried": {
     "sourceHash": "3595757"
   },
-  "askCmdr.tool.mkdir.doing": "Створення папки",
-  "@askCmdr.tool.mkdir.doing": {
+  "askCmdr.tool.createFolder.doing": "Створення папки",
+  "@askCmdr.tool.createFolder.doing": {
     "sourceHash": "e1827e9"
   },
-  "askCmdr.tool.mkdir.done": "Створено папку",
-  "@askCmdr.tool.mkdir.done": {
+  "askCmdr.tool.createFolder.done": "Створено папку",
+  "@askCmdr.tool.createFolder.done": {
     "sourceHash": "af38948"
   },
-  "askCmdr.tool.mkdir.tried": "Спроба створити папку",
-  "@askCmdr.tool.mkdir.tried": {
+  "askCmdr.tool.createFolder.tried": "Спроба створити папку",
+  "@askCmdr.tool.createFolder.tried": {
     "sourceHash": "ce4aae3"
   },
-  "askCmdr.tool.mkfile.doing": "Створення файлу",
-  "@askCmdr.tool.mkfile.doing": {
+  "askCmdr.tool.createFile.doing": "Створення файлу",
+  "@askCmdr.tool.createFile.doing": {
     "sourceHash": "689cfca"
   },
-  "askCmdr.tool.mkfile.done": "Створено файл",
-  "@askCmdr.tool.mkfile.done": {
+  "askCmdr.tool.createFile.done": "Створено файл",
+  "@askCmdr.tool.createFile.done": {
     "sourceHash": "ca289f0"
   },
-  "askCmdr.tool.mkfile.tried": "Спроба створити файл",
-  "@askCmdr.tool.mkfile.tried": {
+  "askCmdr.tool.createFile.tried": "Спроба створити файл",
+  "@askCmdr.tool.createFile.tried": {
     "sourceHash": "7d64656"
   },
   "askCmdr.tool.refresh.doing": "Оновлення панелі",
@@ -2422,12 +2422,12 @@
   "@askCmdr.tool.unlock.place.tried": {
     "sourceHash": "3c519dd"
   },
-  "askCmdr.tool.mkdir.waiting": "Відкрито діалогове вікно нової папки",
-  "@askCmdr.tool.mkdir.waiting": {
+  "askCmdr.tool.createFolder.waiting": "Відкрито діалогове вікно нової папки",
+  "@askCmdr.tool.createFolder.waiting": {
     "sourceHash": "fa83e05"
   },
-  "askCmdr.tool.mkfile.waiting": "Відкрито діалогове вікно нового файлу",
-  "@askCmdr.tool.mkfile.waiting": {
+  "askCmdr.tool.createFile.waiting": "Відкрито діалогове вікно нового файлу",
+  "@askCmdr.tool.createFile.waiting": {
     "sourceHash": "651559c"
   },
   "askCmdr.tool.outcome.awaitingPerson": "чекає на вас",

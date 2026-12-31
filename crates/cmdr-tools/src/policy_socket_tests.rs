@@ -377,7 +377,7 @@ fn rule_7_a_pane_write_runs_only_when_undo_can_reverse_it() {
     );
     let on = |access, write| admit_socket(GRANTED, &facts(access, Reach::Pane, Some(true), Some(write)));
     assert_eq!(on(Access::LightWrite, CLEAN), Verdict::Allow);
-    // `tag`: its own plan says whether this one asks.
+    // `tag_in_pane`: its own plan says whether this one asks.
     assert_eq!(on(Access::Sensitive, CLEAN), Verdict::Ask);
     for access in [Access::LightWrite, Access::Sensitive] {
         for short in [

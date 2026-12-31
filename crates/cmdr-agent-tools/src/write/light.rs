@@ -18,7 +18,7 @@ pub enum LightWrite {
     CreateFolder,
     /// `create_file`.
     CreateFile,
-    /// `tag_items`.
+    /// `tag`.
     Tag,
 }
 

@@ -1,5 +1,5 @@
 //! The transfer layer: what a write that moves existing things (copy, move, and the tools after
-//! them) plans, asks about, and starts from. `copy_items` (and `move_items` after it) calls [`plan`]
+//! them) plans, asks about, and starts from. `copy` (and `move` after it) calls [`plan`]
 //! and [`start`] below.
 //!
 //! **A transfer is planned once and runs from that plan.** [`plan`] places every end on a live

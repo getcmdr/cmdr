@@ -1,4 +1,4 @@
-//! The `tag` tool: set, toggle, or clear macOS Finder color tags on files; add or remove named
+//! The `tag_in_pane` tool: set, toggle, or clear macOS Finder color tags on files; add or remove named
 //! tags; rename a tag across a folder (the managed operation the rename dialog starts).
 //!
 //! Thin adapter over the app's tag writes (`host_wiring/tools/tags/`), the same

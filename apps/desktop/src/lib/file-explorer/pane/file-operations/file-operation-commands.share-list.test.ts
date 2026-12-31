@@ -121,7 +121,7 @@ describe("a server's share list refuses every file operation", () => {
   }
 
   // F2 itself is Edit server on a share list (`file-handlers.rename.test.ts`); the pane's
-  // rename refused here is what a mouse rename activation and MCP `rename` reach.
+  // rename refused here is what a mouse rename activation and MCP `initiate_rename` reach.
   it('refuses F7, ⇧F4, F8, the pane’s rename, and ⌃M with the share-list words', async () => {
     const dialogs = buildDialogs()
     const commands = create(onShareList(), dialogs)
@@ -139,7 +139,7 @@ describe("a server's share list refuses every file operation", () => {
     expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
   })
 
-  it('refuses MCP `mkdir`, `delete`, and `rename` typed, with no alert over what the person does', async () => {
+  it('refuses MCP `create_folder_in_pane`, `initiate_delete`, and `initiate_rename` typed, with no alert over what the person does', async () => {
     const dialogs = buildDialogs()
     const commands = create(onShareList(), dialogs)
 
@@ -156,7 +156,7 @@ describe("a server's share list refuses every file operation", () => {
     }
   })
 
-  it('refuses F5 and F6 out of a share list, and MCP `copy` typed as a source refusal', async () => {
+  it('refuses F5 and F6 out of a share list, and MCP `initiate_copy` typed as a source refusal', async () => {
     const dialogs = buildDialogs()
     const commands = create(onShareList(), dialogs)
 

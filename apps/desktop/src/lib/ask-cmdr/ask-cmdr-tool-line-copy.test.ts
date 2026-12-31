@@ -192,16 +192,16 @@ describe('toolLineLabel', () => {
     'move_cursor',
     'open_under_cursor',
     'select',
-    'copy',
-    'move',
-    'compress',
-    'delete',
-    'rename',
+    'initiate_copy',
+    'initiate_move',
+    'initiate_compress',
+    'initiate_delete',
+    'initiate_rename',
     'multi_rename',
-    'mkdir',
-    'mkfile',
+    'create_folder_in_pane',
+    'create_file_in_pane',
     'refresh',
-    'tag',
+    'tag_in_pane',
     'toggle_hidden',
     'set_view_mode',
     'sort',
@@ -238,8 +238,8 @@ describe('toolLineLabel', () => {
 
   it('never claims a write happened when the call was refused', () => {
     const refused: ToolOutcome = { kind: 'refused', reason: { kind: 'toolUnavailable' } }
-    expect(said('copy', { kind: 'nothing' })).toBe('Opened the copy dialog')
-    expect(said('copy', { kind: 'nothing' }, { outcome: refused })).toBe('Tried to open the copy dialog')
+    expect(said('initiate_copy', { kind: 'nothing' })).toBe('Opened the copy dialog')
+    expect(said('initiate_copy', { kind: 'nothing' }, { outcome: refused })).toBe('Tried to open the copy dialog')
     expect(said('sort', { kind: 'pane', pane: 'left' }, { outcome: refused })).toBe('Tried to sort a pane')
     expect(said('set_setting', { kind: 'setting', id: 'appearance.theme' }, { outcome: refused })).toBe(
       'Tried to change a setting',
@@ -264,13 +264,13 @@ describe('toolLineLabel', () => {
     expect(said('nav_to_path', { kind: 'unparsed' })).toBe('Went to a folder')
   })
 
-  it('says a naming dialog opened when mkdir or mkfile left the name to a person', () => {
+  it('says a naming dialog opened when a create in a pane left the name to a person', () => {
     const waiting: ToolOutcome = { kind: 'awaitingPerson', dialog: 'mkdir-confirmation' }
     const pane: ToolSubject = { kind: 'pane', pane: 'left' }
-    expect(said('mkdir', pane)).toBe('Created a folder')
-    expect(said('mkdir', pane, { outcome: waiting })).toBe('Opened the new folder dialog')
-    expect(said('mkfile', pane, { outcome: waiting })).toBe('Opened the new file dialog')
-    expect(said('copy', { kind: 'nothing' }, { outcome: waiting })).toBe('Opened the copy dialog')
+    expect(said('create_folder_in_pane', pane)).toBe('Created a folder')
+    expect(said('create_folder_in_pane', pane, { outcome: waiting })).toBe('Opened the new folder dialog')
+    expect(said('create_file_in_pane', pane, { outcome: waiting })).toBe('Opened the new file dialog')
+    expect(said('initiate_copy', { kind: 'nothing' }, { outcome: waiting })).toBe('Opened the copy dialog')
   })
 
   /** Exhaustive by type: a new subject kind fails to compile here until it has a sample. */

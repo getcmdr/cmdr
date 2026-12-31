@@ -327,20 +327,20 @@ async fn the_same_read_with_nothing_changed_still_wraps_up() {
 /// the same way every time".
 #[tokio::test]
 async fn copy_refused_then_select_then_copy_runs_again() {
-    let copy = || (ToolId::Copy, json!({ "pane": "left" }));
+    let copy = || (ToolId::InitiateCopy, json!({ "pane": "left" }));
     let llm = rounds_then_answer(vec![
         copy(),
         (ToolId::Select, json!({ "pane": "left", "all": true })),
         copy(),
     ]);
     let dispatcher = Scripted::new(|name: &str, before: &[String]| match name {
-        "copy" if !before.iter().any(|call| call == "select") => json!({ "problem": "Nothing is selected." }),
-        "copy" => json!({ "awaitingPerson": true, "dialog": "transfer-confirmation" }),
+        "initiate_copy" if !before.iter().any(|call| call == "select") => json!({ "problem": "Nothing is selected." }),
+        "initiate_copy" => json!({ "awaitingPerson": true, "dialog": "transfer-confirmation" }),
         _ => json!({ "ok": true }),
     });
 
     assert!(matches!(run(&llm, &dispatcher).await, TurnResult::Answered { .. }));
-    assert_eq!(dispatcher.dispatched(), ["copy", "select", "copy"]);
+    assert_eq!(dispatcher.dispatched(), ["initiate_copy", "select", "initiate_copy"]);
     assert_eq!(last_results_seen(&llm)[2]["awaitingPerson"], true);
 }
 
@@ -368,7 +368,7 @@ async fn a_declined_ask_stays_declined_across_moving_on() {
 /// The copy may be running, so reading it as a failure would stop the model checking on it.
 #[tokio::test]
 async fn an_unknown_outcome_never_trips_the_breaker() {
-    let copy = || (ToolId::Copy, json!({ "pane": "left" }));
+    let copy = || (ToolId::InitiateCopy, json!({ "pane": "left" }));
     let llm = rounds_then_answer(vec![copy(), copy()]);
     let dispatcher =
         Scripted::new(|_: &str, _: &[String]| json!({ "outcomeUnknown": true, "detail": "Check the queue." }));

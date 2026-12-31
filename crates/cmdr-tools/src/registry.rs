@@ -166,7 +166,7 @@ pub enum Access {
     /// a turn the user started. Hand-allowlisted (`EXPECTED_INITIATE_TOOL_NAMES`).
     Initiate,
     /// Writes with no confirmation, the ONE written exception to "nothing writes without a person":
-    /// `mkdir` and `mkfile` with a name, and `tag`, which `operations_rollback` undoes from the
+    /// `create_folder_in_pane` and `create_file_in_pane` with a name, and `tag_in_pane`, which `operations_rollback` undoes from the
     /// operation log. Only on a turn the user started.
     /// Hand-allowlisted (`EXPECTED_LIGHT_WRITE_TOOL_NAMES`).
     LightWrite,
@@ -215,9 +215,11 @@ impl Access {
 /// (`list_ssh_hosts`): the property would tell it they're there to ask about.
 const ASK_CMDR_ONLY_PROPERTIES: &[(&str, &str)] = &[("propose_server", "sshHost")];
 
-/// The refusal of a name that's no tool to this caller, whatever the reason.
+/// The refusal of a name that's no tool to this caller, whatever the reason. A tool's old name hears the new one.
 pub(super) fn unknown_tool(name: &str) -> crate::ToolError {
-    crate::ToolError::refused(crate::refusal_tokens::UNKNOWN_TOOL, format!("Unknown tool: {name}"))
+    crate::renamed::refuse_a_gone_name(name).err().unwrap_or_else(|| {
+        crate::ToolError::refused(crate::refusal_tokens::UNKNOWN_TOOL, format!("Unknown tool: {name}"))
+    })
 }
 
 /// `name`'s schema as an outside client may see it.
@@ -482,11 +484,12 @@ macro_rules! mcp_tools {
         /// Handlers pluck fields off the raw value, so without this an undeclared property is
         /// swallowed in silence and the call runs as something the caller never asked for. What the
         /// check does and (just as deliberately) doesn't look at: `params.rs`. An unknown name passes
-        /// through untouched: the dispatch paths refuse it on their own, with their own wording.
+        /// through untouched: the dispatch paths refuse it on their own, with their own wording. But for a name
+        /// a tool used to have, which is refused as `toolRenamed`, with the new one in `renamedTo`.
         pub fn validate_params(name: &str, params: &Value) -> Result<(), ToolError> {
             match tool_schema(name) {
                 Some(schema) => params::gate(name, &schema, params),
-                None => Ok(()),
+                None => super::renamed::refuse_a_gone_name(name),
             }
         }
 
@@ -504,7 +507,7 @@ macro_rules! mcp_tools {
 
         /// The dispatch, for both callers. [`admit`](super::policy::admit) decides first, so a refused
         /// call never reaches a schema check, a person, or a handler. A name outside the table refuses
-        /// as `unknownTool`. Generic over `Runtime`.
+        /// as `unknownTool`, or `toolRenamed` for a name a tool used to have. Generic over `Runtime`.
         pub async fn execute_tool<R: tauri::Runtime>(
             app: &tauri::AppHandle<R>,
             ctx: &ToolCtx,

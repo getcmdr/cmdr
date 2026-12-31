@@ -1,4 +1,4 @@
-//! `copy_items`: copies of items land in a folder, by path, with no pane or dialog.
+//! `copy`: copies of items land in a folder, by path, with no pane or dialog.
 //!
 //! A thin tool over the transfer layer (`transfer.rs`): the layer places every end, runs the
 //! sensitive gate, holds the destination and the sources to what was planned, and starts the
@@ -37,7 +37,7 @@ impl Tool for CopyItems {
     }
 }
 
-/// `copy_items`: copy items into a folder, planned and gated first, credited to the caller.
+/// `copy`: copy items into a folder, planned and gated first, credited to the caller.
 pub async fn copy_items(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<CopyItems>(host, ctx, params).await
 }

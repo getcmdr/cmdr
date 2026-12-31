@@ -210,8 +210,8 @@ fn report(prompt: &ArchivePasswordPrompt, unlock: UnlockOutcome) -> Value {
             "password_stored",
             format!(
                 "Stored the password for {name}. NOTHING is running: the copy that hit the prompt was already \
-                 over (a password failure settles it), and supplying a password doesn't start a write. Run copy \
-                 or move again to extract; it goes through the usual confirmation, and raises this prompt again \
+                 over (a password failure settles it), and supplying a password doesn't start a write. Run initiate_copy \
+                 or initiate_move again to extract; it goes through the usual confirmation, and raises this prompt again \
                  with wrongAttempt: true if the password was wrong."
             ),
         ),
@@ -220,7 +220,7 @@ fn report(prompt: &ArchivePasswordPrompt, unlock: UnlockOutcome) -> Value {
             format!(
                 "Unlocked {name}: the password was right. NOTHING is running: the copy that hit the prompt was \
                  already over (a password failure settles it), and supplying a password doesn't start a write. \
-                 Run copy or move again; it goes through the usual confirmation."
+                 Run initiate_copy or initiate_move again; it goes through the usual confirmation."
             ),
         ),
     };
@@ -308,7 +308,7 @@ mod tests {
         for unlock in [UnlockOutcome::Stored, UnlockOutcome::Unlocked] {
             let sentence = message(&report(&prompt(ArchivePromptMode::Transfer), unlock));
             assert!(sentence.contains("NOTHING is running"), "{sentence}");
-            assert!(sentence.contains("copy or move"), "{sentence}");
+            assert!(sentence.contains("initiate_copy or initiate_move"), "{sentence}");
         }
     }
 

@@ -6,7 +6,7 @@ Every AI-callable tool, for both callers: outside clients (the app's `mcp/`) and
 ## Module map
 
 - `registry.rs` + `table.rs`: `mcp_tools!` and the one table behind `tools/list`, `ToolId`, and the dispatch.
-  `params.rs`: the schema gate. `schemas/`: per-tool `json!` blocks. `budget.rs`: a result's ceiling.
+  `params.rs`: schema gate. `renamed.rs`: old names. `schemas/`: `json!` blocks. `budget.rs`: result ceiling.
 - `actions/CLAUDE.md`: the handlers shared with outside clients. `resources/CLAUDE.md`: the `cmdr://` views.
 - `read/`: the agent's reads (`state`, `importance`, `inspect/`, …).
 - `propose/CLAUDE.md`, `suggestions/CLAUDE.md`: staged plans.

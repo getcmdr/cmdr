@@ -140,13 +140,13 @@ test.describe('MCP path-addressed tools', () => {
     expect(folder.created).toBe('folder')
     expect(exists('made')).toBe(true)
 
-    const copyId = await started('copy_items', { paths: [path.join(scratch, 'a.txt')], destination: out })
+    const copyId = await started('copy', { paths: [path.join(scratch, 'a.txt')], destination: out })
     const copied = await settle(main, copyId)
     expect(copied.outcome, JSON.stringify(copied)).toBeTruthy()
     expect(fs.readFileSync(path.join(out, 'a.txt'), 'utf8')).toBe('alpha')
     expect(exists('a.txt'), 'a copy leaves the source').toBe(true)
 
-    const moveId = await started('move_items', {
+    const moveId = await started('move', {
       paths: [path.join(out, 'a.txt')],
       destination: path.join(scratch, 'made'),
     })
@@ -154,7 +154,7 @@ test.describe('MCP path-addressed tools', () => {
     expect(exists('made', 'a.txt')).toBe(true)
     expect(exists('out', 'a.txt')).toBe(false)
 
-    const renamed = await call<{ operationId?: string }>('rename_items', {
+    const renamed = await call<{ operationId?: string }>('rename', {
       renames: [{ path: path.join(scratch, 'made', 'a.txt'), newName: 'b.txt' }],
     })
     expect(renamed.operationId).toBeTruthy()
@@ -170,7 +170,7 @@ test.describe('MCP path-addressed tools', () => {
     write('kit/.env', 'SECRET=1')
     write('kit/.ssh/id_rsa', 'private')
 
-    const id = await started('copy_items', { paths: [path.join(scratch, 'kit')], destination: out })
+    const id = await started('copy', { paths: [path.join(scratch, 'kit')], destination: out })
     const status = await settle(main, id)
     expect(exists('out', 'kit', 'keep.txt')).toBe(true)
     expect(exists('out', 'kit', '.env')).toBe(false)
@@ -179,7 +179,7 @@ test.describe('MCP path-addressed tools', () => {
     expect(status.outcome?.leftOut?.items.every((item) => item.reason.kind === 'protected')).toBe(true)
 
     // A protected thing named as a source is refused outright, and nothing lands.
-    const refusal = await refusalOf('copy_items', {
+    const refusal = await refusalOf('copy', {
       paths: [path.join(scratch, 'kit', '.ssh', 'id_rsa')],
       destination: out,
     })
@@ -188,7 +188,7 @@ test.describe('MCP path-addressed tools', () => {
 
     // A protected landing refuses too.
     fs.mkdirSync(path.join(scratch, 'home', '.ssh'), { recursive: true })
-    const landing = await refusalOf('copy_items', {
+    const landing = await refusalOf('copy', {
       paths: [path.join(scratch, 'kit', 'keep.txt')],
       destination: path.join(scratch, 'home', '.ssh'),
     })
@@ -201,10 +201,10 @@ test.describe('MCP path-addressed tools', () => {
     write('out/Library/keep.txt', 'mine')
     const args = { paths: [path.join(scratch, 'kit', 'Library')], destination: out }
 
-    expect((await refusalOf('copy_items', args)).refusal).toBe('needsPerson')
+    expect((await refusalOf('copy', args)).refusal).toBe('needsPerson')
     expect(exists('out', 'Library', 'x.txt'), 'nothing was written').toBe(false)
 
-    const plan = await call<{ dryRun?: boolean; cautions?: unknown[] }>('copy_items', { ...args, dryRun: true })
+    const plan = await call<{ dryRun?: boolean; cautions?: unknown[] }>('copy', { ...args, dryRun: true })
     expect(plan.dryRun).toBe(true)
     expect(exists('out', 'Library', 'x.txt')).toBe(false)
   })
@@ -216,7 +216,7 @@ test.describe('MCP path-addressed tools', () => {
     write('pack/.env', 'SECRET=1')
     const zip = path.join(out, 'pack.zip')
 
-    const zipId = await started('compress_items', { paths: [path.join(scratch, 'pack')], destination: zip })
+    const zipId = await started('compress', { paths: [path.join(scratch, 'pack')], destination: zip })
     const zipped = await settle(main, zipId)
     expect(fs.existsSync(zip)).toBe(true)
     expect(zipped.outcome?.leftOut?.items.map((item) => item.reason.kind)).toEqual(['protected'])
@@ -246,7 +246,7 @@ test.describe('MCP path-addressed tools', () => {
     for (let i = 0; i < MANY_FILES; i++) write(`many/file-${String(i).padStart(2, '0')}.txt`, 'x'.repeat(1024))
     await main.evaluate(`window.__TAURI_INTERNALS__.invoke('set_test_throttle', { ms: ${String(THROTTLE_MS)} })`)
 
-    const id = await started('copy_items', { paths: [path.join(scratch, 'many')], destination: out })
+    const id = await started('copy', { paths: [path.join(scratch, 'many')], destination: out })
     await expect
       .poll(async () => (await call<Status>('operation_status', { operationId: id })).state, {
         timeout: waitBudget(10_000),
@@ -269,7 +269,7 @@ test.describe('MCP path-addressed tools', () => {
     // A fresh, unthrottled copy settles and rolls back whole.
     const second = path.join(scratch, 'out2')
     fs.mkdirSync(second)
-    const full = await started('copy_items', { paths: [path.join(scratch, 'many')], destination: second })
+    const full = await started('copy', { paths: [path.join(scratch, 'many')], destination: second })
     await settle(main, full)
     await expect
       .poll(async () => (await call<Status>('operation_status', { operationId: full })).rollbackState, {
@@ -288,11 +288,11 @@ test.describe('MCP path-addressed tools', () => {
     const file = path.join(scratch, 'doomed.txt')
     const ino = fs.lstatSync(file).ino
     try {
-      const plan = await call<{ dryRun?: boolean }>('trash_items', { paths: [file], dryRun: true })
+      const plan = await call<{ dryRun?: boolean }>('trash', { paths: [file], dryRun: true })
       expect(plan.dryRun).toBe(true)
       expect(fs.existsSync(file)).toBe(true)
 
-      const id = await started('trash_items', { paths: [file] })
+      const id = await started('trash', { paths: [file] })
       await settle(main, id)
       expect(fs.existsSync(file)).toBe(false)
     } finally {

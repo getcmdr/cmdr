@@ -1796,76 +1796,76 @@
   "@askCmdr.tool.select.tried": {
     "sourceHash": "e87c070"
   },
-  "askCmdr.tool.copy.doing": "Opent het venster ‘Kopieer’",
-  "@askCmdr.tool.copy.doing": {
+  "askCmdr.tool.initiateCopy.doing": "Opent het venster ‘Kopieer’",
+  "@askCmdr.tool.initiateCopy.doing": {
     "sourceHash": "f12697b"
   },
-  "askCmdr.tool.copy.done": "Venster ‘Kopieer’ geopend",
-  "@askCmdr.tool.copy.done": {
+  "askCmdr.tool.initiateCopy.done": "Venster ‘Kopieer’ geopend",
+  "@askCmdr.tool.initiateCopy.done": {
     "sourceHash": "08643aa"
   },
-  "askCmdr.tool.copy.tried": "Probeerde het venster ‘Kopieer’ te openen",
-  "@askCmdr.tool.copy.tried": {
+  "askCmdr.tool.initiateCopy.tried": "Probeerde het venster ‘Kopieer’ te openen",
+  "@askCmdr.tool.initiateCopy.tried": {
     "sourceHash": "ca20124"
   },
-  "askCmdr.tool.copyItems.doing": "Kopieert bestanden",
-  "@askCmdr.tool.copyItems.doing": {
+  "askCmdr.tool.copy.doing": "Kopieert bestanden",
+  "@askCmdr.tool.copy.doing": {
     "sourceHash": "9d62832"
   },
-  "askCmdr.tool.copyItems.done": "Verzoek om te kopiëren afgehandeld",
-  "@askCmdr.tool.copyItems.done": {
+  "askCmdr.tool.copy.done": "Verzoek om te kopiëren afgehandeld",
+  "@askCmdr.tool.copy.done": {
     "sourceHash": "705edbe"
   },
-  "askCmdr.tool.copyItems.tried": "Probeerde bestanden te kopiëren",
-  "@askCmdr.tool.copyItems.tried": {
+  "askCmdr.tool.copy.tried": "Probeerde bestanden te kopiëren",
+  "@askCmdr.tool.copy.tried": {
     "sourceHash": "a1404a5"
   },
-  "askCmdr.tool.renameItems.doing": "Wijzigt bestandsnamen",
-  "@askCmdr.tool.renameItems.doing": {
+  "askCmdr.tool.rename.doing": "Wijzigt bestandsnamen",
+  "@askCmdr.tool.rename.doing": {
     "sourceHash": "c4c9db3"
   },
-  "askCmdr.tool.renameItems.done": "Verzoek om namen te wijzigen afgehandeld",
-  "@askCmdr.tool.renameItems.done": {
+  "askCmdr.tool.rename.done": "Verzoek om namen te wijzigen afgehandeld",
+  "@askCmdr.tool.rename.done": {
     "sourceHash": "5a9d1d4"
   },
-  "askCmdr.tool.renameItems.tried": "Probeerde bestandsnamen te wijzigen",
-  "@askCmdr.tool.renameItems.tried": {
+  "askCmdr.tool.rename.tried": "Probeerde bestandsnamen te wijzigen",
+  "@askCmdr.tool.rename.tried": {
     "sourceHash": "e139b10"
   },
-  "askCmdr.tool.compressItems.doing": "Comprimeert bestanden",
-  "@askCmdr.tool.compressItems.doing": {
+  "askCmdr.tool.compress.doing": "Comprimeert bestanden",
+  "@askCmdr.tool.compress.doing": {
     "sourceHash": "e73644e"
   },
-  "askCmdr.tool.compressItems.done": "Verzoek om te comprimeren afgehandeld",
-  "@askCmdr.tool.compressItems.done": {
+  "askCmdr.tool.compress.done": "Verzoek om te comprimeren afgehandeld",
+  "@askCmdr.tool.compress.done": {
     "sourceHash": "c4b01df"
   },
-  "askCmdr.tool.compressItems.tried": "Probeerde bestanden te comprimeren",
-  "@askCmdr.tool.compressItems.tried": {
+  "askCmdr.tool.compress.tried": "Probeerde bestanden te comprimeren",
+  "@askCmdr.tool.compress.tried": {
     "sourceHash": "3a751b9"
   },
-  "askCmdr.tool.moveItems.doing": "Verplaatst bestanden",
-  "@askCmdr.tool.moveItems.doing": {
+  "askCmdr.tool.move.doing": "Verplaatst bestanden",
+  "@askCmdr.tool.move.doing": {
     "sourceHash": "a5860e0"
   },
-  "askCmdr.tool.moveItems.done": "Verzoek om te verplaatsen afgehandeld",
-  "@askCmdr.tool.moveItems.done": {
+  "askCmdr.tool.move.done": "Verzoek om te verplaatsen afgehandeld",
+  "@askCmdr.tool.move.done": {
     "sourceHash": "2654aee"
   },
-  "askCmdr.tool.moveItems.tried": "Probeerde bestanden te verplaatsen",
-  "@askCmdr.tool.moveItems.tried": {
+  "askCmdr.tool.move.tried": "Probeerde bestanden te verplaatsen",
+  "@askCmdr.tool.move.tried": {
     "sourceHash": "3e4bfd6"
   },
-  "askCmdr.tool.trashItems.doing": "Verwijdert bestanden",
-  "@askCmdr.tool.trashItems.doing": {
+  "askCmdr.tool.trash.doing": "Verwijdert bestanden",
+  "@askCmdr.tool.trash.doing": {
     "sourceHash": "52d686d"
   },
-  "askCmdr.tool.trashItems.done": "Verzoek om te verwijderen afgehandeld",
-  "@askCmdr.tool.trashItems.done": {
+  "askCmdr.tool.trash.done": "Verzoek om te verwijderen afgehandeld",
+  "@askCmdr.tool.trash.done": {
     "sourceHash": "521b63b"
   },
-  "askCmdr.tool.trashItems.tried": "Probeerde bestanden te verwijderen",
-  "@askCmdr.tool.trashItems.tried": {
+  "askCmdr.tool.trash.tried": "Probeerde bestanden te verwijderen",
+  "@askCmdr.tool.trash.tried": {
     "sourceHash": "6003533"
   },
   "askCmdr.tool.extractArchive.doing": "Pakt een archief uit",
@@ -1880,40 +1880,40 @@
   "@askCmdr.tool.extractArchive.tried": {
     "sourceHash": "d596bd7"
   },
-  "askCmdr.tool.move.doing": "Opent het venster ‘Verplaats’",
-  "@askCmdr.tool.move.doing": {
+  "askCmdr.tool.initiateMove.doing": "Opent het venster ‘Verplaats’",
+  "@askCmdr.tool.initiateMove.doing": {
     "sourceHash": "4320e9e"
   },
-  "askCmdr.tool.move.done": "Venster ‘Verplaats’ geopend",
-  "@askCmdr.tool.move.done": {
+  "askCmdr.tool.initiateMove.done": "Venster ‘Verplaats’ geopend",
+  "@askCmdr.tool.initiateMove.done": {
     "sourceHash": "dc9afd0"
   },
-  "askCmdr.tool.move.tried": "Probeerde het venster ‘Verplaats’ te openen",
-  "@askCmdr.tool.move.tried": {
+  "askCmdr.tool.initiateMove.tried": "Probeerde het venster ‘Verplaats’ te openen",
+  "@askCmdr.tool.initiateMove.tried": {
     "sourceHash": "6d259bf"
   },
-  "askCmdr.tool.compress.doing": "Opent het venster ‘Comprimeer’",
-  "@askCmdr.tool.compress.doing": {
+  "askCmdr.tool.initiateCompress.doing": "Opent het venster ‘Comprimeer’",
+  "@askCmdr.tool.initiateCompress.doing": {
     "sourceHash": "3a5f25d"
   },
-  "askCmdr.tool.compress.done": "Venster ‘Comprimeer’ geopend",
-  "@askCmdr.tool.compress.done": {
+  "askCmdr.tool.initiateCompress.done": "Venster ‘Comprimeer’ geopend",
+  "@askCmdr.tool.initiateCompress.done": {
     "sourceHash": "486c68f"
   },
-  "askCmdr.tool.compress.tried": "Probeerde het venster ‘Comprimeer’ te openen",
-  "@askCmdr.tool.compress.tried": {
+  "askCmdr.tool.initiateCompress.tried": "Probeerde het venster ‘Comprimeer’ te openen",
+  "@askCmdr.tool.initiateCompress.tried": {
     "sourceHash": "05ee679"
   },
-  "askCmdr.tool.changeAttributes.doing": "Opent het venster ‘Wijzig kenmerken’",
-  "@askCmdr.tool.changeAttributes.doing": {
+  "askCmdr.tool.initiateChangeAttributes.doing": "Opent het venster ‘Wijzig kenmerken’",
+  "@askCmdr.tool.initiateChangeAttributes.doing": {
     "sourceHash": "399541d"
   },
-  "askCmdr.tool.changeAttributes.done": "Venster ‘Wijzig kenmerken’ geopend",
-  "@askCmdr.tool.changeAttributes.done": {
+  "askCmdr.tool.initiateChangeAttributes.done": "Venster ‘Wijzig kenmerken’ geopend",
+  "@askCmdr.tool.initiateChangeAttributes.done": {
     "sourceHash": "c7d7a7e"
   },
-  "askCmdr.tool.changeAttributes.tried": "Probeerde het venster ‘Wijzig kenmerken’ te openen",
-  "@askCmdr.tool.changeAttributes.tried": {
+  "askCmdr.tool.initiateChangeAttributes.tried": "Probeerde het venster ‘Wijzig kenmerken’ te openen",
+  "@askCmdr.tool.initiateChangeAttributes.tried": {
     "sourceHash": "6c5e472"
   },
   "askCmdr.tool.compareFolders.doing": "Vergelijkt twee mappen met hun submappen",
@@ -1944,28 +1944,28 @@
   "@askCmdr.tool.proposeSync.tried": {
     "sourceHash": "7615a0d"
   },
-  "askCmdr.tool.delete.doing": "Opent het venster ‘Verwijder’",
-  "@askCmdr.tool.delete.doing": {
+  "askCmdr.tool.initiateDelete.doing": "Opent het venster ‘Verwijder’",
+  "@askCmdr.tool.initiateDelete.doing": {
     "sourceHash": "d32692c"
   },
-  "askCmdr.tool.delete.done": "Venster ‘Verwijder’ geopend",
-  "@askCmdr.tool.delete.done": {
+  "askCmdr.tool.initiateDelete.done": "Venster ‘Verwijder’ geopend",
+  "@askCmdr.tool.initiateDelete.done": {
     "sourceHash": "bb1551b"
   },
-  "askCmdr.tool.delete.tried": "Probeerde het venster ‘Verwijder’ te openen",
-  "@askCmdr.tool.delete.tried": {
+  "askCmdr.tool.initiateDelete.tried": "Probeerde het venster ‘Verwijder’ te openen",
+  "@askCmdr.tool.initiateDelete.tried": {
     "sourceHash": "f713143"
   },
-  "askCmdr.tool.rename.doing": "Opent de editor voor naamwijziging",
-  "@askCmdr.tool.rename.doing": {
+  "askCmdr.tool.initiateRename.doing": "Opent de editor voor naamwijziging",
+  "@askCmdr.tool.initiateRename.doing": {
     "sourceHash": "c808a09"
   },
-  "askCmdr.tool.rename.done": "Editor voor naamwijziging geopend",
-  "@askCmdr.tool.rename.done": {
+  "askCmdr.tool.initiateRename.done": "Editor voor naamwijziging geopend",
+  "@askCmdr.tool.initiateRename.done": {
     "sourceHash": "4e17e71"
   },
-  "askCmdr.tool.rename.tried": "Probeerde de editor voor naamwijziging te openen",
-  "@askCmdr.tool.rename.tried": {
+  "askCmdr.tool.initiateRename.tried": "Probeerde de editor voor naamwijziging te openen",
+  "@askCmdr.tool.initiateRename.tried": {
     "sourceHash": "576a72e"
   },
   "askCmdr.tool.multiRename.doing": "Bedenkt nieuwe namen",
@@ -1980,28 +1980,28 @@
   "@askCmdr.tool.multiRename.tried": {
     "sourceHash": "3595757"
   },
-  "askCmdr.tool.mkdir.doing": "Maakt een map aan",
-  "@askCmdr.tool.mkdir.doing": {
+  "askCmdr.tool.createFolder.doing": "Maakt een map aan",
+  "@askCmdr.tool.createFolder.doing": {
     "sourceHash": "e1827e9"
   },
-  "askCmdr.tool.mkdir.done": "Map aangemaakt",
-  "@askCmdr.tool.mkdir.done": {
+  "askCmdr.tool.createFolder.done": "Map aangemaakt",
+  "@askCmdr.tool.createFolder.done": {
     "sourceHash": "af38948"
   },
-  "askCmdr.tool.mkdir.tried": "Probeerde een map aan te maken",
-  "@askCmdr.tool.mkdir.tried": {
+  "askCmdr.tool.createFolder.tried": "Probeerde een map aan te maken",
+  "@askCmdr.tool.createFolder.tried": {
     "sourceHash": "ce4aae3"
   },
-  "askCmdr.tool.mkfile.doing": "Maakt een bestand aan",
-  "@askCmdr.tool.mkfile.doing": {
+  "askCmdr.tool.createFile.doing": "Maakt een bestand aan",
+  "@askCmdr.tool.createFile.doing": {
     "sourceHash": "689cfca"
   },
-  "askCmdr.tool.mkfile.done": "Bestand aangemaakt",
-  "@askCmdr.tool.mkfile.done": {
+  "askCmdr.tool.createFile.done": "Bestand aangemaakt",
+  "@askCmdr.tool.createFile.done": {
     "sourceHash": "ca289f0"
   },
-  "askCmdr.tool.mkfile.tried": "Probeerde een bestand aan te maken",
-  "@askCmdr.tool.mkfile.tried": {
+  "askCmdr.tool.createFile.tried": "Probeerde een bestand aan te maken",
+  "@askCmdr.tool.createFile.tried": {
     "sourceHash": "7d64656"
   },
   "askCmdr.tool.refresh.doing": "Ververst een paneel",
@@ -2428,12 +2428,12 @@
   "@askCmdr.tool.unlock.place.tried": {
     "sourceHash": "3c519dd"
   },
-  "askCmdr.tool.mkdir.waiting": "Venster ‘Nieuwe map’ geopend",
-  "@askCmdr.tool.mkdir.waiting": {
+  "askCmdr.tool.createFolder.waiting": "Venster ‘Nieuwe map’ geopend",
+  "@askCmdr.tool.createFolder.waiting": {
     "sourceHash": "fa83e05"
   },
-  "askCmdr.tool.mkfile.waiting": "Venster ‘Nieuw bestand’ geopend",
-  "@askCmdr.tool.mkfile.waiting": {
+  "askCmdr.tool.createFile.waiting": "Venster ‘Nieuw bestand’ geopend",
+  "@askCmdr.tool.createFile.waiting": {
     "sourceHash": "651559c"
   },
   "askCmdr.tool.outcome.awaitingPerson": "wacht op jou",

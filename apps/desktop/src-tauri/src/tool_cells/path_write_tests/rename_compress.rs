@@ -1,4 +1,4 @@
-//! `rename_items` and `compress_items` with the app's real rules (the gate, the leave-out hook, the
+//! `rename` and `compress` with the app's real rules (the gate, the leave-out hook, the
 //! question's facts), and the leave-out through a link above an anchored rule, which copy shares.
 #![cfg(unix)]
 
@@ -12,10 +12,10 @@ use super::{Rig, call_agreed_to, names_in, rig};
 use cmdr_tools::testing::ask::{AskFacts, AskPlan, PathWriteAction, PathWriteUndo};
 
 // ============================================================================
-// `rename_items` and `compress_items`: the app's real rules at both ends
+// `rename` and `compress`: the app's real rules at both ends
 // ============================================================================
 
-/// `rename_items` through the direct door (nobody to ask) over the real rules; the token a refusal carries.
+/// `rename` through the direct door (nobody to ask) over the real rules; the token a refusal carries.
 async fn rename_refusal(rig: &Rig, renames: &[(&str, &str)]) -> (String, Value) {
     let params = json!({
         "renames": renames.iter().map(|(path, name)| json!({ "path": rig.path(path), "newName": name })).collect::<Vec<_>>(),

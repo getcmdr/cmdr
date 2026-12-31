@@ -567,7 +567,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
 
   await listenTauri('mcp-sync-state', (event) => {
     // Off-bus round-trip: flush the pane's state to the backend so a name-resolving
-    // tool (`tag`) resolves against the live listing. No cursor/selection change —
+    // tool (`tag_in_pane`) resolves against the live listing. No cursor/selection change —
     // it only pushes what the FE already holds.
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
@@ -653,7 +653,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   })
 
   await listenTauri('mcp-rename', (event) => {
-    // Round-trip: the `rename` tool starts the inline editor prefilled with `newName`
+    // Round-trip: the `initiate_rename` tool starts the inline editor prefilled with `newName`
     // for a person to review. The backend put the cursor on the row and names it here,
     // which pins activation via `expectedName`.
     const raw = asRecord(event.payload)
@@ -737,7 +737,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     void dispatch(fileDeleteCommand, { pane, permanent, mcpRequestId, ...parseStartedBy(raw) })
   })
 
-  // `change_attributes`: the dialog opens on the pane's press, its controls set to the tool's change.
+  // `initiate_change_attributes`: the dialog opens on the pane's press, its controls set to the tool's change.
   await listenTauri('mcp-change-attributes', (event) => {
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)

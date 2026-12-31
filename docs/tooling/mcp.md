@@ -145,14 +145,15 @@ Full token model (why a per-launch CSPRNG token, the `CMDR_MCP_TOKEN` override, 
 
 ## Action-tool ack contract
 
-Action tools (`copy`, `move`, `delete`, `mkdir`, `mkfile`, `select`, `toggle_hidden`, `set_view_mode`, `sort`, `tab`,
-`nav_to_parent`, `nav_back`, `nav_forward`, `dialog` open/close/focus, and `dialog_confirm`) wait for the frontend to
-acknowledge the dispatched action before returning `OK`. Default budget is 1500 ms; the navigation family
-(`nav_to_parent`, `nav_back`, `nav_forward`) gets 5 s because remote backends (SMB, MTP) routinely need a few seconds
-for their directory listing even on success. `open_under_cursor` uses a true round-trip (`mcp-response` from the FE
-after the action resolves, 5 s timeout) because Enter on a non-directory file delegates to the OS default app, which
-produces neither a state push nor a viewer window — the FE is the only source of truth for "this finished." If the FE is
-stalled, the tool returns a typed error naming the missing signal — no more false-positive `OK`s.
+Action tools (`initiate_copy`, `initiate_move`, `initiate_delete`, `create_folder_in_pane`, `create_file_in_pane`,
+`select`, `toggle_hidden`, `set_view_mode`, `sort`, `tab`, `nav_to_parent`, `nav_back`, `nav_forward`, `dialog`
+open/close/focus, and `dialog_confirm`) wait for the frontend to acknowledge the dispatched action before returning
+`OK`. Default budget is 1500 ms; the navigation family (`nav_to_parent`, `nav_back`, `nav_forward`) gets 5 s because
+remote backends (SMB, MTP) routinely need a few seconds for their directory listing even on success. `open_under_cursor`
+uses a true round-trip (`mcp-response` from the FE after the action resolves, 5 s timeout) because Enter on a
+non-directory file delegates to the OS default app, which produces neither a state push nor a viewer window — the FE is
+the only source of truth for "this finished." If the FE is stalled, the tool returns a typed error naming the missing
+signal — no more false-positive `OK`s.
 
 `refresh` and `select` are full round-trips: the FE replies to the specific request (`mcp-response` carrying the
 request's ID) only after the work settles, so the ack is independent of pane-state pushes and their byte-identical
@@ -175,16 +176,19 @@ directory the pane never reached.
 
 What this means for automation:
 
-- `OK` is a meaningful contract: the FE accepted the action. The downstream operation may still be running. `copy`,
-  `move`, `compress`, `delete`, and `rename` answer `{ awaitingPerson: true, dialog, next }` once the dialog or editor
-  is open, and nothing has happened yet; `dialog_confirm` answers with the `operationId` when the operation starts, not
-  when bytes finish.
+- 15 tools have new names (#1995). An old one answers `toolRenamed` with `renamedTo`, or, where another tool has the
+  name now (`copy`, `move`, `compress`, `rename`, `tag`), `invalidParams` with `renamedTo` when the call has a `pane`:
+  `docs/specs/cli-output-contract.md` § Renaming the MCP tools.
+- `OK` is a meaningful contract: the FE accepted the action. The downstream operation may still be running.
+  `initiate_copy`, `initiate_move`, `initiate_compress`, `initiate_delete`, and `initiate_rename` answer
+  `{ awaitingPerson: true, dialog, next }` once the dialog or editor is open, and nothing has happened yet;
+  `dialog_confirm` answers with the `operationId` when the operation starts, not when bytes finish.
 - For long-running operations, poll completion via the `await` tool just like before.
-- A timeout is an UNKNOWN outcome, not a failure: the action was dispatched and may still run (under heavy load, a
-  `copy` started 2 s after its 10 s budget ran out). It surfaces as a JSON-RPC error with `data.outcome: "unknown"` and
-  a message saying so ("Frontend did not respond within…", "Action not acknowledged by backend within 1500 ms (waiting
-  for: …)"). Don't retry blindly: read `cmdr://state?include=operations` first, since a retried copy that did start runs
-  twice.
+- A timeout is an UNKNOWN outcome, not a failure: the action was dispatched and may still run (under heavy load, an
+  `initiate_copy` started 2 s after its 10 s budget ran out). It surfaces as a JSON-RPC error with
+  `data.outcome: "unknown"` and a message saying so ("Frontend did not respond within…", "Action not acknowledged by
+  backend within 1500 ms (waiting for: …)"). Don't retry blindly: read `cmdr://state?include=operations` first, since a
+  retried copy that did start runs twice.
 - `dialog close file-viewer` on a path that isn't open returns an `invalid_params` error fast ("No file viewer windows
   are open"); closing one of multiple viewers acks as soon as the count drops by one, not when all viewers vanish.
 - Very slow remote shares can still exceed even the 5 s nav budget. If a nav tool times out but the navigation actually
@@ -256,7 +260,7 @@ answer, which is what a person gets by leaving the dialog on "Ask for each". Dri
 
 ```bash
 ./scripts/mcp-call.sh select '{"pane":"left","names":["photos"]}'
-./scripts/mcp-call.sh copy '{"pane":"left"}'
+./scripts/mcp-call.sh initiate_copy '{"pane":"left"}'
 ./scripts/mcp-call.sh dialog_confirm '{"type":"transfer-confirmation","onConflict":"stop"}'
 
 # The parked clash shows up under the operation, with the id an answer must carry.

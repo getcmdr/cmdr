@@ -25,7 +25,7 @@
         typedName?: string
         /** Volume ID for the filesystem (like "root" for local, "mtp-336592896:65537" for MTP) */
         volumeId: string
-        /** Who triggered this create (`aiClient` for the MCP `mkfile` tool). */
+        /** Who triggered this create (`aiClient` for the MCP `create_file_in_pane` tool). */
         initiator: Initiator
         /** Who to name when this opened by itself under the arming guard (`ModalDialog`). */
         startedBy?: ToolInitiator

@@ -241,7 +241,7 @@ pub(crate) const NEEDS_MOVE_DIALOG: RefusalToken = refusal("needsMoveDialog");
 /// `noSelection`: The tool acts on a pane's selection, and the pane has none.
 pub(crate) const NO_SELECTION: RefusalToken = refusal("noSelection");
 
-/// `noTrashHere` (from `trash_items`): Nothing there can go to the Trash (a network share, a phone, a server, or inside an archive has none), and no agent deletes for good, so nothing happened; `path` names the item.
+/// `noTrashHere` (from `trash`): Nothing there can go to the Trash (a network share, a phone, a server, or inside an archive has none), and no agent deletes for good, so nothing happened; `path` names the item.
 pub(crate) const NO_TRASH_HERE: RefusalToken = refusal("noTrashHere");
 
 /// `noWindow`: Cmdr has no window to ask in or act on right now.
@@ -388,6 +388,9 @@ pub(crate) const TIMED_OUT_EJECT: RefusalToken = refusal("timedOut").exits(Nobod
 /// `timed_out`: `unlock`: the password check ran out of time.
 pub(crate) const TIMED_OUT: RefusalToken = refusal("timed_out");
 
+/// `toolRenamed`: The tool has another name now, in `renamedTo`, and nothing ran. Call it by that one.
+pub(crate) const TOOL_RENAMED: RefusalToken = refusal("toolRenamed").exits(Unreachable);
+
 /// `tooMany`: A proposal has more renames than the cap.
 pub(crate) const TOO_MANY: RefusalToken = refusal("tooMany");
 
@@ -427,25 +430,25 @@ pub(crate) const VOLUME_UNAVAILABLE: RefusalToken = refusal("volumeUnavailable")
 /// `windowSilent`: The window didn't answer in time.
 pub(crate) const WINDOW_SILENT: RefusalToken = refusal("windowSilent");
 
-/// `destinationExists` (from `compress_items`): Something is already at the archive's path; an archive is never replaced, so nothing was written. `path` names it.
+/// `destinationExists` (from `compress`): Something is already at the archive's path; an archive is never replaced, so nothing was written. `path` names it.
 pub(crate) const DESTINATION_EXISTS: RefusalToken = refusal("destinationExists");
 
-/// `mutationRefused` (from `rename_items`): The volume refused the rename; `error` is its typed reason.
+/// `mutationRefused` (from `rename`): The volume refused the rename; `error` is its typed reason.
 pub(crate) const MUTATION_REFUSED: RefusalToken = refusal("mutationRefused");
 
-/// `nameNotPlain` (from `rename_items` and `compress_items`): A name an agent chose isn't one plain, visible name (a separator, `..`, a control or invisible character); `why` says which rule it breaks.
+/// `nameNotPlain` (from `rename` and `compress`): A name an agent chose isn't one plain, visible name (a separator, `..`, a control or invisible character); `why` says which rule it breaks.
 pub(crate) const NAME_NOT_PLAIN: RefusalToken = refusal("nameNotPlain");
 
-/// `notUndoable` (from `rename_items` and `compress_items`): Undo can't reverse all of it and nobody was asked (direct mode), so it doesn't run; `reversibility` says why.
+/// `notUndoable` (from `rename` and `compress`): Undo can't reverse all of it and nobody was asked (direct mode), so it doesn't run; `reversibility` says why.
 pub(crate) const NOT_UNDOABLE: RefusalToken = refusal("notUndoable");
 
 /// `restoreUnchecked` (from `operations_rollback`): The operation has too many entries to check where each would go back, so nothing happened; `operationId` names it. The user can roll it back in Cmdr.
 pub(crate) const RESTORE_UNCHECKED: RefusalToken = refusal("restoreUnchecked");
 
-/// `sourceChanged` (from `rename_items` and `compress_items`): A source isn't what it was when the write was planned (or when the person said yes), so nothing happened; `path` names it.
+/// `sourceChanged` (from `rename` and `compress`): A source isn't what it was when the write was planned (or when the person said yes), so nothing happened; `path` names it.
 pub(crate) const SOURCE_CHANGED: RefusalToken = refusal("sourceChanged");
 
-/// `alreadyExists` (from `create_folder`, `create_file`, and `rename_items`): Something already holds that name there (under another Unicode spelling too), or two renames would land on it; nothing was created or renamed.
+/// `alreadyExists` (from `create_folder`, `create_file`, and `rename`): Something already holds that name there (under another Unicode spelling too), or two renames would land on it; nothing was created or renamed.
 pub(crate) const ALREADY_EXISTS: RefusalToken = refusal("alreadyExists");
 
 /// `fileLocked` (from `create_folder` and `create_file`): macOS's user-immutable flag ("Locked" in Get Info) is set on the folder.
@@ -454,10 +457,10 @@ pub(crate) const FILE_LOCKED: RefusalToken = refusal("fileLocked");
 /// `nameEmpty` (from `create_folder` and `create_file`): The name is blank, or only whitespace.
 pub(crate) const NAME_EMPTY: RefusalToken = refusal("nameEmpty");
 
-/// `nameNotAllowed` (from `create_folder`, `create_file`, and `rename_items`): The volume doesn't take the name (a `/`, a null byte, or a rule of its own); `reason` says which.
+/// `nameNotAllowed` (from `create_folder`, `create_file`, and `rename`): The volume doesn't take the name (a `/`, a null byte, or a rule of its own); `reason` says which.
 pub(crate) const NAME_NOT_ALLOWED: RefusalToken = refusal("nameNotAllowed");
 
-/// `nothingTagged` (from `tag_items`): Every file was left alone, since none had existing tags Cmdr could read whole (`skipped` names them).
+/// `nothingTagged` (from `tag`): Every file was left alone, since none had existing tags Cmdr could read whole (`skipped` names them).
 pub(crate) const NOTHING_TAGGED: RefusalToken = refusal("nothingTagged");
 
 /// `parentNotFound` (from `create_folder` and `create_file`): The folder to create in isn't there any more.
@@ -475,7 +478,7 @@ pub(crate) const SOURCE_UNAVAILABLE: RefusalToken = refusal("sourceUnavailable")
 /// `sourceUnchecked` (from a transfer): Nothing proved where a source is (a hung mount, no native spelling), so it failed closed.
 pub(crate) const SOURCE_UNCHECKED: RefusalToken = refusal("sourceUnchecked");
 
-/// `sourcesSpanVolumes` (from `tag_items` and a transfer): The paths are on more than one volume; `groups` names each group. One call is one operation and one undo, so send a call per volume.
+/// `sourcesSpanVolumes` (from `tag` and a transfer): The paths are on more than one volume; `groups` names each group. One call is one operation and one undo, so send a call per volume.
 pub(crate) const SOURCES_SPAN_VOLUMES: RefusalToken = refusal("sourcesSpanVolumes").exits(WrongCommandLine);
 
 /// `stillRunning` (from `operations_rollback`): The operation hasn't finished, so there's nothing to take back yet; `operationId` names it, and `queue` cancel stops it first.
@@ -487,10 +490,10 @@ pub(crate) const STORAGE_FULL: RefusalToken = refusal("storageFull");
 /// `volumeUnreachable` (from `create_folder` and `create_file`): The volume went away or didn't answer (a share that dropped, a phone unplugged).
 pub(crate) const VOLUME_UNREACHABLE: RefusalToken = refusal("volumeUnreachable");
 
-/// `writeProtected` (from `create_folder`, `create_file`, a transfer, and the pane `mkdir` / `mkfile`): The place takes no new entry from an agent: credentials, a browser profile, a message store, Cmdr's own data, or an autostart place (a launch agent, a shell's startup file, a repository's hooks); `kind` names which.
+/// `writeProtected` (from `create_folder`, `create_file`, a transfer, and the pane `create_folder_in_pane` / `create_file_in_pane`): The place takes no new entry from an agent: credentials, a browser profile, a message store, Cmdr's own data, or an autostart place (a launch agent, a shell's startup file, a repository's hooks); `kind` names which.
 pub(crate) const WRITE_PROTECTED: RefusalToken = refusal("writeProtected");
 
-/// `writeTargetUnchecked` (from `create_folder`, `create_file`, a transfer, and the pane `mkdir` / `mkfile`): Nothing proved where the place is (a hung mount, no native spelling), so the write failed closed.
+/// `writeTargetUnchecked` (from `create_folder`, `create_file`, a transfer, and the pane `create_folder_in_pane` / `create_file_in_pane`): Nothing proved where the place is (a hung mount, no native spelling), so the write failed closed.
 pub(crate) const WRITE_TARGET_UNCHECKED: RefusalToken = refusal("writeTargetUnchecked");
 
 /// `archiveUnreadable` (from `extract_archive`): Cmdr couldn't read the archive (damaged, an unsupported format, or too large to open); nothing happened.
@@ -505,10 +508,10 @@ pub(crate) const ENCRYPTED: RefusalToken = refusal("encrypted");
 /// `looksLikeBomb` (from `extract_archive`): The archive's directory has a zip bomb's shape (`sign`: `ratio`, `entryRatio`, `nestedArchive`, or `overlap`; `declaredBytes` from `packedBytes`); `force: true` extracts it anyway, still stopping before the destination's free space runs out.
 pub(crate) const LOOKS_LIKE_BOMB: RefusalToken = refusal("looksLikeBomb");
 
-/// `notAFolder` (from `extract_archive`): The path is a file inside an archive; extract its folder, or copy the file out with `copy_items`.
+/// `notAFolder` (from `extract_archive`): The path is a file inside an archive; extract its folder, or copy the file out with `copy`.
 pub(crate) const NOT_A_FOLDER: RefusalToken = refusal("notAFolder");
 
-/// `notAnArchive` (from `extract_archive`): The path isn't an archive Cmdr opens, or a folder inside one; `copy_items` copies plain files.
+/// `notAnArchive` (from `extract_archive`): The path isn't an archive Cmdr opens, or a folder inside one; `copy` copies plain files.
 pub(crate) const NOT_AN_ARCHIVE: RefusalToken = refusal("notAnArchive");
 
 /// `tooLarge` (from `extract_archive`): The archive declares more bytes than one agent extract takes (`mostBytes`); extract a folder inside it, or ask the user to extract it in Cmdr.
@@ -649,6 +652,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     TOO_LARGE,
     TOO_MANY,
     TOO_MANY_ENTRIES,
+    TOOL_RENAMED,
     UNAVAILABLE,
     UNEXPECTED,
     UNKNOWN_OPERATION,

@@ -42,8 +42,8 @@ from the suggestions.
 
 - The widest scope is "Everywhere on this disk": Spotlight on the pane's volume. Other local disks would each need their
   own operation (one operation writes through one volume), so they're left out and the dialog says so.
-- The MCP `tag` tool's `rename` starts the operation without a person's confirmation, like its other actions; it's
-  undoable through the history.
+- The MCP `tag_in_pane` tool's `rename` starts the operation without a person's confirmation, like its other actions;
+  it's undoable through the history.
 
 ## Filter by tag…
 

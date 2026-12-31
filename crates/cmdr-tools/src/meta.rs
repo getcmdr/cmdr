@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::policy::{CallFacts, Verdict, admit};
 use super::table::{table_tools, tool_access, tool_load, tool_offered};
-use super::{Caller, Load, ToolError, ToolId, ToolResult, fit_to_result_budget};
+use super::{Caller, Load, ToolError, ToolId, ToolResult, fit_to_result_budget, renamed};
 use crate::budget::estimate_tokens_of_value;
 use cmdr_main_db::types::TurnOrigin;
 
@@ -241,6 +241,7 @@ pub async fn execute_tool_details(params: &Value) -> ToolResult {
     let mut found = Vec::with_capacity(names.len());
     let mut unknown = Vec::new();
     let mut unavailable = Vec::new();
+    let asked = names.clone();
     for name in names {
         // A tool this OS doesn't offer is no tool here, the same answer a made-up name gets.
         let Some(access) = tool_access(name).filter(|_| tool_offered(name)) else {
@@ -273,6 +274,7 @@ pub async fn execute_tool_details(params: &Value) -> ToolResult {
     if !unknown.is_empty() {
         answer["unknown"] = json!(unknown);
     }
+    renamed::note_gone_names(&mut answer, &asked);
     if !unavailable.is_empty() {
         answer["unavailable"] = json!(unavailable);
     }

@@ -1107,7 +1107,7 @@ switch works) — it seeds a per-run nonce into the message text so search never
 `ask-cmdr-sessions.spec.ts` covers what a result shows and the keyboard: the older thread ABOUT the term ranks above a
 newer passing mention, each row has an age and marked words, and ↓ then Enter opens the second.
 
-A message `[tool:copy] {"pane":"left"}` calls that one tool through the real gate, then signs off
+A message `[tool:initiate_copy] {"pane":"left"}` calls that one tool through the real gate, then signs off
 (`rail_fake_tool_trigger`), which is how `ask-cmdr-capability.spec.ts` acts as the agent against the real webview. The
 variable is readable in every build, so `ask_cmdr_fake_active` honors it only in a debug or `playwright-e2e` build, and
 the trigger isn't compiled into anything else.

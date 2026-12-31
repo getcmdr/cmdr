@@ -263,7 +263,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `tag_toggled` (backend, `crates/cmdr-file-tools/src/tags_io.rs` `toggle_colors`, at its single exit): `action` (`applied` / `removed`),
   `color` (the Finder palette's canonical name, lowercased: a closed set of seven), `item_count` bucket, `succeeded`
   bool; NEVER a tag's own text, which is user-authored content. `toggle_colors` is the one op behind all three triggers
-  (the seven keyboard commands, the context-menu circles, and the MCP `tag` tool), so instrumenting it covers them
+  (the seven keyboard commands, the context-menu circles, and the MCP `tag_in_pane` tool), so instrumenting it covers them
   without any caller having to remember; the cost, accepted deliberately, is that the event can't say which trigger
   fired. macOS-only, like Finder tags themselves. `succeeded` is false for the partial-write case, where an earlier file
   kept its new tags and a later one didn't, and when a file was skipped because its tags couldn't be read.

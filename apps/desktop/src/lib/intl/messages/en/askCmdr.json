@@ -2961,110 +2961,110 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.copy.doing": "Opening the copy dialog",
-  "@askCmdr.tool.copy.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the copy dialog for the person to confirm. It says “opened” on purpose: nothing has been copied at this point, and only the person can start the copy. Pairs with askCmdr.tool.copy.done.",
+  "askCmdr.tool.initiateCopy.doing": "Opening the copy dialog",
+  "@askCmdr.tool.initiateCopy.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the copy dialog for the person to confirm. It says “opened” on purpose: nothing has been copied at this point, and only the person can start the copy. Pairs with askCmdr.tool.initiateCopy.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.copy.done": "Opened the copy dialog",
-  "@askCmdr.tool.copy.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.copy.doing; askCmdr.tool.copy.tried replaces it when it didn’t work.",
+  "askCmdr.tool.initiateCopy.done": "Opened the copy dialog",
+  "@askCmdr.tool.initiateCopy.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.initiateCopy.doing; askCmdr.tool.initiateCopy.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.copy.tried": "Tried to open the copy dialog",
-  "@askCmdr.tool.copy.tried": {
+  "askCmdr.tool.initiateCopy.tried": "Tried to open the copy dialog",
+  "@askCmdr.tool.initiateCopy.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.copyItems.doing": "Copying files",
-  "@askCmdr.tool.copyItems.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent copies files and folders it named by path into another folder. It also shows while the person is still being asked. Pairs with askCmdr.tool.copyItems.done.",
+  "askCmdr.tool.copy.doing": "Copying files",
+  "@askCmdr.tool.copy.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent copies files and folders it named by path into another folder. It also shows while the person is still being asked. Pairs with askCmdr.tool.copy.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.copyItems.done": "Handled a copy request",
-  "@askCmdr.tool.copyItems.done": {
-    "description": "Past-tense label on the same tool line once the call finished. It says “handled a copy request” on purpose: a real call starts a copy that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.copyItems.doing; askCmdr.tool.copyItems.tried replaces it when it didn’t work.",
+  "askCmdr.tool.copy.done": "Handled a copy request",
+  "@askCmdr.tool.copy.done": {
+    "description": "Past-tense label on the same tool line once the call finished. It says “handled a copy request” on purpose: a real call starts a copy that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.copy.doing; askCmdr.tool.copy.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.copyItems.tried": "Tried to copy files",
-  "@askCmdr.tool.copyItems.tried": {
+  "askCmdr.tool.copy.tried": "Tried to copy files",
+  "@askCmdr.tool.copy.tried": {
     "description": "Label on the same tool line when that did NOT work, or the person said no (a short reason follows it on the line). It must not claim anything was copied.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.renameItems.doing": "Renaming files",
-  "@askCmdr.tool.renameItems.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent renames files and folders it named by path. It also shows while the person is still being asked. Pairs with askCmdr.tool.renameItems.done.",
+  "askCmdr.tool.rename.doing": "Renaming files",
+  "@askCmdr.tool.rename.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent renames files and folders it named by path. It also shows while the person is still being asked. Pairs with askCmdr.tool.rename.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.renameItems.done": "Handled a rename request",
-  "@askCmdr.tool.renameItems.done": {
-    "description": "Past-tense label on the same tool line once the call finished. It says “handled a rename request” on purpose: a real call renames, while a dry run only plans, and the rail can’t tell them apart. Pairs with askCmdr.tool.renameItems.doing; askCmdr.tool.renameItems.tried replaces it when it didn’t work.",
+  "askCmdr.tool.rename.done": "Handled a rename request",
+  "@askCmdr.tool.rename.done": {
+    "description": "Past-tense label on the same tool line once the call finished. It says “handled a rename request” on purpose: a real call renames, while a dry run only plans, and the rail can’t tell them apart. Pairs with askCmdr.tool.rename.doing; askCmdr.tool.rename.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.renameItems.tried": "Tried to rename files",
-  "@askCmdr.tool.renameItems.tried": {
+  "askCmdr.tool.rename.tried": "Tried to rename files",
+  "@askCmdr.tool.rename.tried": {
     "description": "Label on the same tool line when that did NOT work, or the person said no (a short reason follows it on the line). It must not claim anything was renamed.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.compressItems.doing": "Compressing files",
-  "@askCmdr.tool.compressItems.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent compresses files and folders it named by path into a new archive. It also shows while the person is still being asked. Pairs with askCmdr.tool.compressItems.done.",
+  "askCmdr.tool.compress.doing": "Compressing files",
+  "@askCmdr.tool.compress.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent compresses files and folders it named by path into a new archive. It also shows while the person is still being asked. Pairs with askCmdr.tool.compress.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.compressItems.done": "Handled a compress request",
-  "@askCmdr.tool.compressItems.done": {
-    "description": "Past-tense label on the same tool line once the call finished. It says “handled a compress request” on purpose: a real call starts a compression that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.compressItems.doing; askCmdr.tool.compressItems.tried replaces it when it didn’t work.",
+  "askCmdr.tool.compress.done": "Handled a compress request",
+  "@askCmdr.tool.compress.done": {
+    "description": "Past-tense label on the same tool line once the call finished. It says “handled a compress request” on purpose: a real call starts a compression that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.compress.doing; askCmdr.tool.compress.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.compressItems.tried": "Tried to compress files",
-  "@askCmdr.tool.compressItems.tried": {
+  "askCmdr.tool.compress.tried": "Tried to compress files",
+  "@askCmdr.tool.compress.tried": {
     "description": "Label on the same tool line when that did NOT work, or the person said no (a short reason follows it on the line). It must not claim an archive was made.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.moveItems.doing": "Moving files",
-  "@askCmdr.tool.moveItems.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent moves files and folders it named by path into another folder. It also shows while the person is still being asked. Pairs with askCmdr.tool.moveItems.done.",
+  "askCmdr.tool.move.doing": "Moving files",
+  "@askCmdr.tool.move.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent moves files and folders it named by path into another folder. It also shows while the person is still being asked. Pairs with askCmdr.tool.move.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.moveItems.done": "Handled a move request",
-  "@askCmdr.tool.moveItems.done": {
-    "description": "Past-tense label on the same tool line once the call finished. It says “handled a move request” on purpose: a real call starts a move that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.moveItems.doing; askCmdr.tool.moveItems.tried replaces it when it didn’t work.",
+  "askCmdr.tool.move.done": "Handled a move request",
+  "@askCmdr.tool.move.done": {
+    "description": "Past-tense label on the same tool line once the call finished. It says “handled a move request” on purpose: a real call starts a move that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.move.doing; askCmdr.tool.move.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.moveItems.tried": "Tried to move files",
-  "@askCmdr.tool.moveItems.tried": {
+  "askCmdr.tool.move.tried": "Tried to move files",
+  "@askCmdr.tool.move.tried": {
     "description": "Label on the same tool line when that did NOT work, or the person said no (a short reason follows it on the line). It must not claim anything was moved.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.trashItems.doing": "Removing files",
-  "@askCmdr.tool.trashItems.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent removes files and folders it named by path by moving them to the Trash (the Recycle Bin on Windows), never by deleting them for good. The English avoids naming the place because one label serves every platform. It also shows while the person is still being asked. Pairs with askCmdr.tool.trashItems.done.",
+  "askCmdr.tool.trash.doing": "Removing files",
+  "@askCmdr.tool.trash.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while an agent removes files and folders it named by path by moving them to the Trash (the Recycle Bin on Windows), never by deleting them for good. The English avoids naming the place because one label serves every platform. It also shows while the person is still being asked. Pairs with askCmdr.tool.trash.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.trashItems.done": "Handled a remove request",
-  "@askCmdr.tool.trashItems.done": {
-    "description": "Past-tense label on the same tool line once the call finished. It says “handled a remove request” on purpose: a real call starts a removal (a move to the Trash or Recycle Bin) that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.trashItems.doing; askCmdr.tool.trashItems.tried replaces it when it didn’t work.",
+  "askCmdr.tool.trash.done": "Handled a remove request",
+  "@askCmdr.tool.trash.done": {
+    "description": "Past-tense label on the same tool line once the call finished. It says “handled a remove request” on purpose: a real call starts a removal (a move to the Trash or Recycle Bin) that runs on in the background, while a dry run only plans one, and the rail can’t tell them apart. Pairs with askCmdr.tool.trash.doing; askCmdr.tool.trash.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.trashItems.tried": "Tried to remove files",
-  "@askCmdr.tool.trashItems.tried": {
+  "askCmdr.tool.trash.tried": "Tried to remove files",
+  "@askCmdr.tool.trash.tried": {
     "description": "Label on the same tool line when that did NOT work, or the person said no (a short reason follows it on the line). It must not claim anything was removed.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
@@ -3087,56 +3087,56 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.move.doing": "Opening the move dialog",
-  "@askCmdr.tool.move.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the move dialog for the person to confirm. It says “opened” on purpose: nothing has moved at this point, and only the person can start the move. Pairs with askCmdr.tool.move.done.",
+  "askCmdr.tool.initiateMove.doing": "Opening the move dialog",
+  "@askCmdr.tool.initiateMove.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the move dialog for the person to confirm. It says “opened” on purpose: nothing has moved at this point, and only the person can start the move. Pairs with askCmdr.tool.initiateMove.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.move.done": "Opened the move dialog",
-  "@askCmdr.tool.move.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.move.doing; askCmdr.tool.move.tried replaces it when it didn’t work.",
+  "askCmdr.tool.initiateMove.done": "Opened the move dialog",
+  "@askCmdr.tool.initiateMove.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.initiateMove.doing; askCmdr.tool.initiateMove.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.move.tried": "Tried to open the move dialog",
-  "@askCmdr.tool.move.tried": {
+  "askCmdr.tool.initiateMove.tried": "Tried to open the move dialog",
+  "@askCmdr.tool.initiateMove.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.compress.doing": "Opening the compress dialog",
-  "@askCmdr.tool.compress.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the dialog that zips files into an archive, for the person to confirm. It says “opened” on purpose: no archive exists at this point. Pairs with askCmdr.tool.compress.done.",
+  "askCmdr.tool.initiateCompress.doing": "Opening the compress dialog",
+  "@askCmdr.tool.initiateCompress.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the dialog that zips files into an archive, for the person to confirm. It says “opened” on purpose: no archive exists at this point. Pairs with askCmdr.tool.initiateCompress.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.compress.done": "Opened the compress dialog",
-  "@askCmdr.tool.compress.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.compress.doing; askCmdr.tool.compress.tried replaces it when it didn’t work.",
+  "askCmdr.tool.initiateCompress.done": "Opened the compress dialog",
+  "@askCmdr.tool.initiateCompress.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.initiateCompress.doing; askCmdr.tool.initiateCompress.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.compress.tried": "Tried to open the compress dialog",
-  "@askCmdr.tool.compress.tried": {
+  "askCmdr.tool.initiateCompress.tried": "Tried to open the compress dialog",
+  "@askCmdr.tool.initiateCompress.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.changeAttributes.doing": "Opening the Change attributes dialog",
-  "@askCmdr.tool.changeAttributes.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the Change attributes dialog (file permissions, macOS Locked and Hidden, Windows file attributes), filled in with a change for the person to confirm. It says “opening” on purpose: nothing has changed yet. “Change attributes” is the dialog’s name, as in the File menu. Pairs with askCmdr.tool.changeAttributes.done.",
+  "askCmdr.tool.initiateChangeAttributes.doing": "Opening the Change attributes dialog",
+  "@askCmdr.tool.initiateChangeAttributes.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the Change attributes dialog (file permissions, macOS Locked and Hidden, Windows file attributes), filled in with a change for the person to confirm. It says “opening” on purpose: nothing has changed yet. “Change attributes” is the dialog’s name, as in the File menu. Pairs with askCmdr.tool.initiateChangeAttributes.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.changeAttributes.done": "Opened the Change attributes dialog",
-  "@askCmdr.tool.changeAttributes.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.changeAttributes.doing; askCmdr.tool.changeAttributes.tried replaces it when it didn’t work.",
+  "askCmdr.tool.initiateChangeAttributes.done": "Opened the Change attributes dialog",
+  "@askCmdr.tool.initiateChangeAttributes.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.initiateChangeAttributes.doing; askCmdr.tool.initiateChangeAttributes.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.changeAttributes.tried": "Tried to open the Change attributes dialog",
-  "@askCmdr.tool.changeAttributes.tried": {
+  "askCmdr.tool.initiateChangeAttributes.tried": "Tried to open the Change attributes dialog",
+  "@askCmdr.tool.initiateChangeAttributes.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
@@ -3183,38 +3183,38 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.delete.doing": "Opening the delete dialog",
-  "@askCmdr.tool.delete.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the delete dialog for the person to confirm. It says “opened” on purpose: nothing has been deleted at this point, and only the person can start it. Pairs with askCmdr.tool.delete.done.",
+  "askCmdr.tool.initiateDelete.doing": "Opening the delete dialog",
+  "@askCmdr.tool.initiateDelete.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the delete dialog for the person to confirm. It says “opened” on purpose: nothing has been deleted at this point, and only the person can start it. Pairs with askCmdr.tool.initiateDelete.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.delete.done": "Opened the delete dialog",
-  "@askCmdr.tool.delete.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.delete.doing; askCmdr.tool.delete.tried replaces it when it didn’t work.",
+  "askCmdr.tool.initiateDelete.done": "Opened the delete dialog",
+  "@askCmdr.tool.initiateDelete.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.initiateDelete.doing; askCmdr.tool.initiateDelete.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.delete.tried": "Tried to open the delete dialog",
-  "@askCmdr.tool.delete.tried": {
+  "askCmdr.tool.initiateDelete.tried": "Tried to open the delete dialog",
+  "@askCmdr.tool.initiateDelete.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.rename.doing": "Opening the rename editor",
-  "@askCmdr.tool.rename.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the inline editor on a file’s name, for the person to finish. It says “opened” on purpose: nothing has been renamed at this point. Pairs with askCmdr.tool.rename.done.",
+  "askCmdr.tool.initiateRename.doing": "Opening the rename editor",
+  "@askCmdr.tool.initiateRename.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the inline editor on a file’s name, for the person to finish. It says “opened” on purpose: nothing has been renamed at this point. Pairs with askCmdr.tool.initiateRename.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.rename.done": "Opened the rename editor",
-  "@askCmdr.tool.rename.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.rename.doing; askCmdr.tool.rename.tried replaces it when it didn’t work.",
+  "askCmdr.tool.initiateRename.done": "Opened the rename editor",
+  "@askCmdr.tool.initiateRename.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.initiateRename.doing; askCmdr.tool.initiateRename.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.rename.tried": "Tried to open the rename editor",
-  "@askCmdr.tool.rename.tried": {
+  "askCmdr.tool.initiateRename.tried": "Tried to open the rename editor",
+  "@askCmdr.tool.initiateRename.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
@@ -3237,38 +3237,38 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkdir.doing": "Creating a folder",
-  "@askCmdr.tool.mkdir.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant creates a new folder with a name it chose. Pairs with askCmdr.tool.mkdir.done.",
+  "askCmdr.tool.createFolder.doing": "Creating a folder",
+  "@askCmdr.tool.createFolder.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant creates a new folder with a name it chose. Pairs with askCmdr.tool.createFolder.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkdir.done": "Created a folder",
-  "@askCmdr.tool.mkdir.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.mkdir.doing; askCmdr.tool.mkdir.tried replaces it when it didn’t work.",
+  "askCmdr.tool.createFolder.done": "Created a folder",
+  "@askCmdr.tool.createFolder.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.createFolder.doing; askCmdr.tool.createFolder.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkdir.tried": "Tried to create a folder",
-  "@askCmdr.tool.mkdir.tried": {
+  "askCmdr.tool.createFolder.tried": "Tried to create a folder",
+  "@askCmdr.tool.createFolder.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkfile.doing": "Creating a file",
-  "@askCmdr.tool.mkfile.doing": {
-    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant creates a new empty file with a name it chose. Pairs with askCmdr.tool.mkfile.done.",
+  "askCmdr.tool.createFile.doing": "Creating a file",
+  "@askCmdr.tool.createFile.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant creates a new empty file with a name it chose. Pairs with askCmdr.tool.createFile.done.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkfile.done": "Created a file",
-  "@askCmdr.tool.mkfile.done": {
-    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.mkfile.doing; askCmdr.tool.mkfile.tried replaces it when it didn’t work.",
+  "askCmdr.tool.createFile.done": "Created a file",
+  "@askCmdr.tool.createFile.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.createFile.doing; askCmdr.tool.createFile.tried replaces it when it didn’t work.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkfile.tried": "Tried to create a file",
-  "@askCmdr.tool.mkfile.tried": {
+  "askCmdr.tool.createFile.tried": "Tried to create a file",
+  "@askCmdr.tool.createFile.tried": {
     "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
@@ -3927,14 +3927,14 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkdir.waiting": "Opened the new folder dialog",
-  "@askCmdr.tool.mkdir.waiting": {
+  "askCmdr.tool.createFolder.waiting": "Opened the new folder dialog",
+  "@askCmdr.tool.createFolder.waiting": {
     "description": "Label on a tool line in the Ask Cmdr chat rail when the assistant opened the dialog where the person names a new folder. No folder exists yet: only the person can create it.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
-  "askCmdr.tool.mkfile.waiting": "Opened the new file dialog",
-  "@askCmdr.tool.mkfile.waiting": {
+  "askCmdr.tool.createFile.waiting": "Opened the new file dialog",
+  "@askCmdr.tool.createFile.waiting": {
     "description": "Label on a tool line in the Ask Cmdr chat rail when the assistant opened the dialog where the person names a new file. No file exists yet: only the person can create it.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."

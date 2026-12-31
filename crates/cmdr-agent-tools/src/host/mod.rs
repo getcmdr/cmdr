@@ -178,7 +178,7 @@ impl Host {
         self.about.as_ref()
     }
 
-    /// The tag writer `tag_items` calls, or `None` when this host has no Finder tags.
+    /// The tag writer `tag` calls, or `None` when this host has no Finder tags.
     pub fn tags(&self) -> Option<&Arc<dyn Tags>> {
         self.tags.as_ref()
     }
@@ -304,7 +304,7 @@ impl HostBuilder {
         self
     }
 
-    /// The tag writer `tag_items` calls ([`Tags`]).
+    /// The tag writer `tag` calls ([`Tags`]).
     pub fn tags(mut self, tags: Arc<dyn Tags>) -> Self {
         self.host.tags = Some(tags);
         self

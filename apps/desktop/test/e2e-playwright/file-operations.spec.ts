@@ -385,7 +385,7 @@ test.describe('MCP rename', () => {
 
     // The tool round-trip resolves only AFTER the FE started the editor, so the
     // input is guaranteed present when the call returns — no arbitrary sleep.
-    const result = await mcpCall('rename', { pane: 'left', name: 'file-a.txt', newName: 'renamed-by-mcp.txt' })
+    const result = await mcpCall('initiate_rename', { pane: 'left', name: 'file-a.txt', newName: 'renamed-by-mcp.txt' })
     expect(expectAwaitingPerson(result)).toBe('rename')
 
     // Honest observation point: the editor is open, prefilled with the proposal.
@@ -416,7 +416,7 @@ test.describe('MCP rename', () => {
     const fixtureRoot = getFixtureRoot()
     await mcpNavToPath('left', path.join(fixtureRoot, 'left'))
 
-    const result = await mcpCall('rename', { pane: 'left', name: 'file-b.txt', newName: 'auto-renamed.txt' })
+    const result = await mcpCall('initiate_rename', { pane: 'left', name: 'file-b.txt', newName: 'auto-renamed.txt' })
     expect(expectAwaitingPerson(result)).toBe('rename')
     // Opening it changes nothing on disk.
     expect(fs.existsSync(path.join(fixtureRoot, 'left', 'file-b.txt'))).toBe(true)
@@ -442,7 +442,7 @@ test.describe('MCP delete mode', () => {
     await mcpCall('select', { pane: 'left', names: ['file-a.txt'] })
     // The dialog opens with its toggle preset to `mode`. The call acks once the
     // dialog mounts, so no arbitrary sleep is needed.
-    const result = await mcpCall('delete', { pane: 'left', mode: 'delete' })
+    const result = await mcpCall('initiate_delete', { pane: 'left', mode: 'delete' })
     expect(expectAwaitingPerson(result)).toBe('delete-confirmation')
 
     await tauriPage.waitForSelector('[data-dialog-id="delete-confirmation"]', 5000)
@@ -465,7 +465,9 @@ test.describe('MCP delete mode', () => {
 })
 
 test.describe('MCP named create', () => {
-  test('mkdir with a name creates in the freshly-navigated dir, not a stale one', async ({ tauriPage }) => {
+  test('create_folder_in_pane with a name creates in the freshly-navigated dir, not a stale one', async ({
+    tauriPage,
+  }) => {
     await ensureAppReady(tauriPage)
     await ensureMcpClient(tauriPage)
     const fixtureRoot = getFixtureRoot()
@@ -474,7 +476,7 @@ test.describe('MCP named create', () => {
     // immediately — the create must land in `left/`, not the stale `left/sub-dir/`.
     await mcpNavToPath('left', path.join(fixtureRoot, 'left', 'sub-dir'))
     await mcpNavToPath('left', path.join(fixtureRoot, 'left'))
-    const result = await mcpCall('mkdir', { name: 'mcp-made', pane: 'left' })
+    const result = await mcpCall('create_folder_in_pane', { name: 'mcp-made', pane: 'left' })
     expect(result).toContain('OK')
 
     await expect
@@ -484,20 +486,22 @@ test.describe('MCP named create', () => {
     expect(fs.existsSync(path.join(fixtureRoot, 'left', 'sub-dir', 'mcp-made'))).toBe(false)
   })
 
-  test('mkfile with a name creates an empty file, honest conflict on a duplicate', async ({ tauriPage }) => {
+  test('create_file_in_pane with a name creates an empty file, honest conflict on a duplicate', async ({
+    tauriPage,
+  }) => {
     await ensureAppReady(tauriPage)
     await ensureMcpClient(tauriPage)
     const fixtureRoot = getFixtureRoot()
     await mcpNavToPath('left', path.join(fixtureRoot, 'left'))
 
-    const ok = await mcpCall('mkfile', { name: 'mcp-note.txt', pane: 'left' })
+    const ok = await mcpCall('create_file_in_pane', { name: 'mcp-note.txt', pane: 'left' })
     expect(ok).toContain('OK')
     await expect
       .poll(() => fs.existsSync(path.join(fixtureRoot, 'left', 'mcp-note.txt')), { timeout: waitBudget(5000) })
       .toBeTruthy()
 
     // A duplicate is an honest conflict error (create refuses an existing path).
-    await expect(mcpCall('mkfile', { name: 'mcp-note.txt', pane: 'left' })).rejects.toThrow()
+    await expect(mcpCall('create_file_in_pane', { name: 'mcp-note.txt', pane: 'left' })).rejects.toThrow()
   })
 })
 

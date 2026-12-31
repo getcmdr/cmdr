@@ -1,6 +1,6 @@
 /**
  * On the Servers list (`network` at `smb://`), F7 is "Add server" and F8 is "Forget"; an
- * agent's `mkdir` / `delete` there keeps its own road and refusal. On a share list F7 and F8
+ * agent's `create_folder_in_pane` / `initiate_delete` there keeps its own road and refusal. On a share list F7 and F8
  * stay refusals. Get info and its siblings say a server is no file, ❌ never hand its place
  * path to a file verb.
  */

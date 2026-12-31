@@ -116,7 +116,7 @@ pub enum TagRenameScope {
     Spotlight,
 }
 
-/// A tag rename the dialog (or the MCP `tag` tool) asks for.
+/// A tag rename the dialog (or the MCP `tag_in_pane` tool) asks for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TagRenameRequest {
@@ -186,7 +186,7 @@ pub fn engine_rename(request: &TagRenameRequest) -> Result<TagRename, InvalidTag
     TagRename::new(&request.from, &request.to, request.merge_color)
 }
 
-/// The engine's config for `request` (the dialog's start and the MCP `tag` tool's), or the typed
+/// The engine's config for `request` (the dialog's start and the MCP `tag_in_pane` tool's), or the typed
 /// refusal a start makes.
 pub async fn rename_config(
     volume_id: VolumeId,

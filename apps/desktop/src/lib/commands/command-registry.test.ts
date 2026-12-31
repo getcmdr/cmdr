@@ -578,7 +578,7 @@ describe('CommandId is a closed union (compile-time)', () => {
 
   it('optional-payload ids accept both an arg-less and an arg-carrying dispatch', () => {
     // `file.copy` is dispatched arg-less from the F-bar / palette and with a
-    // payload from the MCP `copy` tool, so its tuple is `[args?]`.
+    // payload from the MCP `initiate_copy` tool, so its tuple is `[args?]`.
     const noArgs: CommandDispatchArgs<'file.copy'> = []
     const withArgs: CommandDispatchArgs<'file.copy'> = [
       { pane: 'right', onConflict: 'overwrite_all', initiator: 'aiClient' },

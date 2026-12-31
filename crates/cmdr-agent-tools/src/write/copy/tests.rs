@@ -1,4 +1,4 @@
-//! `copy_items`' cells, through the tool's own door (decode, run, shape). The transfer layer's
+//! `copy`'s cells, through the tool's own door (decode, run, shape). The transfer layer's
 //! gate, held destination, and scoped yes have their cells in `transfer/tests.rs`; these pin that
 //! the TOOL runs every copy through them (never around), and what the tool adds: the answer's
 //! shape, `dryRun`, both clash policies, two volume kinds, and the journal. Unix only: the cells

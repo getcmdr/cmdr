@@ -47,7 +47,8 @@ can't disagree.
 
 What the agent is told about (the declarations plus the prompt's one-liners, § Lazy loading) is every tool `admit`
 doesn't refuse on a user-started turn, whatever turn the call serves: a user turn and a follow-up can share a thread,
-and those bytes are the provider's cache key. So a wake sees `copy` and hears `refusedInBackground` if it calls it.
+and those bytes are the provider's cache key. So a wake sees `initiate_copy` and hears `refusedInBackground` if it calls
+it.
 
 `tools/list` shows an outside client the whole table but `Meta` and `AskCmdrOnly` entries, each with annotations
 generated from `access` (`Access::hints`): `Read` and `ReadContents` `readOnlyHint: true`; `Propose`, `Memory`,
@@ -81,7 +82,7 @@ lookup `about_item` reads is `about`'s, and `about` reads through these tools, s
 (`hosted::set_about`). Each other seam the app answers is its own file in `hosted/` (`volume_facts.rs`: the place facts;
 `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal; `content_gate.rs`: the write rules,
 over `sensitive.rs`, § The sensitive-content gate). The Finder tag write (macOS only) is `host_wiring/tools/tags/`, one
-write the `Tags` seam and the pane `tag` tool share. The crate's rules: `crates/cmdr-agent-tools/DETAILS.md`.
+write the `Tags` seam and the pane `tag_in_pane` tool share. The crate's rules: `crates/cmdr-agent-tools/DETAILS.md`.
 
 **What the tools need of the running app is handed in once** (`crates/cmdr-tools/src/from_app/mod.rs`): one plain set of
 functions, `FromApp`, which the app's `host_wiring/tools/` answers and its `lib.rs` connects before anything can call a
@@ -120,10 +121,10 @@ Where the need isn't met, the tool is off `tools/list`, off the agent's declarat
 near-miss suggestion, unknown to `tool_details`, and "Unknown tool" to a call (`tool_offered`, asked by `get_all_tools`,
 `agent_reaches`, and `execute_tool`). Why: a listed tool that can only refuse costs tokens on every call, and a model
 plans around it ("I'll tag these red"). `ToolId` still parses the name, so a thread synced from a Mac keeps its tool
-line. Today: `tag` (`colorTags`) and `memory_diagnostics` (`memoryDiagnostics`), macOS only, and `cpu_diagnostics`
-(`cpuDiagnostics`), macOS and Linux. Structural tests walk `every_listed_tool()`, the list of an OS that offers
-everything, so they cover a tool the test host lacks; `tests/tool_platform_tests.rs` pins the gate, and the hand list of
-tools with a need.
+line. Today: `tag_in_pane` (`colorTags`) and `memory_diagnostics` (`memoryDiagnostics`), macOS only, and
+`cpu_diagnostics` (`cpuDiagnostics`), macOS and Linux. Structural tests walk `every_listed_tool()`, the list of an OS
+that offers everything, so they cover a tool the test host lacks; `tests/tool_platform_tests.rs` pins the gate, and the
+hand list of tools with a need.
 
 **The per-entry columns that aren't dispatch.**
 
@@ -379,6 +380,23 @@ before the ask, so a stray argument on a `Sensitive` tool refuses before it reac
 can't reach checks itself: `inspect_file`'s `parse_find` runs `gate` on `find`, since a guessed `regexp: true` would
 otherwise search literally and report a zero.
 
+## Old names (`renamed.rs`)
+
+15 tools were renamed at once (#1995). `RENAMED` has each old name and the new one, and no alias runs a tool:
+
+- **A name that means nothing any more** is refused as `toolRenamed` with `renamedTo`: by `unknown_tool` for an outside
+  client, and by `tool_gate.rs` for Ask Cmdr, which adds the tool's schema where the model was never declared it.
+  `tool_details` lists it under `renamed`. An OS without the tool says `unknownTool`, as for the new name.
+- **`copy`, `move`, `compress`, `rename`, and `tag` are other tools now.** An old call has `pane`, which every pane tool
+  requires and no path tool takes, so `gate` refuses it and adds `renamedTo`. ❌ Never give a path tool a `pane`: an old
+  call would run (`renamed_tests.rs`).
+- **A sentence quotes a one-word name** (`in_a_sentence`: "`copy` needs destination"), since it reads as a plain word,
+  and `cmdr` swaps such a name for its verb only in backticks.
+
+Renaming another tool: add it to `RENAMED`, and to a new step of `main.db`'s ladder for the stored chats
+(`crates/cmdr-main-db/DETAILS.md` § v19). The path tools' handlers and files keep their `…_items` names in Rust, where
+`move` is a keyword.
+
 ## An agent's path (`agent_path.rs`)
 
 Right after the schema gate, at both dispatch entries (`execute_tool`, and `crates/cmdr-agent/src/tool_gate.rs` for
@@ -437,10 +455,10 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   `Landing::Unchecked`, which the card shows as `destinationState: unknown` ("couldn't check"), ❌ never as landing
   where its text says. The walk takes a slot of the list's destination-check gate (`held`), freed when the walk's thread
   ends (`apps/desktop/src-tauri/src/suggested_ops/DETAILS.md`).
-- **Which fields** is `fields(tool)`: for the crate's own tools (`create_folder`, `create_file`, `tag_items`) the
-  crate's request types declare them (`cmdr_agent_tools::path_fields`, a `parent` a write target and the tag `paths`
-  write sources), so a path field the door misses can't exist for those; for the app's tools, JSON pointers with `*`
-  over arrays, plus a scope string (split and re-spelled by the search parser's own rules,
+- **Which fields** is `fields(tool)`: for the crate's own tools (`create_folder`, `create_file`, `tag`) the crate's
+  request types declare them (`cmdr_agent_tools::path_fields`, a `parent` a write target and the tag `paths` write
+  sources), so a path field the door misses can't exist for those; for the app's tools, JSON pointers with `*` over
+  arrays, plus a scope string (split and re-spelled by the search parser's own rules,
   `cmdr_search::query::split_scope_segments` and `escape_scope_value`, read with this platform's flavor
   (`crates/cmdr-search/DETAILS.md` § "The scope text"), so a quoted or escaped part can't hide a `..`; `!` excludes;
   only absolute parts resolved, a `~name` staying a pattern) and `await`'s `value` under `condition: "path"`.
@@ -500,7 +518,7 @@ reads the pane facts, asks `admit`, checks the schema, then hands a granted call
 - **`..` past the edge refuses**, for a write too, and nobody is asked: only looking could say where it leads, so
   there's no honest question to put.
 
-**A create or a tag** (`create_folder`, `create_file`, `tag_items`) is judged whole, then `admit` decides:
+**A create or a tag** (`create_folder`, `create_file`, `tag`) is judged whole, then `admit` decides:
 
 - Everything inside, and undo can reverse it: it runs unasked, journaled as an outside client's. With history off, or an
   undo that can't, a person is asked.
@@ -510,8 +528,8 @@ reads the pane facts, asks `admit`, checks the schema, then hands a granted call
 - A dry run plans inside and refuses outside, before any plan.
 - **A create's new name is judged beside its folder**: it isn't a path field, and `create_folder` with `parent: ~` and
   `name: Documents` makes a lent folder.
-- Every other write over path fields (`copy_items` and its siblings) refuses `needsPerson` before anything is looked at,
-  until G9a gives it a queue.
+- Every other write over path fields (`copy` and its siblings) refuses `needsPerson` before anything is looked at, until
+  G9a gives it a queue.
 
 **A pane tool** (`reach: Pane`) needs everything it acts on, lands in, or writes to inside (`granted::pane_places`),
 judged before the window hears of the call. One place outside refuses `paneOutsideGrant`; a missing fact refuses
@@ -524,19 +542,21 @@ judged before the window hears of the call. One place outside refuses `paneOutsi
 - **One granted pane call at a time** (`pane_turn`), from the judgement to the answer: two steps back at once are each
   fine alone. A `Sensitive` one doesn't take the turn, since a person can take minutes to answer.
 - **The handler holds the pane to what was judged** (`HeldPane`, `ToolCtx::refuse_if_the_pane_moved`, `paneMoved`): the
-  folder for `mkdir`, `mkfile`, `multi_rename`, and `list_pane_files`, the entries too for `tag`, and the one entry for
-  `open_under_cursor` (`onlyPath`, checked by the window as it opens).
+  folder for `create_folder_in_pane`, `create_file_in_pane`, `multi_rename`, and `list_pane_files`, the entries too for
+  `tag_in_pane`, and the one entry for `open_under_cursor` (`onlyPath`, checked by the window as it opens).
 - **A pane's own write is judged like the path tools'** (`pane_write`): in the folder a link leads the pane to, never
   over a place outside, and only when undo can reverse it. What would ask there refuses `needsPerson`: a pane tool has
   no question of its own, and `create_folder` does.
 
 What each one touches:
 
-- `copy`, `move`, and `compress` need BOTH panes: their dialog writes into the other one, and what it reports names it.
+- `initiate_copy`, `initiate_move`, and `initiate_compress` need BOTH panes: their dialog writes into the other one, and
+  what it reports names it.
 - `nav_back` and `nav_forward` read `TabInfo.history`, the two folders one step away, which the frontend pushes for
   this.
-- `open_under_cursor` is judged where the cursor's row leads; `mkdir`, `mkfile`, and `tag` by each entry they write
-  (none for a `tag` with nothing named or selected, which its handler refuses).
+- `open_under_cursor` is judged where the cursor's row leads; `create_folder_in_pane`, `create_file_in_pane`, and
+  `tag_in_pane` by each entry they write (none for a `tag_in_pane` with nothing named or selected, which its handler
+  refuses).
 - `sort` and `set_view_mode` are pane tools: they name a pane, and a sort by tags reads its files.
 - `select_volume` lands on the volume's last-used folder, which only the window knows, so the whole volume has to be
   inside, and the window gets the judged volume's id alone. `tab reopen` and a folder-wide tag rename are unknown for
@@ -621,8 +641,8 @@ Tests: `granted_tests.rs` (whole calls through `execute_tool`), `granted_search_
   below).
 - `AppState`: changes what's on screen, never data.
 - `Initiate`: opens a dialog or editor a person confirms.
-- `LightWrite`: writes with no confirmation, the ONE written exception (`mkdir` and `mkfile` with a name, and the
-  path-addressed creates and `tag_items`).
+- `LightWrite`: writes with no confirmation, the ONE written exception (`create_folder_in_pane` and
+  `create_file_in_pane` with a name, and the path-addressed creates and `tag`).
 - `Sensitive`: runs after a person confirms an Ask.
 - `AskCmdrOnly(reason)`: reads something only Ask Cmdr may know, on a turn the user started (§ The rule).
 - `DevOnly(reason)`: never the agent, and an outside client only in direct mode (§ Direct mode).
@@ -636,13 +656,13 @@ provider keeps is the user's retention policy, and `docs/security.md` § Cloud A
 lists it among what reaches the provider.
 
 **A tool's class must be honest**, so a tool whose power depends on a parameter gets split: `dialog_confirm` left
-`dialog`, and `queue_move_locked` left `queue`. Three can't split, so each takes its upper bound: `mkdir` and `mkfile`
-are `LightWrite` (a name creates, no name opens the dialog, and `admit` answers the same for `Initiate` and
-`LightWrite`), and `open_under_cursor` is `Sensitive`, with a plan answering "no ask" when opening would only browse.
-`tag` is the same shape: `Sensitive`, and `plan_tag` asks (`AskFacts::TagRename`: old name, new name, "every file on
-this disk") only for `action: rename` with `scope: spotlight`, which reaches files nobody has open. The count isn't in
-the question: it needs a Spotlight query, and a hung Spotlight would hold the question. Colors, `add`, `remove`, and the
-two folder scopes need nobody.
+`dialog`, and `queue_move_locked` left `queue`. Three can't split, so each takes its upper bound:
+`create_folder_in_pane` and `create_file_in_pane` are `LightWrite` (a name creates, no name opens the dialog, and
+`admit` answers the same for `Initiate` and `LightWrite`), and `open_under_cursor` is `Sensitive`, with a plan answering
+"no ask" when opening would only browse. `tag_in_pane` is the same shape: `Sensitive`, and `plan_tag` asks
+(`AskFacts::TagRename`: old name, new name, "every file on this disk") only for `action: rename` with
+`scope: spotlight`, which reaches files nobody has open. The count isn't in the question: it needs a Spotlight query,
+and a hung Spotlight would hold the question. Colors, `add`, `remove`, and the two folder scopes need nobody.
 
 ⚠️ **`Access::Memory` writes only `<data-dir>/ai/memory/`.** Three things hold that: the jail in
 `crates/cmdr-agent-memory/` (relative `.md` paths only, no `..`, no symlink along the chain, containment re-checked
@@ -713,23 +733,24 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   dialog sees the words, never fingerprints), so the second read compares it whole, and a link swapped in at the
   destination or a source touched during the question is `changedWhileAsking`. After a yes, `hosted::call_ctx` hands the
   intent to the handler as `CallCtx::agreed`, which the start runs from (`crates/cmdr-agent-tools/DETAILS.md` § The
-  transfer layer); the start checks the destination's identity once more (`destinationChanged`). `copy_items` and
-  `move_items` name it through `plan_copy_items` and `plan_move_items`, and `trash_items` through `plan_trash_items`
-  (the crate's `plan_trash`: a trash has no destination); a `dryRun` asks nobody (`NoAsk`).
+  transfer layer); the start checks the destination's identity once more (`destinationChanged`). `copy` and `move` name
+  it through `plan_copy_items` and `plan_move_items`, and `trash` through `plan_trash_items` (the crate's `plan_trash`:
+  a trash has no destination); a `dryRun` asks nobody (`NoAsk`).
   `apps/desktop/src-tauri/src/tool_cells/path_write_tests.rs` drives all three with the app's real rules.
   `extract_archive` names the same question through `plan_extract_archive`, over the archive's top-level entries as the
   sources (the dialog reads as a copy, each item's folder is the archive; `extract_path_tests.rs` drives it with the
-  app's real archive routing and rules). `rename_items` and `compress_items` plan through `plan_rename` /
-  `plan_compress`: a rename's items carry `PathWriteItem::new_name`, so the question lists each old name beside its new
-  one, and a compress's question names the archive it makes. `apps/desktop/src-tauri/src/tool_cells/path_write_tests.rs`
-  drives them with the app's real rules.
+  app's real archive routing and rules). `rename` and `compress` plan through `plan_rename` / `plan_compress`: a
+  rename's items carry `PathWriteItem::new_name`, so the question lists each old name beside its new one, and a
+  compress's question names the archive it makes. `apps/desktop/src-tauri/src/tool_cells/path_write_tests.rs` drives
+  them with the app's real rules.
 - **A create or a tag under a grant asks with `AskFacts::LightWrite`** (`granted.rs`, § Scopes), the one question that
   isn't a table entry's `ask:` plan, because it depends on the caller's grant. It carries the action, the names as
   given, where links really lead, and what undo can do, or, for a place outside the grant, that Cmdr hasn't looked. The
   judged places ride along unserialized for the re-check.
-- **`tag` asks only for a rename over the whole disk** (`ask_plans::plan_tag`, `AskFacts::TagRename { from, to }`): the
-  question names the old and new tag name and says it reaches every file on this disk. The folder scopes, `add`,
-  `remove`, and the color actions answer `NoAsk`. No count: it would take a Spotlight query before the question.
+- **`tag_in_pane` asks only for a rename over the whole disk** (`ask_plans::plan_tag`,
+  `AskFacts::TagRename { from, to }`): the question names the old and new tag name and says it reaches every file on
+  this disk. The folder scopes, `add`, `remove`, and the color actions answer `NoAsk`. No count: it would take a
+  Spotlight query before the question.
 - **Answers**: `declined`, `expired` (five minutes), `cancelled` (the turn's Stop, or the client going away), and
   `noWindow`, each in `data.refusal`; another dialog in the way is `refusal: "dialogOpen"` with `data.blockingDialog`.
   One question at a time, in `ToolAskRegistry`: a second is `blockingDialog: "tool-ask"`. A reload wakes the wait
@@ -887,10 +908,10 @@ to review, not for symmetry.
 
 **Decision.** The Duplicate command (⌘D, the context menu, the File menu) gets no MCP tool of its own.
 
-**Why.** Coverage again: `copy` into the folder the items already live in IS a duplicate, and an agent gets there by
-pointing the other pane at that folder, which it can already do with `nav_to_path`. A dedicated tool would add a second
-name for one operation and a second path into the same engine, for no capability the surface lacks. The human command
-exists because a person shouldn't have to arrange two panes to duplicate a file; an agent has no such trouble.
+**Why.** Coverage again: `initiate_copy` into the folder the items already live in IS a duplicate, and an agent gets
+there by pointing the other pane at that folder, which it can already do with `nav_to_path`. A dedicated tool would add
+a second name for one operation and a second path into the same engine, for no capability the surface lacks. The human
+command exists because a person shouldn't have to arrange two panes to duplicate a file; an agent has no such trouble.
 
 ### Why no file-content read tool (`read_file`)
 
@@ -1179,21 +1200,21 @@ core, and returns a typed serde shape as the tool-result JSON the model reads.
 - **`operation_status`** — one operation's state by id from the engine, the terminal ring, or the journal, and a
   `waitSeconds` wait (with `untilProgress`, one that also ends on progress) that subscribes to the ring's change signal
   (`crates/cmdr-agent-tools/src/jobs/status.rs`).
-- **`create_folder` / `create_file` / `tag_items`** (`cmdr-agent-tools`' `write/`, `Access::LightWrite`,
-  `Load::Deferred`, run through `host_params`) — the path-addressed twins of `mkdir`, `mkfile`, and `tag`: no pane and
-  no dialog, a `parent` (or tag `paths`) plus optional `volumeId`, `dryRun` on all three, and the journal credits the
-  caller (`agent` or `aiClient`). They're their own tools beside the pane ones because the pane ones are a round trip
-  through a window (the pane's live path, the person's dialog), which a headless host has none of; their rail labels
-  reuse the pane twins' words. The creates map the engine's typed `MutationError` (`crates/cmdr-agent-tools/DETAILS.md`
-  § The write tools). **Decision: the pane `mkdir` / `mkfile` keep their hand name checks**
-  (`actions/file_ops.rs::execute_create`, and `dialog_confirm.rs::commit_name`): those guard a window flow whose failure
-  words come back through the frontend as free text, so dropping them would change a shipped tool's wording with no
-  golden to pin it. The new tools have none. **A direct create asks the write-target gate**
-  (`sensitive::write_target_gate`: the read rules' credentials and Cmdr's data, plus the autostart places, links
-  followed), through the crate's `ContentGate` seam (`hosted/content_gate.rs`) for the new tools and
-  `actions/file_ops.rs::protected_target_refusal` for the pane `mkdir` / `mkfile` with a name (after a
-  `flush_pane_state`); refusals `writeProtected` (`kind`) and `writeTargetUnchecked`. A person naming the entry in the
-  dialog isn't gated.
+- **`create_folder` / `create_file` / `tag`** (`cmdr-agent-tools`' `write/`, `Access::LightWrite`, `Load::Deferred`, run
+  through `host_params`) — the path-addressed twins of `create_folder_in_pane`, `create_file_in_pane`, and
+  `tag_in_pane`: no pane and no dialog, a `parent` (or tag `paths`) plus optional `volumeId`, `dryRun` on all three, and
+  the journal credits the caller (`agent` or `aiClient`). They're their own tools beside the pane ones because the pane
+  ones are a round trip through a window (the pane's live path, the person's dialog), which a headless host has none of;
+  their rail labels reuse the pane twins' words. The creates map the engine's typed `MutationError`
+  (`crates/cmdr-agent-tools/DETAILS.md` § The write tools). **Decision: the pane `create_folder_in_pane` /
+  `create_file_in_pane` keep their hand name checks** (`actions/file_ops.rs::execute_create`, and
+  `dialog_confirm.rs::commit_name`): those guard a window flow whose failure words come back through the frontend as
+  free text, so dropping them would change a shipped tool's wording with no golden to pin it. The new tools have none.
+  **A direct create asks the write-target gate** (`sensitive::write_target_gate`: the read rules' credentials and Cmdr's
+  data, plus the autostart places, links followed), through the crate's `ContentGate` seam (`hosted/content_gate.rs`)
+  for the new tools and `actions/file_ops.rs::protected_target_refusal` for the pane `create_folder_in_pane` /
+  `create_file_in_pane` with a name (after a `flush_pane_state`); refusals `writeProtected` (`kind`) and
+  `writeTargetUnchecked`. A person naming the entry in the dialog isn't gated.
 - **`search_photos`** (`crates/cmdr-tools/src/actions/photos.rs`) — photo search by description (CLIP), in-image text
   (OCR), or Vision tag. Shapes the `media_index` read API into a TEXT-ONLY DTO (path + volume + typed `matchKind` +
   optional score + optional OCR snippet / no image bytes), reuses `media_index`'s own `volume_state` for per-volume

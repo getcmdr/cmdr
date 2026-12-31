@@ -3,7 +3,7 @@
  * `operations:` section of `cmdr://state`, and `await operation_complete`.
  *
  * Drives the whole agent loop end to end: start a throttled copy via the MCP
- * `copy` tool and `dialog_confirm` (capturing the returned `operationId`), pause it
+ * `initiate_copy` tool and `dialog_confirm` (capturing the returned `operationId`), pause it
  * with `queue`, assert it shows `status: paused` in `cmdr://state operations`,
  * resume it, then `await operation_complete` for the same id.
  *
@@ -58,7 +58,7 @@ function makeSourceDir(fixtureRoot: string, name: string): void {
   }
 }
 
-/** Pulls the spawned operationId out of the `copy` tool's OK text
+/** Pulls the spawned operationId out of the `initiate_copy` tool's OK text
  *  ("... (operationId: op-xyz).") — the operationId correlation this spec proves. */
 function parseOperationId(copyResult: string): string {
   const match = /operationId: ([^)]+)\)/.exec(copyResult)

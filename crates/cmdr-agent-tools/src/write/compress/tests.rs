@@ -1,4 +1,4 @@
-//! `compress_items`' cells, through the tool's own door (decode, run, shape): the archive kinds,
+//! `compress`'s cells, through the tool's own door (decode, run, shape): the archive kinds,
 //! the gate on every source and on the archive's own path, protected entries left out and counted,
 //! an archive that's already there, `dryRun`, the journal and undo, and what a person agreed to
 //! being what runs. Real folders under a temp dir, a real local engine, and the host's rules in

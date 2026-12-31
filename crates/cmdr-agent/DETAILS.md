@@ -169,9 +169,9 @@ behind it is `crates/cmdr-tools/DETAILS.md` § The rule, and
 `apps/desktop/src-tauri/src/agent_cells/chat/capability_tests.rs` proves it through whole turns.
 
 - **On a turn the user started**, the agent works the app, opens the dialog or editor a person confirms, and asks a
-  person before anything `Sensitive`. Only `tag`, a named `mkdir` or `mkfile` (`LightWrite`, the one written exception,
-  accepted by David; a `tag` write is journaled and `operations_rollback` undoes it), and its own memory folder change
-  anything with no person.
+  person before anything `Sensitive`. Only `tag_in_pane`, a named `create_folder_in_pane` or `create_file_in_pane`
+  (`LightWrite`, the one written exception, accepted by David; a `tag_in_pane` write is journaled and
+  `operations_rollback` undoes it), and its own memory folder change anything with no person.
 - **On a turn Cmdr started** (a wake, a follow-up), it reads and proposes, and writes only its memory folder.
 - **Nothing answers for a person.** No agent path reaches `dialog_confirm`, `resolve_conflict`, `queue_move_locked`, a
   proposal's approval, or an Ask's yes, on any origin, and the agent never gets direct mode.

@@ -71,7 +71,7 @@ webdav no.
 "Use the trash" (`fileOperations.useTrash`, on by default, Behavior › Navigation & file ops) turned off makes Delete
 never use the trash. `../../file-explorer/pane/dialogs/trash-preference.ts` applies it in `showDeleteConfirmation`, the
 one door every delete entry point opens its confirmation through (F8, the F-key bar, the palette, the menus, the About
-card, the MCP `delete` tool), so no opener reads the setting itself.
+card, the MCP `initiate_delete` tool), so no opener reads the setting itself.
 
 - **Decision: rewrite the props, not the engine.** Off, the props open with `isPermanent: true` and, where the volume
   HAS a trash, `trashTurnedOff: true`. The dialog then hides the trash switch, offers no Background start, ignores a

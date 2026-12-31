@@ -1,4 +1,4 @@
-//! Cmdr's sentences for someone at a shell. They're written for MCP, so they name tools (`copy_items`) and
+//! Cmdr's sentences for someone at a shell. They're written for MCP, so they name tools (`list_dir`) and
 //! fields (`onConflict`), which nobody typed. This says the verb and the flag instead, whatever way the
 //! words come. ❗ Wording alone: nothing here decides an exit code.
 
@@ -69,15 +69,15 @@ fn swap_at(verbs: &Verbs, verb: &Verb, rest: &str) -> Option<(usize, String)> {
     let starts_with = |name: &str| rest.strip_prefix(name).is_some_and(ends_a_word);
     // The longest first, so `queue cancel` comes before a shorter name it starts with.
     if let Some((name, word)) = verbs.words.iter().rev().find(|(name, _)| starts_with(name)) {
-        let own = *name == verb.tool;
-        return Some((
-            name.len(),
-            if own {
-                format!("cmdr {}", verb.name)
-            } else {
-                word.clone()
-            },
-        ));
+        // A name that's a plain word too (`copy`) comes in backticks, and only then means the tool.
+        let bare = name.trim_matches('`');
+        let own = format!("cmdr {}", verb.name);
+        let word = match bare == verb.tool {
+            true if bare == name => own,
+            true => format!("`{own}`"),
+            false => word.clone(),
+        };
+        return Some((name.len(), word));
     }
     let typed = verb
         .args
@@ -109,7 +109,7 @@ fn names_of(field: &Field) -> impl Iterator<Item = &str> {
     std::iter::once(of(&field.field)).chain(field.last_part_field.as_deref())
 }
 
-/// Whether a name goes on after `c`, a path's included: `/notes/copy_items` is somebody's file.
+/// Whether a name goes on after `c`, a path's included: `/notes/list_dir` is somebody's file.
 fn joins_a_word(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '/' | '\\' | '-' | '.')
 }
@@ -137,13 +137,13 @@ mod tests {
 
     #[test]
     fn a_tool_is_the_verb_that_was_typed_or_the_one_that_runs_it() {
-        assert_said("trash", "trash_items can't run.", "cmdr trash can't run.");
+        assert_said("trash", "`trash` can't run.", "`cmdr trash` can't run.");
         // Two verbs run it, and only one was typed.
-        assert_said("untag", "tag_items needs paths.", "cmdr untag needs paths.");
+        assert_said("untag", "`tag` needs paths.", "`cmdr untag` needs paths.");
         assert_said(
             "extract",
-            "To copy plain files, use copy_items.",
-            "To copy plain files, use cmdr copy.",
+            "To copy plain files, use `copy`.",
+            "To copy plain files, use `cmdr copy`.",
         );
         assert_said(
             "job",
@@ -176,9 +176,10 @@ mod tests {
     #[test]
     fn a_name_of_somebodys_file_stays_as_it_is() {
         for sentence in [
-            "/notes/copy_items isn't a folder.",
-            "/copy_items/a.txt is gone.",
-            "copy_items.txt is gone.",
+            "/notes/list_dir isn't a folder.",
+            "/list_dir/a.txt is gone.",
+            "list_dir.txt is gone.",
+            "A copy or a move, and what the tag says.",
             "my-list_dir is gone.",
             "/a/volumeId is gone.",
         ] {

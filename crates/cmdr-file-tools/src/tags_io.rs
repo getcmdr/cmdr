@@ -35,7 +35,7 @@ use cmdr_listing::{ListingId, Listings, RowFacts};
 use cmdr_volumes::VolumeManager;
 use std::time::Duration;
 
-/// What a tag write does to the files' color tags: the pane `tag` tool's three actions, which the
+/// What a tag write does to the files' color tags: the pane `tag_in_pane` tool's three actions, which the
 /// agent tools' `Tags` seam (`host_wiring/tools/tags/`) writes through too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TagVerb {
@@ -639,7 +639,7 @@ pub async fn toggle_colors(
     let tell = from_app().tags_toggled;
     for &(_, name, add) in &toggles {
         // Told at this one exit, so it covers every trigger (the keyboard commands, the context-menu
-        // circles, and the MCP `tag` tool) without any of them having to remember. `succeeded` takes
+        // circles, and the MCP `tag_in_pane` tool) without any of them having to remember. `succeeded` takes
         // in the partial write (an earlier file kept its new tags and a later one didn't) and the
         // skipped file: a tagging feature that keeps bouncing off permissions reads as "unused"
         // otherwise.

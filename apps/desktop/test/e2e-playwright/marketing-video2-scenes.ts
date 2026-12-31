@@ -302,7 +302,7 @@ async function s3FromFixture(page: TauriPage): Promise<void> {
     take.note('copy them down to the Mac')
     // Straight to the progress dialog: the copy dialog's From field spells the bucket's
     // URL, access key included.
-    void mcpCall('copy', { autoConfirm: true }).catch(() => {})
+    void mcpCall('initiate_copy', { autoConfirm: true }).catch(() => {})
     // A fast download can come and go before this looks; the done wait below still holds.
     await page.waitForSelector(PROGRESS_DIALOG, waitBudget(10000)).catch(() => {})
     take.markPoster()
@@ -367,7 +367,7 @@ export async function phone(page: TauriPage): Promise<void> {
       await hold(900)
       // Straight to the progress dialog: the copy dialog's From field spells the device's
       // internal path, which carries the fixture's `cmdr-e2e-virtual` serial.
-      await mcpCall('copy', { autoConfirm: true })
+      await mcpCall('initiate_copy', { autoConfirm: true })
       await page.waitForSelector(PROGRESS_DIALOG, waitBudget(10000))
       take.markPoster()
       take.note('copying off the phone')

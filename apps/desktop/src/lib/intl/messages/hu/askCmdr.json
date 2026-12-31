@@ -1791,76 +1791,76 @@
   "@askCmdr.tool.select.tried": {
     "sourceHash": "e87c070"
   },
-  "askCmdr.tool.copy.doing": "A másolási párbeszédablak megnyitása",
-  "@askCmdr.tool.copy.doing": {
+  "askCmdr.tool.initiateCopy.doing": "A másolási párbeszédablak megnyitása",
+  "@askCmdr.tool.initiateCopy.doing": {
     "sourceHash": "f12697b"
   },
-  "askCmdr.tool.copy.done": "A másolási párbeszédablak megnyitva",
-  "@askCmdr.tool.copy.done": {
+  "askCmdr.tool.initiateCopy.done": "A másolási párbeszédablak megnyitva",
+  "@askCmdr.tool.initiateCopy.done": {
     "sourceHash": "08643aa"
   },
-  "askCmdr.tool.copy.tried": "Megpróbálta megnyitni a másolási párbeszédablakot",
-  "@askCmdr.tool.copy.tried": {
+  "askCmdr.tool.initiateCopy.tried": "Megpróbálta megnyitni a másolási párbeszédablakot",
+  "@askCmdr.tool.initiateCopy.tried": {
     "sourceHash": "ca20124"
   },
-  "askCmdr.tool.copyItems.doing": "Fájlok másolása",
-  "@askCmdr.tool.copyItems.doing": {
+  "askCmdr.tool.copy.doing": "Fájlok másolása",
+  "@askCmdr.tool.copy.doing": {
     "sourceHash": "9d62832"
   },
-  "askCmdr.tool.copyItems.done": "Másolási kérés kezelve",
-  "@askCmdr.tool.copyItems.done": {
+  "askCmdr.tool.copy.done": "Másolási kérés kezelve",
+  "@askCmdr.tool.copy.done": {
     "sourceHash": "705edbe"
   },
-  "askCmdr.tool.copyItems.tried": "Megpróbált fájlokat másolni",
-  "@askCmdr.tool.copyItems.tried": {
+  "askCmdr.tool.copy.tried": "Megpróbált fájlokat másolni",
+  "@askCmdr.tool.copy.tried": {
     "sourceHash": "a1404a5"
   },
-  "askCmdr.tool.renameItems.doing": "Fájlok átnevezése",
-  "@askCmdr.tool.renameItems.doing": {
+  "askCmdr.tool.rename.doing": "Fájlok átnevezése",
+  "@askCmdr.tool.rename.doing": {
     "sourceHash": "c4c9db3"
   },
-  "askCmdr.tool.renameItems.done": "Átnevezési kérés kezelve",
-  "@askCmdr.tool.renameItems.done": {
+  "askCmdr.tool.rename.done": "Átnevezési kérés kezelve",
+  "@askCmdr.tool.rename.done": {
     "sourceHash": "5a9d1d4"
   },
-  "askCmdr.tool.renameItems.tried": "Megpróbált fájlokat átnevezni",
-  "@askCmdr.tool.renameItems.tried": {
+  "askCmdr.tool.rename.tried": "Megpróbált fájlokat átnevezni",
+  "@askCmdr.tool.rename.tried": {
     "sourceHash": "e139b10"
   },
-  "askCmdr.tool.compressItems.doing": "Fájlok tömörítése",
-  "@askCmdr.tool.compressItems.doing": {
+  "askCmdr.tool.compress.doing": "Fájlok tömörítése",
+  "@askCmdr.tool.compress.doing": {
     "sourceHash": "e73644e"
   },
-  "askCmdr.tool.compressItems.done": "Tömörítési kérés kezelve",
-  "@askCmdr.tool.compressItems.done": {
+  "askCmdr.tool.compress.done": "Tömörítési kérés kezelve",
+  "@askCmdr.tool.compress.done": {
     "sourceHash": "c4b01df"
   },
-  "askCmdr.tool.compressItems.tried": "Megpróbált fájlokat tömöríteni",
-  "@askCmdr.tool.compressItems.tried": {
+  "askCmdr.tool.compress.tried": "Megpróbált fájlokat tömöríteni",
+  "@askCmdr.tool.compress.tried": {
     "sourceHash": "3a751b9"
   },
-  "askCmdr.tool.moveItems.doing": "Fájlok áthelyezése",
-  "@askCmdr.tool.moveItems.doing": {
+  "askCmdr.tool.move.doing": "Fájlok áthelyezése",
+  "@askCmdr.tool.move.doing": {
     "sourceHash": "a5860e0"
   },
-  "askCmdr.tool.moveItems.done": "Áthelyezési kérés kezelve",
-  "@askCmdr.tool.moveItems.done": {
+  "askCmdr.tool.move.done": "Áthelyezési kérés kezelve",
+  "@askCmdr.tool.move.done": {
     "sourceHash": "2654aee"
   },
-  "askCmdr.tool.moveItems.tried": "Megpróbált fájlokat áthelyezni",
-  "@askCmdr.tool.moveItems.tried": {
+  "askCmdr.tool.move.tried": "Megpróbált fájlokat áthelyezni",
+  "@askCmdr.tool.move.tried": {
     "sourceHash": "3e4bfd6"
   },
-  "askCmdr.tool.trashItems.doing": "Fájlok eltávolítása",
-  "@askCmdr.tool.trashItems.doing": {
+  "askCmdr.tool.trash.doing": "Fájlok eltávolítása",
+  "@askCmdr.tool.trash.doing": {
     "sourceHash": "52d686d"
   },
-  "askCmdr.tool.trashItems.done": "Eltávolítási kérés kezelve",
-  "@askCmdr.tool.trashItems.done": {
+  "askCmdr.tool.trash.done": "Eltávolítási kérés kezelve",
+  "@askCmdr.tool.trash.done": {
     "sourceHash": "521b63b"
   },
-  "askCmdr.tool.trashItems.tried": "Megpróbált fájlokat eltávolítani",
-  "@askCmdr.tool.trashItems.tried": {
+  "askCmdr.tool.trash.tried": "Megpróbált fájlokat eltávolítani",
+  "@askCmdr.tool.trash.tried": {
     "sourceHash": "6003533"
   },
   "askCmdr.tool.extractArchive.doing": "Egy archívum kicsomagolása",
@@ -1875,40 +1875,40 @@
   "@askCmdr.tool.extractArchive.tried": {
     "sourceHash": "d596bd7"
   },
-  "askCmdr.tool.move.doing": "Az áthelyezési párbeszédablak megnyitása",
-  "@askCmdr.tool.move.doing": {
+  "askCmdr.tool.initiateMove.doing": "Az áthelyezési párbeszédablak megnyitása",
+  "@askCmdr.tool.initiateMove.doing": {
     "sourceHash": "4320e9e"
   },
-  "askCmdr.tool.move.done": "Az áthelyezési párbeszédablak megnyitva",
-  "@askCmdr.tool.move.done": {
+  "askCmdr.tool.initiateMove.done": "Az áthelyezési párbeszédablak megnyitva",
+  "@askCmdr.tool.initiateMove.done": {
     "sourceHash": "dc9afd0"
   },
-  "askCmdr.tool.move.tried": "Megpróbálta megnyitni az áthelyezési párbeszédablakot",
-  "@askCmdr.tool.move.tried": {
+  "askCmdr.tool.initiateMove.tried": "Megpróbálta megnyitni az áthelyezési párbeszédablakot",
+  "@askCmdr.tool.initiateMove.tried": {
     "sourceHash": "6d259bf"
   },
-  "askCmdr.tool.compress.doing": "A tömörítési párbeszédablak megnyitása",
-  "@askCmdr.tool.compress.doing": {
+  "askCmdr.tool.initiateCompress.doing": "A tömörítési párbeszédablak megnyitása",
+  "@askCmdr.tool.initiateCompress.doing": {
     "sourceHash": "3a5f25d"
   },
-  "askCmdr.tool.compress.done": "A tömörítési párbeszédablak megnyitva",
-  "@askCmdr.tool.compress.done": {
+  "askCmdr.tool.initiateCompress.done": "A tömörítési párbeszédablak megnyitva",
+  "@askCmdr.tool.initiateCompress.done": {
     "sourceHash": "486c68f"
   },
-  "askCmdr.tool.compress.tried": "Megpróbálta megnyitni a tömörítési párbeszédablakot",
-  "@askCmdr.tool.compress.tried": {
+  "askCmdr.tool.initiateCompress.tried": "Megpróbálta megnyitni a tömörítési párbeszédablakot",
+  "@askCmdr.tool.initiateCompress.tried": {
     "sourceHash": "05ee679"
   },
-  "askCmdr.tool.changeAttributes.doing": "Az Attribútumok módosítása párbeszédablak megnyitása",
-  "@askCmdr.tool.changeAttributes.doing": {
+  "askCmdr.tool.initiateChangeAttributes.doing": "Az Attribútumok módosítása párbeszédablak megnyitása",
+  "@askCmdr.tool.initiateChangeAttributes.doing": {
     "sourceHash": "399541d"
   },
-  "askCmdr.tool.changeAttributes.done": "Az Attribútumok módosítása párbeszédablak megnyitva",
-  "@askCmdr.tool.changeAttributes.done": {
+  "askCmdr.tool.initiateChangeAttributes.done": "Az Attribútumok módosítása párbeszédablak megnyitva",
+  "@askCmdr.tool.initiateChangeAttributes.done": {
     "sourceHash": "c7d7a7e"
   },
-  "askCmdr.tool.changeAttributes.tried": "Megpróbálta megnyitni az Attribútumok módosítása párbeszédablakot",
-  "@askCmdr.tool.changeAttributes.tried": {
+  "askCmdr.tool.initiateChangeAttributes.tried": "Megpróbálta megnyitni az Attribútumok módosítása párbeszédablakot",
+  "@askCmdr.tool.initiateChangeAttributes.tried": {
     "sourceHash": "6c5e472"
   },
   "askCmdr.tool.compareFolders.doing": "Két mappaszerkezet összehasonlítása",
@@ -1939,28 +1939,28 @@
   "@askCmdr.tool.proposeSync.tried": {
     "sourceHash": "7615a0d"
   },
-  "askCmdr.tool.delete.doing": "A törlési párbeszédablak megnyitása",
-  "@askCmdr.tool.delete.doing": {
+  "askCmdr.tool.initiateDelete.doing": "A törlési párbeszédablak megnyitása",
+  "@askCmdr.tool.initiateDelete.doing": {
     "sourceHash": "d32692c"
   },
-  "askCmdr.tool.delete.done": "A törlési párbeszédablak megnyitva",
-  "@askCmdr.tool.delete.done": {
+  "askCmdr.tool.initiateDelete.done": "A törlési párbeszédablak megnyitva",
+  "@askCmdr.tool.initiateDelete.done": {
     "sourceHash": "bb1551b"
   },
-  "askCmdr.tool.delete.tried": "Megpróbálta megnyitni a törlési párbeszédablakot",
-  "@askCmdr.tool.delete.tried": {
+  "askCmdr.tool.initiateDelete.tried": "Megpróbálta megnyitni a törlési párbeszédablakot",
+  "@askCmdr.tool.initiateDelete.tried": {
     "sourceHash": "f713143"
   },
-  "askCmdr.tool.rename.doing": "Az átnevezési szerkesztő megnyitása",
-  "@askCmdr.tool.rename.doing": {
+  "askCmdr.tool.initiateRename.doing": "Az átnevezési szerkesztő megnyitása",
+  "@askCmdr.tool.initiateRename.doing": {
     "sourceHash": "c808a09"
   },
-  "askCmdr.tool.rename.done": "Az átnevezési szerkesztő megnyitva",
-  "@askCmdr.tool.rename.done": {
+  "askCmdr.tool.initiateRename.done": "Az átnevezési szerkesztő megnyitva",
+  "@askCmdr.tool.initiateRename.done": {
     "sourceHash": "4e17e71"
   },
-  "askCmdr.tool.rename.tried": "Megpróbálta megnyitni az átnevezési szerkesztőt",
-  "@askCmdr.tool.rename.tried": {
+  "askCmdr.tool.initiateRename.tried": "Megpróbálta megnyitni az átnevezési szerkesztőt",
+  "@askCmdr.tool.initiateRename.tried": {
     "sourceHash": "576a72e"
   },
   "askCmdr.tool.multiRename.doing": "Új nevek kitalálása",
@@ -1975,28 +1975,28 @@
   "@askCmdr.tool.multiRename.tried": {
     "sourceHash": "3595757"
   },
-  "askCmdr.tool.mkdir.doing": "Egy mappa létrehozása",
-  "@askCmdr.tool.mkdir.doing": {
+  "askCmdr.tool.createFolder.doing": "Egy mappa létrehozása",
+  "@askCmdr.tool.createFolder.doing": {
     "sourceHash": "e1827e9"
   },
-  "askCmdr.tool.mkdir.done": "Egy mappa létrehozva",
-  "@askCmdr.tool.mkdir.done": {
+  "askCmdr.tool.createFolder.done": "Egy mappa létrehozva",
+  "@askCmdr.tool.createFolder.done": {
     "sourceHash": "af38948"
   },
-  "askCmdr.tool.mkdir.tried": "Megpróbált létrehozni egy mappát",
-  "@askCmdr.tool.mkdir.tried": {
+  "askCmdr.tool.createFolder.tried": "Megpróbált létrehozni egy mappát",
+  "@askCmdr.tool.createFolder.tried": {
     "sourceHash": "ce4aae3"
   },
-  "askCmdr.tool.mkfile.doing": "Egy fájl létrehozása",
-  "@askCmdr.tool.mkfile.doing": {
+  "askCmdr.tool.createFile.doing": "Egy fájl létrehozása",
+  "@askCmdr.tool.createFile.doing": {
     "sourceHash": "689cfca"
   },
-  "askCmdr.tool.mkfile.done": "Egy fájl létrehozva",
-  "@askCmdr.tool.mkfile.done": {
+  "askCmdr.tool.createFile.done": "Egy fájl létrehozva",
+  "@askCmdr.tool.createFile.done": {
     "sourceHash": "ca289f0"
   },
-  "askCmdr.tool.mkfile.tried": "Megpróbált létrehozni egy fájlt",
-  "@askCmdr.tool.mkfile.tried": {
+  "askCmdr.tool.createFile.tried": "Megpróbált létrehozni egy fájlt",
+  "@askCmdr.tool.createFile.tried": {
     "sourceHash": "7d64656"
   },
   "askCmdr.tool.refresh.doing": "Egy panel frissítése",
@@ -2423,12 +2423,12 @@
   "@askCmdr.tool.unlock.place.tried": {
     "sourceHash": "3c519dd"
   },
-  "askCmdr.tool.mkdir.waiting": "Az Új mappa párbeszédablak megnyitva",
-  "@askCmdr.tool.mkdir.waiting": {
+  "askCmdr.tool.createFolder.waiting": "Az Új mappa párbeszédablak megnyitva",
+  "@askCmdr.tool.createFolder.waiting": {
     "sourceHash": "fa83e05"
   },
-  "askCmdr.tool.mkfile.waiting": "Az Új fájl párbeszédablak megnyitva",
-  "@askCmdr.tool.mkfile.waiting": {
+  "askCmdr.tool.createFile.waiting": "Az Új fájl párbeszédablak megnyitva",
+  "@askCmdr.tool.createFile.waiting": {
     "sourceHash": "651559c"
   },
   "askCmdr.tool.outcome.awaitingPerson": "rád vár",

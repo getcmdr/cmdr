@@ -2434,8 +2434,8 @@ pane renders the standard list.
   ⌘C/⌘X (`clipboard-operations.ts`), and a drag's start (`../drag/drag-drop.ts`), worded per kind (the Servers list says
   servers, a share list says shares: `notASourceAlert`). A move asks `checkMoveSourceGuard`, which also refuses a
   read-only place (inside a `.dmg` or a tar, a git snapshot, a read-only disk), whose originals can't go, but ❌ no
-  camera over MTP (one that takes no new files may still delete). MCP `rename` on a share list goes to the pane's rename
-  (which refuses it typed) instead of Edit server (`file-handlers.ts`).
+  camera over MTP (one that takes no new files may still delete). MCP `initiate_rename` on a share list goes to the
+  pane's rename (which refuses it typed) instead of Edit server (`file-handlers.ts`).
 - **The footer**: `SelectionInfo` with no disk space (`pane-footer.ts` takes the routed kind): no server answers a space
   query, so the usage bar would sit empty, reading "0% full".
 - **`..`**: the share list's listing says it leads to `smb://` with the cursor on that server's row, found BY PATH
@@ -2730,10 +2730,11 @@ is worded per mode and promises no more than that.
   the rows it names, so a folder that never holds still shows its rows with no revision.
 - **A tool's `select` ends the running operation's hold on that pane's selection** (`operation-hold.svelte.ts`).
   Otherwise the next diff selects the operation's files again after the tool said OK. When the operation ends it finds
-  `released` and neither clears nor restores the selection: clearing it left `delete`, `compress`, `change_attributes`,
-  and `multi_rename` with the cursor's file, which nobody named. It finds the same once the pane left the folder and
-  came back, or a tab switch rebuilt it: what's selected by then was selected since. A background start never held the
-  selection, so it drops the one it was pressed on through its own `dropSelectionAtBackgroundStart`.
+  `released` and neither clears nor restores the selection: clearing it left `initiate_delete`, `initiate_compress`,
+  `initiate_change_attributes`, and `multi_rename` with the cursor's file, which nobody named. It finds the same once
+  the pane left the folder and came back, or a tab switch rebuilt it: what's selected by then was selected since. A
+  background start never held the selection, so it drops the one it was pressed on through its own
+  `dropSelectionAtBackgroundStart`.
 - **A `changed` refusal waits, it doesn't refuse.** In a busy folder (a download running) the watcher fires every few
   hundred ms, and refusing outright turned about a quarter of presses into a toast. `readPressedRows` retries every
   `PRESS_RETRY_MS` (100 ms) within `ROW_SETTLE_BUDGET_MS` (3 s), and only the budget running out shows the

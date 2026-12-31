@@ -2,13 +2,13 @@
 //!
 //! - `create_folder` / `create_file`: one new entry in a folder, an instant managed op the
 //!   engine's own create journals.
-//! - `tag_items`: Finder color tags on files, written and journaled through the host's `Tags`.
-//! - `copy_items` / `move_items`: copies of items, or the items themselves, into a folder, over the
+//! - `tag`: Finder color tags on files, written and journaled through the host's `Tags`.
+//! - `copy` / `move`: copies of items, or the items themselves, into a folder, over the
 //!   transfer layer (`transfer.rs`).
-//! - `trash_items`: items to the Trash where there is one, over the layer's gate for sources that
+//! - `trash`: items to the Trash where there is one, over the layer's gate for sources that
 //!   leave their place (`trash.rs`).
 //! - `extract_archive`: an archive's entries into a folder, as a copy over the same layer (`extract.rs`).
-//! - `rename_items` and `compress_items`: new names in place, and a new archive, over the same
+//! - `rename` and `compress`: new names in place, and a new archive, over the same
 //!   layer's gate and consent (`gate.rs`, `start_from.rs`).
 //!
 //! Every write is planned as a [`WriteIntent`](crate::WriteIntent) first (`intent.rs`), so

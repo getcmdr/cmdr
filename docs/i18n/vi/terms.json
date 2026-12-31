@@ -3268,10 +3268,10 @@
   },
   "text-editor": {
     "exceptions": {
-      "ai.cloudConsent.askCmdr.actions": "The editor here is the inline field on a filename, not an editor app: ô đổi tên, same as askCmdr.tool.rename.*",
-      "askCmdr.tool.rename.doing": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên",
-      "askCmdr.tool.rename.done": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên",
-      "askCmdr.tool.rename.tried": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên"
+      "ai.cloudConsent.askCmdr.actions": "The editor here is the inline field on a filename, not an editor app: ô đổi tên, same as askCmdr.tool.initiateRename.*",
+      "askCmdr.tool.initiateRename.doing": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên",
+      "askCmdr.tool.initiateRename.done": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên",
+      "askCmdr.tool.initiateRename.tried": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên"
     },
     "chosen": "trình soạn thảo",
     "confidence": "high",
