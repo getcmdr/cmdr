@@ -3,7 +3,10 @@
 //! hands the agent as `data.refusal` (`unreachable.rs`).
 
 use std::borrow::Cow;
+use std::path::Path;
 use std::time::{Duration, Instant};
+
+use cmdr_cli::address::MAX_SOCKET_PATH_BYTES;
 
 use crate::locate::Place;
 use crate::platform::{self, ConnectError, Connection};
@@ -70,7 +73,12 @@ impl Unreachable {
                 "Can't tell where Cmdr keeps its data: neither HOME nor CMDR_DATA_DIR is set for this command."
             }
             Unreachable::AddressTooLong => {
-                "Cmdr's data folder is too deep for a local socket. Point CMDR_DATA_DIR at a shorter path, or use the default one."
+                let folder = place.data_dir.as_deref().unwrap_or(Path::new(""));
+                let over = platform::address(folder).len().saturating_sub(MAX_SOCKET_PATH_BYTES);
+                return Cow::Owned(format!(
+                    "Cmdr keeps its data in {}, and that path is {over} characters too long for this command to reach Cmdr there. Set CMDR_DATA_DIR to a folder with a shorter path, for Cmdr and for this command alike, and open Cmdr again. It starts with fresh settings there.",
+                    folder.display()
+                ));
             }
             Unreachable::NotFound => {
                 "Couldn't start Cmdr from here. If it's installed, open it by hand. If not, get it from https://getcmdr.com. Then try again."
@@ -175,6 +183,27 @@ mod tests {
             bundle: None,
             bundle_id_override: None,
             data_dir: Some(data_dir.into()),
+        }
+    }
+
+    /// A long account name is enough: the default folder leaves it 23 characters on a Mac.
+    #[test]
+    fn a_path_thats_too_long_says_by_how_much_and_what_to_do() {
+        let folder = |name: &str| format!("/Users/{name}/Library/Application Support/com.veszelovszki.cmdr");
+        let fits = |name: &str| {
+            let socket = cmdr_cli::address::socket_path(Path::new(&folder(name)));
+            cmdr_cli::address::fits_in_a_socket_address(&socket)
+        };
+        let (longest, too_long) = ("a".repeat(23), "a".repeat(26));
+        assert!(fits(&longest) && !fits(&too_long));
+        #[cfg(unix)]
+        {
+            let message = Unreachable::AddressTooLong.message(&place_on(&folder(&too_long)));
+            assert!(message.contains("3 characters too long"), "{message}");
+            assert!(
+                message.contains("CMDR_DATA_DIR") && message.contains(&too_long),
+                "{message}"
+            );
         }
     }
 

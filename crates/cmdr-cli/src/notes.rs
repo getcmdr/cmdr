@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::plain::shown;
+use crate::plain::{grouped, shown};
 use crate::said::{names_in, said};
 use crate::verbs::{Verb, Verbs};
 
@@ -55,19 +55,6 @@ fn cut_short(verb: &Verb, params: &Value, answer: &Value) -> Option<String> {
         grouped(returned),
         grouped(total)
     ))
-}
-
-/// `1234567` as `1,234,567`.
-fn grouped(count: u64) -> String {
-    let digits = count.to_string();
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
 }
 
 #[cfg(test)]

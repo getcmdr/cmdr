@@ -14,7 +14,7 @@ struct Printed {
 fn end(verb: &str, reply: Reply, as_json: bool) -> Printed {
     let verbs = Verbs::read().expect("the embedded file reads");
     let verb = verbs.find(verb).expect("a verb");
-    let end = end_of(&verbs, verb, &json!({}), reply);
+    let end = end_of(&verbs, verb, &json!({}), reply, Units::Si);
     let format = if as_json { Format::Json } else { Format::Plain };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut voice = Voice {
@@ -23,6 +23,7 @@ fn end(verb: &str, reply: Reply, as_json: bool) -> Printed {
         format,
         live: false,
         on_screen: 0,
+        units: Units::Si,
     };
     let _ = finish(&end, &mut voice);
     let text = |bytes: Vec<u8>| String::from_utf8(bytes).expect("UTF-8");
@@ -314,7 +315,7 @@ fn started() -> Heard {
 }
 
 fn step(bytes: u64) -> Heard {
-    let progress = json!({ "bytesDone": bytes, "spoken": format!("{bytes} B of 9 B") });
+    let progress = json!({ "filesDone": 0, "filesTotal": 1, "bytesDone": bytes, "bytesTotal": 9 });
     let status = json!({ "operationId": "op-1", "state": "running", "progress": progress, "waited": "progress" });
     answered(&status, 10, None)
 }
@@ -388,6 +389,7 @@ fn ran_under(ctrl_c: &CtrlC, words: &[&str], live: bool, script: impl FnOnce(mps
         format: command_line::format(&words),
         live,
         on_screen: 0,
+        units: Units::Si,
     };
     let talk = Talk::begin(&mut fake, heard, Duration::from_secs(60)).unwrap_or_else(|why| panic!("{why:?}"));
     let end = Command {
@@ -796,17 +798,24 @@ fn progress_is_one_live_line_on_a_terminal_and_nothing_elsewhere() {
     let steps = || copying(vec![vec![step(10)], vec![step(9)], vec![settled("failed", 9)]]);
     let piped = ran(&COPY, false, steps());
     assert!(
-        !piped.err.contains("B of 9 B") && !piped.err.contains('\r'),
+        !piped.err.contains("of 9 bytes") && !piped.err.contains('\r'),
         "{:?}",
         piped.err
     );
     let live = ran(&COPY, true, steps());
+    let first = "cmdr: 0 of 1 file, 10 bytes of 9 bytes";
+    let gone = " ".repeat(first.len());
     assert!(
-        live.err
-            .contains("\rcmdr: 10 B of 9 B\rcmdr: 9 B of 9 B \r                 \rcmdr: Not all"),
+        live.err.contains(&format!(
+            "\r{first}\rcmdr: 0 of 1 file, 9 bytes of 9 bytes \r{gone}\rcmdr: Not all"
+        )),
         "{:?}",
         live.err
     );
+    // A person reads it in the answer, and once is enough.
+    let plain = ran(&COPY[..3], false, steps());
+    assert_eq!(plain.end.plain.as_deref(), Some("It couldn't finish."));
+    assert!(!plain.err.contains("Not all"), "{:?}", plain.err);
 }
 
 /// A create asks nobody and answers at once; one outside a grant may take a person five minutes.

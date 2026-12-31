@@ -13,7 +13,7 @@ use crate::test_support::TestDir;
 use cmdr_operation_log::store::operation_log_db_path;
 use cmdr_tools::{ToolCtx, execute_tool};
 
-struct Unchanged;
+pub(super) struct Unchanged;
 
 impl PeerPin for Unchanged {
     fn still_the_same(&self) -> bool {

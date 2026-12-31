@@ -19,6 +19,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
+use tokio_util::sync::CancellationToken;
 
 use super::progress::execute_and_tell;
 use super::socket::SocketPeer;
@@ -62,16 +63,30 @@ pub(super) enum Door {
 pub(super) struct CmdrMcpHandler<R: Runtime> {
     app: AppHandle<R>,
     door: Door,
+    /// Cancelled once the client's side of a connection ended ([`Self::reading_until`]).
+    input_ended: CancellationToken,
 }
 
 impl<R: Runtime> CmdrMcpHandler<R> {
     pub(super) fn new(app: AppHandle<R>, door: Door) -> Self {
-        Self { app, door }
+        Self {
+            app,
+            door,
+            input_ended: CancellationToken::new(),
+        }
+    }
+
+    /// Hears from `input_ended` that the client sends no more. `rmcp` lets a call go on for five seconds then,
+    /// for a client that only closed its half. A `cmdr <verb>` is gone at that point (a `kill`, a closed
+    /// terminal, a second Ctrl-C), so its calls stop at once: ❗ a yes in those seconds would start a job that
+    /// nobody waits for.
+    pub(super) fn reading_until(self, input_ended: CancellationToken) -> Self {
+        Self { input_ended, ..self }
     }
 
     /// The context for one call. `declared` is the client name the connection's `initialize` carried: shown as
     /// "it calls itself", never part of the agent's key.
-    fn ctx(&self, cancel: tokio_util::sync::CancellationToken, declared: Option<&str>) -> ToolCtx {
+    fn ctx(&self, cancel: CancellationToken, declared: Option<&str>) -> ToolCtx {
         match &self.door {
             Door::Http => ToolCtx::external(cancel),
             Door::Socket(peer) => {
@@ -98,7 +113,10 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
         // `cmdr <verb>` runs nothing on a Cmdr that doesn't say this.
         capabilities.experimental = Some(BTreeMap::from([(
             answer_code::CAPABILITY.to_string(),
-            JsonObject::new(),
+            JsonObject::from_iter([(
+                answer_code::SIZE_UNITS.to_string(),
+                crate::space_poller::size_format().as_setting().into(),
+            )]),
         )]));
         ServerConfig::new(capabilities)
             // `rmcp` names itself otherwise: its default comes from its own build env.
@@ -140,7 +158,12 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
         let client_left = context.ct;
         let watching = context.meta.get_progress_token();
         // A client's disconnect is its cancel: it also takes down whatever the tool holds open.
-        let declared = context.peer.peer_info().map(|info| info.client_info.name.clone());
+        let client = context.peer.peer_info();
+        let declared = client.as_ref().map(|info| info.client_info.name.clone());
+        let leaves_with_its_input = client.as_ref().is_some_and(|info| {
+            let named = info.capabilities.experimental.as_ref();
+            named.is_some_and(|named| named.contains_key(answer_code::LEAVES_WITH_ITS_INPUT))
+        });
         let ctx = self.ctx(client_left.clone(), declared.as_deref());
         #[cfg(test)]
         tests::saw(&ctx);
@@ -152,6 +175,12 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
                 // allowed-log-private: a name from the tool table
                 log::debug!("MCP: tool {logged_name} stopped, the client went away");
                 Err(ToolError::internal("The client went away before this finished."))
+            }
+            () = self.input_ended.cancelled(), if leaves_with_its_input => {
+                // allowed-log-private: a name from the tool table
+                log::debug!("MCP: tool {logged_name} stopped, its `cmdr` command has ended");
+                client_left.cancel();
+                Err(ToolError::internal("The command ended before this finished."))
             }
         };
 

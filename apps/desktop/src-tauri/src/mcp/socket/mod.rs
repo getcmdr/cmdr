@@ -81,9 +81,11 @@ async fn serve_connection<R, S>(
     peer::log_connected(&peer);
     let peer = Arc::new(peer);
     let (read, write) = tokio::io::split(stream);
-    let read = PinnedReader::new(read, pin);
+    let input_ended = CancellationToken::new();
+    let read = PinnedReader::new(read, pin, input_ended.clone());
     let session = async move {
-        match CmdrMcpHandler::new(app, Door::Socket(peer)).serve((read, write)).await {
+        let handler = CmdrMcpHandler::new(app, Door::Socket(peer)).reading_until(input_ended);
+        match handler.serve((read, write)).await {
             Ok(running) => {
                 let _ = running.waiting().await;
             }
@@ -103,6 +105,8 @@ async fn serve_connection<R, S>(
 mod credit_tests;
 #[cfg(all(test, unix))] // Its folders are real paths under `/`, as the credit cells' are.
 mod exit_code_tests;
+#[cfg(all(test, unix))] // It shares the credit cells' app.
+mod hang_up_tests;
 #[cfg(all(test, unix))] // It shares the credit cells' session.
 mod progress_tests;
 // The test client speaks to a Unix socket; the pipe's listener has no client here.

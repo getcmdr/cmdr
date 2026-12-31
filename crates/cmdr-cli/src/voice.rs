@@ -6,6 +6,8 @@ use std::io::Write;
 use serde_json::{Value, json};
 
 use crate::plain::{json_line, shown};
+use crate::sentences;
+use crate::sizes::Units;
 
 /// How an answer comes out on stdout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +28,8 @@ pub(crate) struct Voice<'o> {
     pub(crate) live: bool,
     /// How long the live line is now.
     pub(crate) on_screen: usize,
+    /// How the person's window writes a size, once Cmdr has said.
+    pub(crate) units: Units,
 }
 
 impl Voice<'_> {
@@ -54,12 +58,15 @@ impl Voice<'_> {
         if !self.live {
             return;
         }
-        let line = match (status["state"].as_str(), status["progress"]["spoken"].as_str()) {
-            (Some("queued"), _) => "waiting for its turn",
-            (_, Some(spoken)) => spoken,
-            _ => "getting ready",
+        let line = match (
+            status["state"].as_str(),
+            sentences::how_far(&status["progress"], self.units),
+        ) {
+            (Some("queued"), _) => "waiting for its turn".to_string(),
+            (_, Some(far)) => far,
+            _ => "getting ready".to_string(),
         };
-        let line = format!("cmdr: {}", shown(line));
+        let line = format!("cmdr: {line}");
         let width = line.chars().count();
         let gap = " ".repeat(self.on_screen.saturating_sub(width));
         let _ = write!(self.err, "\r{line}{gap}").and_then(|()| self.err.flush());

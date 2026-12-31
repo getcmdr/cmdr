@@ -168,7 +168,8 @@ pub fn set_size_format(format: FileSizeFormat) {
     SIZE_FORMAT_SI.store(format == FileSizeFormat::Si, Ordering::Relaxed);
 }
 
-fn size_format() -> FileSizeFormat {
+/// `appearance.fileSizeFormat` as it's applied now.
+pub(crate) fn size_format() -> FileSizeFormat {
     if SIZE_FORMAT_SI.load(Ordering::Relaxed) {
         FileSizeFormat::Si
     } else {

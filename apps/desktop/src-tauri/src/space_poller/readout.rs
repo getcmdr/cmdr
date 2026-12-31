@@ -40,6 +40,14 @@ impl FileSizeFormat {
         }
     }
 
+    /// The setting's stored value.
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            Self::Binary => "binary",
+            Self::Si => "si",
+        }
+    }
+
     fn base(self) -> f64 {
         match self {
             Self::Binary => 1024.0,
