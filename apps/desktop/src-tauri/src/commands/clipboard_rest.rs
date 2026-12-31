@@ -21,8 +21,8 @@ use crate::clipboard::cut_paste::CutEnd;
 use crate::clipboard::remote::EntryMark;
 
 /// `cut-rest-left`: a paste of cut files brought some of them and stopped, and the clipboard holds the others
-/// now, still cut, a folder that arrived in part among them. Sent once they're there, so after the move's own ending, and never when the clipboard
-/// had moved on.
+/// now, still cut, a folder that arrived in part among them. Sent once they're there, so after the move's own
+/// ending, and never when the clipboard had moved on.
 #[derive(Debug, Clone, serde::Serialize, specta::Type, tauri_specta::Event)]
 #[tauri_specta(event_name = "cut-rest-left")]
 #[serde(rename_all = "camelCase")]
