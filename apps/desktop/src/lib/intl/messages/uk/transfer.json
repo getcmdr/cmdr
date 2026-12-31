@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, =1 {{countText} файл уже був на місці, а його оригінал залишився там, де був.} one {{countText} файл уже був на місці, а оригінали залишилися там, де були.} few {{countText} файли вже були на місці, а оригінали залишилися там, де були.} many {{countText} файлів уже були на місці, а оригінали залишилися там, де були.} other {{countText} файлу вже були на місці, а оригінали залишилися там, де були.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} файл, який потрапив у місце призначення до зупинки переміщення, досі в обох місцях.} few {{countText} файли, які потрапили в місце призначення до зупинки переміщення, досі в обох місцях.} many {{countText} файлів, які потрапили в місце призначення до зупинки переміщення, досі в обох місцях.} other {{countText} файлу, які потрапили в місце призначення до зупинки переміщення, досі в обох місцях.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} замкнений елемент залишився там, де був.} few {{countText} замкнені елементи залишилися там, де були.} many {{countText} замкнених елементів залишилися там, де були.} other {{countText} замкненого елемента залишилися там, де були.}}",
   "@transfer.lockedSkipped": {

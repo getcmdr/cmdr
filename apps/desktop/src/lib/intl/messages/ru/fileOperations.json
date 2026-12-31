@@ -956,9 +956,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, =1 {{countText} файл уже был на месте, а его оригинал остался там, где был} one {{countText} файл уже был на месте, а оригиналы остались там, где были} few {{countText} файла уже были на месте, а оригиналы остались там, где были} many {{countText} файлов уже были на месте, а оригиналы остались там, где были} other {{countText} файла уже были на месте, а оригиналы остались там, где были}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} файл, который попал в место назначения до остановки перемещения, все еще в обоих местах} few {{countText} файла, которые попали в место назначения до остановки перемещения, все еще в обоих местах} many {{countText} файлов, которые попали в место назначения до остановки перемещения, все еще в обоих местах} other {{countText} файла, которые попали в место назначения до остановки перемещения, все еще в обоих местах}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "Отменить",
   "@fileOperations.transferProgress.undo": {
@@ -1620,6 +1620,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr остановился до того, как хотя бы один файл покинул прежнее место.} one {Cmdr переместил {movedText} файл и остановился.} few {Cmdr переместил {movedText} файла и остановился.} many {Cmdr переместил {movedText} файлов и остановился.} other {Cmdr переместил {movedText} файла и остановился.}} {staying, plural, one {{stayingText} файл остался на прежнем месте.} few {{stayingText} файла остались на прежних местах.} many {{stayingText} файлов остались на прежних местах.} other {{stayingText} файла осталось на прежних местах.}} Копии, которые уже попали в место назначения, останутся там.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr остановился, не успев переместить остальные файлы. Все, что еще не перемещено, осталось на прежнем месте. Копии, которые уже попали в место назначения, останутся там.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr остановился, не успев переместить остальные файлы.} one {Cmdr переместил еще {movedText} файл и остановился.} few {Cmdr переместил еще {movedText} файла и остановился.} many {Cmdr переместил еще {movedText} файлов и остановился.} other {Cmdr переместил еще {movedText} файла и остановился.}} {staying, plural, one {{stayingText} файл остался на прежнем месте.} few {{stayingText} файла остались на прежних местах.} many {{stayingText} файлов остались на прежних местах.} other {{stayingText} файла осталось на прежних местах.}} Копии, которые уже попали в место назначения, останутся там.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2455,6 +2459,10 @@
   "fileOperations.partlyDone.titleMoved": "Перемещено файлов: {doneText} из {totalText}",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "Перемещено файлов: {doneText} из {totalText}, в обоих местах: {bothText}",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Не удалось скопировать файл} few {Не удалось скопировать ни один файл из {totalText}} many {Не удалось скопировать ни один файл из {totalText}} other {Не удалось скопировать ни один файл из {totalText}}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

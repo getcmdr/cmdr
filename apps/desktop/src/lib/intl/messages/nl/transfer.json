@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, one {{countText} bestand stond er al, en het origineel is gebleven waar het was.} other {{countText} bestanden stonden er al, en de originelen zijn gebleven waar ze waren.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} bestand dat al was aangekomen voordat het verplaatsen stopte, staat nog op beide plekken.} other {{countText} bestanden die al waren aangekomen voordat het verplaatsen stopte, staan nog op beide plekken.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} beveiligd onderdeel is gebleven waar het was.} other {{countText} beveiligde onderdelen zijn gebleven waar ze waren.}}",
   "@transfer.lockedSkipped": {

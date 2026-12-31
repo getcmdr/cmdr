@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, other {{countText} 个文件已经在那里了，原文件留在了原处。}}",
+  "transfer.broughtBeforeMove": "{count, plural, other {{countText} 个文件在移动停下之前就已经到达，现在仍然两处都有。}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, other {有 {countText} 个已锁定的项目留在了原处。}}",
   "@transfer.lockedSkipped": {

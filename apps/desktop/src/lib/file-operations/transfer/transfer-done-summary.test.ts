@@ -336,11 +336,17 @@ describe('doneSkippedLines of "Copy the rest"', () => {
 })
 
 describe('doneSkippedLines of "Move the rest"', () => {
+  it('never sounds like one file told twice beside a skip', () => {
+    const move = event({ operationType: 'move', filesProcessed: 6, filesSkipped: 2, filesBroughtBefore: 1 })
+    expect(doneSkippedLines(move)).toEqual([
+      '1 file that arrived before the move stopped is still in both places',
+      'Skipped 1 file that already existed',
+    ])
+  })
+
   it('says that the originals of what was already there are still in their folder too', () => {
     const moved = event({ operationType: 'move', filesSkipped: 341, filesBroughtBefore: 341 })
-    expect(doneSkippedLines(moved)).toEqual([
-      '341 files were already there, and their originals stayed where they were',
-    ])
+    expect(doneSkippedLines(moved)).toEqual(['341 files that arrived before the move stopped are still in both places'])
   })
 })
 

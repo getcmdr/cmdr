@@ -957,9 +957,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} fájl már ott volt, és az eredetije a helyén maradt} other {{countText} fájl már ott volt, és az eredetijük a helyén maradt}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} fájl, amely még az áthelyezés leállása előtt megérkezett, továbbra is megvan mindkét helyen} other {{countText} fájl, amely még az áthelyezés leállása előtt megérkezett, továbbra is megvan mindkét helyen}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "Visszavonás",
   "@fileOperations.transferProgress.undo": {
@@ -1621,6 +1621,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {A Cmdr leállt, mielőtt bármelyik fájl elkerült volna a régi helyéről.} one {A Cmdr áthelyezett {movedText} fájlt, aztán leállt.} other {A Cmdr áthelyezett {movedText} fájlt, aztán leállt.}} {staying, plural, one {{stayingText} fájl még a régi helyén van.} other {{stayingText} fájl még a régi helyén van.}} A célhelyre már megérkezett másolatok ott maradnak.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "A Cmdr leállt, mielőtt további fájlokat helyezett volna át. Ami még nem került át, az a régi helyén van. A célhelyre már megérkezett másolatok ott maradnak.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {A Cmdr leállt, mielőtt további fájlokat helyezett volna át.} one {A Cmdr még {movedText} fájlt helyezett át, aztán leállt.} other {A Cmdr még {movedText} fájlt helyezett át, aztán leállt.}} {staying, plural, one {{stayingText} fájl még a régi helyén van.} other {{stayingText} fájl még a régi helyén van.}} A célhelyre már megérkezett másolatok ott maradnak.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2457,6 +2461,10 @@
   "fileOperations.partlyDone.titleMoved": "Áthelyezve: {doneText} / {totalText} fájl",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "Áthelyezve: {doneText} / {totalText} fájl, {bothText} mindkét helyen",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {A fájlt nem sikerült átmásolni} other {{totalText} fájlból egyet sem sikerült átmásolni}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

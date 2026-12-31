@@ -151,7 +151,20 @@ describe('"Copy the rest" and "Move the rest"', () => {
   it('say that a move left the originals of those files where they were, so they’re in both places', () => {
     const input = { filesProcessed: 3000, filesSkipped: 341, filesBroughtBefore: 341 }
     expect(composeTransferCompleteToast({ operationType: 'move', ...input })).toBe(
-      'Move complete: moved 2,659 files. 341 files were already there, and their originals stayed where they were.',
+      'Move complete: moved 2,659 files. 341 files that arrived before the move stopped are still in both places.',
+    )
+  })
+
+  it('never sound like one file told twice when a skip comes beside a kept original', () => {
+    const said = composeTransferCompleteToast({
+      operationType: 'move',
+      filesProcessed: 6,
+      filesSkipped: 2,
+      filesBroughtBefore: 1,
+    })
+    expect(said).toBe(
+      'Move complete: moved 4, skipped 1. 1 file was already at the target. ' +
+        '1 file that arrived before the move stopped is still in both places.',
     )
   })
 

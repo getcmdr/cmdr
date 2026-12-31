@@ -183,9 +183,9 @@
   "@fileOperations.transferProgress.doneSkipped": {
     "sourceHash": "e4d97f9"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} archivo ya estaba ahí y su original se quedó donde estaba} many {{countText} archivos ya estaban ahí y sus originales se quedaron donde estaban} other {{countText} archivos ya estaban ahí y sus originales se quedaron donde estaban}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} archivo que llegó antes de que se detuviera el movimiento sigue en ambos lugares} many {{countText} archivos que llegaron antes de que se detuviera el movimiento siguen en ambos lugares} other {{countText} archivos que llegaron antes de que se detuviera el movimiento siguen en ambos lugares}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "651930c"
+    "sourceHash": "253d111"
   },
   "fileOperations.transferProgress.undoWaitingTooltip": "Podrás deshacer esta operación en un momento, cuando Cmdr termine de registrar lo que hizo.",
   "@fileOperations.transferProgress.undoWaitingTooltip": {
@@ -278,6 +278,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr se detuvo antes de que ningún archivo saliera de su lugar.} one {Cmdr movió {movedText} archivo y se detuvo.} many {Cmdr movió {movedText} archivos y se detuvo.} other {Cmdr movió {movedText} archivos y se detuvo.}} {staying, plural, one {{stayingText} archivo sigue donde estaba.} many {{stayingText} archivos siguen donde estaban.} other {{stayingText} archivos siguen donde estaban.}} Las copias que ya llegaron al destino se quedan ahí.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "c9bd7bf"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr se detuvo antes de mover más archivos. Lo que aún no se movió sigue donde estaba. Las copias que ya llegaron al destino se quedan ahí.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "c3c0e6c"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr se detuvo antes de mover más archivos.} one {Cmdr movió {movedText} archivo más y se detuvo.} many {Cmdr movió {movedText} archivos más y se detuvo.} other {Cmdr movió {movedText} archivos más y se detuvo.}} {staying, plural, one {{stayingText} archivo sigue donde estaba.} many {{stayingText} archivos siguen donde estaban.} other {{stayingText} archivos siguen donde estaban.}} Las copias que ya llegaron al destino se quedan ahí.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -590,6 +594,10 @@
   "fileOperations.partlyDone.titleMoved": "Se movieron {doneText} de {totalText} archivos",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "7a33fd8"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "Se movieron {doneText} de {totalText} archivos, {bothText} en ambos lugares",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "e57c73e"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {No se pudo copiar el archivo} many {No se pudo copiar ninguno de los {totalText} archivos} other {No se pudo copiar ninguno de los {totalText} archivos}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

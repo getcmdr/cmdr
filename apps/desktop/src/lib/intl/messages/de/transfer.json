@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, one {{countText} Datei war bereits da, und das Original ist geblieben, wo es war.} other {{countText} Dateien waren bereits da, und die Originale sind geblieben, wo sie waren.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} Datei, die angekommen war, bevor das Bewegen gestoppt hat, liegt noch an beiden Orten.} other {{countText} Dateien, die angekommen waren, bevor das Bewegen gestoppt hat, liegen noch an beiden Orten.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} geschütztes Objekt ist geblieben, wo es war.} other {{countText} geschützte Objekte sind geblieben, wo sie waren.}}",
   "@transfer.lockedSkipped": {

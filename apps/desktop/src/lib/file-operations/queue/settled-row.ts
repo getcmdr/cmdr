@@ -3,7 +3,7 @@
 import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { isCuredOutside, isMissingRight, offersRetry } from '../transfer/transfer-error-display-meta'
-import { factsOfRow, gotAnywhere, hasRest, partlyDoneTitle } from '../partly-done/partly-done-wording'
+import { factsOfRow, gotAnywhere, hasRest, partlyDoneTitle, stoppedTitle } from '../partly-done/partly-done-wording'
 
 /**
  * Whether the row offers Retry. The backend kept how the operation started (`canRetry`); a stopped one's
@@ -38,8 +38,7 @@ export function offersRestAfterMissingRight({
 export function settledTitle(snapshot: OperationSnapshot): string | null {
   const facts = factsOfRow(snapshot)
   if (facts === null || (snapshot.status !== 'partly_done' && facts.done === 0)) return null
-  // A stopped Retry of one is its own job in the list, so its row counts its own files.
-  return partlyDoneTitle(snapshot.status === 'partly_done' ? facts : { ...facts, retryOf: null })
+  return snapshot.status === 'partly_done' ? partlyDoneTitle(facts) : stoppedTitle(facts)
 }
 
 /** What the row's Retry says: "Copy the rest" on a stopped copy or move that had got anywhere, as its

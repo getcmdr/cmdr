@@ -83,9 +83,9 @@
   "@transfer.leftOutByFilter": {
     "sourceHash": "1ccab1b"
   },
-  "transfer.broughtBeforeMove": "{count, plural, one {{countText} archivo ya estaba ahí y su original se quedó donde estaba.} many {{countText} archivos ya estaban ahí y sus originales se quedaron donde estaban.} other {{countText} archivos ya estaban ahí y sus originales se quedaron donde estaban.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} archivo que llegó antes de que se detuviera el movimiento sigue en ambos lugares.} many {{countText} archivos que llegaron antes de que se detuviera el movimiento siguen en ambos lugares.} other {{countText} archivos que llegaron antes de que se detuviera el movimiento siguen en ambos lugares.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "c707a75"
+    "sourceHash": "4434d59"
   },
   "transfer.skipReason.changed": "{count, plural, one {{countText} elemento cambió después de la revisión.} many {{countText} elementos cambiaron después de la revisión.} other {{countText} elementos cambiaron después de la revisión.}}",
   "@transfer.skipReason.changed": {

@@ -2835,7 +2835,7 @@ is a file the first run never landed.
 - **Its ending is `LeftOut::BroughtBefore`**, one of `files_skipped` and `items_skipped` and counted apart as well:
   `WriteCompleteEvent::files_brought_before`, `TransferTally::brought_before` (❗ not in the tally's `skipped`), the
   log's `items_brought_before`, and `TreeRowState::AlreadyThere`. Nobody chose to skip it, so every surface a person
-  reads says "already there". An agent's list keeps it as a conflict.
+  reads says "already there", and a move's that it's in both places. An agent's list keeps it as a conflict.
 
 - **What's known**: which file landed where, by source AND place (`types/landed_before.rs::Brought`, noted by
   `PlacedEntries::note_from` / `note_app_from`), through a Retry of a Retry too. By place alone, a second picked item of

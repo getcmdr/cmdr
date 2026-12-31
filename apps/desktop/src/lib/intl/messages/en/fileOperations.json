@@ -1534,9 +1534,9 @@
       "countText": "the same number, already formatted for display (e.g. 1,234)"
     }
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} file was already there, and its original stayed where it was} other {{countText} files were already there, and their originals stayed where they were}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} file that arrived before the move stopped is still in both places} other {{countText} files that arrived before the move stopped are still in both places}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "description": "Like doneBroughtBefore, but for a move (“Move the rest”). These files had arrived the first time, before the move stopped, and Cmdr hadn’t removed their originals. This run left both alone, so each of them is in both places now, and the person may want to delete the originals. A neutral fact, no full stop.",
+    "description": "Like doneBroughtBefore, but for a move (“Move the rest”). These files had arrived before the move stopped, and Cmdr hadn’t removed their originals. This run compared each with its original and left both alone, so each of them is in both places, and the person may want to look at them. It can follow a sentence about other files that were skipped because they were “already at the target”, so it must never read as one of those told again: say when they arrived and that they’re in both places, ❌ not that they were “already there”. A neutral fact, no full stop. Word it like transfer.broughtBeforeMove.",
     "placeholders": {
       "count": "how many files, used only to pick the plural form",
       "countText": "the same number, already formatted for display (e.g. 1,234)"
@@ -2555,6 +2555,10 @@
       "staying": "how many files are still in their old place, used only to pick the plural form",
       "stayingText": "the same number, already formatted for display (e.g. 1,234)"
     }
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr stopped before any more files were moved. What wasn’t moved yet is still in its old place. Copies that already reached the destination stay there.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "description": "Like fileOperations.cancelRollback.moveRestStopped, for one that was stopped while Cmdr was still counting the files, or while it waited in the queue, so there are no numbers. The person picked anything from one file to a folder of thousands, so ❌ don’t say how many originals are left. The first and the third sentence are word for word those of moveRestStopped with nothing moved."
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr stopped before any more files were moved.} one {Cmdr moved {movedText} more file, then stopped.} other {Cmdr moved {movedText} more files, then stopped.}} {staying, plural, one {{stayingText} file is still in its old place.} other {{stayingText} files are still in their old place.}} Copies that already reached the destination stay there.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -3866,6 +3870,15 @@
     "placeholders": {
       "doneText": "how many made it, already formatted for display",
       "totalText": "how many files the job had, always two or more, already formatted for display"
+    }
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "Moved {doneText} of {totalText} files, {bothText} in both places",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "description": "Title of a queue row whose move had to stop: fileOperations.partlyDone.titleMoved, for one that also left files in both places, copied to the new one with the original still in the old one. Word the first half exactly like that one. A row has little room, so keep it short. The files it says nothing of are the ones the move never got to.",
+    "placeholders": {
+      "doneText": "how many made it, already formatted for display",
+      "totalText": "how many files the job had, always two or more, already formatted for display",
+      "bothText": "how many are in both places, one or more, already formatted for display"
     }
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {The file couldn’t be copied} other {None of the {totalText} files could be copied}}",

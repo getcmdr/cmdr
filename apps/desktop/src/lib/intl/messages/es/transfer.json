@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, one {{countText} archivo ya estaba ahí y su original se ha quedado donde estaba.} many {{countText} archivos ya estaban ahí y sus originales se han quedado donde estaban.} other {{countText} archivos ya estaban ahí y sus originales se han quedado donde estaban.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} archivo que llegó antes de que se detuviera el movimiento sigue en ambos sitios.} many {{countText} archivos que llegaron antes de que se detuviera el movimiento siguen en ambos sitios.} other {{countText} archivos que llegaron antes de que se detuviera el movimiento siguen en ambos sitios.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} elemento bloqueado se ha quedado donde estaba.} many {{countText} elementos bloqueados se han quedado donde estaban.} other {{countText} elementos bloqueados se han quedado donde estaban.}}",
   "@transfer.lockedSkipped": {

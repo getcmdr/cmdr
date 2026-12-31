@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, other {{countText} tệp đã có sẵn ở đó, và bản gốc vẫn nằm nguyên chỗ cũ.}}",
+  "transfer.broughtBeforeMove": "{count, plural, other {{countText} tệp đã đến đích trước khi việc di chuyển dừng lại vẫn nằm ở cả hai nơi.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, other {{countText} mục bị khóa vẫn nằm nguyên chỗ cũ.}}",
   "@transfer.lockedSkipped": {

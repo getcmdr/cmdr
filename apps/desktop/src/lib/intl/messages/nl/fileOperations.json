@@ -957,9 +957,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} bestand stond er al, en het origineel is gebleven waar het was} other {{countText} bestanden stonden er al, en de originelen zijn gebleven waar ze waren}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} bestand dat al was aangekomen voordat het verplaatsen stopte, staat nog op beide plekken} other {{countText} bestanden die al waren aangekomen voordat het verplaatsen stopte, staan nog op beide plekken}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "Ongedaan maken",
   "@fileOperations.transferProgress.undo": {
@@ -1622,6 +1622,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr is gestopt voordat er een bestand van zijn oude plek weg was.} one {Cmdr heeft {movedText} bestand verplaatst en is toen gestopt.} other {Cmdr heeft {movedText} bestanden verplaatst en is toen gestopt.}} {staying, plural, one {{stayingText} bestand staat nog op de oude plek.} other {{stayingText} bestanden staan nog op hun oude plek.}} Kopieën die al op de bestemming staan, blijven daar.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr is gestopt voordat er meer bestanden werden verplaatst. Wat nog niet is verplaatst, staat nog op de oude plek. Kopieën die al op de bestemming staan, blijven daar.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr is gestopt voordat er meer bestanden werden verplaatst.} one {Cmdr heeft nog {movedText} bestand verplaatst en is toen gestopt.} other {Cmdr heeft nog {movedText} bestanden verplaatst en is toen gestopt.}} {staying, plural, one {{stayingText} bestand staat nog op de oude plek.} other {{stayingText} bestanden staan nog op hun oude plek.}} Kopieën die al op de bestemming staan, blijven daar.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2458,6 +2462,10 @@
   "fileOperations.partlyDone.titleMoved": "{doneText} van {totalText} bestanden verplaatst",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "{doneText} van {totalText} bestanden verplaatst, {bothText} op beide plekken",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Het bestand kon niet worden gekopieerd} other {Geen van de {totalText} bestanden kon worden gekopieerd}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

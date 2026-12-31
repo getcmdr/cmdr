@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, one {{countText} fájl már ott volt, és az eredetije a helyén maradt.} other {{countText} fájl már ott volt, és az eredetijük a helyén maradt.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} fájl, amely még az áthelyezés leállása előtt megérkezett, továbbra is megvan mindkét helyen.} other {{countText} fájl, amely még az áthelyezés leállása előtt megérkezett, továbbra is megvan mindkét helyen.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} zárolt elem a helyén maradt.} other {{countText} zárolt elem a helyén maradt.}}",
   "@transfer.lockedSkipped": {

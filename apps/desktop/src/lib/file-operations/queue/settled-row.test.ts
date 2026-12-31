@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { OperationSnapshot, TransferTally, WriteOperationError } from '#lib/ipc/bindings.js'
 import { keptRow, tally } from '../partly-done/test-left-behind'
 import { failureReasonFor } from './failure-reason'
-import { offersRowRetry, rowRetryKey } from './settled-row'
+import { offersRowRetry, rowRetryKey, settledTitle } from './settled-row'
 
 const denied: WriteOperationError = {
   type: 'permission_denied',
@@ -35,6 +35,25 @@ function row(error: WriteOperationError, numbers: TransferTally | null, over: Pa
     ...over,
   })
 }
+
+describe('the title of a stopped move', () => {
+  it('says how many are in both places beside how many moved', () => {
+    const numbers = tally({ total: 1_000, done: 333, inBothPlaces: 334, notReached: 333, notTransferred: 0 })
+    expect(settledTitle(row(denied, numbers))).toBe('Moved 333 of 1,000 files, 334 in both places')
+  })
+
+  it('counts the ones that an earlier run had brought, whose originals are there still', () => {
+    const numbers = tally({ total: 667, done: 333, broughtBefore: 334, notTransferred: 0 })
+    expect(settledTitle(row(denied, numbers))).toBe('Moved 333 of 667 files, 334 in both places')
+  })
+
+  it('says nothing of it for a copy, or where none is', () => {
+    const none = tally({ total: 10, done: 4, notReached: 6, notTransferred: 0 })
+    expect(settledTitle(row(denied, none))).toBe('Moved 4 of 10 files')
+    const copy = tally({ total: 10, done: 4, broughtBefore: 3, notReached: 3, notTransferred: 0 })
+    expect(settledTitle(row(denied, copy, { operationType: 'copy' }))).toBe('Copied 4 of 10 files')
+  })
+})
 
 describe('an extract that a full disk stopped', () => {
   it('says "Retry", since it starts over in a new folder', () => {

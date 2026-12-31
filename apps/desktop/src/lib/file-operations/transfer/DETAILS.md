@@ -1660,7 +1660,8 @@ every file has already arrived) has some of the user's originals gone for good a
 `moveStopped` says how many files moved, how many are still in their old place, and that the copies stay. Where nobody
 counted files (a move out of a zip), `moveAlreadyLanded` says that Cmdr stopped before all the originals were gone, that
 everything it moved is at the destination and staying there, and how many originals are still in the folder the move
-started from ("in whole or in part": the stop can land halfway through a folder). ❌ It never says "while removing the
+started from ("in whole or in part": the stop can land halfway through a folder). A rest that was still counting, or
+waiting in the queue, names no number at all (`moveRestStoppedUncounted`). ❌ It never says "while removing the
 originals": a move between volumes removes them in batches while it still copies, and most cancels land in the copying,
 where the count includes what it never got to. A move into a zip says the same once the zip is written — at `info`,
 because nothing went wrong, and claiming no undo, because none is coming. The removal clause earns its length: without
@@ -1950,12 +1951,13 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   doesn't open under the modal.
 - **What it shows**: a past-tense title off `WriteCompleteEvent` that counts what the operation DID, skips excluded
   ("Copied 1,234 files", "Nothing copied" when all were skipped), with a line of its own for the files a stopped job had
-  brought before "Copy the rest" (`brought-before.ts`: "were already there", ❌ never "skipped"); both bars full from
-  the completion's own counts (each from the last tick where that's higher: a folder skipped whole is one item of no
-  size in the completion, and all its files in the bars), with no rate or time left; the #483 caption; the tree, when it
-  was showing; then `TransferDoneSummary`: size, time, and average speed (time from the snapshot's `startedAt`, the
-  admission stamp, so an adopted dialog has it too; under a second or unknown, the size alone), the conflict skips
-  ("Skipped 12 files that already existed"), and what the OS refused to trash, in the trash toast's own words.
+  brought before "Copy the rest" (`brought-before.ts`: "were already there", ❌ never "skipped"; for a move that they're
+  "still in both places", or beside a skip it reads as one file told twice); both bars full from the completion's own
+  counts (each from the last tick where that's higher: a folder skipped whole is one item of no size in the completion,
+  and all its files in the bars), with no rate or time left; the #483 caption; the tree, when it was showing; then
+  `TransferDoneSummary`: size, time, and average speed (time from the snapshot's `startedAt`, the admission stamp, so an
+  adopted dialog has it too; under a second or unknown, the size alone), the conflict skips ("Skipped 12 files that
+  already existed"), and what the OS refused to trash, in the trash toast's own words.
 - **Toasts stay quiet about what the dialog says** (`planCompletionToasts`, shared by the started and adopted arms): no
   plain completion toast and no refused-trash toast while kept open, but one that carries something the dialog doesn't
   (items a move left behind, metadata the destination couldn't keep, Locked items, files an archive still holds) still

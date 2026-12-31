@@ -537,6 +537,15 @@ describe('readCancelRollback', () => {
       )
     })
 
+    it('says of a rest that was still counting what is true for any number of files', () => {
+      // One picked folder can hold a thousand files, and nobody knows how many there are.
+      const uncounted = rollback({ originalsStillInPlace: { count: 1, files: null }, goesOn: true })
+      expect(readCancelRollback(uncounted, 'move')?.headline).toBe(
+        'Cmdr stopped before any more files were moved. What wasn’t moved yet is still in its old place. ' +
+          'Copies that already reached the destination stay there.',
+      )
+    })
+
     it('says plainly that originals were going, so the user knows some may be gone', () => {
       // The count alone would leave that to inference. The user needs to read
       // it, without the line turning into a warning about something wrong, and

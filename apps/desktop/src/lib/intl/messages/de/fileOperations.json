@@ -958,9 +958,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} Datei war bereits da, und das Original ist geblieben, wo es war} other {{countText} Dateien waren bereits da, und die Originale sind geblieben, wo sie waren}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} Datei, die angekommen war, bevor das Bewegen gestoppt hat, liegt noch an beiden Orten} other {{countText} Dateien, die angekommen waren, bevor das Bewegen gestoppt hat, liegen noch an beiden Orten}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "Widerrufen",
   "@fileOperations.transferProgress.undo": {
@@ -1625,6 +1625,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr hat gestoppt, bevor eine Datei ihren alten Ort verlassen hat.} one {Cmdr hat {movedText} Datei bewegt und dann gestoppt.} other {Cmdr hat {movedText} Dateien bewegt und dann gestoppt.}} {staying, plural, one {{stayingText} Datei liegt noch am alten Ort.} other {{stayingText} Dateien liegen noch am alten Ort.}} Kopien, die schon am Ziel angekommen sind, bleiben dort.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr hat gestoppt, bevor weitere Dateien bewegt wurden. Was noch nicht bewegt wurde, liegt noch am alten Ort. Kopien, die schon am Ziel angekommen sind, bleiben dort.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr hat gestoppt, bevor weitere Dateien bewegt wurden.} one {Cmdr hat {movedText} weitere Datei bewegt und dann gestoppt.} other {Cmdr hat {movedText} weitere Dateien bewegt und dann gestoppt.}} {staying, plural, one {{stayingText} Datei liegt noch am alten Ort.} other {{stayingText} Dateien liegen noch am alten Ort.}} Kopien, die schon am Ziel angekommen sind, bleiben dort.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2464,6 +2468,10 @@
   "fileOperations.partlyDone.titleMoved": "{doneText} von {totalText} Dateien bewegt",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "{doneText} von {totalText} Dateien bewegt, {bothText} an beiden Orten",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Die Datei konnte nicht kopiert werden} other {Keine der {totalText} Dateien konnte kopiert werden}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

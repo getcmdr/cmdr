@@ -302,6 +302,8 @@ export function landedMoveHeadline({ count, files }: OriginalsStillInPlace, goes
       stayingText: formatNumber(files.left),
     })
   }
+  // ❗ The rest of a stopped move that was still counting: "One original" can be a folder of a thousand files.
+  if (goesOn) return tString('fileOperations.cancelRollback.moveRestStoppedUncounted')
   return tString('fileOperations.cancelRollback.moveAlreadyLanded', { countText: formatNumber(count), count })
 }
 

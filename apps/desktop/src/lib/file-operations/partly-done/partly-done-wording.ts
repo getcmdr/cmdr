@@ -23,6 +23,8 @@ export interface PartlyDoneFacts {
   done: number
   /** How many couldn't go. */
   left: number
+  /** A move only: copied, with the original in its old place still. */
+  inBoth: number
   /** Set on a Retry: the job it took the rest of. */
   retryOf: RetryOf | null
 }
@@ -34,8 +36,15 @@ export function factsOfEvent(event: WriteCompleteEvent, retryOf: RetryOf | null)
     // ❗ The backend's own numbers, as the row has them: a file whose original stayed too isn't "now only" there.
     done: event.notTransferred?.tally?.done ?? itemsDone(event),
     left: event.notTransferred?.files ?? 0,
+    inBoth: filesInBothPlaces(event.notTransferred?.tally, event.operationType === 'move'),
     retryOf,
   }
+}
+
+/** How many files a move left in both places. A move brings a file before and leaves its original: were that gone
+ *  too, the rest of it wouldn't have found the file. So one that an earlier run brought is in both as well. */
+function filesInBothPlaces(tally: TransferTally | null | undefined, isMove: boolean): number {
+  return isMove && tally ? tally.inBothPlaces + tally.broughtBefore : 0
 }
 
 /** The facts of a row the queue keeps, or `null` when its numbers aren't known (or it isn't one). */
@@ -48,6 +57,7 @@ export function factsOfRow(snapshot: OperationSnapshot): PartlyDoneFacts | null 
     total: tally.total,
     done: tally.done,
     left: list.files,
+    inBoth: filesInBothPlaces(tally, snapshot.operationType === 'move'),
     retryOf: list.retryOf ?? null,
   }
 }
@@ -181,6 +191,15 @@ export function partlyDoneTitle({ isMove, total, done, left, retryOf }: PartlyDo
   )
 }
 
+/** "Moved 333 of 1,000 files, 334 in both places": a stopped move's row, whose rest would take those too. */
+export function stoppedTitle(facts: PartlyDoneFacts): string {
+  const { done, total, inBoth } = facts
+  // A stopped Retry of one is its own job in the list, so its row counts its own files.
+  if (inBoth === 0) return partlyDoneTitle({ ...facts, retryOf: null })
+  const bothText = formatInteger(inBoth)
+  return tString('fileOperations.partlyDone.titleMovedBoth', { ...outOf(done, total), bothText })
+}
+
 /** "4 files couldn't be copied." A move says where they are. */
 export function leftSentence(facts: Pick<PartlyDoneFacts, 'isMove' | 'left'>, sourceName: string): string {
   return facts.isMove
@@ -300,10 +319,9 @@ export function tallyLines(
 ): TallyLine[] | null {
   if (!gotAnywhere(tally)) return null
   const { source, destination } = names
-  // A move brings a file before and leaves its original: were that gone too, the rest of it wouldn't
-  // have found the file. So "already there" is only half of it, and both lines say one thing.
+  // For a move, "already there" is only half of it, and both lines say one thing.
   const broughtBefore = isMove ? 0 : tally.broughtBefore
-  const inBothPlaces = tally.inBothPlaces + (isMove ? tally.broughtBefore : 0)
+  const inBothPlaces = isMove ? filesInBothPlaces(tally, isMove) : tally.inBothPlaces
   const lines: TallyLine[] = [
     {
       id: 'done',

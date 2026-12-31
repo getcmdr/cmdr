@@ -131,9 +131,9 @@
   "@transfer.broughtBefore": {
     "sourceHash": "c97e001"
   },
-  "transfer.broughtBeforeMove": "{count, plural, one {{countText} soubor už tam byl a původní soubor zůstal, kde byl.} few {{countText} soubory už tam byly a původní soubory zůstaly, kde byly.} many {{countText} souboru už tam bylo a původní soubory zůstaly, kde byly.} other {{countText} souborů už tam bylo a původní soubory zůstaly, kde byly.}}",
+  "transfer.broughtBeforeMove": "{count, plural, one {{countText} soubor, který dorazil, než se přesun zastavil, je pořád na obou místech.} few {{countText} soubory, které dorazily, než se přesun zastavil, jsou pořád na obou místech.} many {{countText} souboru, které dorazilo, než se přesun zastavil, je pořád na obou místech.} other {{countText} souborů, které dorazily, než se přesun zastavil, je pořád na obou místech.}}",
   "@transfer.broughtBeforeMove": {
-    "sourceHash": "75c2e91"
+    "sourceHash": "4a1d86a"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} zamčená položka zůstala na místě.} few {{countText} zamčené položky zůstaly na místě.} many {{countText} zamčené položky zůstalo na místě.} other {{countText} zamčených položek zůstalo na místě.}}",
   "@transfer.lockedSkipped": {

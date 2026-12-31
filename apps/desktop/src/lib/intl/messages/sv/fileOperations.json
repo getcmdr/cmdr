@@ -958,9 +958,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} fil fanns redan där, och originalet stannade där det var} other {{countText} filer fanns redan där, och originalen stannade där de var}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} fil som kom fram innan flytten stoppade finns kvar på båda ställena} other {{countText} filer som kom fram innan flytten stoppade finns kvar på båda ställena}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "Ångra",
   "@fileOperations.transferProgress.undo": {
@@ -1622,6 +1622,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr stoppade innan någon fil hade lämnat sin gamla plats.} one {Cmdr flyttade {movedText} fil och stoppade sedan.} other {Cmdr flyttade {movedText} filer och stoppade sedan.}} {staying, plural, one {{stayingText} fil ligger kvar på sin gamla plats.} other {{stayingText} filer ligger kvar på sina gamla platser.}} Kopior som redan har kommit fram till målet stannar där.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr stoppade innan fler filer hade flyttats. Det som inte har flyttats än ligger kvar på sin gamla plats. Kopior som redan har kommit fram till målet stannar där.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr stoppade innan fler filer hade flyttats.} one {Cmdr flyttade {movedText} fil till och stoppade sedan.} other {Cmdr flyttade {movedText} filer till och stoppade sedan.}} {staying, plural, one {{stayingText} fil ligger kvar på sin gamla plats.} other {{stayingText} filer ligger kvar på sina gamla platser.}} Kopior som redan har kommit fram till målet stannar där.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2459,6 +2463,10 @@
   "fileOperations.partlyDone.titleMoved": "Flyttade {doneText} av {totalText} filer",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "Flyttade {doneText} av {totalText} filer, {bothText} på båda ställena",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Filen gick inte att kopiera} other {Ingen av de {totalText} filerna gick att kopiera}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

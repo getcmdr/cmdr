@@ -957,9 +957,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} soubor už tam byl a původní soubor zůstal, kde byl} few {{countText} soubory už tam byly a původní soubory zůstaly, kde byly} many {{countText} souboru už tam bylo a původní soubory zůstaly, kde byly} other {{countText} souborů už tam bylo a původní soubory zůstaly, kde byly}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, one {{countText} soubor, který dorazil, než se přesun zastavil, je pořád na obou místech} few {{countText} soubory, které dorazily, než se přesun zastavil, jsou pořád na obou místech} many {{countText} souboru, které dorazilo, než se přesun zastavil, je pořád na obou místech} other {{countText} souborů, které dorazily, než se přesun zastavil, je pořád na obou místech}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "Odvolat",
   "@fileOperations.transferProgress.undo": {
@@ -1621,6 +1621,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr se zastavil dřív, než jakýkoli soubor opustil své původní místo.} one {Cmdr přesunul {movedText} soubor a pak se zastavil.} few {Cmdr přesunul {movedText} soubory a pak se zastavil.} many {Cmdr přesunul {movedText} souboru a pak se zastavil.} other {Cmdr přesunul {movedText} souborů a pak se zastavil.}} {staying, plural, one {{stayingText} soubor je pořád na svém původním místě.} few {{stayingText} soubory jsou pořád na svém původním místě.} many {{stayingText} souboru je pořád na svém původním místě.} other {{stayingText} souborů je pořád na svém původním místě.}} Kopie, které už dorazily do cíle, tam zůstanou.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr se zastavil dřív, než přesunul další soubory. Co ještě není přesunuté, je pořád na svém původním místě. Kopie, které už dorazily do cíle, tam zůstanou.",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr se zastavil dřív, než přesunul další soubory.} one {Cmdr přesunul ještě {movedText} soubor a pak se zastavil.} few {Cmdr přesunul ještě {movedText} soubory a pak se zastavil.} many {Cmdr přesunul ještě {movedText} souboru a pak se zastavil.} other {Cmdr přesunul ještě {movedText} souborů a pak se zastavil.}} {staying, plural, one {{stayingText} soubor je pořád na svém původním místě.} few {{stayingText} soubory jsou pořád na svém původním místě.} many {{stayingText} souboru je pořád na svém původním místě.} other {{stayingText} souborů je pořád na svém původním místě.}} Kopie, které už dorazily do cíle, tam zůstanou.",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2457,6 +2461,10 @@
   "fileOperations.partlyDone.titleMoved": "Přesunuto {doneText} z {totalText} souborů",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "Přesunuto {doneText} z {totalText} souborů, {bothText} na obou místech",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, one {Soubor se nepodařilo zkopírovat} few {Žádný z {totalText} souborů se nepodařilo zkopírovat} many {Žádný z {totalText} souborů se nepodařilo zkopírovat} other {Žádný z {totalText} souborů se nepodařilo zkopírovat}}",
   "@fileOperations.partlyDone.titleNoneCopied": {

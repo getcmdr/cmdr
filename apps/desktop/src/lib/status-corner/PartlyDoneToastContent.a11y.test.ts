@@ -38,7 +38,7 @@ describe('PartlyDoneToastContent', () => {
 
 it.each([
   ['copy', '369 files were already there. 4 files couldn’t be copied.'],
-  ['move', '369 files were already there, and their originals stayed where they were. 4 files couldn’t be moved'],
+  ['move', '369 files that arrived before the move stopped are still in both places. 4 files couldn’t be moved'],
 ] as const)('says how many were already there after a partly done rest of a %s', (operationType, text) => {
   const numbers = tally({ total: 3_000, done: 2_627, broughtBefore: 369 })
   const snapshot = keptRow({ operationType, notTransferred: { ...FOUR, tally: numbers } })

@@ -22,6 +22,7 @@ const facts = (over: Partial<PartlyDoneFacts> = {}): PartlyDoneFacts => ({
   total: 700,
   done: 696,
   left: 4,
+  inBoth: 0,
   retryOf: null,
   ...over,
 })

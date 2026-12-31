@@ -955,9 +955,9 @@
   "@fileOperations.transferProgress.doneBroughtBefore": {
     "sourceHash": "059f11e"
   },
-  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, other {{countText} 个文件已经在那里了，原文件留在了原处}}",
+  "fileOperations.transferProgress.doneBroughtBeforeMove": "{count, plural, other {{countText} 个文件在移动停下之前就已经到达，现在仍然两处都有}}",
   "@fileOperations.transferProgress.doneBroughtBeforeMove": {
-    "sourceHash": "6d9fddb"
+    "sourceHash": "7f6b8af"
   },
   "fileOperations.transferProgress.undo": "撤销",
   "@fileOperations.transferProgress.undo": {
@@ -1618,6 +1618,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr 在任何文件离开原处之前就停下了。} other {Cmdr 移动了 {movedText} 个文件，然后停下了。}}{staying, plural, other {还有 {stayingText} 个文件留在原处。}}已经到达目标位置的副本会留在那里。",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStoppedUncounted": "Cmdr 还没移动更多文件就停下了。还没移动的内容留在原处。已经到达目标位置的副本会留在那里。",
+  "@fileOperations.cancelRollback.moveRestStoppedUncounted": {
+    "sourceHash": "1f04a38"
   },
   "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr 还没移动更多文件就停下了。} other {Cmdr 又移动了 {movedText} 个文件，然后停下了。}}{staying, plural, other {还有 {stayingText} 个文件留在原处。}}已经到达目标位置的副本会留在那里。",
   "@fileOperations.cancelRollback.moveRestStopped": {
@@ -2453,6 +2457,10 @@
   "fileOperations.partlyDone.titleMoved": "已移动 {doneText} 个文件，共 {totalText} 个",
   "@fileOperations.partlyDone.titleMoved": {
     "sourceHash": "f75857a"
+  },
+  "fileOperations.partlyDone.titleMovedBoth": "已移动 {doneText} 个文件，共 {totalText} 个，{bothText} 个两处都有",
+  "@fileOperations.partlyDone.titleMovedBoth": {
+    "sourceHash": "4753a82"
   },
   "fileOperations.partlyDone.titleNoneCopied": "{total, plural, other {{totalText} 个文件都无法拷贝}}",
   "@fileOperations.partlyDone.titleNoneCopied": {
