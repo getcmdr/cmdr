@@ -23,6 +23,9 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::file_identity::device_at;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
+use crate::brought_before::is_a_missing_right;
+use crate::types::WriteOperationError;
+
 /// One file in both places.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct InBoth<P> {
@@ -43,12 +46,15 @@ pub(crate) enum Finished {
     Stopped,
 }
 
-/// The pairs a volume move's clash resolver met, for the end of the move.
+/// The pairs a volume move's clash resolver met, for the end of the move, and on both engines what refused to let
+/// an original of one go.
 // DEFAULT-OK: nothing met yet, and only a move that removes its originals asks for them.
 #[derive(Debug, Default)]
 pub(crate) struct BothPlaces {
     finishes: AtomicBool,
     met: Mutex<Vec<InBoth<AppPathBuf>>>,
+    /// Why the first original stays that only a missing right keeps ([`Self::may_not_go`]).
+    refused: Mutex<Option<WriteOperationError>>,
 }
 
 impl BothPlaces {
@@ -66,6 +72,21 @@ impl BothPlaces {
                 size,
             });
         }
+    }
+
+    /// An original that's the same as its copy stays, since its side refused to let it go with `error`. A missing
+    /// right is what the move stops with once it's done with everything else, as the run before it did (#261), so
+    /// that the person reads why and has "Move the rest" once more. ❗ Said only for one that was compared and
+    /// would have gone: any other that stays is no reason to stop.
+    pub(crate) fn may_not_go(&self, error: WriteOperationError) {
+        if is_a_missing_right(&error) {
+            self.refused.lock_ignore_poison().get_or_insert(error);
+        }
+    }
+
+    /// What a move that got through everything stops with all the same.
+    pub(crate) fn first_refusal(&self) -> Option<WriteOperationError> {
+        self.refused.lock_ignore_poison().clone()
     }
 
     /// Whether any is `source` or in it.

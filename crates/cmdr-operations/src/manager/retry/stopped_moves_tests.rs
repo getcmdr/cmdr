@@ -646,3 +646,7 @@ async fn a_destination_that_became_a_link_to_the_originals_takes_none() {
 /// The button that starts the rest (#261), over the same rig.
 #[path = "rest_button_tests.rs"]
 mod rest_button;
+
+/// The same button, pressed before the right it lacked is back (#261).
+#[path = "still_refused_tests.rs"]
+mod still_refused;

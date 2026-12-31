@@ -2883,9 +2883,11 @@ whole start again with its `LandedBefore`, through `retry_failed_operation`.
   `CancelRollback::goes_on`, since its own count leaves out what came before it. A rest canceled from the queue while it
   waits there ends without an event, so it leaves none, and the next paste asks.
 - **An extract has none after a missing right either**, in the dialog and on its row: its Retry does the whole again.
-- **A press before the right is back** ends as done, with those files "already there" still in both places: a comparison
-  whose original won't go keeps both (next section). Then it takes a new move.
-- Pinned by `manager/retry/rest_button_tests.rs`, between disks and between servers.
+- **A press before the right is back** ends as the first stop did, once everything else is through: with the same
+  reason, the row, and the button (`BothPlaces::may_not_go`, `first_refusal`). ❗ Only for an original that was
+  compared, is the same as its copy, and that a missing right alone keeps. One that differs or is in doubt stays with no
+  error, and so does one its side refuses for another reason.
+- Pinned by `manager/retry/rest_button_tests.rs` and `still_refused_tests.rs`, between disks and between servers.
 
 ### Files in both places
 
@@ -2912,6 +2914,9 @@ compares nothing.
   too, which is no second copy), `one_file.rs` with links followed, and, where that can't tell, a scratch file put
   beside the copy that must not show in the original's folder. It's asked after the bytes were read, so a folder that
   turned into a link meanwhile counts.
+- **A folder that holds one whose original stays is never tried** by the local sweep (`SourceSweep::holds_one`): it
+  can't be empty, and a read-only folder refuses to give one up before anybody looks whether it is. That would end the
+  move there, with the files after it still in both places.
 - **When**: at the end, after the barrier. In a folder, what this move copied goes first, then the pairs, then the
   emptied folders, so a Cancel during a long comparison finds the rest moved. A folder the move left out keeps its
   pairs.

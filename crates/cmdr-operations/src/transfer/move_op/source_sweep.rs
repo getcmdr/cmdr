@@ -108,6 +108,9 @@ pub(super) struct SourceSweep {
     /// finished (`both_places.rs`).
     in_both: InBothPlaces,
     finished: RefCell<HashSet<PathBuf>>,
+    /// The folders that hold one of those whose original stays. ❗ They can't be empty, and a folder nobody may
+    /// change refuses to give one up before anybody looks whether it is, which would end the move there.
+    holds_one: RefCell<HashSet<PathBuf>>,
 }
 
 impl SourceSweep {
@@ -178,6 +181,7 @@ impl SourceSweep {
             streams_unwarned_at: None,
             in_both: InBothPlaces::default(),
             finished: RefCell::default(),
+            holds_one: RefCell::default(),
         }
     }
 
@@ -201,6 +205,15 @@ impl SourceSweep {
         landed
             .filter(|original| !original.gone.get())
             .filter_map(|original| Some((original.path.as_path(), original.read_as?.look)))
+    }
+
+    /// `original`, which is `source` or in it, is in both places still.
+    fn note_stays(&self, source: &Path, original: &Path) {
+        if fs::symlink_metadata(original).is_ok() {
+            let folders = original.ancestors().skip(1);
+            let folders = folders.take_while(|folder| folder.starts_with(source));
+            self.holds_one.borrow_mut().extend(folders.map(Path::to_path_buf));
+        }
     }
 
     /// Whether `original` has to stay for its streams.
@@ -477,6 +490,7 @@ pub(super) fn delete_sources_after_move(
                 &spares,
                 &dealt_with,
                 &finish_pairs,
+                &|dir| sweep.holds_one.borrow().contains(dir),
                 &state.mounted_dates,
             ) {
                 Ok(Emptied::Through(kept)) => kept,
@@ -535,6 +549,10 @@ pub(super) fn delete_sources_after_move(
         progress.tick(files.dealt.get(), || name_of(source));
     }
     progress.close(files.dealt.get());
+    // Everything else is through, so what's left is what the person has to put right (`BothPlaces::may_not_go`).
+    if let Some(refusal) = state.both_places.first_refusal() {
+        return Err(stop(refusal, originals_removed));
+    }
 
     Ok(leftovers)
 }
@@ -560,7 +578,7 @@ fn finish_in_both(
     };
     for pair in sweep.in_both.take_in(source) {
         match finish_one(sweep, source, &pair, state, drive, locked, comparing)? {
-            Finished::BothStay => {}
+            Finished::BothStay => sweep.note_stays(source, &pair.original),
             Finished::Stopped => {
                 finished.stopped = true;
                 break;
@@ -619,6 +637,7 @@ fn finish_one(
                 LogPrivate::file_path(&pair.original),
                 LogError(&e)
             );
+            state.both_places.may_not_go(e);
             Ok(Finished::BothStay)
         }
     }
@@ -654,7 +673,8 @@ enum Emptied {
 /// `dealt_with` hears of each file once the sweep is through with it, and whether it went.
 ///
 /// `finish_pairs` finishes what a stopped move left in both places in here, once this move's own files
-/// went, and answers whether a Cancel stopped it. The folders come after it, since those files hold them.
+/// went, and answers whether a Cancel stopped it. The folders come after it, since those files hold them, but for
+/// the ones that `holds_a_pair` knows to hold one still.
 ///
 /// What the person agreed to unlock (`locked`) is unlocked right before it goes:
 /// a Locked folder first, so its children can leave it (and locked again if it
@@ -673,6 +693,7 @@ fn remove_landed(
     spares: &dyn Fn(&Path) -> bool,
     dealt_with: &dyn Fn(&Path, bool),
     finish_pairs: &dyn Fn() -> Result<bool, WriteOperationError>,
+    holds_a_pair: &dyn Fn(&Path) -> bool,
     dates: &MountedDates,
 ) -> Result<Emptied, WriteOperationError> {
     let opened: Vec<_> = swept
@@ -714,6 +735,9 @@ fn remove_landed(
         return Ok(Emptied::Stopped);
     }
     for dir in &swept.scanned_dirs {
+        if holds_a_pair(dir) {
+            continue;
+        }
         if spares(dir) {
             let for_its_own = u32::from(holds_only_junk(dir, os_junk));
             kept.for_streams += for_its_own;

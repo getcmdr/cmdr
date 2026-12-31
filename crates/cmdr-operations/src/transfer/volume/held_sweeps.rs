@@ -197,7 +197,8 @@ impl HeldSweeps {
     }
 
     /// [`Self::sweep_the_rest`], and then the files among `picked` that a stopped move left in both
-    /// places (`crate::both_places`). The ones in a folder go with their folder's sweep.
+    /// places (`crate::both_places`). The ones in a folder go with their folder's sweep. ❗ An original that a
+    /// missing right keeps is an error, but only once all the others are through.
     pub(super) async fn sweep_everything_left(&self, picked: &[AppPathBuf]) -> Result<(), WriteOperationError> {
         self.sweep_the_rest().await?;
         let picked: HashSet<&AppPathBuf> = picked.iter().collect();
@@ -217,7 +218,10 @@ impl HeldSweeps {
                 }
             }
         }
-        Ok(())
+        match self.state.both_places.first_refusal() {
+            Some(refusal) => Err(refusal),
+            None => Ok(()),
+        }
     }
 
     fn comparing(&self, pairs: &[InBoth<AppPathBuf>]) -> ComparingProgress<'_> {
@@ -292,6 +296,8 @@ impl HeldSweeps {
                     LogPrivate::path(&held.source),
                     LogError(&e.error)
                 );
+                let refusal = source_not_removed(&e.path, &held.landed, e.error);
+                self.state.both_places.may_not_go(refusal);
                 return Ok(Finished::BothStay);
             }
             // Nobody knows whether it went, so the history has it, as for any other.
