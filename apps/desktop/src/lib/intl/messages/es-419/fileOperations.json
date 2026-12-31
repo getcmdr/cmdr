@@ -143,6 +143,10 @@
   "@fileOperations.transferProgress.canceledCopyMessage": {
     "sourceHash": "70c4023"
   },
+  "fileOperations.transferProgress.canceledCopyRestMessage": "{count, plural, =0 {Cmdr se detuvo antes de copiar más archivos.} one {Cmdr copió {countText} archivo más y se detuvo.} many {Cmdr copió {countText} archivos más y se detuvo.} other {Cmdr copió {countText} archivos más y se detuvo.}} Lo que ya está en el destino se queda ahí.",
+  "@fileOperations.transferProgress.canceledCopyRestMessage": {
+    "sourceHash": "a488779"
+  },
   "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Cancelaste este movimiento a la Papelera de reciclaje. No se movió nada.} one {Cancelaste este movimiento a la Papelera de reciclaje. {countText} elemento ya está en la Papelera de reciclaje y el resto sigue donde estaba.} many {Cancelaste este movimiento a la Papelera de reciclaje. {countText} elementos ya están en la Papelera de reciclaje y el resto sigue donde estaba.} other {Cancelaste este movimiento a la Papelera de reciclaje. {countText} elementos ya están en la Papelera de reciclaje y el resto sigue donde estaba.}}} other {{count, plural, =0 {Cancelaste este movimiento al basurero. No se movió nada.} one {Cancelaste este movimiento al basurero. {countText} elemento ya está en el basurero y el resto sigue donde estaba.} many {Cancelaste este movimiento al basurero. {countText} elementos ya están en el basurero y el resto sigue donde estaba.} other {Cancelaste este movimiento al basurero. {countText} elementos ya están en el basurero y el resto sigue donde estaba.}}}}",
   "@fileOperations.transferProgress.canceledTrashMessage": {
     "sourceHash": "4448f7e"
@@ -274,6 +278,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr se detuvo antes de que ningún archivo saliera de su lugar.} one {Cmdr movió {movedText} archivo y se detuvo.} many {Cmdr movió {movedText} archivos y se detuvo.} other {Cmdr movió {movedText} archivos y se detuvo.}} {staying, plural, one {{stayingText} archivo sigue donde estaba.} many {{stayingText} archivos siguen donde estaban.} other {{stayingText} archivos siguen donde estaban.}} Las copias que ya llegaron al destino se quedan ahí.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "c9bd7bf"
+  },
+  "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr se detuvo antes de mover más archivos.} one {Cmdr movió {movedText} archivo más y se detuvo.} many {Cmdr movió {movedText} archivos más y se detuvo.} other {Cmdr movió {movedText} archivos más y se detuvo.}} {staying, plural, one {{stayingText} archivo sigue donde estaba.} many {{stayingText} archivos siguen donde estaban.} other {{stayingText} archivos siguen donde estaban.}} Las copias que ya llegaron al destino se quedan ahí.",
+  "@fileOperations.cancelRollback.moveRestStopped": {
+    "sourceHash": "0a9f064"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr omite todo aquello de lo que no está seguro, así que estos elementos se quedaron donde están:",
   "@fileOperations.cancelRollback.leftBehind": {

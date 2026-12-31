@@ -800,6 +800,10 @@
   "@fileOperations.transferProgress.canceledCopyMessage": {
     "sourceHash": "08160ed"
   },
+  "fileOperations.transferProgress.canceledCopyRestMessage": "{count, plural, =0 {Cmdr зупинився, перш ніж скопіювати решту файлів.} one {Cmdr скопіював ще {countText} файл і зупинився.} few {Cmdr скопіював ще {countText} файли і зупинився.} many {Cmdr скопіював ще {countText} файлів і зупинився.} other {Cmdr скопіював ще {countText} файлу і зупинився.}} Те, що вже в місці призначення, там і залишиться.",
+  "@fileOperations.transferProgress.canceledCopyRestMessage": {
+    "sourceHash": "e31d14e"
+  },
   "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Ви скасували це переміщення в Кошик. Нічого не переміщено.} one {Ви скасували це переміщення в Кошик. {countText} елемент уже в Кошику, а решта там, де була.} few {Ви скасували це переміщення в Кошик. {countText} елементи вже в Кошику, а решта там, де була.} many {Ви скасували це переміщення в Кошик. {countText} елементів уже в Кошику, а решта там, де була.} other {Ви скасували це переміщення в Кошик. {countText} елемента вже в Кошику, а решта там, де була.}}} other {{count, plural, =0 {Ви скасували це переміщення в Смітник. Нічого не переміщено.} one {Ви скасували це переміщення в Смітник. {countText} елемент уже в Смітнику, а решта там, де була.} few {Ви скасували це переміщення в Смітник. {countText} елементи вже в Смітнику, а решта там, де була.} many {Ви скасували це переміщення в Смітник. {countText} елементів уже в Смітнику, а решта там, де була.} other {Ви скасували це переміщення в Смітник. {countText} елемента вже в Смітнику, а решта там, де була.}}}}",
   "@fileOperations.transferProgress.canceledTrashMessage": {
     "sourceHash": "78a59c0"
@@ -1616,6 +1620,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr зупинився, перш ніж хоч один файл залишив старе місце.} one {Cmdr перемістив {movedText} файл і зупинився.} few {Cmdr перемістив {movedText} файли і зупинився.} many {Cmdr перемістив {movedText} файлів і зупинився.} other {Cmdr перемістив {movedText} файлу і зупинився.}} {staying, plural, one {{stayingText} файл досі на старому місці.} few {{stayingText} файли досі на старому місці.} many {{stayingText} файлів досі на старому місці.} other {{stayingText} файлу досі на старому місці.}} Копії, які вже потрапили в місце призначення, там і залишаться.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr зупинився, перш ніж перемістити решту файлів.} one {Cmdr перемістив ще {movedText} файл і зупинився.} few {Cmdr перемістив ще {movedText} файли і зупинився.} many {Cmdr перемістив ще {movedText} файлів і зупинився.} other {Cmdr перемістив ще {movedText} файлу і зупинився.}} {staying, plural, one {{stayingText} файл досі на старому місці.} few {{stayingText} файли досі на старому місці.} many {{stayingText} файлів досі на старому місці.} other {{stayingText} файлу досі на старому місці.}} Копії, які вже потрапили в місце призначення, там і залишаться.",
+  "@fileOperations.cancelRollback.moveRestStopped": {
+    "sourceHash": "f30811a"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr пропускає все, у чому не впевнений, тож ці елементи залишилися там, де були:",
   "@fileOperations.cancelRollback.leftBehind": {

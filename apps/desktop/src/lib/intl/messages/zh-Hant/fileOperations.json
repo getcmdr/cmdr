@@ -799,6 +799,10 @@
   "@fileOperations.transferProgress.canceledCopyMessage": {
     "sourceHash": "08160ed"
   },
+  "fileOperations.transferProgress.canceledCopyRestMessage": "{count, plural, =0 {Cmdr 還沒複製更多檔案就停下了。} other {Cmdr 又複製了 {countText} 個檔案，然後停下了。}}已經在目標位置的內容會留在那裡。",
+  "@fileOperations.transferProgress.canceledCopyRestMessage": {
+    "sourceHash": "e31d14e"
+  },
   "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {你已取消這次移到資源回收筒的操作。沒有移動任何項目。} other {你已取消這次移到資源回收筒的操作。{countText} 個項目已經在資源回收筒中，其餘項目仍在原處。}}} other {{count, plural, =0 {你已取消這次移至垃圾桶的操作。沒有移動任何項目。} other {你已取消這次移至垃圾桶的操作。{countText} 個項目已經在垃圾桶中，其餘項目仍在原處。}}}}",
   "@fileOperations.transferProgress.canceledTrashMessage": {
     "sourceHash": "78a59c0"
@@ -1614,6 +1618,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr 在任何檔案離開原處之前就停下了。} other {Cmdr 移動了 {movedText} 個檔案，然後停下了。}}{staying, plural, other {還有 {stayingText} 個檔案留在原處。}}已經到達目標位置的副本會留在那裡。",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr 還沒移動更多檔案就停下了。} other {Cmdr 又移動了 {movedText} 個檔案，然後停下了。}}{staying, plural, other {還有 {stayingText} 個檔案留在原處。}}已經到達目標位置的副本會留在那裡。",
+  "@fileOperations.cancelRollback.moveRestStopped": {
+    "sourceHash": "f30811a"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr 會略過沒有把握的部分，所以這些留了下來：",
   "@fileOperations.cancelRollback.leftBehind": {

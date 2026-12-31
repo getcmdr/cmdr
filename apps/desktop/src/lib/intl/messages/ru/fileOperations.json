@@ -800,6 +800,10 @@
   "@fileOperations.transferProgress.canceledCopyMessage": {
     "sourceHash": "08160ed"
   },
+  "fileOperations.transferProgress.canceledCopyRestMessage": "{count, plural, =0 {Cmdr остановился, не успев скопировать остальные файлы.} one {Cmdr скопировал еще {countText} файл и остановился.} few {Cmdr скопировал еще {countText} файла и остановился.} many {Cmdr скопировал еще {countText} файлов и остановился.} other {Cmdr скопировал еще {countText} файла и остановился.}} Все, что уже попало в место назначения, останется там.",
+  "@fileOperations.transferProgress.canceledCopyRestMessage": {
+    "sourceHash": "e31d14e"
+  },
   "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Вы отменили это перемещение в Корзину. Ничего не перемещено.} one {Вы отменили это перемещение в Корзину. {countText} объект уже в Корзине, а остальные там, где были.} few {Вы отменили это перемещение в Корзину. {countText} объекта уже в Корзине, а остальные там, где были.} many {Вы отменили это перемещение в Корзину. {countText} объектов уже в Корзине, а остальные там, где были.} other {Вы отменили это перемещение в Корзину. {countText} объекта уже в Корзине, а остальные там, где были.}}} other {{count, plural, =0 {Вы отменили это перемещение в Корзину. Ничего не перемещено.} one {Вы отменили это перемещение в Корзину. {countText} объект уже в Корзине, а остальные там, где были.} few {Вы отменили это перемещение в Корзину. {countText} объекта уже в Корзине, а остальные там, где были.} many {Вы отменили это перемещение в Корзину. {countText} объектов уже в Корзине, а остальные там, где были.} other {Вы отменили это перемещение в Корзину. {countText} объекта уже в Корзине, а остальные там, где были.}}}}",
   "@fileOperations.transferProgress.canceledTrashMessage": {
     "sourceHash": "78a59c0"
@@ -1616,6 +1620,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr остановился до того, как хотя бы один файл покинул прежнее место.} one {Cmdr переместил {movedText} файл и остановился.} few {Cmdr переместил {movedText} файла и остановился.} many {Cmdr переместил {movedText} файлов и остановился.} other {Cmdr переместил {movedText} файла и остановился.}} {staying, plural, one {{stayingText} файл остался на прежнем месте.} few {{stayingText} файла остались на прежних местах.} many {{stayingText} файлов остались на прежних местах.} other {{stayingText} файла осталось на прежних местах.}} Копии, которые уже попали в место назначения, останутся там.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr остановился, не успев переместить остальные файлы.} one {Cmdr переместил еще {movedText} файл и остановился.} few {Cmdr переместил еще {movedText} файла и остановился.} many {Cmdr переместил еще {movedText} файлов и остановился.} other {Cmdr переместил еще {movedText} файла и остановился.}} {staying, plural, one {{stayingText} файл остался на прежнем месте.} few {{stayingText} файла остались на прежних местах.} many {{stayingText} файлов остались на прежних местах.} other {{stayingText} файла осталось на прежних местах.}} Копии, которые уже попали в место назначения, останутся там.",
+  "@fileOperations.cancelRollback.moveRestStopped": {
+    "sourceHash": "f30811a"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr пропускает объекты, в которых не уверен, поэтому эти остались на месте:",
   "@fileOperations.cancelRollback.leftBehind": {

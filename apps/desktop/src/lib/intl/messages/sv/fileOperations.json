@@ -802,6 +802,10 @@
   "@fileOperations.transferProgress.canceledCopyMessage": {
     "sourceHash": "08160ed"
   },
+  "fileOperations.transferProgress.canceledCopyRestMessage": "{count, plural, =0 {Cmdr stoppade innan fler filer hade kopierats.} one {Cmdr kopierade {countText} fil till och stoppade sedan.} other {Cmdr kopierade {countText} filer till och stoppade sedan.}} Det som redan finns på målet stannar där.",
+  "@fileOperations.transferProgress.canceledCopyRestMessage": {
+    "sourceHash": "e31d14e"
+  },
   "fileOperations.transferProgress.canceledTrashMessage": "{platform, select, windows {{count, plural, =0 {Du har avbrutit den här flytten till Papperskorgen. Ingenting flyttades.} one {Du har avbrutit den här flytten till Papperskorgen. {countText} objekt ligger redan i Papperskorgen och resten ligger kvar där de var.} other {Du har avbrutit den här flytten till Papperskorgen. {countText} objekt ligger redan i Papperskorgen och resten ligger kvar där de var.}}} other {{count, plural, =0 {Du har avbrutit den här flytten till papperskorgen. Ingenting flyttades.} one {Du har avbrutit den här flytten till papperskorgen. {countText} objekt ligger redan i papperskorgen och resten ligger kvar där de var.} other {Du har avbrutit den här flytten till papperskorgen. {countText} objekt ligger redan i papperskorgen och resten ligger kvar där de var.}}}}",
   "@fileOperations.transferProgress.canceledTrashMessage": {
     "sourceHash": "78a59c0"
@@ -1618,6 +1622,10 @@
   "fileOperations.cancelRollback.moveStopped": "{moved, plural, =0 {Cmdr stoppade innan någon fil hade lämnat sin gamla plats.} one {Cmdr flyttade {movedText} fil och stoppade sedan.} other {Cmdr flyttade {movedText} filer och stoppade sedan.}} {staying, plural, one {{stayingText} fil ligger kvar på sin gamla plats.} other {{stayingText} filer ligger kvar på sina gamla platser.}} Kopior som redan har kommit fram till målet stannar där.",
   "@fileOperations.cancelRollback.moveStopped": {
     "sourceHash": "4d58773"
+  },
+  "fileOperations.cancelRollback.moveRestStopped": "{moved, plural, =0 {Cmdr stoppade innan fler filer hade flyttats.} one {Cmdr flyttade {movedText} fil till och stoppade sedan.} other {Cmdr flyttade {movedText} filer till och stoppade sedan.}} {staying, plural, one {{stayingText} fil ligger kvar på sin gamla plats.} other {{stayingText} filer ligger kvar på sina gamla platser.}} Kopior som redan har kommit fram till målet stannar där.",
+  "@fileOperations.cancelRollback.moveRestStopped": {
+    "sourceHash": "f30811a"
   },
   "fileOperations.cancelRollback.leftBehind": "Cmdr hoppar över allt som är osäkert, så det här blev kvar:",
   "@fileOperations.cancelRollback.leftBehind": {
