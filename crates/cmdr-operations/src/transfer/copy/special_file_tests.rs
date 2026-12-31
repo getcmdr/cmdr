@@ -26,9 +26,9 @@ struct Tree {
 fn plant() -> Tree {
     let tmp = tempfile::tempdir().expect("tempdir");
     let (folder, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
-    fs::create_dir_all(&folder).unwrap();
-    fs::create_dir_all(&dst).unwrap();
-    fs::write(folder.join("file.txt"), "x").unwrap();
+    fs::create_dir_all(&folder).expect("the scratch folder takes it");
+    fs::create_dir_all(&dst).expect("the scratch folder takes it");
+    fs::write(folder.join("file.txt"), "x").expect("the scratch folder takes it");
     let pipes = [folder.join("inside"), tmp.path().join("picked")];
     for pipe in &pipes {
         let name = std::ffi::CString::new(pipe.to_str().expect("UTF-8")).expect("no NUL");

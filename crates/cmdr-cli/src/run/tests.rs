@@ -729,6 +729,14 @@ fn ctrl_c_on_a_job_this_command_only_watches_leaves_it_going() {
 
 #[test]
 fn a_watched_job_ends_with_its_own_code_and_an_unknown_one_isnt_there() {
+    let forgotten = answered(&json!({ "operationId": "op-1", "state": "unknown" }), 6, None);
+    let mut answers = vec![forgotten].into_iter();
+    let plain = ran(&["job", "op-1", "--wait"], false, move |_, _| {
+        vec![answers.next().expect("an answer")]
+    });
+    assert_eq!((plain.end.code, plain.end.plain), (6, None));
+    assert!(plain.end.err[0].contains("no job op-1"), "{:?}", plain.end.err);
+
     let unknown = answered(&json!({ "operationId": "op-1", "state": "unknown" }), 6, None);
     for (last, code) in [(settled("completed", 0), 0), (settled("failed", 9), 9), (unknown, 6)] {
         let mut answers = vec![step(1), last].into_iter();

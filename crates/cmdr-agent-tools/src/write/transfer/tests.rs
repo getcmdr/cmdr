@@ -209,21 +209,6 @@ async fn planned(rig: &Rig, kind: TransferKind, params: &Value) -> WriteIntent {
         .expect("every end places")
 }
 
-/// `cmdr copy one.txt nowhere` makes a folder `nowhere`, so the question has to know that it's new.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_plan_says_whether_the_destination_has_to_be_made() {
-    let rig = rig();
-    rig.make("docs/one.txt", "x");
-    rig.dir("out");
-    for kind in [TransferKind::Copy, TransferKind::Move] {
-        for (into, is_new) in [("out", false), ("nowhere", true), ("nowhere/deep", true)] {
-            let intent = planned(&rig, kind, &rig.params(&["docs/one.txt"], into)).await;
-            assert_eq!(intent.destination_is_new, is_new, "{kind:?} into {into}");
-        }
-    }
-    assert!(!rig.root.join("nowhere").exists(), "a plan makes nothing");
-}
-
 // ============================================================================
 // The gate on sources: a read by another name
 // ============================================================================
@@ -1206,3 +1191,5 @@ fn every_refusal_has_a_token_a_sentence_and_the_one_wire_shape() {
         assert!(tokens.contains(&token.to_string()), "{token} is listed");
     }
 }
+
+mod new_destination;

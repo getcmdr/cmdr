@@ -64,7 +64,7 @@ impl Units {
         }
         match unit {
             None if bytes == 1 => "1 byte".to_string(),
-            None => format!("{bytes} bytes"),
+            None => format!("{bytes} bytes"), // allowed-pluralize-noun: the arm above has the one
             Some(unit) if !live => format!("{value:.2} {unit}"),
             Some(unit) if value < 10.0 => format!("{value:.1} {unit}"),
             Some(unit) => format!("{value:.0} {unit}"),

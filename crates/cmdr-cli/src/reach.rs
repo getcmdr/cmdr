@@ -3,7 +3,6 @@
 //! hands the agent as `data.refusal` (`unreachable.rs`).
 
 use std::borrow::Cow;
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use cmdr_cli::address::MAX_SOCKET_PATH_BYTES;
@@ -73,11 +72,10 @@ impl Unreachable {
                 "Can't tell where Cmdr keeps its data: neither HOME nor CMDR_DATA_DIR is set for this command."
             }
             Unreachable::AddressTooLong => {
-                let folder = place.data_dir.as_deref().unwrap_or(Path::new(""));
-                let over = platform::address(folder).len().saturating_sub(MAX_SOCKET_PATH_BYTES);
+                let address = place.data_dir.as_deref().map(platform::address).unwrap_or_default();
                 return Cow::Owned(format!(
-                    "Cmdr keeps its data in {}, and that path is {over} characters too long for this command to reach Cmdr there. Set CMDR_DATA_DIR to a folder with a shorter path, for Cmdr and for this command alike, and open Cmdr again. It starts with fresh settings there.",
-                    folder.display()
+                    "Cmdr listens in its data folder, at {address}. That path's length is {}, over the system's limit of {MAX_SOCKET_PATH_BYTES}, so nothing can reach it. Set CMDR_DATA_DIR to a folder with a shorter path, for Cmdr and for this command alike, and open Cmdr again. It starts with fresh settings there.",
+                    address.len()
                 ));
             }
             Unreachable::NotFound => {
@@ -187,24 +185,25 @@ mod tests {
     }
 
     /// A long account name is enough: the default folder leaves it 23 characters on a Mac.
+    #[cfg(unix)]
     #[test]
     fn a_path_thats_too_long_says_by_how_much_and_what_to_do() {
-        let folder = |name: &str| format!("/Users/{name}/Library/Application Support/com.veszelovszki.cmdr");
-        let fits = |name: &str| {
-            let socket = cmdr_cli::address::socket_path(Path::new(&folder(name)));
-            cmdr_cli::address::fits_in_a_socket_address(&socket)
+        let place = |name: usize| {
+            let name = "a".repeat(name);
+            place_on(&format!(
+                "/Users/{name}/Library/Application Support/com.veszelovszki.cmdr"
+            ))
         };
-        let (longest, too_long) = ("a".repeat(23), "a".repeat(26));
-        assert!(fits(&longest) && !fits(&too_long));
-        #[cfg(unix)]
-        {
-            let message = Unreachable::AddressTooLong.message(&place_on(&folder(&too_long)));
-            assert!(message.contains("3 characters too long"), "{message}");
-            assert!(
-                message.contains("CMDR_DATA_DIR") && message.contains(&too_long),
-                "{message}"
-            );
-        }
+        let address = |place: &Place| platform::address(place.data_dir.as_deref().expect("a data dir"));
+        assert_eq!(address(&place(23)).len(), MAX_SOCKET_PATH_BYTES);
+        let too_long = place(26);
+        assert_eq!(
+            Unreachable::AddressTooLong.message(&too_long),
+            format!(
+                "Cmdr listens in its data folder, at {}. That path's length is 106, over the system's limit of 103, so nothing can reach it. Set CMDR_DATA_DIR to a folder with a shorter path, for Cmdr and for this command alike, and open Cmdr again. It starts with fresh settings there.",
+                address(&too_long)
+            )
+        );
     }
 
     /// Whoever runs the sandbox has to know what to allow, and nothing else tells them.

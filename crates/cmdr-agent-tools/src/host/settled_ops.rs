@@ -332,7 +332,7 @@ impl SettledOp {
     /// This operation with what the journal's `record` says it left out ([`Self::for_the_log`]). With none, or
     /// one that doesn't read, its list is [`SkipList::Forgotten`].
     #[must_use]
-    pub(crate) fn as_logged(self, record: Option<&str>) -> Self {
+    pub(crate) fn told_by_the_log(self, record: Option<&str>) -> Self {
         let Some(record) = record.and_then(|record| serde_json::from_str::<LeftOutRecord>(record).ok()) else {
             return Self {
                 skipped: SkipList::Forgotten,

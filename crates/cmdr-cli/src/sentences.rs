@@ -63,7 +63,6 @@ pub(crate) fn how_far(progress: &Value, units: Units) -> Option<String> {
 
 fn about_a_job(verb: &Verb, answer: &Value, units: Units) -> Option<Vec<String>> {
     let so_far = how_far(&answer["progress"], units).map_or_else(String::new, |far| format!(": {far}"));
-    let id = shown(text(answer, "operationId")?);
     Some(match text(answer, "state")? {
         "settled" => ended(&Did::of(verb, answer), answer, units),
         "queued" => vec!["It waits for its turn.".to_string()],
@@ -72,7 +71,6 @@ fn about_a_job(verb: &Verb, answer: &Value, units: Units) -> Option<Vec<String>>
             None => vec![format!("It's still going{so_far}.")],
         },
         "paused" => vec![format!("It's paused{so_far}.")],
-        "unknown" => vec![format!("Cmdr knows no job {id}.")],
         _ => return None,
     })
 }
