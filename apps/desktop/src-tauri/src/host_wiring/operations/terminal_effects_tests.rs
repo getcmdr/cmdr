@@ -405,6 +405,65 @@ fn an_operation_that_lost_its_drive_is_what_tells_and_any_other_failure_isnt() {
     );
 }
 
+/// ❗ The ring forgets a job after a few more, and a restart empties it, so what a job left out has to be in the
+/// history by then: `cmdr job <id>` reads it there.
+#[test]
+fn what_a_job_left_out_is_in_the_history_once_it_settled() {
+    use cmdr_operation_log::query::get_operation;
+    use cmdr_operation_log::store::{open_read_connection, operation_log_db_path};
+    use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
+    use cmdr_operation_log::writer::OpenOperation;
+
+    let dir = crate::test_support::TestDir::new("left-out-history");
+    let db = operation_log_db_path(&dir);
+    let log = crate::operation_log_host::operation_log();
+    log.open(&db, &|_| None).expect("this process's first open");
+    let writer = log.writer().expect("it's open");
+    let id = OperationId::from_wire("op-left-out");
+    writer
+        .open_operation(OpenOperation {
+            op_id: id.clone(),
+            kind: OpKind::Copy,
+            archive_subkind: None,
+            initiator: Initiator::AiClient,
+            source_volume_id: None,
+            dest_volume_id: None,
+            item_count: 3,
+            started_at: 1_700_000_000,
+            rolls_back_op_id: None,
+            execution_status: ExecutionStatus::Running,
+        })
+        .expect("it opens");
+    let left_out = || {
+        writer.flush_blocking().expect("flush");
+        let history = open_read_connection(&db).expect("the history opens");
+        let operation = get_operation(&history, &id, 1, 0).expect("it reads").expect("the row");
+        operation.left_out
+    };
+
+    let fx = AppTerminalEffects { operations: None };
+    let ended = WriteCompleteEvent {
+        unlisted_in_archive: 2,
+        ..complete_event("op-left-out", WriteOperationType::Copy)
+    };
+    terminal_effects::complete(&fx, ended, |_| {});
+    assert_eq!(left_out(), None, "its list isn't in yet, so nobody knows");
+
+    let settled = WriteSettledEvent {
+        operation_id: "op-left-out".to_string(),
+        operation_type: WriteOperationType::Copy,
+        volume_id: None,
+        skipped: Some(cmdr_operations::SkippedItems {
+            archive_links_left_out: 1,
+            ..cmdr_operations::SkippedItems::default()
+        }),
+    };
+    terminal_effects::settled(&fx, settled, |_| {});
+    let record: serde_json::Value = serde_json::from_str(&left_out().expect("it's written down")).expect("JSON");
+    assert_eq!(record["archiveFilesLeftOut"], 2, "{record}");
+    assert_eq!(record["list"]["archiveLinksLeftOut"], 1, "{record}");
+}
+
 #[test]
 fn settle_fires_the_space_hint_then_the_emit() {
     let fx = Recorder::default();

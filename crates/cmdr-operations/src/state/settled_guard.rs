@@ -5,7 +5,7 @@ use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 
 use super::super::host::OperationEventSink;
-use super::super::types::{SkippedItems, WriteOperationType, WriteSettledEvent};
+use super::super::types::{SkippedItems, VolumeCopyConfig, WriteOperationType, WriteSettledEvent};
 use super::WriteOperationState;
 
 /// RAII guard that emits exactly one `write-settled` event when dropped.
@@ -31,6 +31,8 @@ struct WriteSettledGuardInner {
     /// The operation whose skip list the event carries, for a transfer that
     /// keeps one ([`WriteSettledGuard::reporting_skips`]).
     skips_of: Option<Arc<WriteOperationState>>,
+    /// [`WriteSettledGuard::never_given`].
+    never_given: SkippedItems,
 }
 
 impl WriteSettledGuard {
@@ -49,6 +51,7 @@ impl WriteSettledGuard {
                 operation_type,
                 volume_id,
                 skips_of: None,
+                never_given: SkippedItems::default(),
             }),
         }
     }
@@ -63,6 +66,19 @@ impl WriteSettledGuard {
         }
         self
     }
+
+    /// Counts beside that list what `config` says the operation was never given
+    /// (`SkippedItems::archive_links_left_out`, `SkippedItems::swaps_left_out`).
+    pub(crate) fn never_given(mut self, config: &VolumeCopyConfig) -> Self {
+        if let Some(inner) = self.inner.as_mut() {
+            inner.never_given = SkippedItems {
+                archive_links_left_out: config.archive_links_left_out,
+                swaps_left_out: config.swaps_left_out,
+                ..SkippedItems::default()
+            };
+        }
+        self
+    }
 }
 
 impl Drop for WriteSettledGuard {
@@ -72,9 +88,14 @@ impl Drop for WriteSettledGuard {
             operation_id: inner.operation_id.to_string(),
             operation_type: inner.operation_type,
             volume_id: inner.volume_id,
-            skipped: inner.skips_of.map(|state| SkippedItems {
-                not_done: state.endings.not_done(inner.operation_type),
-                ..state.skips.snapshot()
+            skipped: inner.skips_of.map(|state| {
+                let SkippedItems { items, total, .. } = state.skips.snapshot();
+                SkippedItems {
+                    items,
+                    total,
+                    not_done: state.endings.not_done(inner.operation_type),
+                    ..inner.never_given
+                }
             }),
         });
     }

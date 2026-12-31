@@ -269,6 +269,8 @@ impl RetryRecipe {
                     by: None,
                 },
                 is_extract: false,
+                archive_links_left_out: 0,
+                swaps_left_out: 0,
                 ..self.config.clone()
             },
             stayed: Some(headed.into_iter().map(|(headed, _)| headed).collect()),

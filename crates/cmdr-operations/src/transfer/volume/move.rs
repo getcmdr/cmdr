@@ -336,7 +336,8 @@ impl crate::Operations {
                     WriteOperationType::Move,
                     Some(settled_volume_id),
                 )
-                .reporting_skips(&state);
+                .reporting_skips(&state)
+                .never_given(&config);
                 // What the source keeps warm for this transfer, held until it settles
                 // (`Volume::hold_for_transfer`).
                 let _source_hold = source_volume.hold_for_transfer();

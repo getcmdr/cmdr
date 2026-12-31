@@ -110,15 +110,16 @@ backfilling is the decision, not a shortcut: a v1 row's skip has no recorded rea
 a fabricated fact in the user's own history. NULL reads as "reason not recorded" everywhere (`Option<SkipReason>` on the
 read side), which is what actually happened.
 
-**Nine columns are outside the ladder**: `operations.items_skipped`, `operations.items_brought_before`,
+**Ten columns are outside the ladder**: `operations.items_skipped`, `operations.items_brought_before`,
 `operations.ways`, `operations.originals_kept`, `operations.files_not_transferred`, `operations.retried_as`,
-`operations.job`, `operations.job_run`, and `operations.stopped_on_purpose` (`migrations.rs::BESIDE_THE_LADDER`,
-Decision/Why), and one table, `operation_not_transferred` (§ "What a job left behind"). A version number makes every
-older build refuse the whole log after going back (0.66.0 is on v12), and a column nobody has to understand is no reason
-for that. Each is added at open where it's missing, with no version: 0.66.0 names its columns, so it skips these, and
-leaves them NULL ("not known") on rows it writes. How many items were skipped can't come from the rows instead: an item
-the operation left out has none. (Verified on a log this build wrote, read and written by the code at tag `v0.66.0`,
-2026-12-26.) ❗ Only a nullable column that no earlier version has to understand may go this way.
+`operations.job`, `operations.job_run`, `operations.stopped_on_purpose`, and `operations.left_out`
+(`migrations.rs::BESIDE_THE_LADDER`, Decision/Why), and one table, `operation_not_transferred` (§ "What a job left
+behind"). A version number makes every older build refuse the whole log after going back (0.66.0 is on v12), and a
+column nobody has to understand is no reason for that. Each is added at open where it's missing, with no version: 0.66.0
+names its columns, so it skips these, and leaves them NULL ("not known") on rows it writes. How many items were skipped
+can't come from the rows instead: an item the operation left out has none. (Verified on a log this build wrote, read and
+written by the code at tag `v0.66.0`, 2026-12-26.) ❗ Only a nullable column that no earlier version has to understand
+may go this way.
 
 **v13 says the journal holds an `edit`, and is no step** (`migrations.rs::HOLDS_AN_EDIT`, Decision/Why). An older build
 fails its whole History on an operation kind or a not-rollbackable reason it doesn't know, so it has to refuse such a
@@ -318,6 +319,11 @@ the transaction that writes the status.
 - **The rows go with their operation** (`ON DELETE CASCADE`), whichever build deletes it.
 - **A reason this build doesn't know reads as `Other`**: a newer build may add one without a number of its own.
 - `query::get_operation` answers it as `OperationDetail::not_transferred`; the list's rows don't have it.
+- **`operations.left_out` is everything a job left out, whyever** (`src/writer/left_out.rs`, #1995): what the list above
+  has no place for, like a pipe, an archive's unsafe names, what a move left in the old place, and last writes no drive
+  confirmed. A JSON text that only its host reads (`cmdr_agent_tools::SettledOp::for_the_log`), written after the
+  finalize, since the ending's last part comes later. ❗ NULL is "nobody knows" (an older build's row, or a crash in
+  between), ❌ never "nothing". ❌ No backfill.
 - **`operations.retried_as` is the operation a Retry started in this one's place** (`OperationLogWriter::note_retried`,
   `src/writer/retried.rs`), whether this one failed or was partly done. NULL where nobody retried it.
 

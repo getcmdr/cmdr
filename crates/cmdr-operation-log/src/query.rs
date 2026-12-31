@@ -41,7 +41,7 @@ use cmdr_fs::volume::VolumeId;
 use rusqlite::Connection;
 
 use super::store::fold_name;
-use super::store::not_transferred::{read_not_transferred, read_retried_as};
+use super::store::not_transferred::{read_left_out, read_not_transferred, read_retried_as};
 use super::store::{
     IS_HISTORY_SQL, ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow,
     fill_beside_the_row, join_leaf_text, map_item_row, map_operation_row, resolve_dir,
@@ -144,6 +144,11 @@ pub struct OperationDetail {
     pub not_transferred: Option<LoggedNotTransferred>,
     /// The operation a Retry of this one started. Deleting history can leave the id of one that is gone.
     pub retried_as: Option<String>,
+    /// Everything the operation left out, in the host's own spelling (`OperationLogWriter::note_left_out`).
+    /// ❗ `None` is "nobody knows", ❌ never "nothing". For the agent tools: it doesn't cross the wire.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub left_out: Option<String>,
 }
 
 /// One item row with its interned dir prefixes resolved to full paths and real
@@ -320,6 +325,7 @@ pub fn get_operation(
         total_items,
         not_transferred: read_not_transferred(conn, op_id)?,
         retried_as: read_retried_as(conn, op_id)?,
+        left_out: read_left_out(conn, op_id)?,
     }))
 }
 

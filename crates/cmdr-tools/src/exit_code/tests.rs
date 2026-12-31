@@ -84,20 +84,22 @@ fn a_job_is_done_only_when_it_ended_and_left_nothing_out() {
         json!({ "ending": "completed", "filesNotDone": 1, "leftOut": { "total": 0 } }),
         json!({ "ending": "completed", "leftOut": { "total": 1 } }),
         json!({ "ending": "completed", "originalsKept": 1 }),
+        json!({ "ending": "completed", "leftOut": { "total": 0 }, "archiveLinksLeftOut": 1 }),
+        json!({ "ending": "completed", "leftOut": { "total": 0 }, "swapsLeftOut": 1 }),
+        json!({ "ending": "completed", "leftOut": null, "filesSkipped": 1 }),
         json!({ "ending": "completed", "notTransferred": { "files": 1 } }),
         json!({ "ending": "completed", "next": "Compare both places." }),
     ] {
         job(settled(left), PartlyDone);
     }
-    // The list of what stayed is gone: a script about to delete the originals has to look first.
-    job(
-        settled(json!({ "ending": "completed", "filesDone": 2, "leftOut": null })),
-        NobodyKnows,
-    );
-    job(
-        settled(json!({ "ending": "completed", "filesSkipped": 0, "leftOut": null })),
-        Done,
-    );
+    // The list of what stayed is gone: a script about to delete the originals has to look first. ❗ Whatever the
+    // count beside it says: it lacks a pipe, and what a move left in the old place.
+    for forgotten in [
+        json!({ "ending": "completed", "filesDone": 2, "leftOut": null }),
+        json!({ "ending": "completed", "filesSkipped": 0, "leftOut": null }),
+    ] {
+        job(settled(forgotten), NobodyKnows);
+    }
 }
 
 /// An old trash from the journal, which didn't count what the Trash refused.

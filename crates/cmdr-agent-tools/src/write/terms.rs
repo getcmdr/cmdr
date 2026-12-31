@@ -18,6 +18,8 @@ pub(super) struct Terms {
     pub(super) landings: Option<Vec<CarriedProtected>>,
     /// The queue calls it an extract, ❌ not a copy.
     pub(super) is_extract: bool,
+    /// Links at the top of the archive that no source stands for.
+    pub(super) archive_links_left_out: u64,
 }
 
 impl Terms {
@@ -28,6 +30,7 @@ impl Terms {
             byte_budget: None,
             landings: None,
             is_extract: false,
+            archive_links_left_out: 0,
         }
     }
 }

@@ -142,7 +142,9 @@ pub(crate) const HOLDS_A_PARTLY_DONE: u32 = 14;
 /// - `retried_as`: the operation a Retry of this one started (`writer/retried.rs`, #261).
 /// - `job`, `job_run`, `stopped_on_purpose`: what it was doing and whether somebody stopped it, for the
 ///   message after a crash (`job_notes.rs`, #2670).
-const BESIDE_THE_LADDER: [(&str, &str); 9] = [
+/// - `left_out`: what the job left out, whyever, and whether its last writes were confirmed, as the host wrote it
+///   down (`writer/left_out.rs`, #1995).
+const BESIDE_THE_LADDER: [(&str, &str); 10] = [
     ("items_skipped", "INTEGER"),
     ("ways", "TEXT"),
     ("originals_kept", "INTEGER"),
@@ -152,6 +154,7 @@ const BESIDE_THE_LADDER: [(&str, &str); 9] = [
     ("job", "TEXT"),
     ("job_run", "TEXT"),
     ("stopped_on_purpose", "INTEGER"),
+    ("left_out", "TEXT"),
 ];
 
 /// Bring a journal up to what this build reads and writes: the ladder, then the columns and the table outside it.

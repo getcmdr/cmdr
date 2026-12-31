@@ -722,9 +722,8 @@ mod operation_await_tests {
         terminal_ops::settle(
             &id,
             Some(SkippedItems {
-                items: Vec::new(),
-                total: 0,
                 not_done: Some(595),
+                ..SkippedItems::default()
             }),
         );
         let (ended, settling) = at_rest(terminal_ops::lookup(&id));

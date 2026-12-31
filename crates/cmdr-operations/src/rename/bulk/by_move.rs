@@ -217,6 +217,7 @@ impl crate::Operations {
             // A name something outside the batch holds keeps its owner.
             conflict_resolution: ConflictResolution::Skip,
             answers,
+            swaps_left_out: swaps_left_out as u64,
             ..VolumeCopyConfig::default()
         };
         self.start_renames_by_move(

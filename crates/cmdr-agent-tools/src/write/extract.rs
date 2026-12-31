@@ -417,6 +417,7 @@ pub(super) async fn list(
             byte_budget: Some(budget),
             landings: Some(landings),
             is_extract: true,
+            archive_links_left_out: links.len() as u64,
         },
         links: links.len(),
         request: Box::new(TransferRequest {

@@ -73,7 +73,7 @@ impl SkipList {
         SkippedItems {
             items: named.clone(),
             total: self.total.load(Ordering::Relaxed),
-            not_done: None,
+            ..SkippedItems::default()
         }
     }
 }
