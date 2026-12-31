@@ -5,11 +5,11 @@
     import { getUserFriendlyMessage, getTechnicalDetails } from './transfer-error-messages'
     import { titleForReport } from './report-title'
     import StoppedTally from '../partly-done/StoppedTally.svelte'
-    import { tallyLines } from '../partly-done/partly-done-wording'
+    import { hasRest, tallyLines } from '../partly-done/partly-done-wording'
     import { createStayedRetry } from '../partly-done/stayed-retry.svelte'
     import { showStartedRetry } from '../partly-done/started-retries'
-    import { keptList, keptTally, keptWithoutRetry, type StoppedOperation } from '../partly-done/stopped-operation'
-    import { getErrorDisplayMeta, finishesBothPlaces, isCuredOutside, offersRetry } from './transfer-error-display-meta'
+    import { canStartAgain, keptList, keptTally, keptWithoutRetry, type StoppedOperation } from '../partly-done/stopped-operation'
+    import { getErrorDisplayMeta, finishesBothPlaces, isCuredOutside, isMissingRight, offersRetry } from './transfer-error-display-meta'
     import { connectingMayHelp, isSwitchedOff } from './share-link-error-messages'
     import FallbackErrorContent from './FallbackErrorContent.svelte'
     import { leftRestOfCut } from './cut-rest.svelte'
@@ -93,12 +93,20 @@
      *  queue's row says it can't start again, or is starting it for the queue window right now. */
     const takesTheRest = $derived(rest.starting || !keptWithoutRetry(stopped?.operationId ?? null))
 
+    /** After a missing right, once the queue's row is here: ❗ its word on an agent's job, or a drive that came back
+     *  as another, is the backend's. */
+    const offersOnceAllowed = $derived(
+        isMissingRight(error) &&
+            hasRest(numbers, operationType === 'move') &&
+            (rest.starting || canStartAgain(stopped?.operationId ?? null)),
+    )
+
     /** Retry button visibility: the rule a failed queue row shares (`offersRetry`). ❗ Once the job had got
      *  anywhere it's the rest or nothing: `onRetry` starts the whole again, without knowing what was moved. */
     const showRetry = $derived(
         !gotAnywhere
             ? onRetry !== undefined && offersRetry(error)
-            : takesTheRest && (offersRetry(error) || isCuredOutside(error)),
+            : (takesTheRest && (offersRetry(error) || isCuredOutside(error))) || offersOnceAllowed,
     )
 
     /** What became of each file, once the job had got anywhere (`partly-done-wording.ts`). */
@@ -116,10 +124,12 @@
         else onRetry?.()
     }
 
+    const restLabel = $derived(
+        tString(operationType === 'move' ? 'fileOperations.partlyDone.moveRest' : 'fileOperations.partlyDone.copyRest'),
+    )
     const retryLabel = $derived.by(() => {
         if (rest.starting) return tString('fileOperations.transferProgress.titleStarting')
-        if (tally === null) return tString('fileOperations.errorDialog.retry')
-        return tString(operationType === 'move' ? 'fileOperations.partlyDone.moveRest' : 'fileOperations.partlyDone.copyRest')
+        return tally === null ? tString('fileOperations.errorDialog.retry') : restLabel
     })
 
     /** "Copy anyway": a space shortfall is the person's call (`SpaceShortfall` in the backend). */
@@ -252,7 +262,7 @@
         </span>
     {/snippet}
 
-    <FallbackErrorContent {error} {operationType} {progressAtStop} tally={numbers} />
+    <FallbackErrorContent {error} {operationType} {progressAtStop} tally={numbers} restButton={offersOnceAllowed ? restLabel : null} />
 
     {#if restIsCut}
         <p class="paste-for-rest type-hint">{tString('fileOperations.transferProgress.pasteForRest')}</p>

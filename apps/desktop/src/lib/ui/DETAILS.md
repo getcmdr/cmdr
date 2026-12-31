@@ -597,7 +597,9 @@ Timing is David's to QA by hand, ❌ never from captured frames. The state machi
 
 `AlertDialog.svelte`: the one-action alert (`ModalDialog` + a single primary button, `role="alertdialog"`). Props:
 `title`, `message`, optional `path`, optional `buttonText` (defaults to "OK"), `onClose`. Enter and the button both
-close it. `showAlert(title, message, path?)` on the pane dialog state is how the app raises one.
+close it. For an alert with a second way out, `children` goes under the message, `action` is a button before the default
+one, and `onkeydown` hears its letter (`TransferCanceledAlert.svelte`). `showAlert(title, message, path?)` on the pane
+dialog state is how the app raises one.
 
 **A path goes in `path`, never inside `message`.** When an alert is ABOUT a path (too long, gone, unreadable), that path
 is the payload the user has to act on: it renders under the message in a `CopyBox`, so it's monospace, selectable, and

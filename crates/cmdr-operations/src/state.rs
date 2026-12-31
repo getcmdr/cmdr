@@ -60,6 +60,8 @@ pub struct WriteOperationState {
     /// Private, so [`Self::request_stop`] and [`Self::stop_for_teardown`] are
     /// its only writers; readers get the cell through [`Self::intent`].
     intent: IntentCell,
+    /// Read by [`Self::was_asked_to_roll_back`]: a Stop after it leaves the intent at `Stopped`.
+    asked_to_roll_back: AtomicBool,
     /// How often the operation reports progress.
     pub progress_interval: Duration,
     /// Where this operation's Stop-mode conflict stands: armed with the sender
@@ -456,6 +458,7 @@ impl WriteOperationState {
         Self {
             scope,
             intent: IntentCell::running(),
+            asked_to_roll_back: AtomicBool::new(false),
             progress_interval,
             conflict_slot: Arc::new(ConflictSlot::new(Arc::clone(&human_wait))),
             conflict_dispatch_lock: tokio::sync::Mutex::new(()),
@@ -814,7 +817,15 @@ impl WriteOperationState {
         if answer != Ok(OperationIntent::Running) {
             self.put_back_waits.end();
         }
+        if answer.is_ok() && request == StopRequest::RollBack {
+            self.asked_to_roll_back.store(true, Ordering::Relaxed);
+        }
         answer
+    }
+
+    /// Whether the person ever asked for a Rollback, stopped halfway or not.
+    pub(crate) fn was_asked_to_roll_back(&self) -> bool {
+        self.asked_to_roll_back.load(Ordering::Relaxed) || self.intent.load() == OperationIntent::RollingBack
     }
 
     /// A teardown's stop: `Stopped`, keeping partials. Returns the intent it

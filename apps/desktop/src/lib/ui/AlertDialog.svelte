@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from 'svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import Button from '#lib/ui/Button.svelte'
     import CopyBox from '#lib/ui/CopyBox.svelte'
@@ -23,9 +24,15 @@
          */
         topmost?: boolean
         onClose: () => void
+        /** More under the message. */
+        children?: Snippet
+        /** Another button, before the default one. */
+        action?: Snippet
+        /** Every key but the ones that close it, for a letter that presses `action`. */
+        onkeydown?: (event: KeyboardEvent) => void
     }
 
-    const { title: dialogTitle, message, path, buttonText, topmost = false, onClose }: Props = $props()
+    const { title: dialogTitle, message, path, buttonText, topmost = false, onClose, children, action, onkeydown }: Props = $props()
     const resolvedButtonText = $derived(buttonText ?? tString('ui.alertDialog.defaultButton'))
 
     /** Alert panel width: wide enough for a sentence or two, no wider. */
@@ -60,6 +67,7 @@
     role="alertdialog"
     dialogId="alert"
     onclose={onClose}
+    {onkeydown}
     ariaDescribedby="alert-dialog-message"
     containerStyle="width: {path === undefined ? WIDTH_PX : PATH_WIDTH_PX}px"
     resizable="horizontal"
@@ -69,6 +77,8 @@
 
     <p id="alert-dialog-message" class="message">{message}</p>
 
+    {@render children?.()}
+
     {#if path !== undefined}
         <div class="path">
             <CopyBox text={path} displayText={displayPath} copyAriaLabel={tString('ui.alertDialog.copyPathAria')} />
@@ -76,6 +86,7 @@
     {/if}
 
     {#snippet footer()}
+        {@render action?.()}
         <!-- The default button: Return presses it (`ModalDialog`). -->
         <Button variant="primary" isDefault onclick={onClose}>{resolvedButtonText}</Button>
     {/snippet}

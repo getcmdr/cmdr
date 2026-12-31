@@ -3,6 +3,7 @@
 //! both files stay.
 
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -16,13 +17,18 @@ use super::{Ends, REMEMBERED, Served, StoppedMove, StoppedMoves};
 use crate::carry_on_retry_tests::{put, stands};
 use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::host::SinkDecorator;
+use crate::manager::StartAgain;
+use crate::stayed::WhatStayed;
 use crate::testing::{app_path_buf, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::{
     ConflictResolution, LandedBefore, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
-    WriteOperationError,
+    WriteOperationError, WriteOperationStartResult,
 };
 use crate::undo_test_support::Journaled;
+
+/// What [`StartAgain::start_again`] answers.
+type Starting<'a> = Pin<Box<dyn Future<Output = Result<WriteOperationStartResult, WriteOperationError>> + Send + 'a>>;
 
 const BUDGET: Duration = Duration::from_secs(5);
 const BEFORE: u64 = 1_735_689_600;
@@ -42,6 +48,9 @@ impl SinkDecorator for TellsOfStops {
         &*self.inner
     }
     fn emit_cancelled(&self, event: WriteCancelledEvent) {
+        if !event.rollback.took_nothing_back() {
+            return self.inner.emit_cancelled(event);
+        }
         let id = OperationId::from_wire(event.operation_id.as_str());
         if self.in_doubt {
             let state = self.engine.registry().get(&id).expect("it's still known");
@@ -78,6 +87,8 @@ struct Rig {
     dst: Arc<InMemoryVolume>,
     /// `cut` itself was cut, ❌ not the files in it.
     whole_folder: bool,
+    is_move: bool,
+    initiator: Initiator,
 }
 
 /// What the person does when a paste asks. ❗ After the start returned, as a person's press is.
@@ -88,6 +99,7 @@ enum OnAsk {
     /// Right after a write that nobody confirmed.
     CancelsInDoubt,
     Skips,
+    RollsBack,
 }
 
 /// How one paste ended.
@@ -97,6 +109,30 @@ struct Pasted {
     /// `None` when it was canceled at its first question.
     done: Option<WriteCompleteEvent>,
     id: OperationId,
+    /// What it told, which its rest tells too.
+    events: Arc<CollectorEventSink>,
+}
+
+/// The names it asked about, in order.
+fn asked_about(events: &CollectorEventSink) -> Vec<String> {
+    let name = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+    let conflicts = events.conflicts.lock_ignore_poison();
+    conflicts.iter().map(|clash| name(&clash.destination_path)).collect()
+}
+
+/// A way to start again that nobody takes.
+struct NoStart;
+
+impl StartAgain for NoStart {
+    fn start_again<'a>(&'a self, _engine: &'a crate::Operations) -> Starting<'a> {
+        unreachable!("nobody starts it")
+    }
+    fn of_what_stayed(&self, _stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
+        None
+    }
+    fn sparing_what_landed(&self, _stayed: &WhatStayed) -> Option<Arc<dyn StartAgain>> {
+        None
+    }
 }
 
 impl Rig {
@@ -105,6 +141,10 @@ impl Rig {
             Between::Disks => Journaled::between_disks(),
             Between::Servers => Journaled::with(|engine| engine),
         };
+        Self::on(journaled, between).await
+    }
+
+    async fn on(journaled: Journaled, between: Between) -> Self {
         let make = |name: &str| Arc::new(InMemoryVolume::new(name).with_space_info(10_000_000, 10_000_000));
         let rig = Self {
             journaled,
@@ -113,6 +153,8 @@ impl Rig {
             src: make("src"),
             dst: make("dst"),
             whole_folder: false,
+            is_move: true,
+            initiator: Initiator::User,
         };
         for name in ["a", "b", "c"] {
             rig.write(&format!("cut/{name}.txt"), "mine", BEFORE).await;
@@ -234,7 +276,7 @@ impl Rig {
             engine: self.journaled.engine.clone(),
             stopped_by: match &on_ask {
                 OnAsk::StopsBecauseOf(why) => Some(why.clone()),
-                OnAsk::Cancels | OnAsk::CancelsInDoubt | OnAsk::Skips => None,
+                OnAsk::Cancels | OnAsk::CancelsInDoubt | OnAsk::Skips | OnAsk::RollsBack => None,
             },
             in_doubt: matches!(on_ask, OnAsk::CancelsInDoubt),
         });
@@ -247,21 +289,22 @@ impl Rig {
             ..VolumeCopyConfig::default()
         };
         config.landed_before.go_on_from(first);
-        let started = self
-            .journaled
-            .engine
-            .start_volume_move(
-                Arc::clone(&sink) as Arc<dyn OperationEventSink>,
-                test_volume_id(from),
-                sources,
-                test_volume_id(to),
-                self.app(folder).wire().into_owned(),
-                config,
-                Initiator::User,
-                None,
-            )
-            .await
-            .expect("the paste starts");
+        let (engine, sink) = (&self.journaled.engine, Arc::clone(&sink) as Arc<dyn OperationEventSink>);
+        let (from, to, by) = (test_volume_id(from), test_volume_id(to), self.initiator);
+        let into = self.app(folder).wire().into_owned();
+        let started = match self.is_move {
+            true => {
+                engine
+                    .start_volume_move(sink, from, sources, to, into, config, by, None)
+                    .await
+            }
+            false => {
+                engine
+                    .start_volume_copy(sink, from, sources, to, into, config, by, None)
+                    .await
+            }
+        };
+        let started = started.expect("the paste starts");
         let is_over = || !events.settled.lock_ignore_poison().is_empty();
         wait_until_async(BUDGET, "the paste asks or ends", || {
             is_over() || !events.conflicts.lock_ignore_poison().is_empty()
@@ -274,16 +317,16 @@ impl Rig {
                 let conflict_id = events.conflicts.lock_ignore_poison()[0].conflict_id;
                 let _ = engine.resolve_write_conflict(&id, conflict_id, ConflictResolution::Skip, false);
             } else {
-                engine.cancel_write_operation(&id, false);
+                engine.cancel_write_operation(&id, matches!(on_ask, OnAsk::RollsBack));
             }
             wait_until_async(BUDGET, "the paste settles", is_over).await;
         }
-        let conflicts = events.conflicts.lock_ignore_poison();
-        let name = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+        let done = events.complete.lock_ignore_poison().first().cloned();
         Pasted {
-            asked: conflicts.iter().map(|clash| name(&clash.destination_path)).collect(),
-            done: events.complete.lock_ignore_poison().first().cloned(),
+            asked: asked_about(&events),
+            done,
             id,
+            events,
         }
     }
 
@@ -446,7 +489,7 @@ async fn the_record_is_for_a_job_between_the_very_same_places() {
     let is_known = |ends: Ends| {
         let mut config = VolumeCopyConfig::default();
         config.landed_before.go_on_from(first.clone());
-        let config = rig.journaled.engine.going_on(config, &ends);
+        let (config, _) = rig.journaled.engine.going_on(config, &ends);
         config.landed_before.all.is_some()
     };
 
@@ -475,8 +518,9 @@ fn the_oldest_stopped_move_is_forgotten() {
             },
             served: Served::default(),
             landed: LandedBefore::default(),
+            rest: Arc::new(NoStart),
         };
-        moves.remember(&id(n), stopped);
+        moves.remember(&id(n), stopped, None);
     }
     assert!(moves.of(&id(0)).is_none() && moves.of(&id(1)).is_some() && moves.of(&id(REMEMBERED)).is_some());
 }
@@ -598,3 +642,7 @@ async fn a_destination_that_became_a_link_to_the_originals_takes_none() {
         );
     }
 }
+
+/// The button that starts the rest (#261), over the same rig.
+#[path = "rest_button_tests.rs"]
+mod rest_button;

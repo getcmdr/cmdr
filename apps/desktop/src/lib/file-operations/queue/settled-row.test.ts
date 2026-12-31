@@ -1,0 +1,90 @@
+/** What a stopped row offers after a missing right (#261): the rest of it, or nothing. */
+
+import { describe, expect, it } from 'vitest'
+import type { OperationSnapshot, TransferTally, WriteOperationError } from '#lib/ipc/bindings.js'
+import { keptRow, tally } from '../partly-done/test-left-behind'
+import { failureReasonFor } from './failure-reason'
+import { offersRowRetry, rowRetryKey } from './settled-row'
+
+const denied: WriteOperationError = {
+  type: 'permission_denied',
+  path: '/card/photos/closed/a.raw',
+  message: 'no',
+  errno: 13,
+  refusal: 'unclassified',
+  refusedFolder: null,
+  side: 'source',
+}
+const stayed: WriteOperationError = {
+  type: 'source_not_removed',
+  path: '/card/photos/closed/a.raw',
+  landedAt: '/disk/backup/a.raw',
+  cause: denied,
+}
+
+/** The hands-on test: half of it moved, the other half in both places. */
+const HALF = tally({ total: 60, done: 30, inBothPlaces: 30, notTransferred: 0 })
+
+function row(error: WriteOperationError, numbers: TransferTally | null, over: Partial<OperationSnapshot> = {}) {
+  const list = keptRow().notTransferred
+  return keptRow({
+    status: 'failed',
+    operationType: 'move',
+    error,
+    notTransferred: list && { ...list, files: 0, tally: numbers },
+    ...over,
+  })
+}
+
+describe('a move that a missing right stopped', () => {
+  it.each([
+    ['the right itself', denied],
+    ['an original that wouldn’t go', stayed],
+    ['with new files kept', { type: 'new_files_kept', cause: denied, kept: [] } as unknown as WriteOperationError],
+  ])('offers its rest after %s', (_, error) => {
+    expect(offersRowRetry(row(error, HALF))).toBe(true)
+    expect(rowRetryKey(row(error, HALF))).toBe('fileOperations.partlyDone.moveRest')
+  })
+
+  it('says "Move the rest" also when every file is in both places', () => {
+    const all = row(denied, tally({ total: 30, done: 0, inBothPlaces: 30, notTransferred: 0 }))
+    expect(offersRowRetry(all)).toBe(true)
+    expect(rowRetryKey(all)).toBe('fileOperations.partlyDone.moveRest')
+  })
+
+  it('offers "Copy the rest" for a copy', () => {
+    const copy = row(denied, tally({ total: 60, done: 30, notReached: 30, notTransferred: 0 }), {
+      operationType: 'copy',
+    })
+    expect(offersRowRetry(copy)).toBe(true)
+    expect(rowRetryKey(copy)).toBe('fileOperations.partlyDone.copyRest')
+  })
+
+  it.each([
+    ['nothing went yet', tally({ total: 60, done: 0, notTransferred: 0, notReached: 60 })],
+    ['nothing is left', tally({ total: 60, done: 60, notTransferred: 0 })],
+    ['the rest was left out on purpose', tally({ total: 60, done: 50, skipped: 10, notTransferred: 0 })],
+    ['nobody has its numbers', null],
+  ])('offers nothing when %s', (_, numbers) => {
+    expect(offersRowRetry(row(denied, numbers))).toBe(false)
+  })
+
+  it('offers nothing where the backend doesn’t, or for a synchronize run', () => {
+    expect(offersRowRetry(row(denied, HALF, { canRetry: false }))).toBe(false)
+    expect(offersRowRetry(row(denied, HALF, { operationType: 'sync' }))).toBe(false)
+  })
+
+  it('offers nothing when it was no missing right, but a pulled drive', () => {
+    const cause: WriteOperationError = { type: 'device_disconnected', path: '/disk', side: null }
+    expect(offersRowRetry(row({ ...stayed, cause }, HALF))).toBe(false)
+  })
+
+  it('sends the person to the button, and never to delete the original themselves', () => {
+    const said = failureReasonFor(row(stayed, HALF))?.suggestion ?? ''
+    expect(said).toContain('Once you have access, “Move the rest” goes on from here.')
+    expect(said).not.toContain('delete the original yourself')
+    const without = failureReasonFor(row(stayed, HALF, { canRetry: false }))?.suggestion ?? ''
+    expect(without).toContain('delete the original yourself')
+    expect(without).not.toContain('Move the rest')
+  })
+})

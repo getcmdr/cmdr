@@ -274,3 +274,47 @@ describe('files a stopped move left in both places', () => {
     expect(text()).toContain('Treat the originals in “photos” as the good ones.')
   })
 })
+
+describe('a move that a missing right stopped', () => {
+  const denied: WriteOperationError = {
+    type: 'source_not_removed',
+    path: '/card/photos/closed/a.raw',
+    landedAt: '/disk/backup/closed/a.raw',
+    cause: {
+      type: 'permission_denied',
+      path: '/card/photos/closed/a.raw',
+      message: 'no',
+      errno: 13,
+      refusal: 'unclassified',
+      refusedFolder: null,
+      side: 'source',
+    },
+  }
+  const half = tally({ total: 60, done: 30, inBothPlaces: 30, notTransferred: 0 })
+
+  it('offers the rest, which compares what is in both places', async () => {
+    await render(half, 'move', denied)
+    expect(target.textContent).toContain('Once you have access, “Move the rest” goes on from here.')
+    expect(target.textContent).toContain('“Move the rest” compares each original with its copy')
+    expect(target.textContent).not.toContain('delete the original yourself')
+    button('Move the rest')?.click()
+    await settle()
+    expect(hooks.retry).toHaveBeenCalledWith('op-1')
+    expect(onRetry).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the queue has no row of it yet', []],
+    ['the row can’t start again: an agent’s, or a drive that came back as another', [false]],
+  ])('offers nothing while %s', async (_, rows) => {
+    hooks.rows = rows.map((canRetry) => ({ snapshot: keptRow({ status: 'failed', canRetry }), progress: null }))
+    await render(half, 'move', denied)
+    expect(button('Move the rest')).toBeUndefined()
+    expect(button('Retry')).toBeUndefined()
+  })
+
+  it('offers nothing with nothing left to do', async () => {
+    await render(tally({ total: 60, done: 60, notTransferred: 0 }), 'move', denied)
+    expect(button('Move the rest')).toBeUndefined()
+  })
+})

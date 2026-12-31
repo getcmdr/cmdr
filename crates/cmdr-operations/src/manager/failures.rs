@@ -5,11 +5,12 @@ use super::super::types::{
     LifecycleStatus, NotTransferred, RetryOf, TransferTally, WriteOperationError, WriteOperationType,
 };
 use super::retry::{RetainedFailure, starts_again};
-use super::{OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
-use crate::brought_before::landed_whole;
+use super::{OperationDescriptor, OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport};
+use crate::brought_before::{is_a_missing_right, landed_whole};
 use crate::stopped_moves::StoppedMove;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{OpKind, OperationId};
+use std::sync::Arc;
 
 /// How many failed operations stay readable after they settle. Mirrors
 /// `ui_state::terminal_ops::CAPACITY` and its reasoning: enough that a user coming
@@ -17,6 +18,47 @@ use cmdr_operation_log::types::OperationId;
 /// session pays a bounded memory cost. Runtime-only — a restart clears them, and
 /// the operation log is where a failure lives permanently.
 pub(super) const FAILURE_CAPACITY: usize = 20;
+
+/// What an operation ran as, for the row it leaves: its type, its summary, and what it reversed.
+type RanAs = (WriteOperationType, OperationSummaryText, Option<OpKind>);
+
+/// Off its live record, so the row reads like the running one it replaces. A reversal that stopped early is still
+/// a reversal, and the row that explains it must not rename itself.
+fn ran_as(descriptor: &OperationDescriptor) -> RanAs {
+    (
+        descriptor.operation_type,
+        descriptor.summary.clone(),
+        descriptor.reverses,
+    )
+}
+
+/// The row of an operation that's over.
+fn settled_row(
+    operation_id: &OperationId,
+    status: LifecycleStatus,
+    (operation_type, summary, reverses): RanAs,
+    error: Option<&WriteOperationError>,
+    not_transferred: Option<NotTransferred>,
+) -> OperationSnapshot {
+    OperationSnapshot {
+        operation_id: operation_id.to_string(),
+        operation_type,
+        status,
+        source: summary.source,
+        destination: summary.destination,
+        // It offers no rollback from this row: the op is over, and there's no live intent machine left to
+        // reverse it.
+        rollback_support: RollbackSupport::Settled,
+        reverses,
+        error: error.cloned(),
+        not_transferred,
+        // Filled in by `RetainedFailure::row` from the recipe it holds.
+        can_retry: false,
+        items: summary.items,
+        conflict_policy: None,
+        started_at: None,
+    }
+}
 
 impl OperationManager {
     /// Retains a failed operation so its reason outlives the record. Called from
@@ -63,35 +105,65 @@ impl OperationManager {
         self.retain(operation_id, operation_type, None, Some(not_transferred));
     }
 
-    /// Remembers what a move that `error` stopped, or a Cancel without one, brought over. ❗ Asked at its
-    /// terminal event, while its state is there, and ❌ not once a rollback took anything back. Nothing when
-    /// nobody can vouch for it: a drive was pulled out, or a write wasn't confirmed.
-    pub(crate) fn remember_stopped_move(
+    /// Remembers what a move that `error` stopped, or a Cancel without one, brought over. A canceled copy or
+    /// move keeps its way on as well, for its dialog's button. ❗ Asked at its terminal event, while its state is
+    /// there, and ❌ not once a rollback took anything back. Nothing when nobody can vouch for it: a drive was
+    /// pulled out, or a write wasn't confirmed.
+    pub(crate) fn remember_stopped(
         &self,
         operation_id: &OperationId,
         operation_type: WriteOperationType,
         error: Option<&WriteOperationError>,
     ) {
-        if operation_type != WriteOperationType::Move || !error.is_none_or(landed_whole) {
+        let counts = match operation_type {
+            WriteOperationType::Move => error.is_none_or(landed_whole),
+            WriteOperationType::Copy => error.is_none(),
+            _ => false,
+        };
+        if !counts {
             return;
         }
         let state = self.registry.get(operation_id);
-        let sure = state.filter(|state| !state.is_in_doubt_about_what_landed());
+        let Some(state) = state.filter(|state| !state.is_in_doubt_about_what_landed()) else {
+            return;
+        };
         let start = {
             let inner = self.inner.lock_ignore_poison();
             inner.records.get(operation_id).and_then(|record| record.retry.clone())
         };
-        let (Some(stayed), Some(start)) = (sure.and_then(|state| state.what_stayed()), start) else {
+        let (Some(stayed), Some(start)) = (state.what_stayed(), start) else {
             return;
         };
-        if let Some(stopped) = start.stopped_with(&stayed) {
-            let mut inner = self.inner.lock_ignore_poison();
-            inner.stopped_moves.remember(operation_id, stopped);
+        let Some(stopped) = start.stopped_with(&stayed) else {
+            return;
+        };
+        let tally = state.transfer_tally();
+        let is_move = operation_type == WriteOperationType::Move;
+        let offers_the_rest = error.is_none()
+            && !start.is_an_agents()
+            && !state.was_asked_to_roll_back()
+            && tally.is_some_and(|tally| tally.stopped_midway(is_move));
+        let list = offers_the_rest
+            .then(|| self.kept_list(operation_id, None, tally))
+            .flatten();
+        let mut inner = self.inner.lock_ignore_poison();
+        let canceled = inner
+            .records
+            .get(operation_id)
+            .filter(|_| offers_the_rest)
+            .map(|record| {
+                let status = LifecycleStatus::Cancelled;
+                let row = settled_row(operation_id, status, ran_as(&record.descriptor), None, list);
+                RetainedFailure::canceled(row, Arc::clone(&stopped.rest))
+            });
+        if is_move || canceled.is_some() {
+            inner.stopped_moves.remember(operation_id, stopped, canceled);
         }
     }
 
-    /// What the stopped move `operation_id` brought, if that's still known.
-    pub(crate) fn stopped_move(&self, operation_id: &OperationId) -> Option<StoppedMove> {
+    /// What the stopped move `operation_id` brought, if that's still known, and which one says so
+    /// ([`StoppedMoves::of`](crate::stopped_moves::StoppedMoves::of)).
+    pub(crate) fn stopped_move(&self, operation_id: &OperationId) -> Option<(OperationId, StoppedMove)> {
         self.inner.lock_ignore_poison().stopped_moves.of(operation_id)
     }
 
@@ -131,7 +203,9 @@ impl OperationManager {
             inner.records.get(operation_id).and_then(|record| record.retry.clone())
         };
         let had_start = start.is_some();
-        let retry = start.and_then(|start| starts_again(status, stayed.as_ref(), start));
+        let lacked_a_right = error.is_some_and(is_a_missing_right);
+        let starts = |stayed: Option<&_>, start| starts_again(status, lacked_a_right, stayed, start);
+        let retry = start.and_then(|start| starts(stayed.as_ref(), start));
         if had_start {
             stayed = None;
         }
@@ -149,49 +223,29 @@ impl OperationManager {
             // running row it replaces. It's gone only if the op settled before its
             // own error event landed, and then the event's own type is all there is.
             let retry_of = inner.records.get(operation_id).and_then(|record| record.retry_of);
-            let (operation_type, summary, reverses, late_start, record_gone) = match inner.records.get(operation_id) {
+            let list = kept_list.map(|list| NotTransferred { retry_of, ..list });
+            let (row, late_start, record_gone) = match inner.records.get(operation_id) {
                 Some(rec) => (
-                    rec.descriptor.operation_type,
-                    rec.descriptor.summary.clone(),
-                    rec.descriptor.reverses,
+                    settled_row(operation_id, status, ran_as(&rec.descriptor), error, list),
                     // One attached since the look above.
                     rec.retry.clone().filter(|_| !had_start),
                     false,
                 ),
-                None => (operation_type, OperationSummaryText::default(), None, None, true),
+                // It settled before its own error event landed, and the event's own type is all there is.
+                None => {
+                    let ran_as = (operation_type, OperationSummaryText::default(), None);
+                    (settled_row(operation_id, status, ran_as, error, list), None, true)
+                }
             };
 
             let retry = match late_start {
-                Some(start) => starts_again(status, stayed.as_ref(), start),
+                Some(start) => starts(stayed.as_ref(), start),
                 None => retry,
             };
             if inner.failures.len() == FAILURE_CAPACITY {
                 inner.failures.pop_front();
             }
-            inner.failures.push_back(RetainedFailure::new(
-                OperationSnapshot {
-                    operation_id: operation_id.to_string(),
-                    operation_type,
-                    status,
-                    source: summary.source,
-                    destination: summary.destination,
-                    // A settled failure offers no rollback from this row: the op is over,
-                    // and there's no live intent machine left to reverse it.
-                    rollback_support: RollbackSupport::Settled,
-                    // Kept from the live record: a reversal that stopped early is still
-                    // a reversal, and the row that explains it must not rename itself.
-                    reverses,
-                    error: error.cloned(),
-                    not_transferred: kept_list.map(|list| NotTransferred { retry_of, ..list }),
-                    // Filled in by `RetainedFailure::row` from the recipe it holds.
-                    can_retry: false,
-                    items: summary.items,
-                    conflict_policy: None,
-                    started_at: None,
-                },
-                stayed,
-                retry,
-            ));
+            inner.failures.push_back(RetainedFailure::new(row, stayed, retry));
             record_gone
         };
         log::info!(target: "op_manager", "retain ended op={operation_id} failed={}", error.is_some());

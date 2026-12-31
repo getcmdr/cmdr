@@ -2,7 +2,7 @@
     import type { WriteOperationError, TransferOperationType } from '#lib/file-explorer/types.js'
     import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
     import type { TransferTally } from '#lib/ipc/bindings.js'
-    import { getUserFriendlyMessage } from './transfer-error-messages'
+    import { besideTheRest, getUserFriendlyMessage } from './transfer-error-messages'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { formatByteSize } from '#lib/units/index.js'
@@ -16,10 +16,13 @@
         progressAtStop?: ProgressAtStop | null
         /** What became of each file, where the event had no numbers and the kept row does. */
         tally?: TransferTally | null
+        /** The button that goes on once the person has the right that was missing, if there is one. */
+        restButton?: string | null
     }
 
-    const { error, operationType, progressAtStop = null, tally = progressAtStop?.tally ?? null }: Props = $props()
-    const friendly = $derived(getUserFriendlyMessage(error, operationType, progressAtStop, tally))
+    const { error, operationType, progressAtStop = null, tally = progressAtStop?.tally ?? null, restButton = null }: Props = $props()
+    const plain = $derived(getUserFriendlyMessage(error, operationType, progressAtStop, tally))
+    const friendly = $derived(restButton === null ? plain : besideTheRest(plain, error, operationType, restButton))
 
     /** The offending files to list, only for the too-large-for-filesystem error. */
     const oversizedFiles = $derived(error.type === 'files_too_large_for_filesystem' ? error.files : [])

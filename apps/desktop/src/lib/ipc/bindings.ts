@@ -3358,7 +3358,8 @@ export const commands = {
     typedError<RetryOutcome, WriteOperationError>(__TAURI_INVOKE('retry_failed_operation', { operationId })),
   /**
    *  One kept operation with everything it left behind, or `None` once it's dismissed. Queue updates say only
-   *  how many files stayed, so whoever opens the list asks here.
+   *  how many files stayed, so whoever opens the list asks here. So does the dialog of a canceled copy or move,
+   *  which has no row: its `canRetry` says whether the rest can still start.
    */
   getKeptOperation: (operationId: string) =>
     __TAURI_INVOKE<{

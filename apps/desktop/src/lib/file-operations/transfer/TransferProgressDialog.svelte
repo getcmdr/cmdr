@@ -23,8 +23,6 @@
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
     import type { ExtractStart } from './extract-types'
     import { createDoneUndo } from './transfer-done-undo.svelte'
-    import { canceledMessage, canceledTitle } from './transfer-done-summary'
-    import { leftRestOfCut } from './cut-rest.svelte'
     import TransferDoneSummary from './TransferDoneSummary.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import DirectionIndicator from './DirectionIndicator.svelte'
@@ -42,7 +40,7 @@
     import { createTransferTreeMemory } from '../transfer-tree/transfer-tree-view.svelte'
     import { treeOperationFor } from '../transfer-tree/tree-operation'
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
-    import AlertDialog from '#lib/ui/AlertDialog.svelte'
+    import TransferCanceledAlert from './TransferCanceledAlert.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { progressFraction } from '../progress-milestones'
     import { stallNoticeFor, waitLineFor } from './transfer-stall'
@@ -885,12 +883,13 @@
      behind it with its last numbers, so the person sees how far it got, and OK
      closes both (`progress.acknowledgeCancel`). Same stacking as the question above. -->
 {#if progress.cancelAcknowledgement !== null}
-    <AlertDialog
-        title={canceledTitle(progress.cancelAcknowledgement, { extracted: isExtract })}
-        message={canceledMessage(progress.cancelAcknowledgement, {
-            extracted: isExtract,
-            restIsCut: leftRestOfCut(progress.operationId),
-        })}
+    <TransferCanceledAlert
+        canceled={progress.cancelAcknowledgement}
+        operationId={progress.operationId}
+        extracted={isExtract}
+        sourcePath={sourceFolderPath}
+        destinationPath={destinationPath ?? null}
+        names={{ source: sourceLabel, destination: destinationLabel }}
         onClose={progress.acknowledgeCancel}
     />
 {/if}

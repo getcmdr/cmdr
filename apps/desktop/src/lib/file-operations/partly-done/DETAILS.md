@@ -38,6 +38,12 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
   `crates/cmdr-operations/DETAILS.md` § "The rest of a stopped job".
 - The stop dialog of a job that had got anywhere offers the rest or nothing: while the queue window is starting it, or
   where the row can't start again, there's no Retry. ❌ Not the plain one, which starts the whole from this window.
+- **After a missing right it's the rest or nothing** (`isMissingRight`, `hasRest`): a file has to be left, in both
+  places included, and the queue's row has to be here and say `canRetry`, since only the backend knows an agent's job or
+  a drive that came back as another. The advice ends in "Once you have access, “Move the rest” goes on from here."
+  (`besideTheRest`), in the dialog and on the row, ❌ never in "delete the original yourself" beside that button.
+- **After a Cancel the button is in the alert that says so** (`../transfer/TransferCanceledAlert.svelte`):
+  `../transfer/DETAILS.md` § "The rest of a canceled job".
 - A folder that went midway gets words of its own (`folderGoneMidway`): the plain ones say the originals are untouched,
   which a move's numbers contradict. Its dialog offers the rest too, since closing it drops the row.
 - A press whose dialog was closed before the start answered runs on in the background: ❌ it closes and opens nothing,

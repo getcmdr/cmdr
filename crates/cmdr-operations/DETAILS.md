@@ -2740,10 +2740,10 @@ rows.
   event's own list (500 items at most, `files` counting all) and its tally. A `Failed` row of a copy or move that
   carries on has one too, with an empty list where nothing had failed before it stopped. ❗ `operations-changed` sends
   it without the items (`NotTransferred::numbers_only`), or 20 kept rows are megabytes in every update;
-  `list_operations` has them, and the app's `get_kept_operation` asks for one row. A canceled operation isn't kept. ❗ A
-  `PartlyDone` row never offers the whole recipe, which transfers what landed again: its Retry takes what stayed (§
-  "Retry of what stayed"). Whether a row can still do something is `LifecycleStatus::is_live`, ❌ never membership in
-  the list.
+  `list_operations` has them, and the app's `get_kept_operation` asks for one row. A canceled operation gets no row (§
+  "The rest after a Cancel or a missing right"). ❗ A `PartlyDone` row never offers the whole recipe, which transfers
+  what landed again: its Retry takes what stayed (§ "Retry of what stayed"). Whether a row can still do something is
+  `LifecycleStatus::is_live`, ❌ never membership in the list.
 - **⚠️ A failure whose record is still LIVE is filtered out of the snapshot.** `emit_error` runs inside the op's own
   task, before `on_settled` removes the record, so for a moment the op is both running and failed. Emitting both rows
   would put one `operationId` in the list twice, and the queue window's keyed `{#each}` throws on a duplicate key.
@@ -2848,6 +2848,30 @@ is a file the first run never landed.
   `src/transfer/volume/conflict.rs::decide_volume_conflict`), and by a staged local move before it stages a file, so
   none is copied twice. Pinned by `brought_before_tests.rs`.
 
+### The rest after a Cancel or a missing right
+
+Both leave a move's files in both places as any stop does, and both go on by the same road (#261, David's decision): the
+whole start again with its `LandedBefore`, through `retry_failed_operation`.
+
+- **A missing right** (`brought_before.rs::is_a_missing_right`): the job's own `PermissionDenied`, or the refusal behind
+  a `SourceNotRemoved` or a `NewFilesKept`, so a read-only folder at either end counts. Its `Failed` row has the recipe
+  like any other. What's particular is who may use it: ❌ not an agent's job, whoever pressed a Retry in between
+  (`StartAgain::is_an_agents`), and ❌ not once either volume was registered anew (`is_served_as_before`).
+- **A Cancel leaves no row in the queue**: it's no failure to read about. What the clipboard goes by
+  (`stopped_moves.rs`) keeps the way on beside it, for a copy as well, and `Operations::kept_operation` answers it as a
+  `Cancelled` snapshot whose `can_retry` says whether it still counts. The progress dialog asks for it.
+- **❗ No way on after a Cancel** when the job hadn't begun or has nothing left (`TransferTally::stopped_midway`), when
+  the record is in doubt, once a Rollback was asked for, even one that was stopped
+  (`WriteOperationState::was_asked_to_roll_back`), for an agent's job, for an extract (its second start lands in a
+  folder of its own, beside the first), or when either volume was registered anew.
+- **One rest, started once.** A press and a paste of the same cut both claim it under the manager's lock (`retrying`,
+  `claims_the_rest`), and a refused start gives it back (`rest_was_claimed`). Once started, the record points at the
+  operation that goes on (`StoppedMoves::went_on_as`): while that one runs, a paste of the cut knows nothing and asks,
+  and when it stops, the paste goes on from what both brought.
+- **A press before the right is back** ends as done, with those files "already there" still in both places: a comparison
+  whose original won't go keeps both (next section). Then it takes a new move.
+- Pinned by `rest_button_tests.rs`, between disks and between servers.
+
 ### Files in both places
 
 A stopped move can leave a file at both ends: it copied it, and stopped before the original went. "Move the rest" (or a
@@ -2895,11 +2919,11 @@ compares nothing.
 ### Pasting a cut again
 
 ⌘V after a canceled or stopped paste of cut files goes on as "Move the rest" does (#2681), through the same record and
-the same comparison. A canceled job has no row to Retry, so the clipboard's cut knows its last paste instead.
+the same comparison. The clipboard's cut knows its last paste.
 
 - **The record is the `LandedBefore`** that a stopped row's Retry would start with (`RetryRecipe::landed_before`), kept
-  by operation id with the places the job ran between (`stopped_moves.rs`, the last eight stopped moves). The app's sink
-  reports a stop or a Cancel through `retain_unfinished`, as for a row.
+  by operation id with the places the job ran between (`stopped_moves.rs`, the last eight). The app's sink reports a
+  stop or a Cancel through `retain_unfinished`, as for a row.
 - **The next start names the operation** (`LandedBefore::go_on_from`), and `start_volume_move` puts the record in its
   place (`going_on`). From there on nothing knows it was a paste.
 - **❗ It only counts for the same job**: the same two volume ids and the same folder, by its text, once each path is at

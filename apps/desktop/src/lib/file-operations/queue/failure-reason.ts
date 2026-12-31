@@ -17,9 +17,11 @@
 import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
 import { operationFailureKinds, type OperationFailedIncident } from '#lib/error-reporter/report-incident.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
-import { getUserFriendlyMessage, type FriendlyErrorMessage } from '../transfer/transfer-error-messages'
+import { tString } from '#lib/intl/messages.svelte.js'
+import { besideTheRest, getUserFriendlyMessage, type FriendlyErrorMessage } from '../transfer/transfer-error-messages'
 import { folderGoneMidway } from '../transfer/transfer-error-so-far'
 import { titleForReport } from '../transfer/report-title'
+import { offersRestAfterMissingRight, rowRetryKey } from './settled-row'
 
 /**
  * Which set of `errors.write.<field>.<op>` arms an operation's reason reads
@@ -65,7 +67,10 @@ export function transferTypeOf(snapshot: Pick<OperationSnapshot, 'operationType'
 export function failureReasonFor(snapshot: OperationSnapshot): FriendlyErrorMessage | null {
   if (snapshot.error === null) return null
   const midway = folderGoneMidway(snapshot.error, snapshot.notTransferred?.tally)
-  return midway ?? getUserFriendlyMessage(snapshot.error, REASON_OPERATION_TYPE[snapshot.operationType])
+  const operationType = REASON_OPERATION_TYPE[snapshot.operationType]
+  const message = midway ?? getUserFriendlyMessage(snapshot.error, operationType)
+  if (!offersRestAfterMissingRight(snapshot)) return message
+  return besideTheRest(message, snapshot.error, operationType, tString(rowRetryKey(snapshot)))
 }
 
 /**

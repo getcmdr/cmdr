@@ -181,7 +181,9 @@ them as "Move the rest" does (#2681): it asks about none that arrived unchanged.
   one into the first folder asks. An entry's is forgotten when a paste of it starts, since a second one can run beside it.
 - **Not for an Explorer cut** on Windows until Cmdr put its rest on the clipboard, since `state.rs` knows no write of
   it. And Explorer's new cut of the very same files looks like Cmdr's there (§ "The newest press wins").
-- **What a Retry of the stopped row brought isn't in it**: when that one stops too, the next ⌘V asks about those files.
+- **Once "Move the rest" started, the cut's next paste goes on from that one**: it asks about everything while it runs,
+  and knows what both brought once it stopped. A paste that starts first takes the button's job in turn
+  (`crates/cmdr-operations/DETAILS.md` § "The rest after a Cancel or a missing right").
 
 ## Windows
 

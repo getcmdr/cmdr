@@ -56,6 +56,7 @@ use std::sync::Arc;
 
 use super::super::Operations;
 use super::super::event_sinks::OperationEventSink;
+use super::super::host::EngineHost;
 use super::super::manager::StartAgain;
 use super::super::stayed::{Stayed, WhatStayed};
 use super::super::types::{
@@ -419,11 +420,29 @@ impl StartAgain for RetryRecipe {
     }
 
     fn stopped_with(&self, stayed: &WhatStayed) -> Option<StoppedMove> {
+        // An extract started again lands in a folder of its own, beside what the first one landed.
+        if matches!(self.start, RetryStart::Extract(_)) {
+            return None;
+        }
+        let landed = self.landed_before(stayed);
+        let config = VolumeCopyConfig {
+            landed_before: landed.clone(),
+            ..self.config.clone()
+        };
         Some(StoppedMove {
             ends: self.ends(),
             served: self.served.clone(),
-            landed: self.landed_before(stayed),
+            landed,
+            rest: Arc::new(Self { config, ..self.clone() }),
         })
+    }
+
+    fn is_an_agents(&self) -> bool {
+        self.retry_config().first_started_by_agent
+    }
+
+    fn is_served_as_before(&self, host: &EngineHost) -> bool {
+        self.served.still(host, &self.ends())
     }
 
     fn start_again<'a>(
