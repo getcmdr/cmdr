@@ -809,7 +809,7 @@
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "fa42075"
   },
-  "fileOperations.transferProgress.canceledMoveRest": "„{button}“ bude pokračovat odsud. Když je soubor na obou místech, Cmdr je porovná a originál odstraní, jen pokud jsou stejné.",
+  "fileOperations.transferProgress.canceledMoveRest": "„{button}“ bude pokračovat odsud. Když je soubor na obou místech, Cmdr je porovná a originál odstraní, jen pokud jsou stejné.",
   "@fileOperations.transferProgress.canceledMoveRest": {
     "sourceHash": "b5af6ae"
   },

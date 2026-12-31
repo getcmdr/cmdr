@@ -95,7 +95,7 @@ impl DemoOperations {
             }
             "dismiss_failed_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
-                e.dismiss_failed_operation(&OperationId::from_wire(a.operation_id));
+                e.dismiss_failed_operations(Some(&OperationId::from_wire(a.operation_id)));
                 Ok(Value::Null)
             }
             "retry_failed_operation" => {
@@ -106,11 +106,10 @@ impl DemoOperations {
             }
             "get_kept_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
-                let mut rows = e.list_operations().into_iter();
-                ok(rows.find(|row| row.operation_id == a.operation_id && !row.status.is_live()))
+                ok(e.kept_operation(&OperationId::from_wire(a.operation_id)))
             }
             "dismiss_all_failed_operations" => {
-                e.dismiss_all_failed_operations();
+                e.dismiss_failed_operations(None);
                 Ok(Value::Null)
             }
             other => Err(Value::String(format!("the demo doesn't answer `{other}`"))),

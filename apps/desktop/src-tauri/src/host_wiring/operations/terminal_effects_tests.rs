@@ -543,6 +543,6 @@ fn a_job_that_left_files_behind_keeps_its_list_on_its_row() {
         let list = rows[0].not_transferred.as_ref().expect("the list");
         assert_eq!((list.files, list.items.len()), (files, 1), "{id}");
     }
-    engine.dismiss_failed_operation(&OperationId::from_wire("op-partly"));
+    engine.dismiss_failed_operations(Some(&OperationId::from_wire("op-partly")));
     assert!(rows_for(&engine, "op-partly").is_empty());
 }

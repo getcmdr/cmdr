@@ -2058,12 +2058,13 @@ verbs read one-to-one:
   the list a moment after its end is announced: `operations_rollback` waits for it), `latest_operation_progress`,
   `get_operation_status`, `operations_need_volume`, `cancel_operation`, `cancel_write_operation`, `pause_operation`,
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
-  `start_queued_operation_now`, `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`,
-  `resolve_write_conflict`, `pending_write_conflict`, `retry_conflict_compare`, `continue_without_gone_sources`,
-  `pending_sources_gone`, `answer_locked_sources`, `pending_locked_sources`, `answer_unopenable_archive`,
-  `pending_unopenable_archive` (the three parked questions, each an answer plus a read for a surface that arrives late),
-  `answer_undated_originals` (what becomes of the originals a finished move left for want of a date), and
-  `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
+  `start_queued_operation_now`, `retry_failed_operation`, `dismiss_failed_operations` (one or all), `kept_operation`
+  (one that's over: a kept row, or a canceled job's way on), `resolve_write_conflict`, `pending_write_conflict`,
+  `retry_conflict_compare`, `continue_without_gone_sources`, `pending_sources_gone`, `answer_locked_sources`,
+  `pending_locked_sources`, `answer_unopenable_archive`, `pending_unopenable_archive` (the three parked questions, each
+  an answer plus a read for a surface that arrives late), `answer_undated_originals` (what becomes of the originals a
+  finished move left for want of a date), and `transfer_trees` (a facade: `view` a window, `release` a settled one's
+  kept tree).
 - **Busy volumes and the sink adapter**: `busy_volume_ids` (Eject's guard), `register_external_volume_op` /
   `release_external_volume_op` (drag-out's busy volume, macOS), and `retain_failure` (the app's sink adapter keeps a
   failed op on the queue).
@@ -2762,9 +2763,9 @@ rows.
 - **A retained row reports `rollback_support: Settled`** and reuses the live record's source/destination summary, so it
   reads like the running row it replaces. If the record is already gone, it falls back to the event's own
   `operation_type` and no summary.
-- **Only an explicit action clears one**: `dismiss_failed_operation(id)`, `dismiss_all_failed_operations()`, or a Retry
-  that started. ❌ Never a timer, ❌ never a window close, ❌ never "the next operation starting". A 40-minute copy that
-  failed while the user was away has to still be there.
+- **Only an explicit action clears one**: `dismiss_failed_operations` (one or all), or a Retry that started. ❌ Never a
+  timer, ❌ never a window close, ❌ never "the next operation starting". A 40-minute copy that failed while the user
+  was away has to still be there.
 - **A retained failure can keep a way to start again** (`RetainedFailure::retry`, a `manager::StartAgain`), which the
   queue row's Retry runs through `retry_failed_operation(id)`. The routing entry every cross-volume copy and move takes
   attaches it right after the start (`routing/retry.rs::RetryRecipe`, captured from the start's own arguments), to the
@@ -3069,15 +3070,15 @@ turn behind whatever a big copy is journaling, so both cancel commands run off t
 falls through to the existing `cancel_write_operation(id, rollback=false)` keep-partials path. Pause/resume flip BOTH
 the live `WriteOperationState` pause gate (so the driver parks) AND the manager record's `LifecycleStatus` (so the UI
 shows Paused), via `set_paused`, and both RETURN a `PauseOutcome` (`Applied` / `AlreadyInState` / `NotApplicable`) that
-rides out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus `dismiss_failed_operation(id)` /
-`dismiss_all_failed_operations()`, which drop retained failures and re-emit, and `retry_failed_operation(id)`, which
-starts one again and answers a `RetryOutcome` ([Retained failures](#retained-failures)). And
-`move_queued_operation(id, direction)`, which reorders the line and returns a `QueueMoveOutcome`
-([Reordering the line](#reordering-the-line-move_queued)). And `start_queued_operation_now(id, confirmed)`, answering a
-`StartNowOutcome` ([Starting one now](#starting-one-now-start_queued_now)). And `latest_operation_progress()`, the
-newest `write-progress` tick of every live operation that has emitted one (`state/registry.rs`), its wait classified at
-read time: a queue window that opens while an operation is paused seeds its rows from it, since a parked operation emits
-nothing. Registered in the `ipc.rs` manifest; `OperationSnapshot` / `LifecycleStatus` / `OperationsChanged` ride into
+rides out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus `dismiss_failed_operations(only)`, which drops
+retained failures and re-emits, and `retry_failed_operation(id)`, which starts one again and answers a `RetryOutcome`
+([Retained failures](#retained-failures)). And `move_queued_operation(id, direction)`, which reorders the line and
+returns a `QueueMoveOutcome` ([Reordering the line](#reordering-the-line-move_queued)). And
+`start_queued_operation_now(id, confirmed)`, answering a `StartNowOutcome`
+([Starting one now](#starting-one-now-start_queued_now)). And `latest_operation_progress()`, the newest `write-progress`
+tick of every live operation that has emitted one (`state/registry.rs`), its wait classified at read time: a queue
+window that opens while an operation is paused seeds its rows from it, since a parked operation emits nothing.
+Registered in the `ipc.rs` manifest; `OperationSnapshot` / `LifecycleStatus` / `OperationsChanged` ride into
 `bindings.ts`. No capability change: manager commands go through the invoke handler, not the ACL.
 
 `get_transfer_tree_view(id, request)` answers one window of a running copy's, move's, or compress's live tree
