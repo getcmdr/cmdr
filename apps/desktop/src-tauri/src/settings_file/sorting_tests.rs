@@ -45,7 +45,7 @@ const NOT_STORES: &[(&str, &[&str])] = &[
             "Library/CloudStorage",
         ],
     ),
-    ("compiled in", &["policies.json"]),
+    ("compiled in", &["policies.json", "verbs.json"]),
     ("the app itself, where Homebrew or the command's link has it", &["cmdr"]),
     (
         "in the cache, log, or temp folder, or in a test's",
