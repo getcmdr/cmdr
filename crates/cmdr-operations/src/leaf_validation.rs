@@ -185,7 +185,7 @@ fn validate_per_source_leaves<P: LeafPath + ?Sized>(
         .iter()
         .map(|source| (*source, names.get(source).copied()))
         .collect();
-    landing_clash_with(&items, destination, identity, P::file_id).map_err(|clash| match clash {
+    landing_clash(&items, destination, identity, P::file_id).map_err(|clash| match clash {
         LandingClash::NotPlain { leaf, refusal } => WriteOperationError::InvalidName {
             path: destination.landing_text(&leaf),
             message: format!("Not a plain filename: {refusal:?}").into(),
@@ -260,7 +260,7 @@ impl TransferLeaves {
     /// its own; the start runs these same rules, plus `dev+ino` identity where
     /// it can stat. `transfer/DETAILS.md` § "Named destinations".
     pub fn check_landings(items: &[(&Path, Option<&str>)], destination: &Path) -> Result<(), LandingClash> {
-        landing_clash(items, destination, LeafIdentity::Names)
+        landing_clash(items, destination, LeafIdentity::Names, file_id)
     }
 
     /// The rule a transfer's start enforces on sources that all KEEP their own
@@ -293,7 +293,7 @@ impl TransferLeaves {
 
 /// A path space a transfer's leaves are checked in: the native engines' `Path` (by name,
 /// and by `dev+ino` where it can stat) or the app paths a remote route or a zip's inner
-/// path walks (by name alone, `AppPath`). The clash rules ([`landing_clash_with`]) are
+/// path walks (by name alone, `AppPath`). The clash rules ([`landing_clash`]) are
 /// written once over it, so the two spaces can't drift apart. Implemented for `Path` and
 /// `AppPath` only.
 pub(crate) trait LeafPath: ToOwned + Ord + Hash {
@@ -441,21 +441,11 @@ impl LeafPath for AppPath {
     }
 }
 
-/// [`TransferLeaves::check_landings`] with the identity the caller can afford, in the
-/// order a person would fix them: the names themselves, then how they meet
-/// each other and the sources.
-fn landing_clash(
-    items: &[(&Path, Option<&str>)],
-    destination: &Path,
-    identity: LeafIdentity,
-) -> Result<(), LandingClash> {
-    landing_clash_with(items, destination, identity, file_id)
-}
-
-/// [`landing_clash`] in either path space, with its stat as a seam. `Names` mode never
-/// calls `stat`: it runs for remote routes (whose paths mean nothing on this disk) and on
+/// [`TransferLeaves::check_landings`] in either path space, with the identity the caller can
+/// afford and its stat as a seam, in the order a person would fix them: the names themselves,
+/// then how they meet each other and the sources. `Names` mode never calls `stat`: it runs for remote routes (whose paths mean nothing on this disk) and on
 /// a tokio worker for an AI proposal, where one stat of a hung mount stalls it.
-fn landing_clash_with<P: LeafPath + ?Sized, Id: Copy + Eq + Hash>(
+fn landing_clash<P: LeafPath + ?Sized, Id: Copy + Eq + Hash>(
     items: &[(&P, Option<&str>)],
     destination: &P,
     identity: LeafIdentity,
@@ -640,7 +630,7 @@ mod tests {
             (Path::new("/Volumes/hung/c.txt"), None),
         ];
         let stat = |path: &Path| -> Option<(u64, u64)> { panic!("statted {}", path.display()) };
-        let result = landing_clash_with(&items, Path::new("/Volumes/hung/dest"), LeafIdentity::Names, stat);
+        let result = landing_clash(&items, Path::new("/Volumes/hung/dest"), LeafIdentity::Names, stat);
         assert_eq!(result, Ok(()));
     }
 
@@ -694,7 +684,7 @@ mod tests {
             statted.borrow_mut().push(path.to_path_buf());
             None::<(u64, u64)>
         };
-        let result = landing_clash_with(&items, Path::new("/dest"), LeafIdentity::NamesAndInodes, stat);
+        let result = landing_clash(&items, Path::new("/dest"), LeafIdentity::NamesAndInodes, stat);
         assert_eq!(result, Ok(()));
         let statted = statted.into_inner();
         assert!(statted.contains(&PathBuf::from("/dest/b.txt")), "{statted:?}");

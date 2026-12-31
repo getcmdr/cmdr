@@ -905,10 +905,10 @@ the map is never on the wire, and serializing one refuses rather than drop its n
     on a tokio worker for an AI proposal, where one stat of a hung mount would stall it (pinned by
     `leaf_validation::tests::names_mode_never_stats`).
   - The name rules (plain leaf, `sameName`, `ontoASource`, `alreadyInDestination`) are one function,
-    `leaf_validation::landing_clash_with`, written once over both path spaces (`LeafPath`, for `Path` and `AppPath`: a
-    typed route splits, joins, and folds by the app path's rules, so on Windows a POSIX server's `a\b.txt` is one name,
-    and a chosen leaf a drive folder's typed join refuses is `NotPlain`), and a caller checking a batch BEFORE its start
-    asks the same one by name alone through the public `TransferLeaves::check_landings` (typed `LandingClash`): an AI
+    `leaf_validation::landing_clash`, written once over both path spaces (`LeafPath`, for `Path` and `AppPath`: a typed
+    route splits, joins, and folds by the app path's rules, so on Windows a POSIX server's `a\b.txt` is one name, and a
+    chosen leaf a drive folder's typed join refuses is `NotPlain`), and a caller checking a batch BEFORE its start asks
+    the same one by name alone through the public `TransferLeaves::check_landings` (typed `LandingClash`): an AI
     proposal refuses there, while the model can still fix the call, rather than after the user approved. ❌ Never a
     second copy of the rules.
   - Every engine keys each landing on the source PATH (the native ones through `named_destination::Landings`, the volume
