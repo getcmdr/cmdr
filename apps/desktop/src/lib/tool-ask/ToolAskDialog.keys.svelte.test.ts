@@ -50,6 +50,7 @@ async function openOn(desktop: ConventionsDesktop): Promise<HTMLElement> {
       itemCount: 1,
       items: [{ name: 'proj', folder: '/Users/test_user_1/code', newName: null }],
       shownDestination: '/Users/test_user_1/Dropbox',
+      destinationIsNew: false,
       resolvedDestination: null,
       destinationVolume: null,
       onClash: 'skip',

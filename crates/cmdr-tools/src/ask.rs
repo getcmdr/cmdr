@@ -100,6 +100,8 @@ pub enum AskFacts {
         /// The folder (or archive) it lands in, as a person reads the path. `None` for a trash or
         /// a rename, which land nowhere.
         shown_destination: Option<String>,
+        /// That folder isn't there yet, so the write makes it: a mistyped one reads as any other.
+        destination_is_new: bool,
         /// Where the destination really is, when that isn't the path it was named by (a link, or
         /// another spelling): the place the write would land.
         resolved_destination: Option<String>,

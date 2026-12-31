@@ -528,6 +528,10 @@
   "@ui.toolAsk.pathWrite.moreItems": {
     "sourceHash": "3189599"
   },
+  "ui.toolAsk.pathWrite.newFolder": "Целевой папки еще нет. Cmdr создаст ее.",
+  "@ui.toolAsk.pathWrite.newFolder": {
+    "sourceHash": "76a7d10"
+  },
   "ui.toolAsk.pathWrite.resolvesTo": "На самом деле это папка {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "sourceHash": "addc919"

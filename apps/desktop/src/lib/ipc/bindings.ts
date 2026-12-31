@@ -11578,6 +11578,8 @@ export type AskFacts =
        *  a rename, which land nowhere.
        */
       shownDestination: string | null
+      // That folder isn't there yet, so the write makes it: a mistyped one reads as any other.
+      destinationIsNew: boolean
       /**
        *  Where the destination really is, when that isn't the path it was named by (a link, or
        *  another spelling): the place the write would land.

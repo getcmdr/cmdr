@@ -222,6 +222,7 @@ async fn a_yes_hands_the_write_the_very_intent_the_question_showed() {
         item_count,
         items,
         shown_destination,
+        destination_is_new,
         resolved_destination,
         destination_volume,
         on_clash,
@@ -249,6 +250,7 @@ async fn a_yes_hands_the_write_the_very_intent_the_question_showed() {
         "every item, with where it sits"
     );
     assert!(resolved_destination.is_none() && cautions.is_empty());
+    assert!(!destination_is_new, "it holds a.txt");
     assert_eq!(shown_destination.as_deref(), Some(rig.path("out").as_str()));
     // The name a person knows the volume by comes from the machine's own switcher row.
     assert!(

@@ -528,6 +528,10 @@
   "@ui.toolAsk.pathWrite.moreItems": {
     "sourceHash": "3189599"
   },
+  "ui.toolAsk.pathWrite.newFolder": "Thư mục đích chưa tồn tại. Cmdr sẽ tạo nó.",
+  "@ui.toolAsk.pathWrite.newFolder": {
+    "sourceHash": "76a7d10"
+  },
   "ui.toolAsk.pathWrite.resolvesTo": "Thư mục đó thực ra là {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "sourceHash": "addc919"

@@ -131,6 +131,9 @@ pub struct WriteIntent {
     /// swapped in during the five-minute ask can't redirect the write. `None` for a write with no
     /// destination folder.
     pub destination_identity: Option<PlaceIdentity>,
+    /// Nothing is at the destination yet, so a copy or a move makes that folder first. `false` where nobody
+    /// could tell, and for any other write: the question then says nothing of it.
+    pub destination_is_new: bool,
     /// What each source was when the plan was made. The start holds the engine to it, so a source
     /// changed after the person said yes is left out at admission, ❌ never copied as if it were
     /// the one they saw. `None` for a write that binds no sources (a create, a tag).
