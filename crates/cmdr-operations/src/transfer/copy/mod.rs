@@ -585,9 +585,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     total_bytes,
                 );
                 // Canceled, as in the loop: an `Ok` would write it into the history as done.
-                return Err(WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                });
+                return Err(WriteOperationError::cancelled());
             }
 
             // Land the scanned directories the per-file loop didn't create:
@@ -674,9 +672,7 @@ pub(crate) fn copy_files_with_progress_inner(
             Ok(())
         }
         PostLoopIntent::Cancelled => {
-            let cancellation = WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            };
+            let cancellation = WriteOperationError::cancelled();
             match state.intent().load() {
                 OperationIntent::RollingBack => {
                     // User requested rollback: tracked rollback with progress events.

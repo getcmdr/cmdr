@@ -61,9 +61,7 @@ pub(super) async fn next_free_folder_name(
     names_taken: u32,
 ) -> Result<Option<AppPathBuf>, WriteOperationError> {
     if state.stop_or_park_async().await {
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     }
     if names_taken >= MOST_NAMES_TAKEN || !is_taken(state, dest_volume, taken).await? {
         return Ok(None);

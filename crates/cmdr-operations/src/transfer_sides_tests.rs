@@ -163,9 +163,7 @@ fn a_cancel_is_never_rewritten_into_a_disconnect() {
     let sides = sides();
     let _hook = test_hook::pull(&sides.destination.root);
 
-    let cancelled = WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
-    };
+    let cancelled = WriteOperationError::cancelled();
     assert!(matches!(
         name_the_vanished_drive(cancelled, Some(&sides)),
         WriteOperationError::Cancelled { .. }

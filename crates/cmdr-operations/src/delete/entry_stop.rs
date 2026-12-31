@@ -32,9 +32,7 @@ impl EntryStop {
     pub(super) fn into_error(self, path: &AppPath, volume: &dyn Volume) -> WriteOperationError {
         match self {
             Self::Kept(error) => error,
-            Self::Cancelled | Self::RunOver => WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            },
+            Self::Cancelled | Self::RunOver => WriteOperationError::cancelled(),
             Self::Changed => WriteOperationError::ChangedWhileDisconnected {
                 path: failed_path_text(path),
                 volume_name: volume.name().to_owned(),

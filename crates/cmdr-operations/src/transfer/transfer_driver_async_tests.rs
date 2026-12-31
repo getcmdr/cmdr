@@ -417,13 +417,7 @@ async fn async_driver_resolver_cancel_ends_the_loop_as_cancelled() {
         &PreSkips::default(),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { taken(p, 0) },
-        |_i: ConflictDecisionInput<'_>| -> ResolveFut<'_> {
-            Box::pin(async {
-                Err(WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                })
-            })
-        },
+        |_i: ConflictDecisionInput<'_>| -> ResolveFut<'_> { Box::pin(async { Err(WriteOperationError::cancelled()) }) },
         |_ctx: TransferContext<'_, AppPath>| -> TransferFut<'_> {
             Box::pin(async { panic!("closure must NEVER fire when the clash was cancelled") })
         },

@@ -160,9 +160,7 @@ pub(crate) async fn run_volume_scan_preview(
 
     let result: Result<BatchScanResult, WriteOperationError> = async {
         if pause.told_to_stop() {
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
 
         let mut batch = run_oracle_aware_batch_scan(

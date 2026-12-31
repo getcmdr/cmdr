@@ -635,7 +635,7 @@ fn decide_conflict(
                 });
             let event_conflict_id = event.conflict_id;
             if state.withdraw_question_if_stopped() {
-                return Err(cancelled_by_person());
+                return Err(WriteOperationError::cancelled());
             }
 
             // The operation has parked on a person, and from here it emits
@@ -693,7 +693,7 @@ fn decide_conflict(
                 }
                 Err(_) => {
                     // Sender dropped = operation cancelled
-                    Err(cancelled_by_person())
+                    Err(WriteOperationError::cancelled())
                 }
             }
         }
@@ -704,13 +704,6 @@ fn decide_conflict(
             let effective = reduce_with_stats(resolution, (source, &source_stat), (dest_path, &dest_stat))?;
             apply_resolution(effective, dest_path, state)
         }
-    }
-}
-
-/// The cancel that ended a clash.
-fn cancelled_by_person() -> WriteOperationError {
-    WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
     }
 }
 

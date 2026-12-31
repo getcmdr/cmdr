@@ -621,9 +621,7 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             let cmdr_fs::volume::LinkSignIn { path, server, target } = *sign_in;
             WriteOperationError::LinkNeedsConsent { path, server, target }
         }
-        VolumeError::Cancelled(_) => WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        },
+        VolumeError::Cancelled(_) => WriteOperationError::cancelled(),
         // Links that loop, whether the kernel said so (`ELOOP` resolving a path)
         // or the walk's own backstop did (`link_cycle.rs`): the typed loop error,
         // which tells the person what to remove. By errno class, ❌ never the message.

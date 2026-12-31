@@ -234,9 +234,7 @@ fn scan_sources_internal(
             path: crate::wire_paths::engine_text(path),
             message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),
         },
-        on_cancelled: &|| WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        },
+        on_cancelled: &|| WriteOperationError::cancelled(),
         on_symlink_loop: &|path| WriteOperationError::SymlinkLoop {
             path: crate::wire_paths::engine_text(path),
         },

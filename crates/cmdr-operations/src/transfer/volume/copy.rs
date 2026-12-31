@@ -995,9 +995,7 @@ pub async fn copy_volumes_with_progress(
         return Err(err);
     }
 
-    Err(WriteFailure::synthetic(WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
-    }))
+    Err(WriteFailure::synthetic(WriteOperationError::cancelled()))
 }
 
 // The copy suite is one file per contract, and `tests` (`copy_tests/`) is the

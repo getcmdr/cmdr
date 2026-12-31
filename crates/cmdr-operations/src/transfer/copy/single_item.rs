@@ -245,9 +245,7 @@ pub(in crate::transfer) fn copy_single_item(
             operation_id,
             *files_done
         );
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     }
 
     // Apply any active subtree redirect (folder→file Rename) so the rest of
@@ -652,9 +650,7 @@ pub(in crate::transfer) fn copy_single_item(
         // Check cancellation before copy
         if state.intent().is_cancelled() {
             onto.make_way(&actual_dest);
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
 
         // Register the destination with the downloads watcher's ignore set

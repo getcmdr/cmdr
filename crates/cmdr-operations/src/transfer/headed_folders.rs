@@ -138,12 +138,6 @@ fn without(
     }
 }
 
-fn cancelled() -> WriteOperationError {
-    WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
-    }
-}
-
 /// Whether the folders an engine needs are its own to make as it goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MakesFolders {
@@ -184,7 +178,7 @@ pub(crate) fn sources_that_still_go(
     let mut folders = Folders::of(leaves, &apps, &destination_app);
     for (_, folder) in folders.to_look_at() {
         if state.stop_or_park_sync() {
-            return Err(cancelled());
+            return Err(WriteOperationError::cancelled());
         }
         if let Some(at) = folders.worth_a_look(folder) {
             let found = look(&start_native(&at)?)?;
@@ -305,7 +299,7 @@ pub(crate) async fn sources_that_still_go_on(
     let mut folders = Folders::of(leaves, sources, destination);
     for (_, folder) in folders.to_look_at() {
         if state.stop_or_park_async().await {
-            return Err(cancelled());
+            return Err(WriteOperationError::cancelled());
         }
         let Some(at) = folders.worth_a_look(folder) else {
             continue;

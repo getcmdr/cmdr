@@ -373,9 +373,7 @@ pub(crate) fn copy_file_native(
         && ctx.cancelled.is_cancelled()
     {
         let _ = cmdr_fs::disk::remove_file(destination);
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     }
 
     if result == 0 {

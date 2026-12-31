@@ -156,9 +156,7 @@ pub(crate) fn carried_local(
     let mut guard = LoopGuard::default();
     while let Some((dir, lands, above)) = stack.pop() {
         if is_cancelled() {
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
         let unreadable = |e: std::io::Error| WriteOperationError::IoError {
             path: crate::wire_paths::engine_text(&dir),

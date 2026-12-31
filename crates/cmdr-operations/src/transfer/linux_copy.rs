@@ -90,9 +90,7 @@ pub(crate) fn copy_single_file_linux(
             log::debug!("linux_copy: cancelled after {} bytes, cleaning up", bytes_copied);
             drop(dst_file);
             let _ = fs::remove_file(destination);
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".to_string().into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
 
         let remaining = total_size - bytes_copied;

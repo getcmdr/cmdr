@@ -174,9 +174,7 @@ pub(in crate::transfer) fn move_with_staging(
     // that copied everything and then couldn't remove the originals.
     let Some(locked) = plan_locked_local(events, operation_id, state, LockedScan::of_scan(sources, &scan_result))
     else {
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     };
 
     // Create staging directory

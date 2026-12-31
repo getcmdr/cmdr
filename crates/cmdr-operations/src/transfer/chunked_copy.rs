@@ -290,9 +290,7 @@ fn copy_data_chunked(
             );
             // Clean up partial file in background (may block on network mounts)
             super::super::cancellable::remove_file_in_background(dest.to_path_buf());
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
 
         // Test seam: hold the copy open mid-file so a test can take the drive

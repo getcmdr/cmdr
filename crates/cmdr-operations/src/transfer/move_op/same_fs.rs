@@ -114,9 +114,7 @@ pub(super) fn move_with_rename(
             &config.leaves,
         ),
     ) else {
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     };
     clock.lap("the Locked check");
     // A same-FS move is journaled and reversed at TOP-LEVEL granularity (one
@@ -170,9 +168,7 @@ pub(super) fn move_with_rename(
                 // story for a rename engine: a `rename(2)` is one syscall, so the
                 // item boundary is the only place to park.
                 if state.stop_or_park_sync() {
-                    return Err(WriteOperationError::Cancelled {
-                        message: "Operation cancelled by user".into(),
-                    });
+                    return Err(WriteOperationError::cancelled());
                 }
 
                 let file_name = source.file_name().ok_or_else(|| WriteOperationError::IoError {
@@ -596,9 +592,7 @@ pub(super) fn move_with_rename(
         // Cancelled, like the in-loop arm above: the wrapper reads it as
         // "already emitted its terminal event", and journals the op as canceled
         // rather than done — which is what a reversed move is.
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     }
 
     // Durability: a same-FS rename moves directory ENTRIES, so the directories

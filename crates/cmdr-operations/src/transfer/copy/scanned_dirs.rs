@@ -46,9 +46,7 @@ pub(in crate::transfer) fn create_scanned_dirs_at_destination(
         // The cooperative boundary, per directory. This pass runs after the
         // per-file loop, so "Paused" is already on screen when it starts.
         if state.stop_or_park_sync() {
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
         let Some(dest) = landings.of(dir) else {
             continue;

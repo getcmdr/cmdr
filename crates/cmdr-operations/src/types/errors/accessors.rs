@@ -65,6 +65,13 @@ macro_rules! item_path_of {
 }
 
 impl WriteOperationError {
+    /// The operation stopped because it was told to, ❌ never because something went wrong.
+    pub(crate) fn cancelled() -> Self {
+        Self::Cancelled {
+            message: "Operation cancelled by user".into(),
+        }
+    }
+
     /// The same failure, naming the new files its stop kept (`leftovers`'
     /// groups whose fate holds new data) as [`NewFilesKept`](Self::NewFilesKept);
     /// untouched when there are none.

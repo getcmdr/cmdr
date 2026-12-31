@@ -69,8 +69,6 @@ impl<'a> BeforeFirstFile<'a> {
                 rollback: CancelRollback::none().with_recovered(recovered),
             });
         }
-        WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        }
+        WriteOperationError::cancelled()
     }
 }

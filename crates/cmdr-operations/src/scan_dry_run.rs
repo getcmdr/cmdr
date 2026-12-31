@@ -252,9 +252,7 @@ impl DryRun<'_> {
     fn visit(&mut self, path: &Path, above: Option<&Place>) -> Result<Option<ScannedDir>, WriteOperationError> {
         // Check cancellation
         if self.state.intent().is_cancelled() {
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
 
         // An `lstat`: a link is a leaf.

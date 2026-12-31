@@ -787,7 +787,5 @@ pub(super) fn cancelled_failure(
         files_processed: 0,
         rollback: CancelRollback::none(),
     });
-    WriteFailure::synthetic(WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
-    })
+    WriteFailure::synthetic(WriteOperationError::cancelled())
 }

@@ -281,9 +281,7 @@ struct MergeLevel {
 impl MergeLevel {
     async fn open(ctx: &RenameMergeCtx<'_>, into: MergeInto) -> Result<Self, WriteOperationError> {
         if ctx.state.work_stopped() {
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
         let MergeInto { source, dest } = into;
         // List both levels once. The dest level pre-exists (we're merging into it),
@@ -330,9 +328,7 @@ impl MergeLevel {
             // subtree, so this is the only place a paused merge can stop, and a
             // single iteration is unbounded.
             if ctx.state.stop_or_park_async().await {
-                return Err(WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                });
+                return Err(WriteOperationError::cancelled());
             }
 
             // The child as its listing row names it, typed (`listed_name.rs::listed_path`).

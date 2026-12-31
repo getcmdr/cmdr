@@ -141,9 +141,7 @@ fn await_worker_result<T>(
     loop {
         if state.intent().is_cancelled() {
             log::debug!("{context}: cancellation detected during polling op={operation_id}");
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
 
         match rx.recv_timeout(CANCELLATION_POLL_INTERVAL) {

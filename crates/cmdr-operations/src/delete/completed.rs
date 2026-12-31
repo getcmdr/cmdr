@@ -45,7 +45,5 @@ pub(super) fn emit_stopped(
             .with_may_be_deleted(may_be_deleted)
             .with_deletes_unanswered(u32::try_from(state.endings.deletes_unanswered()).unwrap_or(u32::MAX)),
     });
-    WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
-    }
+    WriteOperationError::cancelled()
 }

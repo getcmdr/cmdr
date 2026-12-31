@@ -67,9 +67,7 @@ pub(super) fn check_local_copy_space(
             cancelled,
         ) {
             Some(need) => Ok(Some(need.bytes())),
-            None => Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            }),
+            None => Err(WriteOperationError::cancelled()),
         }
     })
 }

@@ -274,9 +274,7 @@ impl LocalMerge<'_, '_> {
             // folder-into-folder move does ALL its renaming down here, so without
             // this a paused merge would keep going while the UI says it stopped.
             if state.stop_or_park_sync() {
-                return Err(WriteOperationError::Cancelled {
-                    message: "Operation cancelled by user".into(),
-                });
+                return Err(WriteOperationError::cancelled());
             }
             if state.carry_on.is_on() {
                 let place = Place::before(state, || dest_child.clone());

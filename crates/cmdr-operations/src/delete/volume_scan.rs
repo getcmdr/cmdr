@@ -268,9 +268,7 @@ impl DeleteScan<'_> {
     /// Before each folder: a cancelled delete stops scanning.
     fn check_cancel(&self) -> Result<(), WriteOperationError> {
         if self.state.intent().is_cancelled() {
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
         Ok(())
     }

@@ -206,7 +206,7 @@ impl HeldSweeps {
         let progress = self.comparing(&pairs);
         for pair in &pairs {
             match Box::pin(self.finish(&pair.original, pair, &progress)).await? {
-                Finished::Stopped => return Err(cancelled()),
+                Finished::Stopped => return Err(WriteOperationError::cancelled()),
                 Finished::BothStay => {}
                 Finished::Moved => {
                     self.state.endings.source_moved_after_all(false);
@@ -319,7 +319,7 @@ impl HeldSweeps {
         };
         if self.state.intent().is_cancelled() {
             self.put_back(batch);
-            return Err(cancelled());
+            return Err(WriteOperationError::cancelled());
         }
         // Stamped at the START: the barrier covers what was handed over before
         // it began, which is every copy in `batch`.
@@ -372,7 +372,7 @@ impl HeldSweeps {
             // inside a source stops at its next delete (`source_sweep.rs`).
             if self.state.intent().is_cancelled() {
                 self.put_back(std::iter::once(held).chain(rest).collect());
-                return Err(cancelled());
+                return Err(WriteOperationError::cancelled());
             }
             let held_files = held.carried.file_count();
             // Inside a folder too: one picked folder is the everyday move.
@@ -457,7 +457,7 @@ impl HeldSweeps {
             source_not_removed(&e.path, &held.landed, e.error)
         })?;
         let Swept::Through(kept) = swept else {
-            return Err(cancelled());
+            return Err(WriteOperationError::cancelled());
         };
         // "Already gone" reads the same for a file this move carried and for a
         // drive that left, so it's checked before the source reads as removed.
@@ -699,11 +699,5 @@ impl HeldSweeps {
         let mut held = self.held.lock_ignore_poison();
         unswept.append(&mut held);
         *held = unswept;
-    }
-}
-
-fn cancelled() -> WriteOperationError {
-    WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
     }
 }

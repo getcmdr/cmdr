@@ -188,9 +188,7 @@ pub(crate) fn run_scan_preview(
                     false => classify_io_error(&e, path),
                 }
             },
-            on_cancelled: &|| WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            },
+            on_cancelled: &|| WriteOperationError::cancelled(),
             on_symlink_loop: &|path| WriteOperationError::SymlinkLoop {
                 path: crate::wire_paths::engine_text(path),
             },

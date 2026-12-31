@@ -381,9 +381,7 @@ pub(super) fn delete_sources_after_move(
             )),
         });
         SweepStopped {
-            error: Box::new(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            }),
+            error: Box::new(WriteOperationError::cancelled()),
             counts: None,
         }
     };

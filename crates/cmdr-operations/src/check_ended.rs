@@ -21,9 +21,7 @@ impl CheckEnded {
     pub(crate) fn outcome(self) -> Result<(), WriteOperationError> {
         match self {
             Self::NothingLeft => Ok(()),
-            Self::Cancelled => Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            }),
+            Self::Cancelled => Err(WriteOperationError::cancelled()),
         }
     }
 }

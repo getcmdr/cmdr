@@ -90,7 +90,7 @@ async fn plan_at_turn(
     };
     // A pause meant "write nothing yet", and from here on the destination is looked at for good.
     if turn.state.stop_or_park_async().await {
-        return Err(cancelled());
+        return Err(WriteOperationError::cancelled());
     }
     turn.count_what_stays(&top);
     if holds_nothing(&top) {
@@ -268,7 +268,7 @@ async fn read_top_level(turn: &Turn<'_>) -> Result<TopLevel, WriteOperationError
     });
     let read = tokio::select! {
         biased;
-        () = turn.state.stop_work.cancelled() => return Err(cancelled()),
+        () = turn.state.stop_work.cancelled() => return Err(WriteOperationError::cancelled()),
         read = read => read,
     };
     read.map_err(|error| match error.error {
@@ -302,11 +302,5 @@ pub(super) fn not_an_archive(path: &AppPath) -> WriteOperationError {
     WriteOperationError::ArchiveEntryDamaged {
         path: failed_path_text(path),
         message: "not an archive Cmdr can read".into(),
-    }
-}
-
-fn cancelled() -> WriteOperationError {
-    WriteOperationError::Cancelled {
-        message: "Operation cancelled by user".into(),
     }
 }

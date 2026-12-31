@@ -72,9 +72,7 @@ impl<'a> Preflight<'a> {
                 files_processed: 0,
                 rollback: CancelRollback::none(),
             });
-            return Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            });
+            return Err(WriteOperationError::cancelled());
         }
         if crate::rt::since(self.last_tick) >= self.state.progress_interval {
             self.report(done);

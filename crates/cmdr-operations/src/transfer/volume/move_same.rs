@@ -749,9 +749,7 @@ pub async fn move_within_same_volume_with_progress(
                 files_processed: state.endings.landed(),
                 rollback: CancelRollback::none().with_recovered(take_kept_originals(state)),
             });
-            Err(WriteOperationError::Cancelled {
-                message: "Operation cancelled by user".into(),
-            })
+            Err(WriteOperationError::cancelled())
         }
         PostLoopIntent::Failed(err) => Err(err),
     }

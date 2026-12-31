@@ -149,9 +149,7 @@ fn skip_refused_name(
     match ask_blocking(ctx.state, ctx.events, &item) {
         RefusedNameAnswer::Skip => Ok(()),
         RefusedNameAnswer::Stop => Err(error),
-        RefusedNameAnswer::Cancelled => Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        }),
+        RefusedNameAnswer::Cancelled => Err(WriteOperationError::cancelled()),
     }
 }
 

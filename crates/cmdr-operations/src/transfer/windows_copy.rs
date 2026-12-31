@@ -147,9 +147,7 @@ pub(super) fn copy_single_file_windows(
             "windows_copy: cancelled after {} bytes; CopyFileExW deleted its partial",
             routine.reported.get()
         );
-        return Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        });
+        return Err(WriteOperationError::cancelled());
     }
     if let Err(e) = copied {
         if cant_apply(&e) {
