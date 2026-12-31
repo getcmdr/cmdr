@@ -21,8 +21,8 @@
 //! The returned `VolumePreflight` carries everything downstream needs:
 //! `total_files` / `total_bytes` to feed the driver, `source_hints` so the
 //! per-iter loop can read `is_directory` and `size` without an extra trait
-//! call, and `known_directory_paths` so `build_pre_skip_set` can exclude
-//! top-level directories from the file-only bulk-skip.
+//! call, and `build_pre_skip_set` can exclude top-level directories from the
+//! file-only bulk-skip (`SourceHint::directories`).
 
 use super::super::super::endings::LeftOut;
 use crate::rt::Instant;
@@ -97,6 +97,19 @@ impl SourceHint {
     /// counts as one file of no known size: the skip still has to move the bar.
     pub(super) fn leaves_of(hint: Option<Self>) -> SourceLeaves {
         hint.map_or(SourceLeaves::one(0), |hint| hint.leaves)
+    }
+
+    /// The top-level paths `hints` calls directories. Used by
+    /// `transfer_driver::build_pre_skip_set` so directories matching a
+    /// pre-known conflict name aren't bulk-skipped (a top-level dir match
+    /// means only some children collide; dropping the subtree would lose
+    /// non-conflicting files).
+    pub(super) fn directories(hints: &HashMap<AppPathBuf, Self>) -> HashSet<AppPathBuf> {
+        hints
+            .iter()
+            .filter(|&(_path, hint)| hint.is_directory)
+            .map(|(path, _hint)| path.clone())
+            .collect()
     }
 
     /// Passes all of `sources` by up front, for `why`, each with what its hint says it holds.
@@ -206,21 +219,6 @@ pub(super) struct VolumePreflight {
     /// What "Only some files" left out (#707), in none of the totals. ❗ The caller goes on without
     /// its `selected` ones.
     pub left_out_by_filter: LeftOutByFilter<AppPathBuf>,
-}
-
-impl VolumePreflight {
-    /// Returns the set of top-level paths that are directories. Used by
-    /// `transfer_driver::build_pre_skip_set` so directories matching a
-    /// pre-known conflict name aren't bulk-skipped (a top-level dir match
-    /// means only some children collide; dropping the subtree would lose
-    /// non-conflicting files).
-    pub(super) fn known_directory_paths(&self) -> HashSet<AppPathBuf> {
-        self.source_hints
-            .iter()
-            .filter(|&(_path, hint)| hint.is_directory)
-            .map(|(path, _hint)| path.clone())
-            .collect()
-    }
 }
 
 /// Scans the source paths up front, reusing a cached preview when one is

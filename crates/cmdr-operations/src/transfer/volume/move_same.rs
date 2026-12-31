@@ -455,7 +455,7 @@ pub async fn move_within_same_volume_with_progress(
     let total_files = source_paths.len() + already_in_place;
     let total_bytes = 0u64;
     state.endings.plan_more(source_paths.len(), total_bytes);
-    let known_directory_paths = top_level.known_directory_paths();
+    let known_directory_paths = SourceHint::directories(&top_level.source_hints);
     let ordered_sources = move_sources_in_order(state, source_paths, &top_level.source_hints);
     let source_paths = ordered_sources.as_slice();
     let source_hints: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(top_level.source_hints);

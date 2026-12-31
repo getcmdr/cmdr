@@ -466,7 +466,7 @@ pub async fn copy_volumes_with_progress(
     // mid-write, its temp gone, never a partial at the real name.
     let total_bytes = preflight.total_bytes;
     let unknown_length_files = preflight.unknown_length_files.clone();
-    let known_directory_paths = preflight.known_directory_paths();
+    let known_directory_paths = SourceHint::directories(&preflight.source_hints);
     // Both drivers take sources in the order given, so this is what makes them
     // start in tree order.
     let ordered_sources = sources_in_tree_order(
@@ -598,7 +598,7 @@ pub async fn copy_volumes_with_progress(
     // Bulk-skip is **file-only**: a top-level directory's name matching a
     // pre-known conflict means only some of its children collide at dest, so
     // dropping the whole subtree would lose non-conflicting files. Top-level
-    // directory paths come from `preflight.known_directory_paths()` (computed
+    // directory paths come from `SourceHint::directories` (computed
     // from the batched scan's `is_directory` hints).
     let mut clashing: HashSet<AppPathBuf> = build_pre_skip_set(
         source_paths,

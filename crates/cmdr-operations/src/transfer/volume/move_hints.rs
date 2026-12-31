@@ -1,7 +1,7 @@
 //! What a move knows about its top-level sources before it starts: the hints a same-volume
 //! rename reads without walking anything, and the order the sources go in.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::preflight::{SourceHint, sources_in_tree_order};
@@ -46,18 +46,6 @@ pub(super) fn move_sources_in_order(
 /// user never selected (#140).
 pub(super) struct TopLevelMoveHints {
     pub source_hints: HashMap<AppPathBuf, SourceHint>,
-}
-
-impl TopLevelMoveHints {
-    /// Top-level paths that are directories — same role as
-    /// [`VolumePreflight::known_directory_paths`](super::preflight::VolumePreflight::known_directory_paths) (keeps bulk-skip file-only).
-    pub(super) fn known_directory_paths(&self) -> HashSet<AppPathBuf> {
-        self.source_hints
-            .iter()
-            .filter(|&(_path, hint)| hint.is_directory)
-            .map(|(path, _hint)| path.clone())
-            .collect()
-    }
 }
 
 /// Collects top-level `is_directory` / size hints for a same-volume move WITHOUT
