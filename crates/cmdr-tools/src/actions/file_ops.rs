@@ -71,7 +71,7 @@ pub(super) async fn pane_with_selection<R: Runtime>(
     Ok(pane)
 }
 
-/// Reads and validates `copy` and `move`'s `onConflict`. ❌ No default: with none named, the dialog
+/// Reads and validates `initiate_copy` and `initiate_move`'s `onConflict`. ❌ No default: with none named, the dialog
 /// opens on the person's saved choice.
 fn preset_on_conflict(params: &Value) -> Result<Option<&str>, ToolError> {
     let on_conflict = params.get("onConflict").and_then(|v| v.as_str());
@@ -81,7 +81,7 @@ fn preset_on_conflict(params: &Value) -> Result<Option<&str>, ToolError> {
     Ok(on_conflict)
 }
 
-/// The shared body of `copy` and `move`: open the transfer dialog on the named pane's selection.
+/// The shared body of `initiate_copy` and `initiate_move`: open the transfer dialog on the named pane's selection.
 async fn open_transfer_dialog<R: Runtime>(
     app: &AppHandle<R>,
     ctx: &ToolCtx,
@@ -99,7 +99,7 @@ async fn open_transfer_dialog<R: Runtime>(
     open_dialog(app, verb, event, ctx.stamp(payload), TRANSFER_DIALOG).await
 }
 
-/// Execute copy command: opens the transfer dialog for a person to confirm.
+/// Execute `initiate_copy`: opens the transfer dialog for a person to confirm.
 ///
 /// Ack contract: a round trip the frontend answers once the dialog is up, or with why it isn't, then
 /// the `transfer-confirmation` soft dialog must appear.
@@ -107,14 +107,14 @@ pub async fn execute_copy<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params:
     open_transfer_dialog(app, ctx, params, "copy", "mcp-copy").await
 }
 
-/// Execute move command. Same shape as `copy`.
+/// Execute `initiate_move`. Same shape as `initiate_copy`.
 pub async fn execute_move<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     open_transfer_dialog(app, ctx, params, "move", "mcp-move").await
 }
 
-/// Execute compress command: opens the SAME transfer dialog as copy/move (in compress mode), packing
+/// Execute `initiate_compress`: opens the SAME transfer dialog as copy/move (in compress mode), packing
 /// the named pane's selection into a new zip at the other pane's path. Same ack contract
-/// as `copy`.
+/// as `initiate_copy`.
 pub async fn execute_compress<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     refuse_while_dialog_blocks(app, "compress")?;
     let pane = pane_with_selection(app, params, "compress").await?;
@@ -132,7 +132,7 @@ pub async fn execute_compress<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, par
     .await
 }
 
-/// Execute delete command: opens the delete dialog for a person to confirm.
+/// Execute `initiate_delete`: opens the delete dialog for a person to confirm.
 ///
 /// The optional `mode` (`trash` | `delete`) presets the trash/permanent choice.
 /// Omitted, the FE applies its per-volume default (trash where supported, forced
@@ -140,7 +140,7 @@ pub async fn execute_compress<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, par
 /// rides the event when `mode` is given, so the FE default stays the single
 /// source of the volume clamp (a typed bool crosses IPC).
 ///
-/// Ack contract: as `copy`, on the `delete-confirmation` soft dialog.
+/// Ack contract: as `initiate_copy`, on the `delete-confirmation` soft dialog.
 pub async fn execute_delete<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     refuse_while_dialog_blocks(app, "delete")?;
     let permanent = delete_permanent_from_mode(params)?;
@@ -152,7 +152,7 @@ pub async fn execute_delete<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, param
     open_dialog(app, "delete", "mcp-delete", ctx.stamp(payload), DELETE_DIALOG).await
 }
 
-/// Map the `delete` tool's `mode` param to the FE's `permanent` flag: `trash` →
+/// Map the `initiate_delete` tool's `mode` param to the FE's `permanent` flag: `trash` →
 /// keep (false), `delete` → permanent (true), absent → `None` (FE volume default).
 fn delete_permanent_from_mode(params: &Value) -> Result<Option<bool>, ToolError> {
     match params.get("mode").and_then(|v| v.as_str()) {
@@ -165,7 +165,7 @@ fn delete_permanent_from_mode(params: &Value) -> Result<Option<bool>, ToolError>
     }
 }
 
-/// Execute rename command: opens the inline editor prefilled with `newName`, for a person to confirm.
+/// Execute `initiate_rename`: opens the inline editor prefilled with `newName`, for a person to confirm.
 ///
 /// The target is the named item (`name`), else the item under the cursor. Moving the cursor to a
 /// named item first flushes the pane state, so the resolution below reads it fresh, and the frontend
@@ -288,11 +288,11 @@ pub(super) fn resolve_rename_target(
     Ok((entry.name.clone(), entry.path.clone()))
 }
 
-/// Execute mkdir command.
+/// Execute `create_folder_in_pane`.
 ///
 /// - `name` → creates the folder directly on the named pane (`create_directory`),
 ///   erroring honestly on a name conflict.
-/// - No `name` → opens the naming dialog for a person, acked as `copy` is.
+/// - No `name` → opens the naming dialog for a person, acked as `initiate_copy` is.
 pub async fn execute_mkdir<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     execute_create(
         app,
@@ -305,7 +305,7 @@ pub async fn execute_mkdir<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
     .await
 }
 
-/// Execute mkfile command. Same `name` shape as [`execute_mkdir`], on the
+/// Execute `create_file_in_pane`. Same `name` shape as [`execute_mkdir`], on the
 /// `new-file-confirmation` soft dialog.
 pub async fn execute_mkfile<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     execute_create(
@@ -325,7 +325,7 @@ enum CreateKind {
     File,
 }
 
-/// Shared body for `mkdir` / `mkfile`.
+/// Shared body for `create_folder_in_pane` / `create_file_in_pane`.
 ///
 /// The direct create is a round-trip: the FE creates using the target pane's LIVE path +
 /// volumeId (never a backend `PaneStateStore` read, which lags a nav by the debounced
@@ -427,7 +427,7 @@ mod direct_create_payload_tests {
 mod protected_target_tests {
     use super::*;
 
-    /// The pane `mkdir` / `mkfile` ask the same rules `create_folder` does.
+    /// The pane `create_folder_in_pane` / `create_file_in_pane` ask the same rules `create_folder` does.
     #[test]
     fn the_pane_creates_refuse_what_the_path_tools_refuse() {
         for (folder, name, kind) in [

@@ -67,4 +67,14 @@ async fn each_answer_to_a_verb_brings_its_exit_code() {
     );
     let no_tool = ask("no_such_tool", json!({})).await;
     assert_eq!(no_tool["error"]["data"]["refusal"], "unknownTool", "{no_tool}");
+    // A tool's old name says the new one, and one that's another tool's now does too, by the `pane` it sends.
+    let gone = ask("mkdir", json!({ "pane": "left", "name": "new" })).await;
+    assert_eq!(
+        gone["error"]["data"],
+        json!({ "refusal": "toolRenamed", "renamedTo": "create_folder_in_pane" }),
+        "{gone}"
+    );
+    let taken = ask("copy", json!({ "pane": "left" })).await;
+    assert_eq!(taken["error"]["data"]["refusal"], "invalidParams", "{taken}");
+    assert_eq!(taken["error"]["data"]["renamedTo"], "initiate_copy", "{taken}");
 }

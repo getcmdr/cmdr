@@ -302,7 +302,7 @@ fn the_automatic_plan_marks_no_message() {
 /// back the call it sent, or a provider that signed it rejects the thread.
 #[test]
 fn a_use_tool_call_replays_as_the_call_the_provider_sent() {
-    let arguments = json!({ "params": { "pane": "left" }, "name": "tag" });
+    let arguments = json!({ "params": { "pane": "left" }, "name": "tag_in_pane" });
     let call = AgentPart::ToolCall(AgentToolCall {
         call_id: "call-1".into(),
         tool: ToolId::UseTool,

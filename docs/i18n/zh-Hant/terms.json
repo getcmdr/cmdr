@@ -2744,7 +2744,7 @@
     "confidence": "high",
     "sources": "AP-HK, TC",
     "exceptions": {
-      "askCmdr.tool.mkdir.tried": "A tool line keeping 建立 from its doing and done siblings, not the New folder command."
+      "askCmdr.tool.createFolder.tried": "A tool line keeping 建立 from its doing and done siblings, not the New folder command."
     }
   },
   "nfs-export": {

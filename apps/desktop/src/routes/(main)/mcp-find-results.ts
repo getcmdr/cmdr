@@ -1,6 +1,6 @@
 /**
  * The `mcp-find-results` round trip, off the bus: a read for the tools that act on paths by name
- * (`tag`, `rename`, `multi_rename`). The mirror holds the loaded rows alone, and among search results
+ * (`tag_in_pane`, `initiate_rename`, `multi_rename`). The mirror holds the loaded rows alone, and among search results
  * a second file of the same name can sit past them (`named_results.rs`).
  */
 import type { McpListenerContext } from './mcp-listeners'

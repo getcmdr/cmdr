@@ -442,7 +442,7 @@ pub(super) fn memory_refused(token: &str) -> Value {
 
 /// The view gate's refusal (`tool_gate.rs::refuse_unavailable`).
 pub(super) fn unavailable() -> Value {
-    json!({ "available": false, "requested": "delete", "reason": "Ask Cmdr can't touch your files." })
+    json!({ "available": false, "requested": "initiate_delete", "reason": "Ask Cmdr can't touch your files." })
 }
 
 /// The repeat breaker's annotation (`chat/runtime/repeats.rs::annotate`): the original problem

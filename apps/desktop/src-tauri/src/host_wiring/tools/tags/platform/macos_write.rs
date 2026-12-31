@@ -1,4 +1,4 @@
-//! The one Finder tag write behind the pane `tag` tool and the agents' `Tags` seam.
+//! The one Finder tag write behind the pane `tag_in_pane` tool and the agents' `Tags` seam.
 
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::VolumeId;

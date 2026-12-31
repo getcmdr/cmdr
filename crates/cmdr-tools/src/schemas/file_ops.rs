@@ -8,7 +8,7 @@ fn pane_prop(description: &str) -> Value {
     json!({ "type": "string", "enum": ["left", "right"], "description": description })
 }
 
-/// `copy` and `move`'s `onConflict`: a preset the dialog opens on, ❌ never a decision.
+/// `initiate_copy` and `initiate_move`'s `onConflict`: a preset the dialog opens on, ❌ never a decision.
 fn on_conflict_prop() -> Value {
     json!({
         "type": "string",

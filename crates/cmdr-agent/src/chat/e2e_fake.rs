@@ -387,7 +387,7 @@ mod tests {
         assert_eq!(chunks.concat(), "Hi! I'm the test assistant.");
     }
 
-    /// `[tool:copy]` calls what it names with what it's given, then signs off in the words the specs wait on.
+    /// `[tool:initiate_copy]` calls what it names with what it's given, then signs off in the words the specs wait on.
     #[test]
     fn the_rail_fake_calls_the_tool_a_message_names() {
         use crate::llm::fake::ScriptedTurn;
@@ -404,8 +404,8 @@ mod tests {
         };
 
         assert_eq!(
-            call_of(r#"[tool:copy] {"pane":"left"}"#),
-            [(ToolId::Copy, serde_json::json!({ "pane": "left" }))]
+            call_of(r#"[tool:initiate_copy] {"pane":"left"}"#),
+            [(ToolId::InitiateCopy, serde_json::json!({ "pane": "left" }))]
         );
         assert_eq!(call_of("[tool:nav_back]"), [(ToolId::NavBack, serde_json::json!({}))]);
         assert_eq!(
@@ -414,7 +414,7 @@ mod tests {
         );
 
         let ScriptedTurn::Say(chunks) = rail_fake_turn(&[
-            message(AgentRole::User, r#"[tool:copy] {"pane":"left"}"#),
+            message(AgentRole::User, r#"[tool:initiate_copy] {"pane":"left"}"#),
             message(AgentRole::Assistant, "…"),
         ]) else {
             panic!("a tool call's second round signs off");

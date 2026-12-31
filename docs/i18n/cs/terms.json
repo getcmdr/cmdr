@@ -1174,7 +1174,7 @@
     "confidence": "high",
     "sources": "macOS Finder/AppKit (Nová složka); Nautilus; Thunar; TC (Nová složka (adresář))",
     "exceptions": {
-      "askCmdr.tool.mkdir.tried": "\"create a folder\" is the generic act (Pokus o vytvoření složky, the frame of its doing and done lines), not the New folder command"
+      "askCmdr.tool.createFolder.tried": "\"create a folder\" is the generic act (Pokus o vytvoření složky, the frame of its doing and done lines), not the New folder command"
     }
   },
   "not-finished": {

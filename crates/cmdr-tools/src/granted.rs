@@ -137,7 +137,7 @@ pub fn light_write(name: &str, facts: &CallFacts) -> Option<LightWrite> {
     match name {
         "create_folder" => Some(LightWrite::CreateFolder),
         "create_file" => Some(LightWrite::CreateFile),
-        "tag_items" => Some(LightWrite::Tag),
+        "tag" => Some(LightWrite::Tag),
         _ => None,
     }
 }
@@ -474,17 +474,13 @@ fn pane_write(name: &str, params: &Value, held: &HeldPane) -> Option<(&'static s
         Some(json!({ "parent": held.folder(), "name": name }))
     };
     match name {
-        "mkdir" => Some(("create_folder", LightWrite::CreateFolder, create()?)),
-        "mkfile" => Some(("create_file", LightWrite::CreateFile, create()?)),
-        "tag" if !held.items().is_empty() => {
+        "create_folder_in_pane" => Some(("create_folder", LightWrite::CreateFolder, create()?)),
+        "create_file_in_pane" => Some(("create_file", LightWrite::CreateFile, create()?)),
+        "tag_in_pane" if !held.items().is_empty() => {
             let folder = held.folder().trim_end_matches('/');
             let paths: Vec<String> = held.items().iter().map(|item| format!("{folder}/{item}")).collect();
             // What the change is says nothing about where it lands or whether undo reverses it.
-            Some((
-                "tag_items",
-                LightWrite::Tag,
-                json!({ "paths": paths, "action": "clear" }),
-            ))
+            Some(("tag", LightWrite::Tag, json!({ "paths": paths, "action": "clear" })))
         }
         _ => None,
     }
@@ -517,7 +513,7 @@ fn pane_places(panes: &Panes, name: &str, params: &Value) -> Option<(Vec<Touched
     let mut items = Vec::new();
     match name {
         // Their dialog writes into the other pane's folder, and what it reports afterwards names it.
-        "copy" | "move" | "compress" => places.push(other()),
+        "initiate_copy" | "initiate_move" | "initiate_compress" => places.push(other()),
         "nav_to_parent" => places.extend(parent_of(&pane.path).map(Touched::Place)),
         "nav_back" | "nav_forward" => {
             let history = pane
@@ -551,7 +547,7 @@ fn pane_places(panes: &Panes, name: &str, params: &Value) -> Option<(Vec<Touched
                 .map_or(Touched::Unknown, Touched::Place),
         ),
         // It writes with nobody asked, on the entries themselves.
-        "tag" => match tagged(pane, params) {
+        "tag_in_pane" => match tagged(pane, params) {
             Some(names) => items = names,
             None => places.push(Touched::Unknown),
         },
@@ -605,7 +601,7 @@ fn tab_lands_in(
     }
 }
 
-/// The names of the entries `tag` writes on: the ones it was given, else the selection's. With neither it
+/// The names of the entries `tag_in_pane` writes on: the ones it was given, else the selection's. With neither it
 /// writes on nothing, ❌ never on the cursor's row: the handler refuses `noSelection`, and holds a selection
 /// made since to having judged none (`HeldPane`). A rename goes through a whole folder (`None`: nobody knows where), or with `spotlight`
 /// through the whole disk and a person's yes.

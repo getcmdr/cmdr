@@ -1,4 +1,4 @@
-//! `change_attributes`: opens the Change attributes dialog on a pane's selection, prefilled with the
+//! `initiate_change_attributes`: opens the Change attributes dialog on a pane's selection, prefilled with the
 //! change the caller named, for a person to confirm.
 //!
 //! The params become the dialog's own wire request (`AttributeChangeRequest`), so the dialog marks
@@ -15,7 +15,7 @@ use cmdr_operations::{AttributeChangeRequest, AttributeDos, AttributeFlag, Attri
 
 const ATTRIBUTES_DIALOG: &str = "change-attributes";
 
-/// Execute `change_attributes`: the prefilled dialog, awaiting a person.
+/// Execute `initiate_change_attributes`: the prefilled dialog, awaiting a person.
 pub async fn execute_change_attributes<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     refuse_while_dialog_blocks(app, "change attributes")?;
     let prefill = request_from_params(params)?;

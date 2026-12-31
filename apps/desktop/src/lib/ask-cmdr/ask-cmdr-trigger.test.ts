@@ -195,8 +195,8 @@ describe('sendMessage + streaming', () => {
   it('a refused outcome settles its line with that outcome', () => {
     sendMessage('look')
     fire({ type: 'assistantStarted' })
-    fire({ type: 'toolCallStarted', callId: 'c1', tool: 'delete' })
-    fire({ type: 'toolCallsResolved', messageId: 2, calls: [resolved('c1', 'delete')] })
+    fire({ type: 'toolCallStarted', callId: 'c1', tool: 'initiate_delete' })
+    fire({ type: 'toolCallsResolved', messageId: 2, calls: [resolved('c1', 'initiate_delete')] })
     fire({ type: 'toolCallFinished', messageId: 2, callId: 'c1', outcome: REFUSED, subject: UNPARSED })
     expect(linesOf(assistantAt(1))[0]).toMatchObject({ running: false, outcome: REFUSED })
   })

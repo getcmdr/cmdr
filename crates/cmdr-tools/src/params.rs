@@ -35,7 +35,7 @@
 use serde_json::Value;
 
 use super::ToolError;
-use super::refusal_tokens;
+use super::{refusal_tokens, renamed};
 
 /// One way a params object contradicted the schema it was checked against. Ordered so a
 /// caller collecting violations across many objects (the rename boundary, row by row) reports
@@ -217,13 +217,22 @@ fn row_property_home(properties: &serde_json::Map<String, Value>, key: &str) -> 
 }
 
 /// The gate as the dispatch paths use it: a params object checked against its tool's own
-/// declared schema, refused with a message the caller can act on in one turn.
+/// declared schema, refused with a message the caller can act on in one turn. A call meant for the pane
+/// tool that used to have this name also hears the new one (`renamedTo`).
 pub fn gate(tool: &str, schema: &Value, params: &Value) -> Result<(), ToolError> {
     let problems = check_object(schema, params);
     if problems.is_empty() {
         return Ok(());
     }
-    let mut refusal = ToolError::refused(refusal_tokens::INVALID_PARAMS, problems.message(tool));
+    let mut sentence = problems.message(&renamed::in_a_sentence(tool));
+    let meant = renamed::meant_the_pane_tool(tool, &problems.violations);
+    if let Some(new) = meant {
+        sentence.push_str(&format!(" The tool that works in a pane is {new} now."));
+    }
+    let mut refusal = ToolError::refused(refusal_tokens::INVALID_PARAMS, sentence);
+    if let Some(new) = meant {
+        refusal = refusal.fact("renamedTo", new);
+    }
     if let Value::Object(facts) = problems.detail() {
         for (key, value) in facts {
             refusal = refusal.fact(&key, value);

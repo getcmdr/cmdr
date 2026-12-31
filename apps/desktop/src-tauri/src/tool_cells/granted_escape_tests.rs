@@ -244,17 +244,14 @@ async fn a_tag_on_a_link_or_an_alias_never_reaches_what_it_leads_to() {
         rig.text("Work/Caf\u{e9}.txt"),
     ];
     let by_path = rig
-        .call(
-            "tag_items",
-            json!({ "paths": paths, "action": "set", "colors": ["red"] }),
-        )
+        .call("tag", json!({ "paths": paths, "action": "set", "colors": ["red"] }))
         .await;
     assert!(by_path.is_ok(), "{by_path:?}");
     assert!(tagged(&inside), "the other spelling of a name is that file");
     assert!(!tagged(&outside), "by path");
     let in_pane = rig
         .call(
-            "tag",
+            "tag_in_pane",
             json!({ "pane": "left", "action": "set", "colors": ["blue"], "names": ["link", "alias"] }),
         )
         .await;
@@ -263,7 +260,7 @@ async fn a_tag_on_a_link_or_an_alias_never_reaches_what_it_leads_to() {
     for name in ["../Documents/outside.txt", "link/x"] {
         let refused = rig
             .call(
-                "tag",
+                "tag_in_pane",
                 json!({ "pane": "left", "action": "set", "colors": ["blue"], "names": [name] }),
             )
             .await;
@@ -390,11 +387,19 @@ async fn a_pane_that_moved_a_moment_ago_is_judged_where_it_is() {
     let documents = rig.text("Documents");
     moved(&rig, "left", |left, _| left.path = documents.clone());
     for (tool, event, params) in [
-        ("mkdir", "mcp-mkdir", json!({ "pane": "left", "name": "new" })),
-        ("mkfile", "mcp-mkfile", json!({ "pane": "left", "name": "new" })),
+        (
+            "create_folder_in_pane",
+            "mcp-mkdir",
+            json!({ "pane": "left", "name": "new" }),
+        ),
+        (
+            "create_file_in_pane",
+            "mcp-mkfile",
+            json!({ "pane": "left", "name": "new" }),
+        ),
         ("refresh", "mcp-refresh", json!({})),
         ("list_pane_files", "none", json!({})),
-        ("delete", "mcp-delete", json!({ "pane": "left" })),
+        ("initiate_delete", "mcp-delete", json!({ "pane": "left" })),
     ] {
         let heard = rig.heard(event);
         assert_eq!(token(&rig.refusal(tool, params).await), "paneOutsideGrant", "{tool}");
@@ -408,7 +413,9 @@ async fn a_window_that_contradicts_its_mirror_or_cant_say_is_unknown() {
     stand(&rig, |_, _| {});
     for window in [Window::SaysLeftIsAt(rig.text("Work/reports")), Window::Breaks] {
         rig.window(window);
-        let refused = rig.refusal("mkdir", json!({ "pane": "left", "name": "new" })).await;
+        let refused = rig
+            .refusal("create_folder_in_pane", json!({ "pane": "left", "name": "new" }))
+            .await;
         assert_eq!(token(&refused), "paneUnknown");
     }
 }
@@ -496,7 +503,9 @@ async fn an_entry_in_a_pane_on_a_link_is_judged_in_the_folder_the_link_leads_to(
     });
     let heard = rig.heard("mcp-mkdir");
     for name in ["Downloads", "Documents", ".ssh"] {
-        let refused = rig.refusal("mkdir", json!({ "pane": "left", "name": name })).await;
+        let refused = rig
+            .refusal("create_folder_in_pane", json!({ "pane": "left", "name": name }))
+            .await;
         assert_eq!(token(&refused), "paneOutsideGrant", "{name}");
     }
     assert!(heard.lock().expect("no poison").is_empty());
@@ -508,7 +517,10 @@ async fn a_pane_write_that_undo_cant_reverse_never_runs_unasked() {
     let rig = rig("pane-no-undo", Given::home(&[]));
     rig.log.log().set_recording(false);
     stand(&rig, |_, _| {});
-    for (tool, event) in [("mkdir", "mcp-mkdir"), ("mkfile", "mcp-mkfile")] {
+    for (tool, event) in [
+        ("create_folder_in_pane", "mcp-mkdir"),
+        ("create_file_in_pane", "mcp-mkfile"),
+    ] {
         let heard = rig.heard(event);
         let refused = rig.refusal(tool, json!({ "pane": "left", "name": "new" })).await;
         assert_eq!(token(&refused), "needsPerson", "{tool}");
@@ -516,7 +528,7 @@ async fn a_pane_write_that_undo_cant_reverse_never_runs_unasked() {
     }
     let facts = pane_facts(
         &rig,
-        "tag",
+        "tag_in_pane",
         json!({ "pane": "left", "action": "clear", "names": ["reports"] }),
     )
     .await;
@@ -532,11 +544,11 @@ async fn a_pane_write_that_undo_cant_reverse_never_runs_unasked() {
 async fn a_pane_that_moves_after_the_judgement_gets_nothing() {
     let rig = rig("moves-after", Given::home(&[]));
     stand(&rig, |_, _| {});
-    let mut facts = pane_facts(&rig, "mkdir", json!({ "pane": "left", "name": "new" })).await;
+    let mut facts = pane_facts(&rig, "create_folder_in_pane", json!({ "pane": "left", "name": "new" })).await;
     let held = judge_the_pane(
         rig.app.handle(),
         &rig.ctx(),
-        "mkdir",
+        "create_folder_in_pane",
         &json!({ "pane": "left", "name": "new" }),
         &mut facts,
     )
@@ -555,7 +567,7 @@ async fn a_pane_that_moves_after_the_judgement_gets_nothing() {
         assert_eq!(token(&refused), "paneMoved");
     }
     let tag = json!({ "pane": "left", "names": ["reports"], "action": "clear" });
-    let held = judge_the_pane(rig.app.handle(), &rig.ctx(), "tag", &tag, &mut facts)
+    let held = judge_the_pane(rig.app.handle(), &rig.ctx(), "tag_in_pane", &tag, &mut facts)
         .await
         .expect("judged");
     let ctx = rig.ctx().holding(held);

@@ -1,4 +1,4 @@
-//! `tag_items`: set, flip, or clear macOS Finder color tags on files, by path.
+//! `tag`: set, flip, or clear macOS Finder color tags on files, by path.
 //!
 //! The host writes and journals the tags (the `Tags` seam), so one path serves the window's menu
 //! and an agent; what landed is ONE `tag` operation credited to the call's initiator, which
@@ -30,7 +30,7 @@ const MAX_PATHS: usize = 200;
 /// files can't flood the caller's context.
 const MAX_SKIPS_NAMED: usize = 10;
 
-// What `tag_items` does. (A plain comment: a doc comment on an enum would become its field's
+// What `tag` does. (A plain comment: a doc comment on an enum would become its field's
 // description on the wire.)
 #[derive(Deserialize, JsonSchema, Debug, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -101,7 +101,7 @@ fn color_token(color: TagColor) -> &'static str {
     }
 }
 
-/// `tag_items`' request.
+/// `tag`'s request.
 #[derive(Deserialize, JsonSchema, Debug)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct TagItemsRequest {
@@ -180,7 +180,7 @@ pub(crate) struct SourceGroup {
     pub(super) first: Vec<String>,
 }
 
-/// What `tag_items` refuses.
+/// What `tag` refuses.
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(tag = "refusal", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub(crate) enum TagRefusal {
@@ -285,7 +285,7 @@ async fn plan_tags(
     Ok(Planned::Ready(Box::new(intent)))
 }
 
-/// Plans a `tag_items` from a call's params: see [`plan_light_write`](super::plan_light_write).
+/// Plans a `tag` from a call's params: see [`plan_light_write`](super::plan_light_write).
 pub(super) async fn plan_tag(host: &Host, params: &Value) -> Result<Option<WriteIntent>, ToolFailure> {
     let request = decode_request::<TagItemsRequest>(params)?;
     match plan_tags(host, request.paths, request.volume_id).await {
@@ -465,7 +465,7 @@ impl Tool for TagItemsTool {
     }
 }
 
-/// `tag_items`: Finder color tags on files, by path. `operations_rollback` undoes it.
+/// `tag`: Finder color tags on files, by path. `operations_rollback` undoes it.
 pub async fn tag_items(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<TagItemsTool>(host, ctx, params).await
 }

@@ -1,4 +1,4 @@
-//! `tag_items`' cells over a fake `Tags` seam (the app's answer is macOS-only and does real
+//! `tag`'s cells over a fake `Tags` seam (the app's answer is macOS-only and does real
 //! extended-attribute I/O: its own cells pin that). They pin what this crate adds: placing,
 //! the one-volume rule, the plan, the initiator, the typed refusals, and the honest answer for
 //! partial and empty outcomes.

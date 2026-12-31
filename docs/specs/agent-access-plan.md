@@ -34,8 +34,8 @@ need them build on them. Umbrella: [#1213](https://github.com/getcmdr/cmdr/issue
   data never yield contents. `tools/DETAILS.md` § The sensitive-content gate.
 - **Engines with no `tauri`.** The write engine, the journal, the index, search, and every volume kind live in crates
   (`AGENTS.md` § File structure), about 846,000 lines against about 487,000 in the app (counted 2026-12-15).
-- **What's coupled to the window**: many tools drive panes (`copy` acts on the selection toward the other pane), and
-  closing the main window quits the app (`apps/desktop/src-tauri/src/app_lifecycle.rs`).
+- **What's coupled to the window**: many tools drive panes (`initiate_copy` acts on the selection toward the other
+  pane), and closing the main window quits the app (`apps/desktop/src-tauri/src/app_lifecycle.rs`).
 
 ## The pieces
 

@@ -2,7 +2,7 @@
 //!
 //! Ack contract:
 //! - `open settings|file-viewer|about` → child window appears in `webview_windows()`.
-//! - `open` confirmation dialogs → not allowed (use copy/move/delete/mkdir/mkfile instead).
+//! - `open` confirmation dialogs → not allowed (use the tool that opens each one instead: `initiate_copy`, `create_folder_in_pane`, …).
 //! - `close settings` → matching Tauri window disappears.
 //! - `close file-viewer` → snapshot the viewer-window count, ack when it drops (so closing one of N
 //!   viewers acks without waiting for all to vanish). Returns an `invalid_params` error fast-path
@@ -186,7 +186,7 @@ async fn execute_dialog_open<R: Runtime>(
         }
         "transfer-confirmation" | "mkdir-confirmation" | "new-file-confirmation" | "delete-confirmation" => {
             Err(ToolError::invalid_params(
-                "Cannot open confirmation dialogs directly. Use copy, move, delete, mkdir, or mkfile tools instead.",
+                "Cannot open confirmation dialogs directly. Use initiate_copy, initiate_move, initiate_delete, create_folder_in_pane, or create_file_in_pane instead.",
             ))
         }
         "quit-confirmation" => Err(ToolError::invalid_params(

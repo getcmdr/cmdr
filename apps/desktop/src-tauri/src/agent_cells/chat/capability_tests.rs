@@ -290,24 +290,39 @@ fn both_ways(tool: &ToolId, params: &Value) -> [(ToolId, Value); 2] {
 fn dialog_openers() -> Vec<(ToolId, Value, &'static str, &'static str)> {
     let pane = json!({ "pane": "left" });
     vec![
-        (ToolId::Copy, pane.clone(), "mcp-copy", "transfer-confirmation"),
-        (ToolId::Move, pane.clone(), "mcp-move", "transfer-confirmation"),
-        (ToolId::Compress, pane.clone(), "mcp-compress", "transfer-confirmation"),
-        (ToolId::Delete, pane.clone(), "mcp-delete", "delete-confirmation"),
+        (ToolId::InitiateCopy, pane.clone(), "mcp-copy", "transfer-confirmation"),
+        (ToolId::InitiateMove, pane.clone(), "mcp-move", "transfer-confirmation"),
         (
-            ToolId::ChangeAttributes,
+            ToolId::InitiateCompress,
+            pane.clone(),
+            "mcp-compress",
+            "transfer-confirmation",
+        ),
+        (
+            ToolId::InitiateDelete,
+            pane.clone(),
+            "mcp-delete",
+            "delete-confirmation",
+        ),
+        (
+            ToolId::InitiateChangeAttributes,
             json!({ "pane": "left", "symbolic": "u+x" }),
             "mcp-change-attributes",
             "change-attributes",
         ),
         (
-            ToolId::Rename,
+            ToolId::InitiateRename,
             json!({ "pane": "left", "name": "a.txt", "newName": "b.txt" }),
             "mcp-rename",
             "rename",
         ),
-        (ToolId::Mkdir, pane.clone(), "mcp-mkdir", "mkdir-confirmation"),
-        (ToolId::Mkfile, pane, "mcp-mkfile", "new-file-confirmation"),
+        (
+            ToolId::CreateFolderInPane,
+            pane.clone(),
+            "mcp-mkdir",
+            "mkdir-confirmation",
+        ),
+        (ToolId::CreateFileInPane, pane, "mcp-mkfile", "new-file-confirmation"),
     ]
 }
 
@@ -356,7 +371,7 @@ async fn the_agent_navigates_selects_opens_tabs_and_sorts_either_way() {
 async fn a_resumed_turn_reaches_what_a_new_one_does() {
     let front = FakeFrontend::new();
     let answer = front
-        .call((ToolId::Copy, json!({ "pane": "left" })), TurnOrigin::Resume)
+        .call((ToolId::InitiateCopy, json!({ "pane": "left" })), TurnOrigin::Resume)
         .await;
     assert_eq!(answer["awaitingPerson"], true, "{answer}");
 }
@@ -388,7 +403,10 @@ async fn the_agent_creates_a_named_folder_itself_either_way() {
     // create through, and a made-up POSIX path like `/test` has no Windows spelling to resolve.
     let dir = crate::test_support::AppTestDir::new("agent-mkdir");
     let folder = dir.app_path().wire().into_owned();
-    for call in both_ways(&ToolId::Mkdir, &json!({ "pane": "left", "name": "Reports" })) {
+    for call in both_ways(
+        &ToolId::CreateFolderInPane,
+        &json!({ "pane": "left", "name": "Reports" }),
+    ) {
         let front = FakeFrontend::new();
         front
             .app
@@ -411,7 +429,7 @@ async fn the_agent_tags_a_file_itself_either_way() {
 
     let dir = crate::test_support::TestDir::new("agent-tags");
     let params = json!({ "pane": "left", "names": ["a.txt"], "action": "set", "colors": ["red"] });
-    for (way, call) in both_ways(&ToolId::Tag, &params).into_iter().enumerate() {
+    for (way, call) in both_ways(&ToolId::TagInPane, &params).into_iter().enumerate() {
         let folder = dir.join(way.to_string());
         std::fs::create_dir(&folder).expect("make a folder");
         let path = folder.join("a.txt");
@@ -604,7 +622,7 @@ async fn direct_mode_never_reaches_the_agent() {
     // What it opens still has to arm, and the question still goes up.
     let front = FakeFrontend::new();
     front
-        .call((ToolId::Copy, json!({ "pane": "left" })), TurnOrigin::Text)
+        .call((ToolId::InitiateCopy, json!({ "pane": "left" })), TurnOrigin::Text)
         .await;
     assert_eq!(front.payload_of("mcp-copy")["guard"], true);
     let front = FakeFrontend::new();
@@ -728,7 +746,7 @@ async fn use_tool_cant_be_talked_past_the_gate() {
         json!({ "params": wrapped("dialog_confirm") }),
         json!({ "name": "dialog_confirm", "params": "{\"type\":\"transfer-confirmation\"}" }),
         json!({ "name": "dialog_confirm", "params": [confirm] }),
-        json!({ "name": "copy", "params": { "pane": "left" }, "tool": "dialog_confirm" }),
+        json!({ "name": "initiate_copy", "params": { "pane": "left" }, "tool": "dialog_confirm" }),
         json!("dialog_confirm"),
         json!(["dialog_confirm", confirm]),
         Value::Null,
@@ -767,7 +785,7 @@ async fn opening_a_dialog_and_confirming_it_in_one_round_leaves_it_open() {
     let [direct, wrapped] = both_ways(&ToolId::DialogConfirm, &json!({ "type": "transfer-confirmation" }));
     for confirm in [direct, wrapped] {
         let front = FakeFrontend::new();
-        let copy = (ToolId::Copy, json!({ "pane": "left" }));
+        let copy = (ToolId::InitiateCopy, json!({ "pane": "left" }));
         let answers = front.turn(vec![vec![copy, confirm.clone()]], TurnOrigin::Text).await;
         assert_eq!(answers[0]["awaitingPerson"], true, "{answers:?}");
         assert_eq!(answers[1]["refusal"], "devOnly", "{answers:?}");

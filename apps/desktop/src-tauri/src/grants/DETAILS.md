@@ -8,7 +8,7 @@ it's live.
 
 - **The path**: the tool makes a `Credited` (`crates/cmdr-agent-tools/src/host/operation_credit.rs`) → the seam's app
   half (`crates/cmdr-tools/src/hosted/operation_credit.rs`) → `AgentOps::credit` and the log's writer. The
-  pane `tag` tool, which starts its operation in the app, calls `credit_to_caller`. A pane tool that opens a dialog
+  pane `tag_in_pane` tool, which starts its operation in the app, calls `credit_to_caller`. A pane tool that opens a dialog
   starts nothing itself: what the person then starts is credited to no agent until #1994's sealed stamp (G5b).
 - **Why a map beside the journal**: a queued operation has no row until it runs, and with history off none comes, yet
   "is this operation mine?" has to hold from the start.

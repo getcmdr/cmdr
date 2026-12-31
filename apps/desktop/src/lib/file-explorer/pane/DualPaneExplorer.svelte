@@ -822,12 +822,12 @@
         await fileOps.openNewFileDialog(args)
     }
 
-    /** Creates a folder directly on the target pane's live path (the MCP `mkdir` tool). `pane` defaults to focused. */
+    /** Creates a folder directly on the target pane's live path (the MCP `create_folder_in_pane` tool). `pane` defaults to focused. */
     export async function createFolderDirect(args: CreateDirectArgs) {
         await fileOps.createFolderDirect(args)
     }
 
-    /** Creates an empty file directly on the target pane's live path (the MCP `mkfile` tool). `pane` defaults to focused. */
+    /** Creates an empty file directly on the target pane's live path (the MCP `create_file_in_pane` tool). `pane` defaults to focused. */
     export async function createFileDirect(args: CreateDirectArgs) {
         await fileOps.createFileDirect(args)
     }

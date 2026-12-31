@@ -77,7 +77,7 @@ use cmdr_ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 /// the per-file prompt was reachable only by hand — which is where a wedging bug
 /// sat unfound for months.
 ///
-/// ONE list, shared by `copy` / `move` (`file_ops.rs`) and `dialog_confirm`
+/// ONE list, shared by `initiate_copy` / `initiate_move` (`file_ops.rs`) and `dialog_confirm`
 /// (`dialogs.rs`), and mirrored once on the frontend
 /// (`#lib/file-operations/transfer/conflict-policy.ts`). ❌ Don't grow a second
 /// copy: the two frontend maps that predated this one had drifted on the
@@ -209,10 +209,10 @@ pub(super) fn row_revision_param(params: &Value, with: &str) -> Result<u64, Tool
 pub(super) fn refuse_without_selection(state: &PaneState, pane: &str, verb: &str) -> Result<(), ToolError> {
     if state.selection.is_empty() {
         let by_name = match verb {
-            "copy" => ", or copy_items, which takes paths",
-            "move" => ", or move_items, which takes paths",
-            "delete" => ", or trash_items, which takes paths",
-            "compress" => ", or compress_items, which takes paths",
+            "copy" => ", or `copy`, which takes paths",
+            "move" => ", or `move`, which takes paths",
+            "delete" => ", or `trash`, which takes paths",
+            "compress" => ", or `compress`, which takes paths",
             "rename" | "tag" => ", or pass 'names'",
             _ => "",
         };
@@ -232,7 +232,7 @@ pub(super) fn refuse_without_selection(state: &PaneState, pane: &str, verb: &str
 ///
 /// `move_cursor` and `select` get this freshness as a side effect (their actions
 /// call `syncStateToMcpNow` before replying); a handler that only READS state to
-/// resolve targets (`tag`, `copy`, and the rest) has no such action, so a bare `nav` leaves the store a
+/// resolve targets (`tag_in_pane`, `initiate_copy`, and the rest) has no such action, so a bare `nav` leaves the store a
 /// debounced-sync behind and a same-named file from the pane's previous directory
 /// could resolve as the target. This round-trip closes that window without moving
 /// the cursor or changing the selection. The FE `mcp-sync-state` listener replies

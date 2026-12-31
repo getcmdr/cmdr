@@ -1,4 +1,4 @@
-//! `compress_items`: items become a NEW archive (`.zip` or `.7z`), by path, with no pane or dialog.
+//! `compress`: items become a NEW archive (`.zip` or `.7z`), by path, with no pane or dialog.
 //!
 //! Over the transfer layer's rules (`start_from.rs`, `gate.rs`): a compress READS its sources in
 //! place and WRITES one new file, so
@@ -67,7 +67,7 @@ impl ArchiveKind {
     }
 }
 
-/// `compress_items`' request: items on one volume into one new archive.
+/// `compress`'s request: items on one volume into one new archive.
 #[derive(Deserialize, JsonSchema, Debug)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct CompressRequest {
@@ -346,7 +346,7 @@ impl Tool for CompressItems {
     }
 }
 
-/// `compress_items`: a new archive of items, by path, gated and planned first, credited to the caller.
+/// `compress`: a new archive of items, by path, gated and planned first, credited to the caller.
 pub async fn compress_items(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<CompressItems>(host, ctx, params).await
 }

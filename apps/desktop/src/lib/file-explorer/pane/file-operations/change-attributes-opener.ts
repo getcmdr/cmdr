@@ -5,7 +5,7 @@
  * (`overviewReadForPress`, Rust's aggregate); this reads the same press's paths once, which the
  * confirm starts the operation on. A folder where nothing can change still opens it: the dialog
  * says why (its read's reason). Only the search-results snapshot, which has no listing to read,
- * says so in an alert instead, or, to the `change_attributes` tool, in its refusal.
+ * says so in an alert instead, or, to the `initiate_change_attributes` tool, in its refusal.
  */
 
 import { getDeleteSelection } from '#lib/tauri-commands/index.js'

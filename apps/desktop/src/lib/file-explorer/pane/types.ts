@@ -35,7 +35,7 @@ export interface StartRenameOptions {
   suppressExtensionWarning?: boolean
   /**
    * Seeds the editor with this value instead of the entry's current name. The
-   * MCP `rename` tool passes the proposed `newName` so the user reviews it before
+   * MCP `initiate_rename` tool passes the proposed `newName` so the user reviews it before
    * pressing Enter (the human-review affordance). Omitted for user-initiated
    * renames (F2), which seed the current name.
    */
@@ -176,7 +176,7 @@ export interface OpenDeleteDialogArgs {
 /** Args for `ExplorerAPI.openChangeAttributesDialog`. `pane`, `mcpRequestId`, and `guard` as in `OpenTransferDialogArgs`. */
 export interface OpenChangeAttributesDialogArgs {
   pane?: 'left' | 'right'
-  /** The change the dialog starts from, set as if clicked (the `change_attributes` tool). */
+  /** The change the dialog starts from, set as if clicked (the `initiate_change_attributes` tool). */
   prefill?: AttributeChangeRequest
   mcpRequestId?: string
   initiator: Initiator

@@ -152,7 +152,7 @@ export interface CommandArgsOverrides {
 /**
  * Override slot for commands whose dispatch payload is OPTIONAL. These are
  * dispatched arg-less from the F-key bar / palette / keyboard (open the dialog
- * with no preset) AND with a payload from the MCP `copy`/`move`/`delete` tools
+ * with no preset) AND with a payload from the MCP `initiate_copy`/`initiate_move`/`initiate_delete` tools
  * (which pane, and a conflict policy to preset). `CommandDispatchArgs`
  * resolves these to a `[args?]` tuple so both call shapes type-check. A payload
  * must name its `initiator`: the handlers read only an ABSENT payload as a person

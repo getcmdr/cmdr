@@ -612,15 +612,15 @@ mod tests {
 
     #[test]
     fn a_well_formed_use_tool_is_the_tool_it_names_under_the_same_call_id() {
-        let call = use_tool(json!({ "name": "tag", "params": { "pane": "left" } }));
+        let call = use_tool(json!({ "name": "tag_in_pane", "params": { "pane": "left" } }));
         let effective = call.effective();
         assert_eq!(effective.call_id, "call-1");
-        assert_eq!(effective.tool, ToolId::Tag);
+        assert_eq!(effective.tool, ToolId::TagInPane);
         assert_eq!(effective.arguments, json!({ "pane": "left" }));
         assert_eq!(effective.identity_key(), {
             let direct = AgentToolCall {
                 call_id: "other".to_string(),
-                tool: ToolId::Tag,
+                tool: ToolId::TagInPane,
                 arguments: json!({ "pane": "left" }),
                 reasoning: None,
             };
@@ -656,11 +656,11 @@ mod tests {
             json!({ "name": "" }),
             json!({ "name": "   " }),
             json!({ "name": 3 }),
-            json!({ "name": "use_tool", "params": { "name": "delete" } }),
-            json!({ "name": "tool_details", "params": { "names": ["delete"] } }),
+            json!({ "name": "use_tool", "params": { "name": "initiate_delete" } }),
+            json!({ "name": "tool_details", "params": { "names": ["initiate_delete"] } }),
             json!({ "name": "list_dir", "params": "{\"path\":\"/tmp\"}" }),
             json!({ "name": "list_dir", "params": ["/tmp"] }),
-            json!({ "name": "tag", "pane": "left" }),
+            json!({ "name": "tag_in_pane", "pane": "left" }),
         ] {
             let call = use_tool(arguments.clone());
             let effective = call.effective();
@@ -674,7 +674,7 @@ mod tests {
         let call = AgentToolCall {
             call_id: "c".to_string(),
             tool: ToolId::ListDir,
-            arguments: json!({ "name": "delete" }),
+            arguments: json!({ "name": "initiate_delete" }),
             reasoning: None,
         };
         assert!(matches!(call.effective(), Cow::Borrowed(_)));
@@ -694,15 +694,15 @@ mod tests {
         // A table name resolves to its variant, whoever may run it; any other is `Unrecognized`.
         assert_eq!(ToolId::from_wire_name("app_state"), ToolId::AppState);
         assert!(ToolId::from_wire_name("app_state").is_known());
-        assert_eq!(ToolId::from_wire_name("delete"), ToolId::Delete);
+        assert_eq!(ToolId::from_wire_name("initiate_delete"), ToolId::InitiateDelete);
         assert_eq!(
             ToolId::from_wire_name("format_drive"),
             ToolId::Unrecognized("format_drive".into())
         );
         assert!(!ToolId::from_wire_name("format_drive").is_known());
         // Round-trips through serde as the same bare string.
-        let round: ToolId = serde_json::from_str("\"copy\"").unwrap();
-        assert_eq!(round, ToolId::Copy);
+        let round: ToolId = serde_json::from_str("\"initiate_copy\"").unwrap();
+        assert_eq!(round, ToolId::InitiateCopy);
     }
 
     #[test]

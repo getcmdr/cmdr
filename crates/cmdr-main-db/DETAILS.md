@@ -123,6 +123,21 @@ the group over). The approval bridge credits it (§ "The operation log records w
 as `agent`: what every stored group was credited as. `read.rs` reads it as the last of `GROUP_COLUMNS`; a summary's
 count columns follow it.
 
+## v19: the tools' new names
+
+Ask Cmdr's stored calls (`messages.content_blocks`) take the names their tools got in #1995: a call's `tool`, and the
+`name` in a `use_tool`'s arguments. Five old names belong to another tool now, so an old `copy`, which opened a dialog,
+would otherwise show and replay as today's `copy`, which copies.
+
+- Only calls change. What a tool answered, what `tool_details` was asked, texts, and a provider's reasoning state stay
+  as they were, so an old answer can still name a tool the old way. A model that follows it is refused with the new name
+  (`crates/cmdr-tools/DETAILS.md` § Old names).
+- A provider's signature on a call stays beside the new name. Gemini checks one only on the current turn's calls
+  (`apps/desktop/src-tauri/src/agent_llm/DETAILS.md`), and a chat goes on with a new turn after an update; no live
+  thread has shown it yet.
+- A row that isn't JSON is skipped, since one bad row mustn't keep the database from opening.
+- `agent_activity.tool` needs nothing: only reads of contents and memory writes land there, and none of the 15 is one.
+
 ## The `meta` table's app-state rows
 
 Beside `schema_version`, `meta` holds app state that isn't a preference: the consent records (`consent.rs`) and the wake

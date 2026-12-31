@@ -1,4 +1,4 @@
-//! `move_items` and `trash_items` with the app's real rules: sources that LEAVE their place, the
+//! `move` and `trash` with the app's real rules: sources that LEAVE their place, the
 //! protected ground refused before any question, and a yes that covers exactly what was shown.
 #![cfg(unix)]
 
@@ -13,7 +13,7 @@ use cmdr_tools::testing::ask::{AskFacts, gate};
 use cmdr_tools::testing::ask_plans::trash_write_plan;
 
 // ============================================================================
-// `move_items` and `trash_items`: sources that LEAVE their place, with the app's real rules
+// `move` and `trash`: sources that LEAVE their place, with the app's real rules
 // ============================================================================
 
 /// What the question's gate answers for a trash of `paths`.

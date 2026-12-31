@@ -162,7 +162,7 @@ rows; the six carry no sort privilege of their own. Because a shadowing row's pa
 `.git/` pane itself is writable, every rename entry point refuses a source or target the portal serves (#529): the
 engine's instant and bulk renames (`crates/cmdr-operations/src/routed_writes.rs`), Multi-rename's Start (the desktop
 host's `rename_place`, `apps/desktop/src-tauri/src/multi_rename/app_host.rs`, which
-`crates/cmdr-multi-rename/src/run.rs` asks), the `rename` tool
+`crates/cmdr-multi-rename/src/run.rs` asks), the `initiate_rename` tool
 (`crates/cmdr-tools/src/actions/file_ops.rs::refuse_portal_rename`), and the frontend per row
 (`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "The virtual `.git` portal pane"). Pinned by
 `apps/desktop/src-tauri/src/operations_host/portal_rename_tests.rs`.

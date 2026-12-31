@@ -52,7 +52,7 @@ fn prompt_says_a_no_sticks_and_a_tag_is_undone_by_rolling_back() {
     );
     assert!(SYSTEM_PROMPT.contains("don't ask again this turn"), "and it sticks");
     assert!(
-        SYSTEM_PROMPT.contains("tag changes files with no question"),
+        SYSTEM_PROMPT.contains("tag_in_pane changes files with no question"),
         "the one write that asks nobody"
     );
     assert!(
@@ -85,7 +85,7 @@ fn prompt_says_what_a_turn_cmdr_started_can_do_and_when_to_use_a_dialog() {
     );
 }
 
-/// Select left, navigate right, `copy` copies the right pane's cursor item if the pane goes unnamed.
+/// Select left, navigate right, `initiate_copy` copies the right pane's cursor item if the pane goes unnamed.
 #[test]
 fn prompt_says_to_name_the_pane_because_focus_moves() {
     assert!(SYSTEM_PROMPT.contains("# Panes"));
@@ -112,7 +112,7 @@ fn prompt_lists_the_tools_past_the_core_and_says_how_to_reach_them() {
     ] {
         assert!(!SYSTEM_PROMPT.contains(gone), "'{gone}' is never the agent's");
     }
-    for core in ["- copy:", "- image_facts:", "- list_pane_files:"] {
+    for core in ["- initiate_copy:", "- image_facts:", "- list_pane_files:"] {
         assert!(!SYSTEM_PROMPT.contains(core), "'{core}' is declared in full already");
     }
 }
@@ -122,11 +122,11 @@ fn prompt_lists_the_tools_past_the_core_and_says_how_to_reach_them() {
 fn every_tool_the_rule_names_exists_and_none_is_past_a_person() {
     use cmdr_tools::Access;
     for name in [
-        "copy",
-        "move",
-        "compress",
-        "delete",
-        "rename",
+        "initiate_copy",
+        "initiate_move",
+        "initiate_compress",
+        "initiate_delete",
+        "initiate_rename",
         "operations_rollback",
         "open_under_cursor",
         "set_setting",
@@ -134,9 +134,9 @@ fn every_tool_the_rule_names_exists_and_none_is_past_a_person() {
         "eject",
         "remove_manual_server",
         "indexing",
-        "mkdir",
-        "mkfile",
-        "tag",
+        "create_folder_in_pane",
+        "create_file_in_pane",
+        "tag_in_pane",
         "propose_rename_plan",
         "propose_suggestions",
         "propose_server",

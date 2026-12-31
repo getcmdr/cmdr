@@ -333,6 +333,7 @@ impl Refusal {
 
     /// The sentence the caller reads, naming what's possible instead.
     pub fn message(self, name: &str) -> String {
+        let name = crate::renamed::in_a_sentence(name);
         match self {
             Refusal::InBackground => {
                 "This tool runs only when the user asks for something, and Cmdr started this turn \
@@ -712,7 +713,7 @@ mod tests {
 
     #[test]
     fn the_agents_refusals_carry_a_token_and_say_what_it_can_do_instead() {
-        let error = Refusal::InBackground.into_error("copy");
+        let error = Refusal::InBackground.into_error("initiate_copy");
         assert_eq!(error.data, Some(json!({ "refusal": "refusedInBackground" })));
 
         let error = Refusal::DevOnly("the question is already in front of the person").into_error("resolve_conflict");

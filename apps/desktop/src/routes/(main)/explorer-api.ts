@@ -322,7 +322,7 @@ export interface ExplorerAPI {
   /**
    * Flush a pane's state to the backend `PaneStateStore` without moving the
    * cursor or changing the selection (the freshness `handleMcpSelect` /
-   * `moveCursor` push as a side effect). Name-resolving MCP tools (`tag`) call
+   * `moveCursor` push as a side effect). Name-resolving MCP tools (`tag_in_pane`) call
    * this so a bare `nav` doesn't leave them resolving against stale state.
    */
   syncPaneStateToMcp: (pane: 'left' | 'right') => Promise<boolean>

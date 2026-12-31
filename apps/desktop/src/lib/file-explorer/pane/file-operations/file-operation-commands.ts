@@ -216,7 +216,7 @@ export function createFileOperationCommands(
 
   /**
    * Opens the new folder dialog, pre-filled with the entry name under the cursor.
-   * `pane` defaults to the focused pane; the MCP `mkdir` tool passes it explicitly
+   * `pane` defaults to the focused pane; the MCP `create_folder_in_pane` tool passes it explicitly
    * so the dialog targets the right pane regardless of focus timing. `initiator`
    * carries provenance.
    */
@@ -275,7 +275,7 @@ export function createFileOperationCommands(
 
   /**
    * Opens the new file dialog, pre-filled with the filename under the cursor. `pane`
-   * defaults to the focused pane; the MCP `mkfile` tool passes it explicitly.
+   * defaults to the focused pane; the MCP `create_file_in_pane` tool passes it explicitly.
    * `initiator` carries provenance.
    */
   async function openNewFileDialog(args: OpenNamingDialogArgs) {
@@ -329,7 +329,7 @@ export function createFileOperationCommands(
   }
 
   /**
-   * Creates a folder directly on the target pane (the MCP `mkdir` tool given a
+   * Creates a folder directly on the target pane (the MCP `create_folder_in_pane` tool given a
    * name), using the pane's LIVE path + volumeId so it can't land in a stale
    * directory. `pane` defaults to the focused pane; the tool passes it explicitly
    * so a `nav_to_path` right before the create can't land in the wrong pane on a
@@ -346,7 +346,7 @@ export function createFileOperationCommands(
     await createDirectory(path, name, volumeId, initiator)
   }
 
-  /** Creates an empty file directly on the target pane (the MCP `mkfile` tool given a name). */
+  /** Creates an empty file directly on the target pane (the MCP `create_file_in_pane` tool given a name). */
   async function createFileDirect(args: CreateDirectArgs): Promise<void> {
     const { name, initiator, checkedFolder } = args
     const pane = args.pane ?? access.getFocusedPane()

@@ -155,11 +155,11 @@ async fn a_wrong_call_is_refused_the_shipped_way_and_stages_nothing() {
 async fn the_shipped_gate_decides_and_a_tool_of_the_app_says_it_isnt_here() {
     let desk = Desk::new().await;
     let copy = json!({ "pane": "left" });
-    let woken = desk.call_on(TurnOrigin::Wake, ToolId::Copy, copy.clone()).await;
+    let woken = desk.call_on(TurnOrigin::Wake, ToolId::InitiateCopy, copy.clone()).await;
     assert_eq!(woken["refusal"], "refusedInBackground", "{woken}");
     assert_eq!(desk.last_answer(), Answered::Refused);
 
-    let asked = desk.call(ToolId::Copy, copy).await;
+    let asked = desk.call(ToolId::InitiateCopy, copy).await;
     assert_eq!(asked["available"], false, "{asked}");
     assert_eq!(desk.last_answer(), Answered::NeedsTheApp);
 }

@@ -322,7 +322,7 @@ mod tests {
             Ok(talk) => talk,
             Err(why) => return Ended::NotAsked(why),
         };
-        if talk.ask("trash_items", &json!({ "paths": ["/x"] })).is_err() {
+        if talk.ask("trash", &json!({ "paths": ["/x"] })).is_err() {
             return Ended::Unknown;
         }
         match talk.next(None) {
@@ -357,7 +357,7 @@ mod tests {
         let limit = Duration::from_millis(500);
         let begun = Instant::now();
         let mut talk = Talk::begin(&mut cmdr, heard, limit).expect("Cmdr answers the hello");
-        let id = talk.ask("trash_items", &json!({})).expect("it's asked");
+        let id = talk.ask("trash", &json!({})).expect("it's asked");
         std::thread::spawn(move || {
             // allowed-test-sleep: the answer has to come after the hello's limit
             std::thread::sleep(limit);

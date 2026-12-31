@@ -59,8 +59,9 @@ cli: Cli::Not("moves a pane"),
 - **Which fields are paths** the file marks (`holds`), from `agent_path.rs` `fields`: `item` is one a change acts on,
   link and all, and `path` any other. In `search`'s `--scope`, each folder is made whole and each `!pattern` stays.
 - **Help**: usage from `args`, the tool's `brief`, and each field's schema description. Descriptions name other tools
-  (`list_volumes`), so the file says the verb instead (`cmdr volumes`), and the same swap runs over `message`. A tool
-  with no verb is "Cmdr" there, or a word of its own (`words` in the file).
+  (`list_volumes`), so the file says the verb instead (`cmdr volumes`), and the same swap runs over `message`. A name
+  that's a plain word too (`copy`) is swapped only in backticks, so sentences quote it. A tool with no verb is "Cmdr"
+  there, or a word of its own (`words` in the file).
 
 `crates/cmdr-cli/src/verbs.json` is written from the column and the schemas, for the binary to embed, so parsing and
 help work with Cmdr closed. `crates/cmdr-tools/src/cli/tests.rs` fails for a tool with neither a verb nor a reason, two
@@ -76,8 +77,8 @@ the file says which it is, from the tool's `access`, for help to group by.
 - **Reads**: `list` (`list_dir`), `search`, `size` (`folder_sizes`), `read` (`inspect_file`), `ocr` (`image_facts`),
   `importance` (`folder_importance`), `volumes` (`list_volumes`), `jobs` (`operations_list`), `job`
   (`operation_status`), `job-items` (`operations_get`).
-- **Changes to files**: `copy`, `move`, `trash`, `rename`, `compress` (each `…_items`), `extract` (`extract_archive`),
-  `mkdir` (`create_folder`), `create-file`, `tag` and `untag` (`tag_items`).
+- **Changes to files**: `copy`, `move`, `trash`, `rename`, `compress`, `extract` (`extract_archive`), `mkdir`
+  (`create_folder`), `create-file`, `tag` and `untag` (`tag`).
 - **Changes to jobs**, all `queue`: `pause`, `resume`, `cancel`, `start-now`, `skip-missing` (`continue_without_gone`),
   `skip-locked`, `pause-all`, `resume-all`.
 - **Changes to connections**: `connect` (`connect_volume`), `eject`.
@@ -100,42 +101,42 @@ Why these words, where another was close:
 
 ### Renaming the MCP tools
 
-Proposed, and nothing is renamed yet. `copy` opens a dialog on a pane today, while `cmdr copy` runs `copy_items`. After
-this, a name means one thing on both sides, and what a tool needs from a person shows in its name.
+Done, all 15 at once (David approved it on 2026-12-31), and first released with the next version. A name means one thing
+on both sides, so `copy` copies as `cmdr copy` does, and what a tool needs from a person shows in its name.
 
-- **Opens a dialog or an editor, so it gets `initiate_`**: `copy` → `initiate_copy`, `move` → `initiate_move`,
-  `compress` → `initiate_compress`, `rename` → `initiate_rename`, `delete` → `initiate_delete`, `change_attributes` →
+- **Opens a dialog or an editor, so it has `initiate_`**: `copy` → `initiate_copy`, `move` → `initiate_move`, `compress`
+  → `initiate_compress`, `rename` → `initiate_rename`, `delete` → `initiate_delete`, `change_attributes` →
   `initiate_change_attributes`.
-- **Acts at once, but on a pane, so it gets `_in_pane`**: `tag` → `tag_in_pane`, `mkdir` → `create_folder_in_pane`,
+- **Acts at once, but on a pane, so it has `_in_pane`**: `tag` → `tag_in_pane`, `mkdir` → `create_folder_in_pane`,
   `mkfile` → `create_file_in_pane`.
-- **Takes paths, so it gets the short name**: `copy_items` → `copy`, `move_items` → `move`, `compress_items` →
+- **Takes paths, so it has the short name**: `copy_items` → `copy`, `move_items` → `move`, `compress_items` →
   `compress`, `rename_items` → `rename`, `tag_items` → `tag`, `trash_items` → `trash`.
-- **Everything else keeps its name.** No other pair can be mixed up, and each rename costs the people below something.
+- **Everything else kept its name.** No other pair can be mixed up, and each rename costs the people below something.
 
-**An old client's call is refused, never read as the other tool.** All 15 change in one release.
+**An old client's call is refused, never read as the other tool** (`crates/cmdr-tools/src/renamed.rs`, which has the
+list, and its tests).
 
-- **Five names change hands**: `copy`, `move`, `compress`, `rename`, and `tag`. Every old call to them has `pane`, which
-  the new tool doesn't take, and lacks `paths` (`renames` for `rename`), which it requires. So the schema gate refuses
-  twice over (`invalidParams`), before anyone is asked and before anything is read. The other way round, a new call to
-  an older Cmdr has no `pane` and is refused the same way. A test has to hold both, since a `pane` added to a path tool
-  would end it.
-- **The other ten old names mean nothing afterwards.** Today that's "Unknown tool" with no token. A list of old names
-  answers `toolRenamed` (new, exit code 7) with the new name in `renamedTo`, and nothing runs. A `pane` call to one of
-  the five adds `renamedTo` to its refusal too. ❌ No alias that runs the new tool: the caller has to ask again by the
-  new name.
+- **Five names changed hands**: `copy`, `move`, `compress`, `rename`, and `tag`. Every old call to them has `pane`,
+  which the new tool doesn't take, and lacks `paths` (`renames` for `rename`), which it requires. So the schema gate
+  refuses twice over (`invalidParams`), before anyone is asked and before anything is read, and `renamedTo` says the
+  pane tool's new name. The other way round, a new call to an older Cmdr has no `pane` and is refused the same way.
+  Tests hold both, and that no path tool ever takes a `pane`.
+- **The other ten old names mean nothing any more.** They answer `toolRenamed` (exit code 7) with the new name in
+  `renamedTo`, and nothing runs. ❌ No alias that runs the new tool: the caller has to ask again by the new name. Where
+  this OS doesn't have the tool, an old name is `unknownTool`, as the new one is.
+- A refusal that comes before the schema gate (`needsGrant`, `refusedInBackground`) is the same as for any call, with no
+  `renamedTo`: nothing ran either way.
 
 **What breaks for people who use Cmdr's MCP server:**
 
 - **A client's own rules go by name, and nothing refuses here.** "Always allow `copy`" was a yes to opening a dialog.
-  Afterwards it's a yes to copying by path. A rule that blocks or asks about `copy_items` matches nothing any more.
-  Cmdr's own gate still applies: a person's yes today, and the grant's folders once there are grants, where a change
-  inside them runs unasked. The release notes have to say to check these rules.
+  Now it's a yes to copying by path. A rule that blocks or asks about `copy_items` matches nothing any more. Cmdr's own
+  gate still applies: a person's yes today, and the grant's folders once there are grants, where a change inside them
+  runs unasked. The release notes have to say to check these rules.
 - **Prompts, scripts, and agent instructions** with an old name get a refusal that says the new one. A conversation
   that's open during the update may keep its old tool list until the client asks again.
-- **Ask Cmdr's saved chats** keep each call under its tool's name, so an old `copy` would show and replay as the new
-  one. One migration of `main.db` renames the stored calls first.
-- **Ours, in the same commit**: Ask Cmdr's system prompt and its evals, the tool labels, the hand-written lists of
-  tests, the E2E specs, and `docs/tooling/mcp.md`.
+- **Ask Cmdr's saved chats** keep each call under its tool's name. One migration of `main.db` (v19) renamed the stored
+  calls, so an old `copy` shows and replays as `initiate_copy`: `crates/cmdr-main-db/DETAILS.md`.
 
 ### A path or a verb
 
@@ -191,7 +192,7 @@ separators and direction marks. An empty table prints nothing on stdout and says
   found none of its jobs.
 - **7**: Cmdr can't be reached, or is too old. The ten `Unreachable` tokens (`cmdrTooOld`: it can't say how a verb
   ended, so it isn't asked; `cmdrNotResponding`: it took the connection and said nothing for 10 seconds), `unknownTool`,
-  and new `toolRenamed`.
+  and `toolRenamed`.
 - **8**: **queued for a person, and nothing has changed.** `state: "queued"` with a `proposalId`.
 - **9**: it ended, and not everything was done. A job that failed, was cancelled, or left something out (a taken name it
   skipped, a pipe or a socket, or a link in an archive, too), or that a rollback has undone since, all or in part; a
@@ -291,8 +292,8 @@ Each at most M and useful alone. **None ships before 1 to 5 are done**, since th
 
 1. **`queue` answers `{ action, operationIds, changed }` (S).** Done: `crates/cmdr-agent-tools/DETAILS.md` § What
    `queue` answers.
-2. **The `cli` column, `verbs.json`, and its test (M).** Done: § From the table to a command. The renames it proposes (§
-   Renaming the MCP tools) are a piece of their own (M), best done before the first release with verbs.
+2. **The `cli` column, `verbs.json`, and its test (M).** Done: § From the table to a command, and the tools have their
+   new names: § Renaming the MCP tools.
 3. **Run a verb (M)**: Done: `crates/cmdr-cli/DETAILS.md` § The verbs. Left out: `--params`. An agent's name is still
    the program right above `cmdr`, which for a verb is the shell: #1994's rule for that has to land before a release
    with verbs.

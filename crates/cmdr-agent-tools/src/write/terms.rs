@@ -5,7 +5,7 @@ use cmdr_operations::CarriedProtected;
 use super::transfer::MAX_SOURCES;
 
 /// What a tool that names its sources itself (`extract_archive` lists an archive's entries) sets
-/// beyond what a caller of `copy_items` can.
+/// beyond what a caller of `copy` can.
 #[derive(Debug, Clone)]
 pub(super) struct Terms {
     /// How many sources it may hold (a caller names at most [`MAX_SOURCES`]).
@@ -21,7 +21,7 @@ pub(super) struct Terms {
 }
 
 impl Terms {
-    /// What `copy_items` and `move_items` run under.
+    /// What `copy` and `move` run under.
     pub(super) fn copy() -> Self {
         Self {
             most_sources: MAX_SOURCES,

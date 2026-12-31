@@ -56,7 +56,7 @@ Delete or trash: confirmation, scan preview, and progress (`TransferProgressDial
 
 ## Backend touchpoints
 
-`delete/trash.rs`, `delete/walker.rs` + `delete/volume_walker.rs`, `delete/cloud_trash.rs` (routing). The MCP `delete`
-tool opens this dialog (`delete-confirmation`).
+`delete/trash.rs`, `delete/walker.rs` + `delete/volume_walker.rs`, `delete/cloud_trash.rs` (routing). The MCP
+`initiate_delete` tool opens this dialog (`delete-confirmation`).
 
 Depth: `DETAILS.md`.

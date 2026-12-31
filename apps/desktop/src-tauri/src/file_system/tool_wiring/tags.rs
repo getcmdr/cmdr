@@ -8,7 +8,7 @@ use crate::window_events::TagsSkipped;
 
 /// Tells the person a toggle left some files alone (`tags-skipped`, a warning toast in
 /// the main window) and logs each one with its reason. The keyboard command and the
-/// context-menu circles both call this; the MCP `tag` tool reports skips in its result.
+/// context-menu circles both call this; the MCP `tag_in_pane` tool reports skips in its result.
 pub(crate) fn report_skips<R: Runtime>(app: &AppHandle<R>, skipped: &[TagSkip]) {
     if skipped.is_empty() {
         return;

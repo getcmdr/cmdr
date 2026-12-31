@@ -112,25 +112,25 @@ export const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
     done: 'askCmdr.tool.select.done',
     tried: 'askCmdr.tool.select.tried',
   },
-  copy: {
-    doing: 'askCmdr.tool.copy.doing',
-    done: 'askCmdr.tool.copy.done',
-    tried: 'askCmdr.tool.copy.tried',
+  initiate_copy: {
+    doing: 'askCmdr.tool.initiateCopy.doing',
+    done: 'askCmdr.tool.initiateCopy.done',
+    tried: 'askCmdr.tool.initiateCopy.tried',
   },
-  move: {
-    doing: 'askCmdr.tool.move.doing',
-    done: 'askCmdr.tool.move.done',
-    tried: 'askCmdr.tool.move.tried',
+  initiate_move: {
+    doing: 'askCmdr.tool.initiateMove.doing',
+    done: 'askCmdr.tool.initiateMove.done',
+    tried: 'askCmdr.tool.initiateMove.tried',
   },
-  compress: {
-    doing: 'askCmdr.tool.compress.doing',
-    done: 'askCmdr.tool.compress.done',
-    tried: 'askCmdr.tool.compress.tried',
+  initiate_compress: {
+    doing: 'askCmdr.tool.initiateCompress.doing',
+    done: 'askCmdr.tool.initiateCompress.done',
+    tried: 'askCmdr.tool.initiateCompress.tried',
   },
-  change_attributes: {
-    doing: 'askCmdr.tool.changeAttributes.doing',
-    done: 'askCmdr.tool.changeAttributes.done',
-    tried: 'askCmdr.tool.changeAttributes.tried',
+  initiate_change_attributes: {
+    doing: 'askCmdr.tool.initiateChangeAttributes.doing',
+    done: 'askCmdr.tool.initiateChangeAttributes.done',
+    tried: 'askCmdr.tool.initiateChangeAttributes.tried',
   },
   compare_folders: {
     doing: 'askCmdr.tool.compareFolders.doing',
@@ -145,39 +145,39 @@ export const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
     done: 'askCmdr.tool.proposeSync.done',
     tried: 'askCmdr.tool.proposeSync.tried',
   },
-  delete: {
-    doing: 'askCmdr.tool.delete.doing',
-    done: 'askCmdr.tool.delete.done',
-    tried: 'askCmdr.tool.delete.tried',
+  initiate_delete: {
+    doing: 'askCmdr.tool.initiateDelete.doing',
+    done: 'askCmdr.tool.initiateDelete.done',
+    tried: 'askCmdr.tool.initiateDelete.tried',
   },
-  rename: {
-    doing: 'askCmdr.tool.rename.doing',
-    done: 'askCmdr.tool.rename.done',
-    tried: 'askCmdr.tool.rename.tried',
+  initiate_rename: {
+    doing: 'askCmdr.tool.initiateRename.doing',
+    done: 'askCmdr.tool.initiateRename.done',
+    tried: 'askCmdr.tool.initiateRename.tried',
   },
   multi_rename: {
     doing: 'askCmdr.tool.multiRename.doing',
     done: 'askCmdr.tool.multiRename.done',
     tried: 'askCmdr.tool.multiRename.tried',
   },
-  mkdir: {
-    doing: 'askCmdr.tool.mkdir.doing',
-    done: 'askCmdr.tool.mkdir.done',
-    tried: 'askCmdr.tool.mkdir.tried',
-    waiting: 'askCmdr.tool.mkdir.waiting',
+  create_folder_in_pane: {
+    doing: 'askCmdr.tool.createFolder.doing',
+    done: 'askCmdr.tool.createFolder.done',
+    tried: 'askCmdr.tool.createFolder.tried',
+    waiting: 'askCmdr.tool.createFolder.waiting',
   },
-  mkfile: {
-    doing: 'askCmdr.tool.mkfile.doing',
-    done: 'askCmdr.tool.mkfile.done',
-    tried: 'askCmdr.tool.mkfile.tried',
-    waiting: 'askCmdr.tool.mkfile.waiting',
+  create_file_in_pane: {
+    doing: 'askCmdr.tool.createFile.doing',
+    done: 'askCmdr.tool.createFile.done',
+    tried: 'askCmdr.tool.createFile.tried',
+    waiting: 'askCmdr.tool.createFile.waiting',
   },
   refresh: {
     doing: 'askCmdr.tool.refresh.doing',
     done: 'askCmdr.tool.refresh.done',
     tried: 'askCmdr.tool.refresh.tried',
   },
-  tag: {
+  tag_in_pane: {
     doing: 'askCmdr.tool.tag.doing',
     done: 'askCmdr.tool.tag.done',
     tried: 'askCmdr.tool.tag.tried',
@@ -327,44 +327,44 @@ export const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
   },
   // The path-addressed writes say what their pane twins say: the same act, with no dialog to wait on.
   create_folder: {
-    doing: 'askCmdr.tool.mkdir.doing',
-    done: 'askCmdr.tool.mkdir.done',
-    tried: 'askCmdr.tool.mkdir.tried',
+    doing: 'askCmdr.tool.createFolder.doing',
+    done: 'askCmdr.tool.createFolder.done',
+    tried: 'askCmdr.tool.createFolder.tried',
   },
   create_file: {
-    doing: 'askCmdr.tool.mkfile.doing',
-    done: 'askCmdr.tool.mkfile.done',
-    tried: 'askCmdr.tool.mkfile.tried',
+    doing: 'askCmdr.tool.createFile.doing',
+    done: 'askCmdr.tool.createFile.done',
+    tried: 'askCmdr.tool.createFile.tried',
   },
-  tag_items: {
+  tag: {
     doing: 'askCmdr.tool.tag.doing',
     done: 'askCmdr.tool.tag.done',
     tried: 'askCmdr.tool.tag.tried',
   },
-  copy_items: {
-    doing: 'askCmdr.tool.copyItems.doing',
-    done: 'askCmdr.tool.copyItems.done',
-    tried: 'askCmdr.tool.copyItems.tried',
+  copy: {
+    doing: 'askCmdr.tool.copy.doing',
+    done: 'askCmdr.tool.copy.done',
+    tried: 'askCmdr.tool.copy.tried',
   },
-  rename_items: {
-    doing: 'askCmdr.tool.renameItems.doing',
-    done: 'askCmdr.tool.renameItems.done',
-    tried: 'askCmdr.tool.renameItems.tried',
+  rename: {
+    doing: 'askCmdr.tool.rename.doing',
+    done: 'askCmdr.tool.rename.done',
+    tried: 'askCmdr.tool.rename.tried',
   },
-  compress_items: {
-    doing: 'askCmdr.tool.compressItems.doing',
-    done: 'askCmdr.tool.compressItems.done',
-    tried: 'askCmdr.tool.compressItems.tried',
+  compress: {
+    doing: 'askCmdr.tool.compress.doing',
+    done: 'askCmdr.tool.compress.done',
+    tried: 'askCmdr.tool.compress.tried',
   },
-  move_items: {
-    doing: 'askCmdr.tool.moveItems.doing',
-    done: 'askCmdr.tool.moveItems.done',
-    tried: 'askCmdr.tool.moveItems.tried',
+  move: {
+    doing: 'askCmdr.tool.move.doing',
+    done: 'askCmdr.tool.move.done',
+    tried: 'askCmdr.tool.move.tried',
   },
-  trash_items: {
-    doing: 'askCmdr.tool.trashItems.doing',
-    done: 'askCmdr.tool.trashItems.done',
-    tried: 'askCmdr.tool.trashItems.tried',
+  trash: {
+    doing: 'askCmdr.tool.trash.doing',
+    done: 'askCmdr.tool.trash.done',
+    tried: 'askCmdr.tool.trash.tried',
   },
   extract_archive: {
     doing: 'askCmdr.tool.extractArchive.doing',

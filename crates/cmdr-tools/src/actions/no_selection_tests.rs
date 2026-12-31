@@ -50,9 +50,9 @@ async fn call(app: &tauri::App<MockRuntime>, tool: &str) -> ToolError {
     );
     let (app, params) = (app.handle(), json!({ "pane": "left" }));
     match tool {
-        "delete" => file_ops::execute_delete(app, &ctx, &params).await,
-        "compress" => file_ops::execute_compress(app, &ctx, &params).await,
-        "change_attributes" => attributes::execute_change_attributes(app, &ctx, &params).await,
+        "initiate_delete" => file_ops::execute_delete(app, &ctx, &params).await,
+        "initiate_compress" => file_ops::execute_compress(app, &ctx, &params).await,
+        "initiate_change_attributes" => attributes::execute_change_attributes(app, &ctx, &params).await,
         "multi_rename" => multi_rename::execute_multi_rename(app, &ctx, &params).await,
         other => panic!("no such tool here: {other}"),
     }
@@ -62,9 +62,9 @@ async fn call(app: &tauri::App<MockRuntime>, tool: &str) -> ToolError {
 #[tokio::test]
 async fn a_tool_with_nothing_selected_refuses_the_file_under_the_cursor() {
     for (tool, by_name) in [
-        ("delete", "trash_items"),
-        ("compress", "compress_items"),
-        ("change_attributes", "select"),
+        ("initiate_delete", "trash"),
+        ("initiate_compress", "compress"),
+        ("initiate_change_attributes", "select"),
         ("multi_rename", "'names'"),
     ] {
         let (app, asked) = app_with_left_pane(PaneSelection::default());
@@ -83,7 +83,7 @@ async fn a_tool_with_nothing_selected_refuses_the_file_under_the_cursor() {
 
 #[tokio::test]
 async fn a_selection_still_opens_the_dialog() {
-    for tool in ["delete", "compress", "change_attributes"] {
+    for tool in ["initiate_delete", "initiate_compress", "initiate_change_attributes"] {
         let (app, asked) = app_with_left_pane(PaneSelection::rows([0]));
         let err = call(&app, tool).await;
         assert_ne!(err.data, Some(json!({ "refusal": "noSelection" })), "{tool}");

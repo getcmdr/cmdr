@@ -190,7 +190,7 @@ async fn tools_list_omits_the_tool_search_pair_and_a_call_refuses() {
     }
 
     for (name, arguments) in [
-        ("tool_details", json!({ "names": ["copy"] })),
+        ("tool_details", json!({ "names": ["initiate_copy"] })),
         ("use_tool", json!({ "name": "app_state", "params": {} })),
     ] {
         let reply = server
@@ -540,8 +540,8 @@ async fn a_tool_refusal_on_the_latest_revision_stays_in_band_with_its_typed_data
     let refused = latest_revision_request(
         &server,
         "tools/call",
-        Some("copy"),
-        json!({"name":"copy","arguments":{"pane":"left"}}),
+        Some("initiate_copy"),
+        json!({"name":"initiate_copy","arguments":{"pane":"left"}}),
     )
     .send()
     .await

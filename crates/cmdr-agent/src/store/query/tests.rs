@@ -260,6 +260,75 @@ fn content_blocks_round_trip_the_opaque_reasoning_blob_through_the_db() {
     assert_eq!((msg.prompt_tokens, msg.completion_tokens), (Some(12), Some(34)));
 }
 
+/// A chat from before the tools were renamed reads, and replays, as the calls it made: a stored `copy` opened a
+/// dialog, so it's `InitiateCopy`, never today's `Copy`.
+#[test]
+fn an_old_chats_calls_read_as_the_tools_they_called() {
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    run_migrations(&conn, &MIGRATIONS[..18]).expect("the schema before the renames");
+    let was = [
+        ("copy", ToolId::InitiateCopy),
+        ("move", ToolId::InitiateMove),
+        ("compress", ToolId::InitiateCompress),
+        ("rename", ToolId::InitiateRename),
+        ("delete", ToolId::InitiateDelete),
+        ("change_attributes", ToolId::InitiateChangeAttributes),
+        ("tag", ToolId::TagInPane),
+        ("mkdir", ToolId::CreateFolderInPane),
+        ("mkfile", ToolId::CreateFileInPane),
+        ("copy_items", ToolId::Copy),
+        ("move_items", ToolId::Move),
+        ("compress_items", ToolId::Compress),
+        ("rename_items", ToolId::Rename),
+        ("tag_items", ToolId::Tag),
+        ("trash_items", ToolId::Trash),
+    ];
+    let id = create_conversation(&conn, "Before", 1, None).expect("create");
+    for (old, _) in &was {
+        // The store writes a name as it's given, so these rows are what an older Cmdr wrote.
+        let call = |tool: ToolId, arguments| {
+            AgentPart::ToolCall(AgentToolCall {
+                call_id: "call-1".into(),
+                tool,
+                arguments,
+                reasoning: None,
+            })
+        };
+        let parts = [
+            call(
+                ToolId::Unrecognized((*old).into()),
+                serde_json::json!({ "pane": "left" }),
+            ),
+            call(
+                ToolId::UseTool,
+                serde_json::json!({ "name": old, "params": { "pane": "left" } }),
+            ),
+        ];
+        append_message(&conn, id, AgentRole::Assistant, &parts, "", None, None, 100).expect("append");
+    }
+
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
+
+    let rows = list_messages(&conn, id, 100, 0).expect("the chat reads");
+    assert_eq!(rows.len(), was.len());
+    for (row, (old, now)) in rows.iter().zip(&was) {
+        let StoredContent::Message { parts, .. } = &row.content else {
+            panic!("a message: {row:?}");
+        };
+        for part in parts {
+            let AgentPart::ToolCall(call) = part else {
+                panic!("a call: {part:?}");
+            };
+            assert_eq!(&call.effective().tool, now, "a stored `{old}`");
+            assert_eq!(
+                call.effective().arguments,
+                serde_json::json!({ "pane": "left" }),
+                "{old}"
+            );
+        }
+    }
+}
+
 #[test]
 fn large_transcript_pages_without_overlap_or_gap() {
     let conn = migrated_conn();

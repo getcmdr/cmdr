@@ -1,6 +1,6 @@
 //! The `propose_sync` tool: opens the Synchronize folders dialog (⌥⇧F5) filled in for a person to
 //! review. It never starts anything: the dialog's own Start, pressed by a person, hands the plan to
-//! the write engine. `Initiate`, like `copy`: `ctx_params`, the payload through `ctx.stamp`, and it
+//! the write engine. `Initiate`, like `initiate_copy`: `ctx_params`, the payload through `ctx.stamp`, and it
 //! answers `{ awaitingPerson, dialog }` (`file_ops::open_dialog`).
 //!
 //! The frontend event is `mcp-sync` with `{ left: { volumeId, path }, right: { volumeId, path }, mode,
@@ -92,7 +92,7 @@ fn record_proposal(
 
 /// Opens the sync dialog on two folders, in `mode`, for a person to review and start.
 ///
-/// Ack contract: as `copy`, a round trip the frontend answers once the dialog is up, then the
+/// Ack contract: as `initiate_copy`, a round trip the frontend answers once the dialog is up, then the
 /// `synchronize-folders` soft dialog must appear.
 pub async fn execute_propose_sync<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let mode = parse_mode(params)?;

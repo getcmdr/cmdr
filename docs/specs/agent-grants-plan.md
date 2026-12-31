@@ -117,7 +117,7 @@ From the card and David's comments on it (2026-12-15 and 2026-12-19). A builder 
 - **The crate** (`crates/cmdr-agent-tools/`): `CallCtx { initiator, cancel, started, agreed }`, `WriteIntent` (kind,
   volume, sources, destination, policy, the engine's `Reversibility`), the `ContentGate` seam (`write_target` today;
   #1993 M8b1 adds `write_source`, the leave-out check, and `place_identity`). Built tools: `list_dir`, `search`,
-  `folder_sizes`, `about_item`, the job tools, `create_folder`, `create_file`, `tag_items`.
+  `folder_sizes`, `about_item`, the job tools, `create_folder`, `create_file`, `tag`.
 - **The engine** (`crates/cmdr-operations/`): `StartAnswers { on_clash, requires_rollbackable, skips_folder_merges }`,
   `plan_reversibility`, `ExpectedSources`, and an `Initiator` on every start. "Nothing in the engine knows who called
   it" (`approved_op_parity_tests.rs`).
@@ -323,10 +323,10 @@ For `Socket { standing }`, in order:
    covers its destination (§ 5).
 6. `ReadContents` → Allow when `Granted { contents: true }`, else Refuse `contentsNotGranted`. (The door already refused
    any input outside the scope.)
-7. `LightWrite` with `reach: Pane` (the pane `mkdir`, `mkfile`, `tag`) → Allow when what it writes by itself is judged
-   inside and `FullyRollbackable` with history on, as rule 8 judges a path tool's; else Refuse `needsPerson` (a pane
-   tool has no question to ask with; `create_folder` does). With no name to create, it opens a dialog and there's
-   nothing to judge.
+7. `LightWrite` with `reach: Pane` (`create_folder_in_pane`, `create_file_in_pane`, `tag_in_pane`) → Allow when what it
+   writes by itself is judged inside and `FullyRollbackable` with history on, as rule 8 judges a path tool's; else
+   Refuse `needsPerson` (a pane tool has no question to ask with; `create_folder` does). With no name to create, it
+   opens a dialog and there's nothing to judge.
 8. `LightWrite` or `Sensitive` with `reach: Inputs`, no judgement yet → `PlanFirst`. With a judgement:
    - any place `Never` → Refuse `protected` (with `kind`);
    - any place `Outside` → the plan never ran (below): `Queue` when the verb can queue (copy, move, extract, compress,
@@ -359,9 +359,9 @@ intent), no propose-core check, and no ask-gate plan:
 - **Ask** (a create or tag with a place outside the grant) shows the request as given (verb, paths, names as the agent
   wrote them, plus "Cmdr checks this when you say yes", lead-approved), and plans only after the person's yes. With no
   window it refuses as today, before anything is read.
-- Why: otherwise `copy_items ~/Documents/guess.pdf → inside` answers `notFound` when the file is absent and `queued`
-  when it exists, a name probe into lent folders through Cmdr's Full Disk Access. After a person's yes, the answer may
-  say what's there: a person chose to act on it.
+- Why: otherwise `copy ~/Documents/guess.pdf → inside` answers `notFound` when the file is absent and `queued` when it
+  exists, a name probe into lent folders through Cmdr's Full Disk Access. After a person's yes, the answer may say
+  what's there: a person chose to act on it.
 
 A dry run (`dryRun: true`) of a write with any place outside the scope refuses `outsideGrant` before the plan runs, so
 clashes and names outside can't be probed.
@@ -402,13 +402,13 @@ to `Unscoped` with a reason, never to a looser value):
   caller the dispatch fills `path` from the focused pane's cursor first and the door judges it like a given one; its
   close never reaches `agent-grant` or `tool-ask`, G6a), `propose_sync`, `list_dir`, `folder_sizes`, `inspect_file`,
   `image_facts`, `folder_importance` (if its answer names nothing beyond its path; else `Unscoped`),
-  `propose_rename_plan`, `create_folder`, `create_file`, `tag_items`; #1993's coming `copy_items`, `move_items`,
-  `extract_archive`, `trash_items`, `rename_items`, `compress_items`.
+  `propose_rename_plan`, `create_folder`, `create_file`, `tag`; #1993's coming `copy`, `move`, `extract_archive`,
+  `trash`, `rename`, `compress`.
 - **Pane**: `select_volume`, `nav_to_parent`, `nav_back`, `nav_forward`, `scroll_to`, `move_cursor`,
   `open_under_cursor`, `multi_rename` (no path field; it works on the pane's listing), `select`, `copy`, `move`,
-  `compress`, `delete`, `change_attributes`, `rename`, `mkdir`, `mkfile`, `tag`, `refresh`, `tab`,
-  `go_to_latest_download`, `list_pane_files`, `sort`, and `set_view_mode` (both name a pane; G4a3 moved them here from
-  `Nothing`).
+  `initiate_compress`, `initiate_delete`, `initiate_change_attributes`, `initiate_rename`, `create_folder_in_pane`,
+  `create_file_in_pane`, `tag_in_pane`, `refresh`, `tab`, `go_to_latest_download`, `list_pane_files`, `sort`, and
+  `set_view_mode` (both name a pane; G4a3 moved them here from `Nothing`).
 - **Filters**: `search`, `operations_list`, `operations_get`, `operation_status`, `queue`, `list_volumes`, `app_state`,
   `read_resource`, `await`, `connect_volume`, `upgrade_smb_to_direct`, `favorites`.
 - **Unscoped**: `compare_folders`, `propose_suggestions`, and `unlock` (they answer past their path fields; G4a3 moved
@@ -1058,9 +1058,10 @@ carry `reach` (the build refuses it otherwise), so tell the #1993 builders in fl
   - A create's new name is judged beside its folder (`~` + `Documents`). A write whose `..` steps past the edge refuses
     and asks nobody. A place outside that links lead to is shown in the question.
   - A `volumeId` beside a path has to name the live volume the place is on, else `outsideGrant`.
-  - The pane check covers more than § 5 lists: both panes for `copy`, `move`, and `compress`; each entry `tag`, `mkdir`,
-    and `mkfile` write; every tab a `close` could land on; the whole volume for `select_volume`. `tab reopen` and a
-    folder-wide tag rename are `paneUnknown`. The window now tells Rust one step of each tab's history (`TabHistory`).
+  - The pane check covers more than § 5 lists: both panes for `initiate_copy`, `initiate_move`, and `initiate_compress`;
+    each entry `tag_in_pane`, `create_folder_in_pane`, and `create_file_in_pane` write; every tab a `close` could land
+    on; the whole volume for `select_volume`. `tab reopen` and a folder-wide tag rename are `paneUnknown`. The window
+    now tells Rust one step of each tab's history (`TabHistory`).
   - `Sensitive` tools over path fields refuse `needsPerson` before anything is looked at, until G9a.
   - A repository's history under `.git`, a backup's snapshots, and a RAR archive with a link beside it that could be a
     later part are outside every grant: what they show can be kept elsewhere. For David: whether a repository wholly
@@ -1210,8 +1211,8 @@ stored or shown as the agent's name.
 - **Scope**: `crates/cmdr-operation-log`: migration v10 (`operation_agents`, FK to `operations` with delete cascade: the
   store enforces FKs), the writer message `AttributeOperation`, reads that join the label, a filter by agent id for the
   scoped job reads. The crate's `OperationCredit` seam, called around every start when `CallCtx.agent` is set (every
-  write tool and `operations_rollback`, whose reversal is an operation of its own), plus the app's pane `tag` tool. The
-  app: the seam's answer over the op-log handle, and the bounded `AgentOps` map (§ 8).
+  write tool and `operations_rollback`, whose reversal is an operation of its own), plus the app's pane `tag_in_pane`
+  tool. The app: the seam's answer over the op-log handle, and the bounded `AgentOps` map (§ 8).
 - **Files**: `crates/cmdr-operation-log/src/{store,writer,query}*`, its migrations and `DETAILS.md`;
   `crates/cmdr-agent-tools/src/host/operation_credit.rs` (+ the seam lines) and the write paths;
   `tools/hosted/operation_credit.rs`.
@@ -1498,9 +1499,8 @@ stored or shown as the agent's name.
 
 ### G9b: every write tool under a grant
 
-- **Scope**: as each of `copy_items` (M8b2), `extract_archive` (M8c), `move_items` and `trash_items` (M9a),
-  `rename_items` and `compress_items` (M9b) lands: its grant cells, and its `OperationCredit` call. Per-tool cells only;
-  the mechanisms are G9a's.
+- **Scope**: as each of `copy` (M8b2), `extract_archive` (M8c), `move` and `trash` (M9a), `rename` and `compress` (M9b)
+  lands: its grant cells, and its `OperationCredit` call. Per-tool cells only; the mechanisms are G9a's.
 - **Files**: the crate's `write/*` cells, `tools/tests/`.
 - **Landmines**: a tool that never got the cells isn't done, whatever its own milestone says.
 - **Test plan** (red first): per tool, inside runs unattended (journaled, attributed, rollbackable), outside queues

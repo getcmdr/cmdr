@@ -68,7 +68,28 @@ fn refused(call_id: &str, tool: &ToolId, refusal: Refusal) -> AgentToolResult {
     }
 }
 
+/// The answer to a tool's old name: the new one, with its schema where the model was never declared it.
+fn renamed_tool(call_id: &str, old: &str, renamed: ToolError) -> AgentToolResult {
+    let mut content = json!({ "available": false, "requested": old, "reason": renamed.message });
+    for (key, fact) in renamed.data.as_ref().and_then(Value::as_object).into_iter().flatten() {
+        content[key] = fact.clone();
+    }
+    let schema = content["renamedTo"].as_str().and_then(meta::schema_for_a_refusal);
+    if let Some(schema) = schema {
+        content["tool"] = schema;
+    }
+    AgentToolResult {
+        call_id: call_id.to_string(),
+        content,
+        elided: false,
+    }
+}
+
 fn unknown_tool(call_id: &str, tool: &ToolId) -> AgentToolResult {
+    // No schema means nothing to check, so the one thing this refuses is a name a tool used to have.
+    if let Err(renamed) = validate_params(tool.as_wire_name(), &Value::Null) {
+        return renamed_tool(call_id, tool.as_wire_name(), renamed);
+    }
     let closest = meta::closest_tools(tool.as_wire_name());
     let mut content = json!({
         "available": false,
@@ -638,12 +659,12 @@ mod tests {
         }
     }
 
-    /// A provider's raw name parses to its table entry, and the gate reads the turn it's on: `delete`
+    /// A provider's raw name parses to its table entry, and the gate reads the turn it's on: `initiate_delete`
     /// opens a dialog on a turn the user started and refuses on a wake, with no dispatch.
     #[tokio::test]
     async fn raw_provider_name_delete_is_parsed_and_judged_by_its_turn() {
         let fake = FakeAgentLlm::script(vec![ScriptedTurn::CallRawTool(
-            "delete".into(),
+            "initiate_delete".into(),
             json!({ "pane": "left" }),
         )]);
         let stream = fake
@@ -664,12 +685,12 @@ mod tests {
         let crate::llm::types::AgentPart::ToolCall(call) = &message.parts[0] else {
             panic!("expected a tool call part");
         };
-        assert_eq!(call.tool, ToolId::Delete);
+        assert_eq!(call.tool, ToolId::InitiateDelete);
 
         assert!(refuse_unavailable(&call.call_id, &call.tool, TurnOrigin::Text).is_none());
         let refusal = refuse_unavailable(&call.call_id, &call.tool, TurnOrigin::Wake).expect("refused on a wake");
         assert_eq!(refusal.content["refusal"], "refusedInBackground");
-        assert_eq!(refusal.content["requested"], "delete");
+        assert_eq!(refusal.content["requested"], "initiate_delete");
     }
 }
 

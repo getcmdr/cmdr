@@ -241,7 +241,7 @@ describe('the lock-out caution', () => {
   })
 })
 
-describe('a prefilled form (the change_attributes tool)', () => {
+describe('a prefilled form (the initiate_change_attributes tool)', () => {
   const request = (part: Partial<AttributeChangeRequest>): AttributeChangeRequest => ({
     modeOn: 0,
     modeOff: 0,

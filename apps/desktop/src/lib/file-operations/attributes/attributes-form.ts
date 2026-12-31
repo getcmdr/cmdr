@@ -263,7 +263,7 @@ export function withSmartExecute(form: AttributesForm, smartExecute: boolean): A
 
 /**
  * The form with a requested change already set, as if the person had clicked each named control
- * (the `change_attributes` tool's prefill): every bit it turns on or off is touched that way, and
+ * (the `initiate_change_attributes` tool's prefill): every bit it turns on or off is touched that way, and
  * one already showing that state everywhere stays untouched, as a click back to it would. Smart
  * execute and "inside" take the request's values. What the selection doesn't offer is dropped
  * later by `changeOf`, the same as a click.
@@ -289,7 +289,7 @@ const DOS_NAMES: readonly DosName[] = ['readOnly', 'hidden', 'system', 'archive'
 const INSIDE_CHOICES: readonly InsideChoice[] = ['files', 'folders', 'both']
 
 /**
- * A change request off an event payload (the `change_attributes` tool's prefill), or `undefined`
+ * A change request off an event payload (the `initiate_change_attributes` tool's prefill), or `undefined`
  * when it isn't one: the dialog then opens untouched, ❌ never on half a change.
  */
 export function parseChangeRequest(raw: unknown): AttributeChangeRequest | undefined {

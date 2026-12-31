@@ -163,8 +163,12 @@ fn the_tables_subject_column_names_what_a_generic_tool_aims_at() {
                 pane: Some(LinePane::Right),
             },
         ),
-        (ToolId::Mkdir, json!({}), ToolSubject::Pane { pane: None }),
-        (ToolId::Tag, json!({ "pane": "up" }), ToolSubject::Pane { pane: None }),
+        (ToolId::CreateFolderInPane, json!({}), ToolSubject::Pane { pane: None }),
+        (
+            ToolId::TagInPane,
+            json!({ "pane": "up" }),
+            ToolSubject::Pane { pane: None },
+        ),
         (
             ToolId::MultiRename,
             json!({ "pane": "left" }),

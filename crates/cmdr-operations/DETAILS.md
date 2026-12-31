@@ -1489,8 +1489,8 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   needs no data dir. The dialog's scan preview then feeds the cost line it shows
   (`apps/desktop/src-tauri/src/s3_costs/DETAILS.md`); a rename that starts without the dialog costs nothing worth a
   line.
-- **The `rename` tool** opens F2's editor, so it takes F2's route; `dialog_confirm rename` answers a `StillRunning`
-  reply as `stillRunning`.
+- **The `initiate_rename` tool** opens F2's editor, so it takes F2's route; `dialog_confirm rename` answers a
+  `StillRunning` reply as `stillRunning`.
 - **Bulk rename and Ask Cmdr's proposals** go through `start_renames`: every row's `rename_work` is asked (eight at a
   time; free on a volume that renames in one call), and a batch with any copying row runs as ONE move with the new names
   (`rename/bulk/by_move.rs`): the executor's dependency order (a chain moves its last link first), conflicts skipped (a
@@ -1503,9 +1503,9 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   holds protected entries before anything moves (§ "An agent's write: answers at start"); a review approved in the app
   passes none. A single rename a person starts (`rename/as_move.rs`, or the dialog's `start_rename_by_move`) keeps its
   config's policy, and merges; one with an agent's initiator answers for itself and never merges
-  (`rename/single_as_move_tests.rs`), and `rename_items` sends its lone copying row through `start_renames` too. ❗ A
-  swap (`a ↔ b`) is left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into
-  it. `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the
+  (`rename/single_as_move_tests.rs`), and `rename` sends its lone copying row through `start_renames` too. ❗ A swap
+  (`a ↔ b`) is left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into it.
+  `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the
   thread's result line ("Skipped 2 renames that swap names…"), while an approval through the suggested-ops bridge only
   logs it. An all-one-call batch keeps the executor.
 - **A same-volume move** routes itself (`move_same.rs`), and so does the **operation log's undo**: a same-volume restore

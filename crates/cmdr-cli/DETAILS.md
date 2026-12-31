@@ -175,10 +175,10 @@ What a script may rely on is `docs/specs/cli-output-contract.md`; this is how it
   and Cmdr's own notes about what a read didn't cover.
 - **Cmdr's sentences name tools and fields**, since they're written for MCP. `said.rs` says the verb that was typed for
   its own tool, another tool's verb by `words` in `verbs.json` (a tool with no verb is "Cmdr" or a word from
-  `rules.rs`), and a field as its flag or argument. ❗ What the refusal's facts name stays to the letter (`names_in`): a
-  folder can be called `list_dir`. The facts of a `--json` refusal keep Cmdr's own names, and so do the notes of a
-  `--json` answer. The sentence itself (a refusal's `message`, a miss's `detail`) is the reworded one there too, so
-  stderr leaves it out.
+  `rules.rs`), and a field as its flag or argument. A tool with a plain word for a name (`copy`) is only one in
+  backticks. ❗ What the refusal's facts name stays to the letter (`names_in`): a folder can be called `list_dir`. The
+  facts of a `--json` refusal keep Cmdr's own names, and so do the notes of a `--json` answer. The sentence itself (a
+  refusal's `message`, a miss's `detail`) is the reworded one there too, so stderr leaves it out.
 - **Help** (`help.rs`) is made from `verbs.json`, so it needs no Cmdr, and wins over anything wrong with the line. A
   verb has words of its own where the schema's are for a model or for several verbs
   (`crates/cmdr-tools/src/cli/verbs.rs`).

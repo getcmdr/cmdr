@@ -15,11 +15,11 @@ use cmdr_tools::testing::{
 /// Every tool that names a need, by hand: a need is what takes a tool off an OS, so a name lands
 /// here on purpose, having read why its handler can't run everywhere.
 const EXPECTED_NEEDS: &[(&str, Needs)] = &[
-    ("tag", Needs::ColorTags),
+    ("tag_in_pane", Needs::ColorTags),
     ("memory_diagnostics", Needs::MemoryDiagnostics),
     ("cpu_diagnostics", Needs::CpuDiagnostics),
     // In table order: the path-addressed tools come last.
-    ("tag_items", Needs::ColorTags),
+    ("tag", Needs::ColorTags),
 ];
 
 fn names(tools: Vec<cmdr_tools::testing::Tool>) -> BTreeSet<String> {
@@ -80,8 +80,8 @@ fn an_os_that_offers_nothing_lists_none_of_the_tools_with_a_need() {
 #[test]
 fn an_os_with_color_tags_alone_lists_tag_and_no_diagnostics() {
     let listed = names(tools_listed(|need| need == Needs::ColorTags));
+    assert!(listed.contains("tag_in_pane"));
     assert!(listed.contains("tag"));
-    assert!(listed.contains("tag_items"));
     assert!(!listed.contains("memory_diagnostics"));
     assert!(!listed.contains("cpu_diagnostics"));
 }

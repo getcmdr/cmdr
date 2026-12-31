@@ -1,6 +1,6 @@
 //! The app's answer to the agent tools' `ContentGate` seam: the rules in `sensitive.rs`
 //! (credentials, Cmdr's own data, the autostart places, links followed), the same ones the pane
-//! `mkdir` / `mkfile` ask (`actions/file_ops.rs`).
+//! `create_folder_in_pane` / `create_file_in_pane` ask (`actions/file_ops.rs`).
 //!
 //! - **A target** (`write_target`): the read rules plus the autostart places, links followed.
 //! - **A source** (`write_source`): the read rules, links followed, the item's own name included.

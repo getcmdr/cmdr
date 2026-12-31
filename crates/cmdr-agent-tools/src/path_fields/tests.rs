@@ -8,7 +8,7 @@ fn each_write_tool_declares_its_paths_by_type() {
     };
     assert_eq!(path_fields("create_folder"), [field("/parent", PathUse::WriteTarget)]);
     assert_eq!(path_fields("create_file"), [field("/parent", PathUse::WriteTarget)]);
-    assert_eq!(path_fields("tag_items"), [field("/paths/*", PathUse::WriteSource)]);
+    assert_eq!(path_fields("tag"), [field("/paths/*", PathUse::WriteSource)]);
 }
 
 #[test]
@@ -22,7 +22,7 @@ fn the_mark_never_reaches_the_wire() {
     for (tool, schema) in [
         ("create_folder", crate::schemas::create_folder()),
         ("create_file", crate::schemas::create_file()),
-        ("tag_items", crate::schemas::tag_items()),
+        ("tag", crate::schemas::tag_items()),
     ] {
         assert!(
             !schema.to_string().contains(MARK),
@@ -70,7 +70,7 @@ fn every_mark_in_every_request_schema_is_a_field_the_walk_found() {
     }
     check::<crate::write::CreateFolderRequest>("create_folder");
     check::<crate::write::CreateFileRequest>("create_file");
-    check::<crate::write::TagItemsRequest>("tag_items");
+    check::<crate::write::TagItemsRequest>("tag");
     #[derive(Deserialize, JsonSchema, Debug)]
     #[allow(dead_code, reason = "a schema-only fixture")]
     struct InAMap {

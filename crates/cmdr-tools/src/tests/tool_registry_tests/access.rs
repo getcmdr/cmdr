@@ -69,19 +69,25 @@ const EXPECTED_READ_CONTENTS_TOOL_NAMES: &[&str] = &[
 /// Tools that open a dialog or editor a person confirms. Hand-authored, because a handler that
 /// starts the operation anyway would quietly break the rule.
 const EXPECTED_INITIATE_TOOL_NAMES: &[&str] = &[
-    "copy",
-    "move",
-    "compress",
-    "delete",
-    "change_attributes",
-    "rename",
+    "initiate_copy",
+    "initiate_move",
+    "initiate_compress",
+    "initiate_delete",
+    "initiate_change_attributes",
+    "initiate_rename",
     "propose_sync",
 ];
 
 /// The ONE written exception to "nothing writes without a person". David accepted it (a tag write is
 /// undone through `operations_rollback`, which a person confirms), so a new name here is a new
 /// decision of his.
-const EXPECTED_LIGHT_WRITE_TOOL_NAMES: &[&str] = &["mkdir", "mkfile", "create_folder", "create_file", "tag_items"];
+const EXPECTED_LIGHT_WRITE_TOOL_NAMES: &[&str] = &[
+    "create_folder_in_pane",
+    "create_file_in_pane",
+    "create_folder",
+    "create_file",
+    "tag",
+];
 
 /// Tools that run only after a person confirms an Ask.
 const EXPECTED_SENSITIVE_TOOL_NAMES: &[&str] = &[
@@ -92,12 +98,12 @@ const EXPECTED_SENSITIVE_TOOL_NAMES: &[&str] = &[
     "remove_manual_server",
     "indexing",
     // Only a `rename` over the whole disk asks (`ask_plans::plan_tag`); every other call has no question.
-    "tag",
-    "copy_items",
-    "rename_items",
-    "compress_items",
-    "move_items",
-    "trash_items",
+    "tag_in_pane",
+    "copy",
+    "rename",
+    "compress",
+    "move",
+    "trash",
     "extract_archive",
     // Read the handler (`cmdr-agent-tools` `jobs/rollback.rs`): it plans against the journal's own gate
     // (nothing is asked about what can't run), then runs `undo_operations` credited to the caller, only
@@ -417,7 +423,7 @@ async fn an_outside_client_cant_reach_the_pair_in_or_out_of_direct_mode() {
         assert!(!listed.contains(&name), "'{name}' is listed");
         for caller in [OFF_DIRECT, DIRECT] {
             let ctx = crate::ToolCtx::for_test(caller, tokio_util::sync::CancellationToken::new());
-            let params = serde_json::json!({ "names": ["copy"], "name": "copy" });
+            let params = serde_json::json!({ "names": ["initiate_copy"], "name": "initiate_copy" });
             let answer = crate::execute_tool(app.handle(), &ctx, &name, &params).await;
             assert!(answer.is_err(), "'{name}' answered {caller:?}: {answer:?}");
         }
@@ -615,11 +621,11 @@ fn the_core_stays_small_and_holds_what_the_everyday_flows_name() {
         "propose_suggestions",
         "nav_to_path",
         "select",
-        "copy",
-        "move",
-        "delete",
-        "rename",
-        "mkdir",
+        "initiate_copy",
+        "initiate_move",
+        "initiate_delete",
+        "initiate_rename",
+        "create_folder_in_pane",
         "dialog",
     ] {
         assert!(core.contains(name), "'{name}' is named by a flow, so it's core");

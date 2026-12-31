@@ -1,4 +1,4 @@
-//! `trash_items`' cells, through the tool's own door (decode, run, shape). The gate over sources
+//! `trash`'s cells, through the tool's own door (decode, run, shape). The gate over sources
 //! that leave their place is the transfer layer's (`gate::check_leaving_sources`), the engine's
 //! walk for what a folder carries is `cmdr-operations`' (`agent_trash_tests.rs`); these pin that
 //! the TOOL runs every trash through them (never around), refuses a place with no Trash before

@@ -871,14 +871,14 @@ on disk).
 
 **Every tag write is undoable from the operation log, also after a crash in the middle of it.** One action is ONE `tag`
 operation (`TagWrites`, `tags_journal.rs`), with its initiator: the keyboard command and the menu circles as `user`, the
-MCP `tag` tool by caller. Every writer (`apply_merge` under `toggle_colors` and `edit_tags`, and `clear_tags`) works out
-all its writes first and hands them to `tags_io::write_files`, the ONE place that writes tags: it opens the operation
-with the first write, and puts a chunk of up to 256 files in the history, each with the raw value it holds and the one
-it's about to get, before it writes the first of them (`crates/cmdr-operation-log/DETAILS.md` § "A metadata write is
-recorded before it happens"). A failure partway keeps the files before it. ❌ No writer writes a file whose current
-value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a write with
-no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's recheck:
-`crates/cmdr-operation-log/DETAILS.md` § "A tag write restores the exact prior value".
+MCP `tag_in_pane` tool by caller. Every writer (`apply_merge` under `toggle_colors` and `edit_tags`, and `clear_tags`)
+works out all its writes first and hands them to `tags_io::write_files`, the ONE place that writes tags: it opens the
+operation with the first write, and puts a chunk of up to 256 files in the history, each with the raw value it holds and
+the one it's about to get, before it writes the first of them (`crates/cmdr-operation-log/DETAILS.md` § "A metadata
+write is recorded before it happens"). A failure partway keeps the files before it. ❌ No writer writes a file whose
+current value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a
+write with no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's
+recheck: `crates/cmdr-operation-log/DETAILS.md` § "A tag write restores the exact prior value".
 
 **Other clients' tags.** The share watcher opts into the metadata bits (`smb2::WatchOptions::metadata`), and a change on
 a row asks `ListingHost::row_xattrs_may_have_changed`, which `tags_io::refresh_rows` answers by reading those rows again
@@ -921,19 +921,21 @@ same way in the summary, the apply, the suggestions, and the rename.
   bounded (`run_bounded`): killed past 30 s or when the dialog stops its count, so a hung `mds` can't hold the dialog or
   the start. The count answers a typed `TagRenameCountRefusal` (`notSearchableHere`, `spotlightTimedOut`,
   `spotlightUnavailable`, `couldNotCount`, `stopped`), and the dialog words each one.
-- **Merge color** (`known_tags::merge_color`, in the count's reply and the MCP `rename`): Finder's registry color for
-  the new name, else the color the files in scope carry (the walk's first hit), else the last color Cmdr saw.
-  Suggestions take Finder's color the same way: Cmdr's is only the last it saw, Finder's is the tag's one sidebar dot.
+- **Merge color** (`known_tags::merge_color`, in the count's reply and the MCP `tag_in_pane` tool's `rename`): Finder's
+  registry color for the new name, else the color the files in scope carry (the walk's first hit), else the last color
+  Cmdr saw. Suggestions take Finder's color the same way: Cmdr's is only the last it saw, Finder's is the tag's one
+  sidebar dot.
 
 ### Finder tags MCP consumer
 
-The MCP `tag` tool wraps `tags::toggle_colors` / `set_tags` (and `system_color_name` for canonical names), plus `add` /
-`remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine
-host's own, `operation_sink`; `crates/cmdr-tools/src/actions/tags_named.rs`), resolving target paths off the pane state
-and refreshing via `Listings::apply_row_facts` (`RowFacts::Tags`). `set` and `toggle` merge, so they skip unreadable
-files and name them in the tool result; `clear` keeps nothing, so it overwrites a value it can't decode, but it skips a
-file it can't READ the same way, since a write with no known before couldn't be undone. `cmdr://state` file entries also
-surface a `[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `crates/cmdr-tools/src/resources/DETAILS.md`.
+The MCP `tag_in_pane` tool wraps `tags::toggle_colors` / `set_tags` (and `system_color_name` for canonical names), plus
+`add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the
+engine host's own, `operation_sink`; `crates/cmdr-tools/src/actions/tags_named.rs`), resolving target paths off the pane
+state and refreshing via `Listings::apply_row_facts` (`RowFacts::Tags`). `set` and `toggle` merge, so they skip
+unreadable files and name them in the tool result; `clear` keeps nothing, so it overwrites a value it can't decode, but
+it skips a file it can't READ the same way, since a write with no known before couldn't be undone. `cmdr://state` file
+entries also surface a `[tags:…]` marker mirrored from `PaneFileEntry.tags`. See
+`crates/cmdr-tools/src/resources/DETAILS.md`.
 
 ## Threading
 
@@ -966,8 +968,8 @@ than `target_workers` are available, never past `max_workers` for the pool's who
 ## Tag analytics
 
 `toggle_colors` reports `tag_toggled` at its single exit, so all three triggers (the seven keyboard commands, the
-context-menu circles, and the MCP `tag` tool) are covered without any of them having to remember. The trade is that the
-event can't say WHICH trigger fired; a `surface` parameter would have meant threading one through every caller and every
-test for a question none of them asks yet. ❌ The `color` prop is the Finder palette's canonical name (a closed set of
-seven), never a tag's own text, which is user-authored content. Props: `apps/desktop/src-tauri/src/analytics/DETAILS.md`
-§ "Starter event set".
+context-menu circles, and the MCP `tag_in_pane` tool) are covered without any of them having to remember. The trade is
+that the event can't say WHICH trigger fired; a `surface` parameter would have meant threading one through every caller
+and every test for a question none of them asks yet. ❌ The `color` prop is the Finder palette's canonical name (a
+closed set of seven), never a tag's own text, which is user-authored content. Props:
+`apps/desktop/src-tauri/src/analytics/DETAILS.md` § "Starter event set".

@@ -91,7 +91,7 @@ async fn a_protected_place_a_contents_read_and_an_unscoped_tool_each_refuse_type
         .refusal("about_item", json!({ "path": rig.text("Work/a.txt") }))
         .await;
     assert_eq!(token(&unscoped), "unscopedTool");
-    for transfer in ["copy_items", "move_items"] {
+    for transfer in ["copy", "move"] {
         // Until G9a judges them, and the same whatever its places are.
         let refused = rig
             .refusal(
@@ -440,7 +440,7 @@ async fn every_place_a_pane_tool_lands_in_or_writes_to_has_to_be_inside() {
         let right = right.to_string();
         move |_: &mut PaneState, pane: &mut PaneState| pane.path = right
     };
-    for tool in ["copy", "move", "compress"] {
+    for tool in ["initiate_copy", "initiate_move", "initiate_compress"] {
         stand(&rig, both(&documents));
         assert_eq!(inside(&rig, tool, left.clone()).await, Some(false), "{tool}");
         stand(&rig, both(""));
@@ -449,7 +449,11 @@ async fn every_place_a_pane_tool_lands_in_or_writes_to_has_to_be_inside() {
         assert_eq!(inside(&rig, tool, left.clone()).await, Some(true), "{tool}");
     }
     stand(&rig, both(&documents));
-    assert_eq!(inside(&rig, "delete", left.clone()).await, Some(true), "one pane's own");
+    assert_eq!(
+        inside(&rig, "initiate_delete", left.clone()).await,
+        Some(true),
+        "one pane's own"
+    );
 
     stand(&rig, |_, _| {});
     assert_eq!(inside(&rig, "nav_to_parent", json!({})).await, Some(true));
@@ -463,7 +467,7 @@ async fn every_place_a_pane_tool_lands_in_or_writes_to_has_to_be_inside() {
     let downloads = dirs::download_dir().map(|_| false);
     assert_eq!(inside(&rig, "go_to_latest_download", json!({})).await, downloads);
 
-    for tool in ["mkdir", "mkfile"] {
+    for tool in ["create_folder_in_pane", "create_file_in_pane"] {
         let named = |name: &str| json!({ "pane": "left", "name": name });
         assert_eq!(inside(&rig, tool, named("new")).await, Some(true), "{tool}");
         assert_eq!(inside(&rig, tool, named("Documents")).await, Some(false), "{tool}");
@@ -557,7 +561,7 @@ async fn a_volume_is_selected_only_when_all_of_it_is_inside_and_an_unknown_one_r
     }
 }
 
-/// With nothing selected and nothing named, `tag` hears just that: the file under the cursor is neither its
+/// With nothing selected and nothing named, `tag_in_pane` hears just that: the file under the cursor is neither its
 /// to tag nor what the call is judged by (#2369).
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -569,17 +573,17 @@ async fn a_tag_with_nothing_selected_hears_that_wherever_the_cursor_is() {
             json!({ "pane": "left", "action": "clear" }),
             json!({ "pane": "left", "action": "add", "tags": ["Later"] }),
         ] {
-            let refused = rig.refusal("tag", params).await;
+            let refused = rig.refusal("tag_in_pane", params).await;
             assert_eq!(token(&refused), "noSelection", "{under_the_cursor}");
         }
     }
 }
 
-/// `tag` writes with nobody asked, on the entries themselves, so a folder outside in a listing inside
+/// `tag_in_pane` writes with nobody asked, on the entries themselves, so a folder outside in a listing inside
 /// isn't its to tag.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tag_is_judged_by_the_entries_it_writes_on() {
-    let rig = rig("tag", Given::home(&[]));
+    let rig = rig("tag_in_pane", Given::home(&[]));
     stand(&rig, |left, _| {
         left.path = rig.text("").trim_end_matches('/').into();
         left.files = vec![row(&rig.text("Documents"))];
@@ -592,18 +596,25 @@ async fn a_tag_is_judged_by_the_entries_it_writes_on() {
             .extend(more.as_object().expect("an object").clone());
         params
     };
-    assert_eq!(inside(&rig, "tag", tag(json!({ "names": ["Work"] }))).await, Some(true));
     assert_eq!(
-        inside(&rig, "tag", tag(json!({ "names": ["Work", "Documents"] }))).await,
+        inside(&rig, "tag_in_pane", tag(json!({ "names": ["Work"] }))).await,
+        Some(true)
+    );
+    assert_eq!(
+        inside(&rig, "tag_in_pane", tag(json!({ "names": ["Work", "Documents"] }))).await,
         Some(false)
     );
     assert_eq!(
-        inside(&rig, "tag", tag(json!({}))).await,
+        inside(&rig, "tag_in_pane", tag(json!({}))).await,
         Some(true),
         "with nothing selected it touches no entry, whatever the cursor is on"
     );
     let rename = tag(json!({ "action": "rename", "from": "a", "to": "b" }));
-    assert_eq!(inside(&rig, "tag", rename).await, None, "a rename goes through folders");
+    assert_eq!(
+        inside(&rig, "tag_in_pane", rename).await,
+        None,
+        "a rename goes through folders"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -646,14 +657,7 @@ fn every_write_over_path_fields_is_judged_here_or_asks_by_its_own_plan() {
     planned.sort();
     assert_eq!(
         planned,
-        [
-            "compress_items",
-            "copy_items",
-            "extract_archive",
-            "move_items",
-            "rename_items",
-            "trash_items"
-        ]
+        ["compress", "copy", "extract_archive", "move", "rename", "trash"]
     );
 }
 

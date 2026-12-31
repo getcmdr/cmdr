@@ -132,6 +132,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "proposals.proposer: who proposed a group, so its approval credits them",
         up: migrate_v18_proposal_proposer,
     },
+    Migration {
+        version: 19,
+        description: "Ask Cmdr's stored tool calls take the tools' new names",
+        up: migrate_v19_tool_names,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a fresh DB
@@ -702,4 +707,65 @@ fn migrate_v17_agent_activity(tx: &Transaction<'_>) -> rusqlite::Result<()> {
         CREATE INDEX agent_activity_at ON agent_activity (at_ms DESC, id DESC);
         ",
     )
+}
+
+/// Version 19: the calls in Ask Cmdr's stored chats take the names their tools have now (#1995), since
+/// five of the old ones belong to another tool: a stored `copy` opened a dialog, and today's `copy`
+/// copies. Without this an old chat would show, and replay to the model, calls nobody made.
+///
+/// - Only a call is renamed: its `tool`, or the `name` in a `use_tool`'s arguments. What a tool
+///   answered, what `tool_details` was asked, and every text stay as they were.
+/// - ❗ Every new name is read off the stored one before anything is written, so none is renamed twice
+///   (`copy_items` to `copy` to `initiate_copy`). The version stamp is what keeps a second run away.
+/// - The list stands here, not in `cmdr-tools`: a shipped step never changes what it does.
+fn migrate_v19_tool_names(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    let new_name = |old: &str| {
+        Some(match old {
+            "copy" => "initiate_copy",
+            "move" => "initiate_move",
+            "compress" => "initiate_compress",
+            "rename" => "initiate_rename",
+            "delete" => "initiate_delete",
+            "change_attributes" => "initiate_change_attributes",
+            "tag" => "tag_in_pane",
+            "mkdir" => "create_folder_in_pane",
+            "mkfile" => "create_file_in_pane",
+            "copy_items" => "copy",
+            "move_items" => "move",
+            "compress_items" => "compress",
+            "rename_items" => "rename",
+            "tag_items" => "tag",
+            "trash_items" => "trash",
+            _ => return None,
+        })
+    };
+    // A row that isn't JSON, or holds something else where a name goes, is left as it is: one bad row
+    // must not keep the whole database from opening.
+    let calls: Vec<(i64, i64, String, Option<String>)> = tx
+        .prepare(
+            "SELECT m.id, part.key, part.value ->> '$.tool_call.tool',
+                    CASE json_type(part.value, '$.tool_call.arguments.name')
+                        WHEN 'text' THEN part.value ->> '$.tool_call.arguments.name' END
+             FROM messages m,
+                  json_each(CASE WHEN json_valid(m.content_blocks) THEN m.content_blocks ELSE '[]' END) part
+             WHERE m.role = 'assistant'
+               AND part.type = 'object'
+               AND typeof(part.key) = 'integer'
+               AND json_type(part.value, '$.tool_call.tool') = 'text'",
+        )?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut write =
+        tx.prepare("UPDATE messages SET content_blocks = json_set(content_blocks, ?2, ?3) WHERE id = ?1")?;
+    for (message, part, tool, named) in calls {
+        let (field, old) = match (tool.as_str(), &named) {
+            // `use_tool` runs the tool it names, and takes the name with spaces around it.
+            ("use_tool", Some(named)) => ("arguments.name", named.trim()),
+            _ => ("tool", tool.as_str()),
+        };
+        if let Some(new) = new_name(old) {
+            write.execute(rusqlite::params![message, format!("$[{part}].tool_call.{field}"), new])?;
+        }
+    }
+    Ok(())
 }

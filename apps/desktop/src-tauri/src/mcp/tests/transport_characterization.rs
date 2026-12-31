@@ -889,7 +889,7 @@ async fn a_tool_errors_typed_data_reaches_the_client() {
     drop(policy);
 
     app.state::<SoftDialogTracker>().open("transfer-progress".to_string());
-    let blocked = server.tool("copy", json!({"pane":"left"})).await;
+    let blocked = server.tool("initiate_copy", json!({"pane":"left"})).await;
     assert_eq!(blocked["error"]["code"], json!(INVALID_PARAMS));
     assert_eq!(
         blocked["error"]["data"],
@@ -975,7 +975,7 @@ async fn no_reply_shows_a_twins_nul_pick() {
     // In an error's message and its data. The refusal repeats the open dialog's id verbatim, which
     // makes it the one route to both from out here.
     app.state::<SoftDialogTracker>().open(twin);
-    let refused = server.tool("copy", json!({"pane":"left"})).await;
+    let refused = server.tool("initiate_copy", json!({"pane":"left"})).await;
     let message = refused["error"]["message"].as_str().expect("an error message");
     // allowed-error-string-match: reads a path out of the message; the code is what's typed
     assert!(message.contains("/DCIM/IMG_1.JPG"), "{message}");

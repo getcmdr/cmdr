@@ -18,8 +18,8 @@ fn tool_id_known_is_every_table_entry() {
 
 #[test]
 fn a_table_name_is_known_and_anything_else_stays_unrecognized() {
-    assert_eq!(ToolId::from_wire_name("delete"), ToolId::Delete);
-    assert!(ToolId::from_wire_name("delete").is_known());
+    assert_eq!(ToolId::from_wire_name("initiate_delete"), ToolId::InitiateDelete);
+    assert!(ToolId::from_wire_name("initiate_delete").is_known());
     let made_up = ToolId::from_wire_name("definitely_not_a_tool");
     assert_eq!(made_up, ToolId::Unrecognized("definitely_not_a_tool".into()));
     assert!(!made_up.is_known());
@@ -31,9 +31,9 @@ fn a_table_name_is_known_and_anything_else_stays_unrecognized() {
 /// which reloaded as `Unrecognized`, reloads as that tool now, and writes back the same bytes.
 #[test]
 fn a_stored_name_reloads_as_known_and_round_trips_unchanged() {
-    let stored = "\"delete\"";
+    let stored = "\"initiate_delete\"";
     let reloaded: ToolId = serde_json::from_str(stored).expect("a bare string");
-    assert_eq!(reloaded, ToolId::Delete);
+    assert_eq!(reloaded, ToolId::InitiateDelete);
     assert_eq!(serde_json::to_string(&reloaded).expect("a string"), stored);
 
     let stored = "\"format_drive\"";

@@ -13,8 +13,8 @@
 //! - **Re-fetching an elided result** is a repeat of a call that SUCCEEDED, which was never
 //!   recorded. The system prompt tells the model to make exactly that call again, so it runs again
 //!   every time it's asked for.
-//! - **The retry our own refusals ask for**: `copy` says to select something first, so `copy`,
-//!   `select`, `copy` has to run. A successful non-read moves the turn on
+//! - **The retry our own refusals ask for**: `initiate_copy` says to select something first, so `initiate_copy`,
+//!   `select`, `initiate_copy` has to run. A successful non-read moves the turn on
 //!   ([`FailedCalls::moved_on`]), and the ledger starts over from there.
 //! - **Paging** varies `offset`, and the key is the tool name plus the whole arguments
 //!   object, so a different page is a different call.
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn moving_on_lets_a_failed_call_run_again() {
         let mut failed = FailedCalls::default();
-        let call = call(ToolId::Copy, json!({ "pane": "left" }));
+        let call = call(ToolId::InitiateCopy, json!({ "pane": "left" }));
         failed.record_failure(&call, &problem());
         failed.moved_on();
         assert!(matches!(failed.judge(&call), Repeat::Fresh));
