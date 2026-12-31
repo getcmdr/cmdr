@@ -115,6 +115,22 @@ pub(super) fn skip_if_refused(
     files_done: &mut usize,
     bytes_done: &mut u64,
 ) -> Result<FileVerdict, WriteOperationError> {
+    skip_refused_name(error, source, dest, Some(write_weight), ctx)?;
+    let verdict = FileVerdict::Skipped(NAME_REFUSED);
+    record_file_done(ctx, source, write_weight, files_done, bytes_done, verdict);
+    Ok(verdict)
+}
+
+/// Asks about the name `error` refused: `Ok` is a Skip, for the caller to count. Every other
+/// error, and every other answer, is the one that ends the item. `file_size` is `None` for a
+/// folder.
+fn skip_refused_name(
+    error: WriteOperationError,
+    source: &Path,
+    dest: &Path,
+    file_size: Option<u64>,
+    ctx: &PerFileCtx<'_>,
+) -> Result<(), WriteOperationError> {
     // One that carries on past a failure asks nobody: the refusal goes on its list.
     if ctx.state.carry_on.is_on() {
         return Err(error);
@@ -126,22 +142,12 @@ pub(super) fn skip_if_refused(
         operation_id: ctx.operation_id,
         source_path: crate::wire_paths::engine_text(source),
         dest_path: crate::wire_paths::engine_text(dest),
-        source_size: Some(write_weight),
-        source_is_directory: false,
+        source_size: file_size,
+        source_is_directory: file_size.is_none(),
         reason,
     };
     match ask_blocking(ctx.state, ctx.events, &item) {
-        RefusedNameAnswer::Skip => {
-            record_file_done(
-                ctx,
-                source,
-                write_weight,
-                files_done,
-                bytes_done,
-                FileVerdict::Skipped(NAME_REFUSED),
-            );
-            Ok(FileVerdict::Skipped(NAME_REFUSED))
-        }
+        RefusedNameAnswer::Skip => Ok(()),
         RefusedNameAnswer::Stop => Err(error),
         RefusedNameAnswer::Cancelled => Err(WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
@@ -254,39 +260,11 @@ pub(super) fn skip_folder_if_refused(
     bytes_done: &mut u64,
     skipped_subtrees: &mut HashMap<PathBuf, NotLanded>,
 ) -> Result<FileVerdict, WriteOperationError> {
-    // One that carries on past a failure asks nobody: the refusal goes on its list.
-    if ctx.state.carry_on.is_on() {
-        return Err(error);
-    }
-    let Some(reason) = refusal_reason(&error) else {
-        return Err(error);
-    };
-    let item = RefusedItem {
-        operation_id: ctx.operation_id,
-        source_path: crate::wire_paths::engine_text(source_folder),
-        dest_path: crate::wire_paths::engine_text(dest_folder),
-        source_size: None,
-        source_is_directory: true,
-        reason,
-    };
-    match ask_blocking(ctx.state, ctx.events, &item) {
-        RefusedNameAnswer::Skip => {
-            skipped_subtrees.insert(dest_folder.to_path_buf(), NAME_REFUSED);
-            record_file_done(
-                ctx,
-                source,
-                write_weight,
-                files_done,
-                bytes_done,
-                FileVerdict::Skipped(NAME_REFUSED),
-            );
-            Ok(FileVerdict::Skipped(NAME_REFUSED))
-        }
-        RefusedNameAnswer::Stop => Err(error),
-        RefusedNameAnswer::Cancelled => Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        }),
-    }
+    skip_refused_name(error, source_folder, dest_folder, None, ctx)?;
+    skipped_subtrees.insert(dest_folder.to_path_buf(), NAME_REFUSED);
+    let verdict = FileVerdict::Skipped(NAME_REFUSED);
+    record_file_done(ctx, source, write_weight, files_done, bytes_done, verdict);
+    Ok(verdict)
 }
 
 /// Where a landed file should be RECORDED when the write goes somewhere else
