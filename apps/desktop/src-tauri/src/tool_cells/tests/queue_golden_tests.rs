@@ -255,6 +255,6 @@ impl RetainedFailureGuard {
 
 impl Drop for RetainedFailureGuard {
     fn drop(&mut self) {
-        app_engine().dismiss_failed_operation(&self.0);
+        app_engine().dismiss_failed_operations(Some(&self.0));
     }
 }

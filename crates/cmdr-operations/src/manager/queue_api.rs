@@ -157,18 +157,15 @@ impl Operations {
         self.manager().start_queued_now(operation_id, confirmed)
     }
 
-    /// Drops one retained failure and re-broadcasts the snapshot. Backs
-    /// `dismiss_failed_operation(id)`: the queue row's Dismiss button, and the
-    /// foreground error dialog's close path for the operation it was showing.
-    /// Dismissal is ALWAYS explicit — ❌ never a timer, a window close, or the
-    /// next operation starting. Unknown id: a no-op.
-    pub fn dismiss_failed_operation(&self, operation_id: &OperationId) {
-        self.manager().dismiss_failure(operation_id);
-    }
-
-    /// Drops every retained failure and re-broadcasts the snapshot. Backs
-    /// `dismiss_all_failed_operations` (the queue toolbar's "Dismiss all").
-    pub fn dismiss_all_failed_operations(&self) {
-        self.manager().dismiss_all_failures();
+    /// Drops the retained failure `only` names, or every one without it, and re-broadcasts the snapshot. Backs
+    /// `dismiss_failed_operation(id)` (the queue row's Dismiss button, and the foreground error dialog's close path
+    /// for the operation it was showing) and `dismiss_all_failed_operations` (the queue toolbar's "Dismiss all").
+    /// Dismissal is ALWAYS explicit — ❌ never a timer, a window close, or the next operation starting. Unknown id:
+    /// a no-op.
+    pub fn dismiss_failed_operations(&self, only: Option<&OperationId>) {
+        match only {
+            Some(operation_id) => self.manager().dismiss_failure(operation_id),
+            None => self.manager().dismiss_all_failures(),
+        }
     }
 }

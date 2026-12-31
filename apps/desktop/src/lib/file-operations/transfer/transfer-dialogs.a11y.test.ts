@@ -20,7 +20,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { withPlatform } from '#lib/platform/test-platform.js'
-import { mount, tick } from 'svelte'
+import { mount, tick, unmount } from 'svelte'
 import type { VolumeConflictInfo, WriteConflictEvent } from '#lib/tauri-commands/index.js'
 import type { ConflictCompareVerdict, RollbackSupport, WriteConflictComparedEvent } from '#lib/ipc/bindings.js'
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
@@ -37,6 +37,8 @@ const stubs = vi.hoisted(() => ({
   // merge-info and cross-type-warning cases can drive specific collision shapes.
   conflictResult: [] as unknown[],
   formatFileSize: null as ((n: number) => string) | null,
+  /** What the backend keeps of a canceled operation. */
+  kept: null as unknown,
 }))
 
 /** The fan-out's `write-conflict-compared` listener, while sessions are up. */
@@ -49,6 +51,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
+  getKeptOperation: vi.fn(() => Promise.resolve(stubs.kept)),
   getVolumeSpace: vi.fn(() =>
     Promise.resolve({ data: { totalBytes: 1024 * 1024 * 1024, availableBytes: 1024 * 1024 * 500 } }),
   ),
@@ -122,6 +125,8 @@ import TransferConflictDialog from './TransferConflictDialog.svelte'
 import ConflictCompareLine from './ConflictCompareLine.svelte'
 import TransferDialog from './TransferDialog.svelte'
 import TransferErrorDialog from './TransferErrorDialog.svelte'
+import TransferCanceledAlert from './TransferCanceledAlert.svelte'
+import { keptRow } from '../partly-done/test-left-behind'
 import TransferProgressDialog from './TransferProgressDialog.svelte'
 
 /** A fresh container, appended to the document and ready to mount into. */
@@ -737,5 +742,34 @@ describe('TransferErrorDialog a11y', () => {
     })
     await tick()
     await expectNoA11yViolations(target)
+  })
+})
+
+/** The alert after a Cancel, plain and with the button that does the rest. */
+describe('TransferCanceledAlert a11y', () => {
+  it('has no a11y violations with and without a rest', async () => {
+    for (const rest of [true, false]) {
+      stubs.kept = rest ? keptRow({ status: 'cancelled', operationType: 'move' }) : null
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const alert = mount(TransferCanceledAlert, {
+        target,
+        props: {
+          canceled: { operationType: 'move', filesProcessed: 10 },
+          operationId: 'op-1',
+          extracted: false,
+          sourcePath: '/card/photos',
+          destinationPath: '/disk/backup',
+          names: { source: 'photos', destination: 'backup' },
+          onClose: () => {},
+        },
+      })
+      await tick()
+      await tick()
+      expect(target.textContent.includes('Move the rest')).toBe(rest)
+      await expectNoA11yViolations(target)
+      await unmount(alert)
+      target.remove()
+    }
   })
 })

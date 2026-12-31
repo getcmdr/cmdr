@@ -78,7 +78,7 @@ enum Known {
         stopped: StoppedMove,
         /// The way on that its canceled dialog offers, as a kept row has one. ❌ Never in the queue: a cancel is
         /// no failure to read about.
-        canceled: Option<RetainedFailure>,
+        canceled: Option<Box<RetainedFailure>>,
     },
     /// Its rest started as this operation, which hands on what both brought.
     WentOnAs(OperationId),
@@ -99,7 +99,10 @@ impl StoppedMoves {
         if self.0.len() == REMEMBERED {
             self.0.pop_front();
         }
-        let known = Known::Brought { stopped, canceled };
+        let known = Known::Brought {
+            stopped,
+            canceled: canceled.map(Box::new),
+        };
         self.0.push_back((operation_id.clone(), known));
     }
 
@@ -126,7 +129,7 @@ impl StoppedMoves {
     /// The way on from the canceled `operation_id`.
     pub(crate) fn canceled(&self, operation_id: &OperationId) -> Option<&RetainedFailure> {
         match self.known(operation_id)? {
-            Known::Brought { canceled, .. } => canceled.as_ref(),
+            Known::Brought { canceled, .. } => canceled.as_deref(),
             Known::WentOnAs(_) => None,
         }
     }
@@ -134,7 +137,7 @@ impl StoppedMoves {
     pub(crate) fn canceled_mut(&mut self, operation_id: &OperationId) -> Option<&mut RetainedFailure> {
         let mut known = self.0.iter_mut().rev();
         match known.find(|(id, _)| id == operation_id) {
-            Some((_, Known::Brought { canceled, .. })) => canceled.as_mut(),
+            Some((_, Known::Brought { canceled, .. })) => canceled.as_deref_mut(),
             _ => None,
         }
     }

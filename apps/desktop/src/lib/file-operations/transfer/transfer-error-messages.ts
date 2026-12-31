@@ -402,24 +402,6 @@ function sourceNotRemovedMessage(
 }
 
 /**
- * `message`, for a job a missing right stopped, beside the `button` that goes on from there. ❗ In place of "delete
- * the original yourself": the button does that, and looks at both files first.
- */
-export function besideTheRest(
-  message: FriendlyErrorMessage,
-  error: WriteOperationError,
-  operationType: TransferOperationType,
-  button: string,
-): FriendlyErrorMessage {
-  const advice =
-    error.type === 'source_not_removed'
-      ? getUserFriendlyMessage(error.cause, operationType).suggestion
-      : message.suggestion
-  const goesOn = tString('fileOperations.partlyDone.restOnceAllowed', { button })
-  return { ...message, suggestion: joinSentences([advice, goesOn]) }
-}
-
-/**
  * The variants whose words come from the error's OWN fields and not from the operation,
  * so they need neither `operationType` nor `progressAtStop`.
  *

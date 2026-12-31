@@ -198,7 +198,7 @@ pub async fn start_queued_operation_now(operation_id: String, confirmed: bool) -
 #[specta::specta]
 pub fn dismiss_failed_operation(operation_id: String) {
     if let Ok(engine) = operations() {
-        engine.dismiss_failed_operation(&OperationId::from_wire(operation_id));
+        engine.dismiss_failed_operations(Some(&OperationId::from_wire(operation_id)));
     }
 }
 
@@ -234,6 +234,6 @@ pub async fn get_kept_operation(operation_id: String) -> Option<OperationSnapsho
 #[specta::specta]
 pub fn dismiss_all_failed_operations() {
     if let Ok(engine) = operations() {
-        engine.dismiss_all_failed_operations();
+        engine.dismiss_failed_operations(None);
     }
 }
