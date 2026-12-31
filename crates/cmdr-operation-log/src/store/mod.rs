@@ -421,7 +421,7 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
 /// One prepared statement per field reused across the batch, each probe index-served (the
 /// inverse's by the partial `operations_rolls_back` index, the agent's by its key). An agent
 /// that can't be read costs only itself ([`agents::fill`]). Newest wins, matching
-/// [`read_inverse_op`]: an operation reversed, stopped midway, and reversed again
+/// `read_inverse_op`: an operation reversed, stopped midway, and reversed again
 /// has several inverses, and the live one is the last.
 pub(super) fn fill_beside_the_row(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
     if rows.is_empty() {

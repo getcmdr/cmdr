@@ -296,7 +296,8 @@ impl<'a> Walker<'a> {
     }
 
     /// Whether the folder at `path` is another drive. A refused ask answers `true`: entering
-    /// on no evidence could rewrite another drive's tags.
+    /// on no evidence could rewrite another drive's tags. Change attributes asks the same, but
+    /// reads a refusal through its own `verdict_for`, so the two stay apart.
     async fn is_another_drive(&self, path: &AppPath) -> Result<bool, Stop> {
         if crate::mount_boundary::is_a_volume_mount_point(&**self.volume, path, self.state)
             .await

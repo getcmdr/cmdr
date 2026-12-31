@@ -91,7 +91,8 @@ pub(crate) struct Noted {
 /// Every operation still `queued` or `running`: at open, before any engine runs, each
 /// one is an operation a crash interrupted (`interrupted.rs`). A scan of `operations`
 /// (no index on the status; the table is small next to its items, and this runs once
-/// per launch, as `ops_in_rolling_back` does).
+/// per launch, as `ops_in_rolling_back` does). The columns alone, without what
+/// `fill_beside_the_row` adds: ending an operation and naming it reads none of that.
 pub(crate) fn ops_left_running(conn: &Connection) -> Result<Vec<OperationRow>, OperationLogStoreError> {
     let sql = format!("SELECT {OPERATION_COLUMNS} FROM operations WHERE execution_status IN (?1, ?2)");
     let mut out = Vec::new();
