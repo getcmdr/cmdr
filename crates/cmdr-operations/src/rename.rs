@@ -18,7 +18,6 @@
 //!   instead (`start_rename_as_move`).
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use std::path::Path;
 use std::sync::Arc;
 
 use super::archive_edit::{self, ArchiveEditRequest};
@@ -476,7 +475,7 @@ async fn rename_managed_inner(
                     renamed.map_err(|e| {
                         if e.kind() == std::io::ErrorKind::AlreadyExists {
                             return MutationError::AlreadyExists {
-                                name: name_of(&to_syscall),
+                                name: crate::summary::shown_name(&to_syscall),
                             };
                         }
                         MutationError::Volume {
@@ -677,16 +676,9 @@ async fn route_archive_rename(
     Ok(())
 }
 
-/// The final component of a path, for the "already taken" message the rename
-/// editor shows inline (which quotes the NAME, never the whole path).
-fn name_of(path: &Path) -> String {
-    path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.to_string_lossy().into_owned())
-}
-
-/// [`name_of`] for an app path: its last name as the lossy native text `name_of` showed (the
-/// app path's own split, so a POSIX server's `a\b.txt` is one name on every host), else the
+/// The last name of `path`, for the "already taken" message the rename editor shows inline
+/// (which quotes the NAME, never the whole path): `summary::shown_name`'s text, by the app
+/// path's own split, so a POSIX server's `a\b.txt` is one name on every host. Else the
 /// path's text.
 fn app_name_of(path: &AppPath) -> String {
     crate::transfer::volume::label_of(path).unwrap_or_else(|| crate::transfer::volume::failed_path_text(path))

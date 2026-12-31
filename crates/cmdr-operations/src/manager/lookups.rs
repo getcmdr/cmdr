@@ -41,32 +41,21 @@ impl OperationManager {
 
     /// Ids of all currently `Running` (not Paused) ops, for `pause_all`.
     pub(crate) fn running_ids(&self) -> Vec<OperationId> {
-        let inner = self.inner.lock_ignore_poison();
-        inner
-            .order
-            .iter()
-            .filter(|id| {
-                inner
-                    .records
-                    .get(*id)
-                    .is_some_and(|r| r.status == LifecycleStatus::Running)
-            })
-            .cloned()
-            .collect()
+        self.ids_with(LifecycleStatus::Running)
     }
 
     /// Ids of all currently `Paused` ops, for `resume_all`.
     pub(super) fn paused_ids(&self) -> Vec<OperationId> {
+        self.ids_with(LifecycleStatus::Paused)
+    }
+
+    /// Ids of all ops whose status is `status`, in the queue's order.
+    fn ids_with(&self, status: LifecycleStatus) -> Vec<OperationId> {
         let inner = self.inner.lock_ignore_poison();
         inner
             .order
             .iter()
-            .filter(|id| {
-                inner
-                    .records
-                    .get(*id)
-                    .is_some_and(|r| r.status == LifecycleStatus::Paused)
-            })
+            .filter(|id| inner.records.get(*id).is_some_and(|record| record.status == status))
             .cloned()
             .collect()
     }

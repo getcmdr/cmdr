@@ -24,6 +24,13 @@ use super::types::{ItemKinds, WriteOperationType};
 /// many more there are.
 pub(crate) const ITEM_NAMES_SHOWN: usize = 20;
 
+/// A native path's last name as a person reads it, else (a root) the whole path.
+pub(crate) fn shown_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string_lossy().into_owned())
+}
+
 /// Best-effort `source → destination` summary for a local operation: the
 /// source items' display names joined, the destination's name, and the items
 /// spelled out for the queue row. Cheap; no I/O.
@@ -32,20 +39,15 @@ pub(crate) fn path_summary(
     destination: Option<&Path>,
     kinds: Option<ItemKinds>,
 ) -> OperationSummaryText {
-    fn name(p: &Path) -> String {
-        p.file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| p.to_string_lossy().into_owned())
-    }
     let source = match sources {
         [] => None,
-        [one] => Some(name(one)),
-        many => Some(format!("{} ({} items)", name(&many[0]), many.len())),
+        [one] => Some(shown_name(one)),
+        many => Some(format!("{} ({} items)", shown_name(&many[0]), many.len())),
     };
     let from = sources.first().and_then(|first| first.parent()).map(local_location);
     OperationSummaryText {
         source,
-        destination: destination.map(name),
+        destination: destination.map(shown_name),
         items: Some(operation_items(sources, kinds, from, destination.map(local_location))),
     }
 }
@@ -112,11 +114,7 @@ pub(crate) fn operation_items(
 ) -> OperationItems {
     items_named(
         sources.len(),
-        sources.iter().take(ITEM_NAMES_SHOWN).map(|path| {
-            path.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.to_string_lossy().into_owned())
-        }),
+        sources.iter().take(ITEM_NAMES_SHOWN).map(|path| shown_name(path)),
         kinds,
         from,
         to,
@@ -217,11 +215,7 @@ fn local_location_at(path: &AppPath) -> String {
 /// A native path as the app path its location text is built from: `from_native`, else the
 /// native row door (the text kept as spelled). `None` for one neither takes (empty, a `..`).
 pub(crate) fn app_of_native(path: &Path) -> Option<AppPathBuf> {
-    #[cfg(not(target_family = "wasm"))]
-    if let Ok(native) = AppPathBuf::from_native(path) {
-        return Some(native);
-    }
-    AppPathBuf::from_native_row(path).ok()
+    crate::wire_paths::engine_app(path).ok()
 }
 
 /// `sources` on `source_volume` as the queue row names them, going to `destination` on its
