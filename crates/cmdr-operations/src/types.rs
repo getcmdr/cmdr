@@ -695,6 +695,14 @@ pub struct VolumeCopyConfig {
     /// ❌ Never on the wire: the start that extracts says it.
     #[serde(skip)]
     pub is_extract: bool,
+    /// Links at the top of the archive that this extract was never given, for the record of what it left out
+    /// (`SkippedItems::archive_links_left_out`). ❌ Never on the wire.
+    #[serde(skip)]
+    pub archive_links_left_out: u64,
+    /// Renames that swap names with each other, which this batch was never given
+    /// (`SkippedItems::swaps_left_out`). ❌ Never on the wire.
+    #[serde(skip)]
+    pub swaps_left_out: u64,
 }
 
 impl VolumeCopyConfig {

@@ -702,6 +702,7 @@ pub(super) async fn start_up_to(
     let config = VolumeCopyConfig {
         answers: Some(answers),
         is_extract: terms.is_extract,
+        archive_links_left_out: terms.archive_links_left_out,
         ..VolumeCopyConfig::default()
     };
     let sources = source_paths.len();

@@ -7,7 +7,8 @@
 
 use cmdr_fs::pluralize::{grouped, pluralize_grouped};
 use cmdr_operation_log::types::{LoggedNotTransferred, OperationId};
-use cmdr_operations::{SkippedItems, WriteOperationError, WriteOperationType};
+use cmdr_operations::{SkipCause, SkippedItem, SkippedItems, WriteOperationError, WriteOperationType};
+use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 /// The host's record of settled operations, and the change signal over it.
@@ -48,7 +49,7 @@ pub struct SettledOp {
     /// What a copy or move couldn't bring over and carried on past, or isn't sure of, however it ended.
     pub not_transferred: Option<LoggedNotTransferred>,
     /// All of a copy was written, and the drive or the server didn't confirm that it's safe there. Like the two
-    /// below, no count above has it, and the journal doesn't either: only the ending says it.
+    /// below, no count above has it.
     pub not_confirmed: bool,
     /// Items a move left in the old place that no count has: they turned up there while it ran, or
     /// may hold something their copy doesn't.
@@ -66,7 +67,7 @@ impl SettledOp {
             SkipList::Known(skipped) => skipped
                 .not_done
                 .map(|not_done| not_done.saturating_sub(self.originals_kept)),
-            SkipList::Pending | SkipList::Unrecorded => None,
+            SkipList::Pending | SkipList::Unrecorded | SkipList::Forgotten => None,
         }
     }
 
@@ -232,12 +233,136 @@ impl SettledOp {
                 pluralize_grouped(self.archive_files_left_out, "file")
             )
         });
+        let (links, swaps) = match &self.skipped {
+            SkipList::Known(skipped) => (skipped.archive_links_left_out, skipped.swaps_left_out),
+            SkipList::Pending | SkipList::Unrecorded | SkipList::Forgotten => (0, 0),
+        };
+        let links = (links > 0).then(|| {
+            format!(
+                "{} in the archive not extracted, so don't delete it. Tell the user.",
+                pluralize_grouped(links, "link")
+            )
+        });
+        let swaps = (swaps > 0).then(|| {
+            format!(
+                "{} to swap names not renamed: this volume can't swap them in one go. Tell the user.",
+                pluralize_grouped(swaps, "item")
+            )
+        });
         let unconfirmed = self.not_confirmed.then(|| {
             "All of it was written, but the destination didn't confirm that it's safely stored, so a power cut or a \
              pulled drive could still lose it. Keep the originals, and tell the user."
                 .to_string()
         });
-        [stayed, left_out, unconfirmed].into_iter().flatten()
+        [stayed, left_out, links, swaps, unconfirmed].into_iter().flatten()
+    }
+}
+
+/// What a settled operation left out, as the journal keeps it ([`SettledOp::for_the_log`]): all that
+/// `operation_status` reads off the host's own record to say so, and the journal's columns don't have.
+///
+/// ❗ A record a newer Cmdr wrote with something this one doesn't know doesn't read, so its operation is one
+/// nobody can tell about, ❌ never one that left nothing out. A new field needs a default that says "not told".
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct LeftOutRecord {
+    /// [`SettledOp::files_skipped`]: the journal's own count lacks what the trash refused.
+    files_skipped: Option<u64>,
+    /// `None` for an operation that keeps no list.
+    list: Option<ListRecord>,
+    not_confirmed: bool,
+    stayed_in_source: u64,
+    archive_files_left_out: u64,
+}
+
+/// [`SkippedItems`], with the parts that don't cross the wire.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ListRecord {
+    total: u64,
+    items: Vec<ItemRecord>,
+    /// ❗ Without [`SettledOp::originals_kept`], which the journal counts by itself and a person may still have
+    /// deleted later.
+    not_done: Option<u64>,
+    archive_links_left_out: u64,
+    swaps_left_out: u64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ItemRecord {
+    path: String,
+    reason: SkipCause,
+    whole_folder: bool,
+    files_inside: Option<u64>,
+}
+
+impl SettledOp {
+    /// What it left out, for the journal's `left_out`. `None` while its list isn't in yet, or for good.
+    #[must_use]
+    pub fn for_the_log(&self) -> Option<String> {
+        let list = match &self.skipped {
+            SkipList::Pending | SkipList::Forgotten => return None,
+            SkipList::Unrecorded => None,
+            SkipList::Known(skipped) => Some(ListRecord {
+                total: skipped.total,
+                items: (skipped.items.iter())
+                    .map(|item| ItemRecord {
+                        path: item.path.clone(),
+                        reason: item.reason,
+                        whole_folder: item.whole_folder,
+                        files_inside: item.files_inside,
+                    })
+                    .collect(),
+                not_done: self.not_done(),
+                archive_links_left_out: skipped.archive_links_left_out,
+                swaps_left_out: skipped.swaps_left_out,
+            }),
+        };
+        let record = LeftOutRecord {
+            files_skipped: self.files_skipped,
+            list,
+            not_confirmed: self.not_confirmed,
+            stayed_in_source: self.stayed_in_source,
+            archive_files_left_out: self.archive_files_left_out,
+        };
+        serde_json::to_string(&record).ok()
+    }
+
+    /// This operation with what the journal's `record` says it left out ([`Self::for_the_log`]). With none, or
+    /// one that doesn't read, its list is [`SkipList::Forgotten`].
+    #[must_use]
+    pub(crate) fn as_logged(self, record: Option<&str>) -> Self {
+        let Some(record) = record.and_then(|record| serde_json::from_str::<LeftOutRecord>(record).ok()) else {
+            return Self {
+                skipped: SkipList::Forgotten,
+                ..self
+            };
+        };
+        let skipped = record.list.map_or(SkipList::Unrecorded, |list| {
+            SkipList::Known(SkippedItems {
+                total: list.total,
+                items: (list.items.into_iter())
+                    .map(|item| SkippedItem {
+                        path: item.path,
+                        reason: item.reason,
+                        whole_folder: item.whole_folder,
+                        files_inside: item.files_inside,
+                    })
+                    .collect(),
+                not_done: list.not_done.map(|left| left + self.originals_kept),
+                archive_links_left_out: list.archive_links_left_out,
+                swaps_left_out: list.swaps_left_out,
+            })
+        });
+        Self {
+            files_skipped: record.files_skipped.or(self.files_skipped),
+            skipped,
+            not_confirmed: record.not_confirmed,
+            stayed_in_source: record.stayed_in_source,
+            archive_files_left_out: record.archive_files_left_out,
+            ..self
+        }
     }
 }
 
@@ -252,6 +377,8 @@ pub enum SkipList {
     Known(SkippedItems),
     /// This operation keeps no list (a delete, a rename, a tag).
     Unrecorded,
+    /// Nobody has it any more: an older Cmdr didn't write it down, or Cmdr stopped before it could.
+    Forgotten,
 }
 
 /// How an operation ended.

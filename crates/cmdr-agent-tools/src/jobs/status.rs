@@ -267,8 +267,9 @@ impl Outcome {
         }
     }
 
-    /// From the journal, which keeps how many items it did and left out, but which only of those that failed, nor what it wrote. A row
-    /// that doesn't know what it left out says nothing of it: its count may hold those too.
+    /// From the journal, which keeps how many items it did, and what it left out if this version ended it
+    /// ([`SettledOp::for_the_log`]), but not what it wrote. A row that doesn't know how many it left out says
+    /// nothing of it: its count may hold those too.
     fn from_journal(journal: &OperationDetail) -> Option<Self> {
         let row = &journal.operation;
         let ending = match row.execution_status {
@@ -279,7 +280,7 @@ impl Outcome {
             ExecutionStatus::Queued | ExecutionStatus::Running => return None,
         };
         let kind = journal_kind(row);
-        Some(Self::from_settled(SettledOp {
+        let settled = SettledOp {
             operation_type: kind,
             ending,
             files_done: Some(row.items_done.saturating_sub(row.originals_kept)),
@@ -292,6 +293,20 @@ impl Outcome {
             not_confirmed: false,
             stayed_in_source: 0,
             archive_files_left_out: 0,
+        };
+        // Of these, the columns above may lack what stayed: a pipe, what a move left behind, what the trash
+        // refused. Every other kind counts all of it there, one item at a time or in `items_skipped`.
+        let may_lack = matches!(
+            kind,
+            WriteOperationType::Copy
+                | WriteOperationType::Move
+                | WriteOperationType::Trash
+                | WriteOperationType::ArchiveEdit
+        );
+        let record = journal.left_out.as_deref();
+        Some(Self::from_settled(match may_lack || record.is_some() {
+            true => settled.as_logged(record),
+            false => settled,
         }))
     }
 
@@ -584,8 +599,8 @@ fn progress_json(status: &OperationStatus) -> Value {
 
 /// A settled operation's outcome. A count its source doesn't keep is left out, ❌ never a 0. What stayed
 /// behind is the exception: a copy or move always says (`leftOut`, an object, `total: 0` included),
-/// and `null` when Cmdr no longer knows (the ring forgot it and the journal keeps no list), so
-/// silence never reads as "everything was copied".
+/// and `null` when nobody knows any more (the ring forgot it and the journal has no record of it), so
+/// silence never reads as "everything was copied". A trash and an archive edit say that `null` too.
 fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>, budget: usize) -> Value {
     let mut out = Map::new();
     out.insert("ending".into(), json!(outcome.ending.token()));
@@ -621,6 +636,9 @@ fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>, budget: usi
                 }),
             );
         }
+        SkipList::Forgotten => {
+            out.insert("leftOut".into(), Value::Null);
+        }
         SkipList::Pending | SkipList::Unrecorded if keeps_a_list => {
             out.insert("leftOut".into(), Value::Null);
         }
@@ -632,9 +650,15 @@ fn outcome_json(outcome: &Outcome, kind: Option<WriteOperationType>, budget: usi
     if outcome.not_confirmed {
         out.insert("notConfirmed".into(), json!(true));
     }
+    let (links, swaps) = match &outcome.skipped {
+        SkipList::Known(skipped) => (skipped.archive_links_left_out, skipped.swaps_left_out),
+        SkipList::Pending | SkipList::Unrecorded | SkipList::Forgotten => (0, 0),
+    };
     for (key, count) in [
         ("stayedInSource", outcome.stayed_in_source),
         ("archiveFilesLeftOut", outcome.archive_files_left_out),
+        ("archiveLinksLeftOut", links),
+        ("swapsLeftOut", swaps),
     ] {
         if count > 0 {
             out.insert(key.into(), json!(count));

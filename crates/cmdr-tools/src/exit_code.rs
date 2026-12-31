@@ -182,6 +182,8 @@ fn of_job(answer: &Value) -> ExitCode {
             "originalsKept",
             "stayedInSource",
             "archiveFilesLeftOut",
+            "archiveLinksLeftOut",
+            "swapsLeftOut",
         ]
         .iter()
         .any(|key| is_over_zero(outcome, key))
@@ -195,11 +197,11 @@ fn of_job(answer: &Value) -> ExitCode {
     if unconfirmed {
         return ExitCode::NobodyKnows;
     }
-    // Neither a count nor a list says that nothing stayed: a copy's list is gone (`null`), or the job is from
-    // before Cmdr kept count.
+    // ❗ `leftOut: null` says that nobody knows what stayed, whatever a count beside it says: a count lacks a
+    // pipe, or what a move left behind. Nor does anything say it for a job from before Cmdr kept count.
+    let forgotten = outcome.get("leftOut").is_some_and(Value::is_null);
     let counted = outcome.get("filesSkipped").is_some() || outcome["leftOut"].is_object();
-    let keeps_count = outcome.get("leftOut").is_some() || answer.get("kind").is_some();
-    match keeps_count && !counted {
+    match forgotten || (answer.get("kind").is_some() && !counted) {
         true => ExitCode::NobodyKnows,
         false => ExitCode::Done,
     }

@@ -291,6 +291,7 @@ enum WriteMessage {
         kept: i64,
     },
     NoteRetried(retried::Retried),
+    NoteLeftOut(left_out::LeftOut),
     EndInterrupted {
         op_id: OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
@@ -619,6 +620,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
         }
         WriteMessage::CountOriginalsKept { op_id, kept } => originals_left::apply_kept(conn, &op_id, kept),
         WriteMessage::NoteRetried(retried) => retried::apply(conn, &retried),
+        WriteMessage::NoteLeftOut(left_out) => left_out::apply(conn, &left_out),
         WriteMessage::BackFromPrivateName { back, reply } => private_names::apply(conn, &back, &reply),
         WriteMessage::EndInterrupted {
             op_id,
@@ -745,6 +747,7 @@ mod retract;
 use retract::{RetractedRows, apply_retract_sources};
 pub(crate) use retract::{SourceItem, SourceItems};
 
+mod left_out;
 /// The originals a move left standing though their copies landed.
 mod originals_left;
 /// What an operation's own rollback did to its rows.

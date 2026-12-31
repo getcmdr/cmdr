@@ -130,6 +130,15 @@ pub(crate) fn read_retried_as(
     Ok(retried_as.flatten())
 }
 
+/// What `op_id` left out, as the host wrote it down (`writer/left_out.rs`).
+pub(crate) fn read_left_out(conn: &Connection, op_id: &OperationId) -> Result<Option<String>, OperationLogStoreError> {
+    let left_out: Option<Option<String>> = conn
+        .prepare_cached("SELECT left_out FROM operations WHERE op_id = ?1")?
+        .query_row([op_id], |row| row.get(0))
+        .optional()?;
+    Ok(left_out.flatten())
+}
+
 #[cfg(test)]
 #[path = "not_transferred_tests.rs"]
 mod tests;

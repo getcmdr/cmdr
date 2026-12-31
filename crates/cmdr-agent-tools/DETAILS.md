@@ -360,7 +360,8 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
   so the 100 GiB cap is also a running total of bytes really read. A file that passes it fails `StorageFull` and lands
   nothing; later files fail the same way.
 - **A top-level link member stays in the archive** (`archiveLinksLeftOut`): the engine's `link` leave-out is per child,
-  so a top-level link would otherwise land as a plain file holding its target's text.
+  so a top-level link would otherwise land as a plain file holding its target's text. The job hears the number
+  (`Terms::archive_links_left_out`), so its outcome says it too, long after the start's answer.
 - **A merge asks about named entries**: where a top-level folder meets an existing folder, `list` walks the archive's
   index and judges each entry at its landing (`ContentGate::lands_in`); the question and the yes carry exactly those
   paths (`Terms::landings` -> `WriteIntent::carried`), not the whole place. The engine's coverage is by path prefix, so
@@ -493,8 +494,13 @@ keeps a copy or a move safe lives in the layer, so no tool can run around it.
 - **What stayed behind reaches the agent**: a copy's engine leaves protected entries, links it can't land, and taken
   names out and records them on `write-settled`; the host attaches that skip list to the settled record, and
   `operation_status` answers it as `outcome.leftOut` (`total`, plus each item's `path` and typed `reason`, capped; a
-  folder left out whole is one item with `filesInside`, `null` when nobody counted). A settled record rebuilt from the
-  journal (the ring forgot it) has no skip list, so no `leftOut`.
+  folder left out whole is one item with `filesInside`, `null` when nobody counted).
+- **The journal keeps all of what a job left out** (`SettledOp::for_the_log`, `operations.left_out`): the list, the
+  three facts below, the links and swaps the job was never given, and what the trash refused. The app writes it when the
+  skip list arrives, so an answer after a restart is the one from before it, less `bytesDone`. ❗ A copy, move, trash,
+  or archive edit with no record there, or one this version can't read, says `leftOut: null` (`SkipList::Forgotten`):
+  nobody knows, ❌ never nothing. Its counts lack a pipe, what a move left behind, and what the trash refused, so they
+  prove nothing. Every other kind counts all of it in `items_skipped`.
 - **Originals a move left because their device gives no dates** are `outcome.originalsKept`, and `outcome.next` tells
   the agent that only the user decides about them (`SettledOp::originals_stay`). No tool can answer: the delete takes a
   person.
@@ -509,20 +515,20 @@ keeps a copy or a move safe lives in the layer, so no tool can run around it.
 - **What an ending says beside its counts**: `outcome.notConfirmed` (the drive never confirmed the last writes),
   `stayedInSource` (new in the old place since a move began, or maybe holding what its copy doesn't), and
   `archiveFilesLeftOut` (what the whole archive holds that nobody can take out, whatever was picked from it). Each has
-  its sentence in `outcome.next`, since "completed" alone reads as "the originals can go". ❗ Only the settled record
-  has them: one rebuilt from the journal can't say.
+  its sentence in `outcome.next`, since "completed" alone reads as "the originals can go". So have `archiveLinksLeftOut`
+  and `swapsLeftOut`, which the tool left out before the job began.
 - **An operation that did less than asked says how much and what to do** (`SettledOp::left_behind`, the one place that
   words it): `outcome.next`, with `outcome.filesNotDone` for a copy or move. ❗ A stopped move's `leftOut` can be empty
   with hundreds of files unmoved, so it's no answer alone (#2594). Counts and a next step, ❌ never a file's name.
   `await operation_complete` (`crates/cmdr-tools/src/actions/await_condition.rs`) ends with the same words, and waits
   for the skip list like `operation_status` does. Delete, trash, rename, tag, an archive edit, a sync, and an attributes
-  change keep no list, so they say only how many; so does a record rebuilt from the journal.
+  change keep no list, so they say only how many; so does an old row of the journal.
 
 - **One plan, one intent** (`plan`): place every end on a live volume (a miss is an `Ok` answer), hold one source volume
   (`sourcesSpanVolumes`), run the gate over every source and every landing, read the destination's identity, fingerprint
   each source, ask the engine for undo's verdict. All of it is the `WriteIntent` (`destination_identity`,
-  `expected_sources`). A source that can't be read refuses `sourceUnavailable`, ❌ never silently dropped: a transfer of
-  nothing must not answer "started".
+  `expected_sources`, and `destination_is_new`, which the question says: a mistyped folder would be made). A source that
+  can't be read refuses `sourceUnavailable`, ❌ never silently dropped: a transfer of nothing must not answer "started".
 - **The gate is the host's `ContentGate`, six questions** (`host/content_gate.rs`): `write_target` (may a NEW entry
   appear here), `write_source` (may this item be acted on: links followed, its own name included; ❌ never answers
   `autostart`, since taking an entry OUT of such a place disables it), `place_identity` (the destination's real path and

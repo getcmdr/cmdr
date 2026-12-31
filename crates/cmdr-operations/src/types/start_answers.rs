@@ -243,6 +243,16 @@ pub struct SkippedItems {
     #[serde(skip)]
     #[specta(skip)]
     pub not_done: Option<u64>,
+    /// Links at the top of an archive that an agent's extract was never given: it follows none. In no count
+    /// above. For the host's record too.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub archive_links_left_out: u64,
+    /// Renames that swap names with each other, which a batch that runs as a move was never given. In no count
+    /// above. For the host's record too.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub swaps_left_out: u64,
 }
 
 /// One item an operation left out, and why.

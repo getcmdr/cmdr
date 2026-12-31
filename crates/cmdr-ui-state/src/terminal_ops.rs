@@ -111,18 +111,21 @@ pub fn record_quietly(operation_id: &OperationId, outcome: SettledOp, started_by
 }
 
 /// `write-settled` reached the ring: attach what the operation left out to its entry (when the
-/// ring still holds it), and wake waiters.
-pub fn settle(operation_id: &OperationId, skipped: Option<SkippedItems>) {
-    {
+/// ring still holds it), and wake waiters. Answers the whole ending, for the journal.
+pub fn settle(operation_id: &OperationId, skipped: Option<SkippedItems>) -> Option<SettledOp> {
+    let whole = {
         let mut buf = match BUFFER.lock() {
             Ok(b) => b,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if let Some(entry) = buf.iter_mut().rev().find(|op| op.operation_id == *operation_id) {
+        let entry = buf.iter_mut().rev().find(|op| op.operation_id == *operation_id);
+        entry.map(|entry| {
             entry.outcome.skipped = skipped.map_or(SkipList::Unrecorded, SkipList::Known);
-        }
-    }
+            entry.outcome.clone()
+        })
+    };
     bump();
+    whole
 }
 
 /// Something happened that a wait may be about. `progressed` names an operation that published progress,

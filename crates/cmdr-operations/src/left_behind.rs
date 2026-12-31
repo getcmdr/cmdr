@@ -272,7 +272,7 @@ impl Look {
             left: SkippedItems {
                 items,
                 total,
-                not_done: None,
+                ..SkippedItems::default()
             },
             complete,
         }

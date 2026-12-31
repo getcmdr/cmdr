@@ -33,7 +33,7 @@ pub(crate) trait TerminalEffects {
     /// signals no waiter yet: the skip list arrives with `write-settled` ([`Self::note_settled`]),
     /// and a waiter woken before it would read "completed" with nothing left out.
     fn record_terminal(&self, operation_id: &OperationId, outcome: SettledOp);
-    /// `write-settled`: the skip list joins the ring entry, then waiters wake.
+    /// `write-settled`: the skip list joins the ring entry, waiters wake, and the history keeps what stayed.
     fn note_settled(&self, operation_id: &OperationId, skipped: Option<SkippedItems>);
     /// The one log line that keeps a failure's technical reason.
     fn warn_failure(&self, event: &WriteErrorEvent);
@@ -74,7 +74,15 @@ impl TerminalEffects for AppTerminalEffects<'_> {
     }
 
     fn note_settled(&self, operation_id: &OperationId, skipped: Option<SkippedItems>) {
-        terminal_ops::settle(operation_id, skipped);
+        let ending = terminal_ops::settle(operation_id, skipped);
+        // The history keeps what the ring forgets after a few jobs and a restart. ❗ One that isn't written down
+        // reads as "nobody knows", ❌ never as nothing left out.
+        if let (Some(record), Some(writer)) = (
+            ending.and_then(|ending| ending.for_the_log()),
+            crate::operation_log_host::operation_log().writer(),
+        ) {
+            writer.note_left_out(operation_id, record);
+        }
     }
 
     fn warn_failure(&self, event: &WriteErrorEvent) {
