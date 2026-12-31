@@ -4,13 +4,12 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::VolumeId;
-use cmdr_operation_log::capture::FinalizeInputs;
 use cmdr_operation_log::types::{
     ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, OperationId, RowRole,
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
-use super::{Endings, HeaderCounts, OpScope, journal_finalize, journal_record_items, journal_split_app, now_secs};
+use super::{Endings, OpScope, finalize_with, journal_record_items, journal_split_app, now_secs};
 
 /// Finalize an `archive_edit` op, carrying the driver-supplied subkind + net-new
 /// flag into eligibility. The header's totals are `endings`' alone; one that stopped before it
@@ -22,29 +21,12 @@ pub(crate) fn finalize_archive_op(
     execution_status: ExecutionStatus,
     endings: &Endings,
 ) {
-    let HeaderCounts {
-        item_count,
-        items_done,
-        items_skipped,
-        items_brought_before,
-        bytes_total,
-    } = endings.header(execution_status);
-    journal_finalize(
+    finalize_with(
         scope,
-        FinalizeInputs {
-            execution_status,
-            kind: OpKind::ArchiveEdit,
-            archive_subkind: Some(subkind),
-            net_new,
-            ended_at: now_secs(),
-            item_count,
-            items_done,
-            items_skipped: Some(items_skipped),
-            items_brought_before,
-            landed: endings.took_effect() as u64,
-            bytes_total,
-            dev_summary: None,
-        },
+        OpKind::ArchiveEdit,
+        Some((subkind, net_new)),
+        execution_status,
+        endings,
     );
 }
 

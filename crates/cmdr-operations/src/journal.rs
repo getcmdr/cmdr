@@ -17,7 +17,7 @@ use cmdr_fs::volume::{DEFAULT_VOLUME_ID, NodeIdentity, VolumeId};
 use cmdr_operation_log::capture::FinalizeInputs;
 use cmdr_operation_log::types::RowRole;
 use cmdr_operation_log::types::{
-    EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
@@ -608,6 +608,18 @@ pub(super) fn finalize_op_recorded(
     execution_status: ExecutionStatus,
     endings: &Endings,
 ) {
+    finalize_with(scope, kind, None, execution_status, endings);
+}
+
+/// Finalizes an op of `kind` with the header `endings` sums up; `archive` is an archive edit's
+/// subkind, and whether it only added.
+fn finalize_with(
+    scope: &OpScope,
+    kind: OpKind,
+    archive: Option<(ArchiveSubkind, bool)>,
+    execution_status: ExecutionStatus,
+    endings: &Endings,
+) {
     let HeaderCounts {
         item_count,
         items_done,
@@ -620,8 +632,8 @@ pub(super) fn finalize_op_recorded(
         FinalizeInputs {
             execution_status,
             kind,
-            archive_subkind: None,
-            net_new: false,
+            archive_subkind: archive.map(|(subkind, _)| subkind),
+            net_new: archive.is_some_and(|(_, net_new)| net_new),
             ended_at: now_secs(),
             item_count,
             items_done,
