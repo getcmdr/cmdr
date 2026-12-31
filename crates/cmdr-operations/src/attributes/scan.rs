@@ -13,6 +13,7 @@ use cmdr_fs::volume::{EntryKind, VolumeError};
 
 use super::skips::{Skip, Verdict, verdict_for};
 use super::walk::{Listing, Node, Stop, Walker};
+use crate::metadata_walk::read_folder;
 use crate::mounted_walk;
 use crate::transfer::volume::{PathRole, failed_path_text, listed_path, map_volume_error};
 
@@ -98,7 +99,7 @@ impl Walker<'_> {
                 return Ok(());
             }
         };
-        let entries = match self.read_folder(&path).await {
+        let entries = match read_folder(self.state, self.volume, self.volume_id, &path).await {
             Ok(entries) => entries,
             Err(error) => {
                 match verdict_for(error, None) {
@@ -193,22 +194,6 @@ impl Walker<'_> {
                 }
             },
         }
-    }
-
-    /// The folder's rows: a pane's watcher-backed listing when one is open, else the volume's.
-    async fn read_folder(&self, path: &cmdr_fs::app_path::AppPath) -> Result<Vec<FileEntry>, VolumeError> {
-        if let Some(cached) = self
-            .state
-            .scope()
-            .host()
-            .listings()
-            .authoritative_listing(self.volume_id, path)
-        {
-            return Ok(cached);
-        }
-        self.volume
-            .list_directory_with_cancel(path, None, Some(&self.state.backend_cancel))
-            .await
     }
 
     /// What a listed row is, link-aware: `EntryKind::of`, ❌ never `is_directory` (true for

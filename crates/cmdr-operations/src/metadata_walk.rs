@@ -1,5 +1,5 @@
 //! What the metadata-walk operations (Change attributes, Tag rename) share: how a walk
-//! ends, the ChangingAttributes progress frame, and how the end becomes a terminal event.
+//! reads a folder and ends, the ChangingAttributes progress frame, and how the end becomes a terminal event.
 //!
 //! Each operation keeps its own walker (what it finds and how it writes differ); this holds
 //! only the parts that must stay identical between them.
@@ -7,6 +7,8 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 use cmdr_operation_log::types::{ExecutionStatus, OperationId};
 
 use crate::event_sinks::OperationEventSink;
@@ -24,6 +26,22 @@ pub(crate) enum Stop {
     Cancelled,
     /// The operation fails with this error (the volume left, a hostile listing row).
     Failed(WriteOperationError),
+}
+
+/// The rows of the folder at `path`: a pane's watcher-backed listing when one is open, else the
+/// volume's.
+pub(crate) async fn read_folder(
+    state: &WriteOperationState,
+    volume: &Arc<dyn Volume>,
+    volume_id: &VolumeId,
+    path: &AppPath,
+) -> Result<Vec<FileEntry>, VolumeError> {
+    if let Some(cached) = state.scope().host().listings().authoritative_listing(volume_id, path) {
+        return Ok(cached);
+    }
+    volume
+        .list_directory_with_cancel(path, None, Some(&state.backend_cancel))
+        .await
 }
 
 /// Sends one ChangingAttributes frame (items done of items found, no bytes) to the event sink

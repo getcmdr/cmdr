@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::dir_read::hidden_loops::{Entering, Place};
-use cmdr_fs::entry::{FileEntry, TagsChange};
+use cmdr_fs::entry::TagsChange;
 use cmdr_fs::finder_tags::{FINDER_TAGS_XATTR, TagRename, carries, decode, decode_strict, encode, renamed, tag_key};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError, VolumeId, XattrReadMode};
 
@@ -26,7 +26,7 @@ use super::TagRenameReach;
 use crate::endings::{ItemEnding, LeftOut, OwnReason, TagSkip};
 use crate::event_sinks::OperationEventSink;
 use crate::journal::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
-use crate::metadata_walk::emit_changing_attributes_progress;
+use crate::metadata_walk::{emit_changing_attributes_progress, read_folder};
 use crate::mounted_walk;
 use crate::rt::Instant;
 use crate::state::WriteOperationState;
@@ -241,7 +241,7 @@ impl<'a> Walker<'a> {
     /// folder that can't be listed is skipped. `place` is where `folder` sits on a share whose
     /// rows may hide links: there, a link back up its own path is left out like any link (#2224).
     async fn list(&mut self, folder: &AppPath, place: Option<&Place>) -> Result<Listed, Stop> {
-        let entries = match self.read_folder(folder).await {
+        let entries = match read_folder(self.state, self.volume, self.volume_id, folder).await {
             Ok(entries) => entries,
             Err(error) => {
                 return match verdict_for(error, folder) {
@@ -311,22 +311,6 @@ impl<'a> Walker<'a> {
                 Verdict::Stop(stop) => Err(stop),
             },
         }
-    }
-
-    /// The folder's rows: a pane's watcher-backed listing when one is open, else the volume's.
-    async fn read_folder(&self, path: &AppPath) -> Result<Vec<FileEntry>, VolumeError> {
-        if let Some(cached) = self
-            .state
-            .scope()
-            .host()
-            .listings()
-            .authoritative_listing(self.volume_id, path)
-        {
-            return Ok(cached);
-        }
-        self.volume
-            .list_directory_with_cancel(path, None, Some(&self.state.backend_cancel))
-            .await
     }
 
     /// Renames the tag on every found item, a chunk recorded in the history at a time.
