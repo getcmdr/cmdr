@@ -104,17 +104,28 @@ pub(crate) fn refuse_deleting_a_mount(sources: &[PathBuf]) -> Result<(), WriteOp
     )
 }
 
+/// [`mount_at_or_under`] for folders on a volume, on the blocking pool.
+async fn volume_mount_at_or_under(
+    volume: &dyn Volume,
+    paths: &[AppPathBuf],
+    state: &Arc<WriteOperationState>,
+) -> Result<Option<PathBuf>, WriteOperationError> {
+    on_local_disk_at(volume, paths, state, |on_disk| {
+        mount_at_or_under(on_disk.iter().map(PathBuf::as_path))
+    })
+    .await
+}
+
 /// [`refuse_deleting_a_mount`] for a delete on a volume.
 pub(crate) async fn refuse_deleting_a_volume_mount(
     volume: &dyn Volume,
     sources: &[AppPathBuf],
     state: &Arc<WriteOperationState>,
 ) -> Result<(), WriteOperationError> {
-    let found = on_local_disk_at(volume, sources, state, |on_disk| {
-        mount_at_or_under(on_disk.iter().map(PathBuf::as_path))
-    })
-    .await?;
-    refuse(found, MountedVolumeAction::Delete)
+    refuse(
+        volume_mount_at_or_under(volume, sources, state).await?,
+        MountedVolumeAction::Delete,
+    )
 }
 
 /// [`is_mount_boundary`] for a directory the volume walker is about to descend.
@@ -163,11 +174,10 @@ pub(crate) async fn refuse_a_volume_mount_inside(
     path: &AppPath,
     state: &Arc<WriteOperationState>,
 ) -> Result<(), WriteOperationError> {
-    let found = on_local_disk_at(volume, &[path.to_owned()], state, |on_disk| {
-        mount_at_or_under(on_disk.iter().map(PathBuf::as_path))
-    })
-    .await?;
-    refuse(found, MountedVolumeAction::Replace)
+    refuse(
+        volume_mount_at_or_under(volume, &[path.to_owned()], state).await?,
+        MountedVolumeAction::Replace,
+    )
 }
 
 /// [`refuse_moving_a_mount`] for a move off a volume.
@@ -176,11 +186,10 @@ pub(crate) async fn refuse_moving_a_volume_mount(
     sources: &[AppPathBuf],
     state: &Arc<WriteOperationState>,
 ) -> Result<(), WriteOperationError> {
-    let found = on_local_disk_at(volume, sources, state, |on_disk| {
-        mount_at_or_under(on_disk.iter().map(PathBuf::as_path))
-    })
-    .await?;
-    refuse(found, MountedVolumeAction::Move)
+    refuse(
+        volume_mount_at_or_under(volume, sources, state).await?,
+        MountedVolumeAction::Move,
+    )
 }
 
 /// Runs `find_mount` on the blocking pool over `paths`' spots on disk, for a
