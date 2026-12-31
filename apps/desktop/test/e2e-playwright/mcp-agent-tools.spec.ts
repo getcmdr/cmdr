@@ -170,9 +170,9 @@ test.describe('MCP agent tools', () => {
     // that: the tool never falls back to whatever the row happens to be.
     await mcpCall('select', { pane: 'left', count: 0 })
     await mcpMoveCursorToRow('left', 0)
-    await expect(mcpCall('copy', { pane: 'left' })).rejects.toThrow('Nothing to copy')
+    await expect(mcpCall('initiate_copy', { pane: 'left' })).rejects.toThrow('Nothing to copy')
     await mcpCall('move_cursor', { pane: 'left', filename: 'file-a.txt' })
-    await expect(mcpCall('move', { pane: 'left' })).rejects.toThrow('Nothing to move')
+    await expect(mcpCall('initiate_move', { pane: 'left' })).rejects.toThrow('Nothing to move')
   })
 
   test('nav_to_path shifts focus so a follow-up create lands in the navigated pane', async ({ tauriPage }) => {
@@ -198,7 +198,7 @@ test.describe('MCP agent tools', () => {
     await mcpCall('select', { pane: 'right', names: ['nested-file.txt'] })
     await mcpNavToPath('left', path.join(fixtureRoot, 'left'))
 
-    // `mkdir` names its pane now, so what the focus shift still decides is what an
+    // `create_folder_in_pane` names its pane now, so what the focus shift still decides is what an
     // F7 does: the folder must land in LEFT, not the previously-focused RIGHT.
     const dirName = `mcp-focus-${String(Date.now())}`
     await dispatchMenuCommand(tauriPage, 'file.newFolder')
@@ -225,7 +225,7 @@ test.describe('MCP agent tools', () => {
     await mcpNavToPath('left', path.join(fixtureRoot, 'left'))
 
     const dirName = `mcp-pane-${String(Date.now())}`
-    const mkdirResult = await mcpCall('mkdir', { name: dirName, pane: 'right' })
+    const mkdirResult = await mcpCall('create_folder_in_pane', { name: dirName, pane: 'right' })
     expect(mkdirResult).toContain('OK')
 
     expect(fs.existsSync(path.join(fixtureRoot, 'right', dirName))).toBe(true)
@@ -241,7 +241,7 @@ test.describe('MCP agent tools', () => {
     await mcpNavToPath('right', path.join(fixtureRoot, 'right'))
     await mcpCall('select', { pane: 'left', names: ['file-a.txt'] })
 
-    await mcpCall('copy', { pane: 'left' })
+    await mcpCall('initiate_copy', { pane: 'left' })
     // A bad policy refuses before anything happens, and the dialog stays up.
     await expect(mcpCall('dialog_confirm', { type: 'transfer-confirmation', onConflict: 'keep_both' })).rejects.toThrow(
       'onConflict',
@@ -255,23 +255,23 @@ test.describe('MCP agent tools', () => {
     await expect(mcpCall('dialog', { action: 'confirm', type: 'transfer-confirmation' })).rejects.toThrow()
   })
 
-  test('dialog_confirm names and creates through the mkdir and mkfile dialogs', async ({ tauriPage }) => {
+  test('dialog_confirm names and creates through the two naming dialogs', async ({ tauriPage }) => {
     test.setTimeout(waitBudget(30_000))
     await ensureAppReady(tauriPage)
     await ensureMcpClient(tauriPage)
     const fixtureRoot = getFixtureRoot()
     await mcpNavToPath('left', path.join(fixtureRoot, 'left'))
 
-    await mcpCall('mkdir', { pane: 'left' })
+    await mcpCall('create_folder_in_pane', { pane: 'left' })
     await mcpCall('dialog_confirm', { type: 'mkdir-confirmation', name: 'via-dialog-confirm' })
     expect(fs.statSync(path.join(fixtureRoot, 'left', 'via-dialog-confirm')).isDirectory()).toBe(true)
 
-    await mcpCall('mkfile', { pane: 'left' })
+    await mcpCall('create_file_in_pane', { pane: 'left' })
     await mcpCall('dialog_confirm', { type: 'new-file-confirmation', name: 'via-dialog-confirm.txt' })
     expect(fs.statSync(path.join(fixtureRoot, 'left', 'via-dialog-confirm.txt')).isFile()).toBe(true)
 
     // A taken name refuses typed, and the dialog stays open to fix or close.
-    await mcpCall('mkfile', { pane: 'left' })
+    await mcpCall('create_file_in_pane', { pane: 'left' })
     const taken = await mcpCallRaw('dialog_confirm', { type: 'new-file-confirmation', name: 'via-dialog-confirm.txt' })
     expect(JSON.stringify(taken)).toContain('nameRefused')
     await mcpCall('dialog', { action: 'close', type: 'new-file-confirmation' })
@@ -295,12 +295,12 @@ test.describe('MCP agent tools', () => {
       .toContain('rename')
 
     // Starting an operation refuses, typed, and leaves the edit intact.
-    const refused = await mcpCallRaw('copy', { pane: 'left' })
+    const refused = await mcpCallRaw('initiate_copy', { pane: 'left' })
     expect(JSON.stringify(refused)).toContain('blockingDialog')
     expect(await tauriPage.isVisible('.rename-input')).toBe(true)
 
     // A second rename says it's already editing.
-    const second = await mcpCallRaw('rename', { pane: 'left', newName: 'other.txt' })
+    const second = await mcpCallRaw('initiate_rename', { pane: 'left', newName: 'other.txt' })
     expect(JSON.stringify(second)).toContain('alreadyEditing')
     expect(await tauriPage.isVisible('.rename-input')).toBe(true)
 

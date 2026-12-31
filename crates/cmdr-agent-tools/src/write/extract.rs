@@ -6,7 +6,7 @@
 //! can do (an encrypted entry has no password path; an archive past the limits), and hands the
 //! rest to the transfer layer (`transfer.rs`) as an ordinary copy: every landing runs the
 //! sensitive gate, the person's scoped yes, and the engine's per-entry leave-out, exactly like
-//! `copy_items`. Nothing here decides what's safe to land, so no archive can talk its way around
+//! `copy`. Nothing here decides what's safe to land, so no archive can talk its way around
 //! the gate:
 //!
 //! - **A hostile name never reaches the engine**: the archive reader's sanitizer drops `../`
@@ -167,10 +167,10 @@ impl WireRefusal for ExtractRefusal {
         match self {
             Self::Transfer(refusal) => refusal.message(),
             Self::Extract(ExtractOnly::NotAnArchive { path }) => format!(
-                "{path} isn't an archive Cmdr can open, or a folder inside one, so nothing happened. To copy plain files, use copy_items."
+                "{path} isn't an archive Cmdr can open, or a folder inside one, so nothing happened. To copy plain files, use `copy`."
             ),
             Self::Extract(ExtractOnly::NotAFolder { path }) => format!(
-                "{path} is a file inside an archive, not a folder, so nothing happened. Extract its folder, or copy the file out with copy_items."
+                "{path} is a file inside an archive, not a folder, so nothing happened. Extract its folder, or copy the file out with `copy`."
             ),
             Self::Extract(ExtractOnly::Encrypted { path }) => format!(
                 "Entries in {path} are password protected, and no agent can give a password, so nothing happened. Tell the user to extract it in Cmdr."

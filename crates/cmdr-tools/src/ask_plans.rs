@@ -350,7 +350,7 @@ pub(super) async fn plan_indexing<R: Runtime>(_app: &AppHandle<R>, _ctx: &ToolCt
 // ── tag ─────────────────────────────────────────────────────────────────────
 
 /// Only a rename over the whole disk (`scope: "spotlight"`) asks: it reaches files nobody has open.
-/// Every other call of `tag` (its colors, `add`, `remove`, and the two folder scopes) needs nobody,
+/// Every other call of `tag_in_pane` (its colors, `add`, `remove`, and the two folder scopes) needs nobody,
 /// and a missing or odd parameter is the handler's to refuse in its own words.
 pub(super) async fn plan_tag<R: Runtime>(_app: &AppHandle<R>, _ctx: &ToolCtx, params: &Value) -> AskPlan {
     tag_plan(params)
@@ -580,7 +580,7 @@ pub(super) async fn plan_path_write<R: Runtime>(
     path_write_plan(&super::hosted::host(app), kind, params, &ctx.cancel).await
 }
 
-/// `copy_items`' `ask:` entry. A `dryRun` starts nothing, so it asks nobody: the call plans the
+/// `copy`'s `ask:` entry. A `dryRun` starts nothing, so it asks nobody: the call plans the
 /// same copy (the same gate refuses what the real one would) and answers the plan.
 pub async fn plan_copy_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
@@ -589,7 +589,7 @@ pub async fn plan_copy_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, para
     plan_path_write(app, ctx, TransferKind::Copy, params).await
 }
 
-/// `move_items`' `ask:` entry, the same shape as `copy_items`'.
+/// `move`'s `ask:` entry, the same shape as `copy`'.
 pub async fn plan_move_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
         return AskPlan::NoAsk;
@@ -597,7 +597,7 @@ pub async fn plan_move_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, para
     plan_path_write(app, ctx, TransferKind::Move, params).await
 }
 
-/// `trash_items`' `ask:` entry: the crate's trash plan (it refuses a place with no Trash, and
+/// `trash`'s `ask:` entry: the crate's trash plan (it refuses a place with no Trash, and
 /// walks a folder for what it carries along), and the question shows it.
 pub async fn plan_trash_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
@@ -656,7 +656,7 @@ pub async fn extract_plan(host: &cmdr_agent_tools::Host, params: &Value, cancel:
     ask_about(cmdr_agent_tools::write::plan_extract(host, params, cancel).await).await
 }
 
-/// `rename_items`' `ask:` entry: the question lists each old name beside its new one. A `dryRun`
+/// `rename`'s `ask:` entry: the question lists each old name beside its new one. A `dryRun`
 /// starts nothing, so it asks nobody.
 pub(super) async fn plan_rename_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
@@ -666,7 +666,7 @@ pub(super) async fn plan_rename_items<R: Runtime>(app: &AppHandle<R>, ctx: &Tool
     ask_about(planned).await
 }
 
-/// `compress_items`' `ask:` entry: the question names the archive it makes. A `dryRun` asks nobody.
+/// `compress`'s `ask:` entry: the question names the archive it makes. A `dryRun` asks nobody.
 pub(super) async fn plan_compress_items<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> AskPlan {
     if is_dry_run(params) {
         return AskPlan::NoAsk;

@@ -13,7 +13,7 @@ operation itself is `crates/cmdr-operations/src/attributes/CLAUDE.md`.
 - `attributes-outcome.ts` what a finished run says (count, then one sentence per skip reason), for the toast and the
   done state; `attributes-undo.ts` + `AttributesCompleteToastContent.svelte` the toast's Undo.
 - Entry and run (outside this folder, DETAILS § "Entry points"): `file.changeAttributes` (also from the
-  `change_attributes` MCP tool, prefilled) → the pane's opener → its dialog slot → the progress dialog
+  `initiate_change_attributes` MCP tool, prefilled) → the pane's opener → its dialog slot → the progress dialog
   (`transfer-dispatch.ts` routes `attributes` to `changeAttributes`).
 
 ## Must-knows

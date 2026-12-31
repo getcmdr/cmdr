@@ -19,7 +19,7 @@ mod write_through;
 use write_through::apply_tag_action;
 pub(crate) use write_through::{color_of, rename_config, write};
 
-/// Finder tags are written here, by the one write the pane `tag` tool makes.
+/// Finder tags are written here, by the one write the pane `tag_in_pane` tool makes.
 pub(crate) fn tag_writer() -> Option<Arc<dyn Tags>> {
     Some(Arc::new(AppTags))
 }

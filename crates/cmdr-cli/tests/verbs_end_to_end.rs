@@ -52,7 +52,7 @@ fn copy_answers(call: &Value, until_cancelled: bool, waiting: &mut Value) -> Vec
         answer(&status, exit, Value::Null)
     };
     match call["params"]["name"].as_str() {
-        Some("copy_items") => {
+        Some("copy") => {
             let started = json!({ "started": "copy", "operationId": "op-1" });
             vec![(
                 id,

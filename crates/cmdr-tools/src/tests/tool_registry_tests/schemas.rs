@@ -415,7 +415,7 @@ fn test_resolve_conflict_schema() {
 #[test]
 fn test_transfer_tools_offer_the_same_conflict_policies() {
     let tools = every_listed_tool();
-    for tool_name in ["dialog_confirm", "copy", "move"] {
+    for tool_name in ["dialog_confirm", "initiate_copy", "initiate_move"] {
         let policies = tool(&tools, tool_name).input_schema["properties"]["onConflict"]["enum"]
             .as_array()
             .unwrap();
@@ -439,7 +439,7 @@ fn test_transfer_tools_offer_the_same_conflict_policies() {
 #[test]
 fn test_rename_tool_schema() {
     let tools = every_listed_tool();
-    let schema = &tool(&tools, "rename").input_schema;
+    let schema = &tool(&tools, "initiate_rename").input_schema;
     let props = schema.get("properties").unwrap();
     for key in ["pane", "name", "newName"] {
         assert!(props.get(key).is_some(), "rename schema missing '{key}'");
@@ -450,7 +450,7 @@ fn test_rename_tool_schema() {
     );
 }
 
-/// `copy` means "open the dialog" for everyone, and a rollback too.
+/// `initiate_copy` means "open the dialog" for everyone, and a rollback too.
 #[test]
 fn no_schema_has_a_bypass_parameter() {
     for tool in every_listed_tool() {
@@ -464,20 +464,20 @@ fn no_schema_has_a_bypass_parameter() {
 }
 
 /// Focus moves silently (`nav_to_path` and `select` move it), so a tool that starts something on a
-/// pane says which one: select left, nav right, and an unnamed `copy` copies the right pane's item.
+/// pane says which one: select left, nav right, and an unnamed `initiate_copy` copies the right pane's item.
 #[test]
 fn a_tool_that_starts_something_on_a_pane_requires_the_pane() {
     let tools = every_listed_tool();
     for name in [
-        "copy",
-        "move",
-        "compress",
-        "delete",
-        "change_attributes",
-        "rename",
-        "mkdir",
-        "mkfile",
-        "tag",
+        "initiate_copy",
+        "initiate_move",
+        "initiate_compress",
+        "initiate_delete",
+        "initiate_change_attributes",
+        "initiate_rename",
+        "create_folder_in_pane",
+        "create_file_in_pane",
+        "tag_in_pane",
     ] {
         let schema = &tool(&tools, name).input_schema;
         let required = schema.get("required").unwrap().as_array().unwrap();
@@ -488,7 +488,7 @@ fn a_tool_that_starts_something_on_a_pane_requires_the_pane() {
 #[test]
 fn test_tag_tool_schema() {
     let tools = every_listed_tool();
-    let schema = &tool(&tools, "tag").input_schema;
+    let schema = &tool(&tools, "tag_in_pane").input_schema;
     let props = schema.get("properties").unwrap();
     for key in ["pane", "action", "names", "colors", "tags", "from", "to", "scope"] {
         assert!(props.get(key).is_some(), "tag schema missing '{key}'");

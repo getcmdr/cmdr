@@ -59,7 +59,7 @@ impl OperationCredit for AppOperationCredit {
 /// Credits an operation an app-side tool started to the agent behind its call, if one is.
 #[allow(
     dead_code,
-    reason = "off macOS nothing calls it: the pane `tag` tool, the one that starts something itself, is macOS's"
+    reason = "off macOS nothing calls it: the pane `tag_in_pane` tool, the one that starts something itself, is macOS's"
 )]
 pub(crate) fn credit_to_caller(ctx: &ToolCtx, operation_id: &OperationId) {
     let (Some(agent), Some(engine)) = (ctx.agent(), (from_app().engines.operations)()) else {

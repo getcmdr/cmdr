@@ -9,14 +9,7 @@ fn assert_code(tool: &str, answer: Value, expected: ExitCode) {
     assert_eq!(of_answer(tool, &answer), Some(expected), "{tool}: {answer}");
 }
 
-const STARTERS: [&str; 6] = [
-    "copy_items",
-    "move_items",
-    "trash_items",
-    "rename_items",
-    "compress_items",
-    "extract_archive",
-];
+const STARTERS: [&str; 6] = ["copy", "move", "trash", "rename", "compress", "extract_archive"];
 
 /// `cmdr copy a b && rm a` must not get to its `rm` while the copy still runs.
 #[test]
@@ -42,31 +35,27 @@ fn a_change_that_is_over_when_it_answers_is_done() {
         Done,
     );
     assert_code("create_file", json!({ "created": "file", "operationId": "op-1" }), Done);
-    assert_code("rename_items", json!({ "renamed": 1, "operationId": "op-1" }), Done);
-    assert_code("tag_items", json!({ "tagged": 2, "operationId": "op-1" }), Done);
-    assert_code("tag_items", json!({ "tagged": 0, "alreadyAsAsked": 2 }), Done);
-    assert_code("copy_items", json!({ "dryRun": true, "wouldCopy": [] }), Done);
+    assert_code("rename", json!({ "renamed": 1, "operationId": "op-1" }), Done);
+    assert_code("tag", json!({ "tagged": 2, "operationId": "op-1" }), Done);
+    assert_code("tag", json!({ "tagged": 0, "alreadyAsAsked": 2 }), Done);
+    assert_code("copy", json!({ "dryRun": true, "wouldCopy": [] }), Done);
 }
 
 #[test]
 fn a_change_with_an_end_nobody_can_place_is_a_miss() {
-    assert_code(
-        "copy_items",
-        json!({ "miss": "noVolumeAtPath", "side": "source" }),
-        NotThere,
-    );
+    assert_code("copy", json!({ "miss": "noVolumeAtPath", "side": "source" }), NotThere);
     assert_code("create_folder", json!({ "miss": "volumeNotConnected" }), NotThere);
 }
 
 #[test]
 fn tags_that_left_a_file_alone_are_partly_done() {
     assert_code(
-        "tag_items",
+        "tag",
         json!({ "tagged": 1, "skipped": [], "skippedTotal": 1 }),
         PartlyDone,
     );
     assert_code(
-        "tag_items",
+        "tag",
         json!({ "tagged": 1, "stoppedAt": "/x/b.txt", "notTagged": 1 }),
         PartlyDone,
     );
@@ -130,7 +119,7 @@ fn an_answer_names_the_jobs_it_left_going() {
             .and_then(|(_, jobs)| jobs)
     };
     assert_eq!(
-        after("copy_items", json!({ "started": "copy", "operationId": "op-1" })),
+        after("copy", json!({ "started": "copy", "operationId": "op-1" })),
         Some(json!({ "operationIds": ["op-1"], "exit": null }))
     );
     let cancel = |asked: Value, changed: Value| {
@@ -150,7 +139,7 @@ fn an_answer_names_the_jobs_it_left_going() {
     assert_eq!(cancel(json!(["op-typo"]), json!([])), None);
     for (tool, over) in [
         ("create_folder", json!({ "created": "folder", "operationId": "op-1" })),
-        ("copy_items", json!({ "dryRun": true })),
+        ("copy", json!({ "dryRun": true })),
         (
             "queue",
             json!({ "action": "pause", "operationIds": ["op-1"], "changed": ["op-1"] }),
@@ -291,7 +280,7 @@ fn each_token_has_the_code_the_contract_says() {
             "volumeNotFound",
         ]
     );
-    assert_eq!(with(7), ["unknownTool"]);
+    assert_eq!(with(7), ["toolRenamed", "unknownTool"]);
     // An eject that ran out of time wasn't cancelled, so it may still land.
     assert_eq!(with(11), ["timedOut"]);
     assert_eq!(with(0), Vec::<&str>::new());

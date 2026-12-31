@@ -19,7 +19,7 @@ handlers, a crate for path-addressed ones".
 - **read/**: the path-addressed reads: `about_item`, `search`, `missed.rs` (when a fresh index can't vouch), `sizes.rs`
   (`folder_sizes`: many sizes, each with its coverage, no live walk), and `listing/` (`list_dir`: the index, one bounded
   live read, or an offline index, with honest coverage; `stat.rs`: the bounded stat both reuse).
-- **write/**: the write tools (`create_*`, `tag_items`, and `copy`, `move`, `trash`, `rename`, `compress` `_items`, and
+- **write/**: the write tools (`create_*`, `tag`, and `copy`, `move`, `trash`, `rename`, `compress`, and
   `extract_archive`) and the transfer layer they run on (gate over every end, held destination). **path_fields.rs**:
   path fields off request types.
 - **ctx.rs**: `CallCtx`, `WriteIntent`, `ToolFailure`, `ToolAnswer`. **jobs/**: operations by id (`queue`,
@@ -104,10 +104,10 @@ none, which the caller answers as "unavailable"):
 - **`Tags`** (`tags.rs`): a tag write over files on one volume (`TagChange`: action, colors, paths, initiator), answered
   as `TagsWritten` (files changed, files already as asked, skips with a typed reason, the journaled operation, and where
   a write stopped partway). The host owns the I/O and the journal, so the window's menu and an agent write tags through
-  one path; a host with no Finder tags supplies no seam, and `tag_items` answers "unavailable". The app answers it in
-  `apps/desktop/src-tauri/src/host_wiring/tools/tags/platform/macos.rs` over `macos_write.rs`, the write the pane `tag`
-  tool makes too. **Decision: the seam's `TagAction` / `TagColor` are plain facts, and the request has its own enums**
-  (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
+  one path; a host with no Finder tags supplies no seam, and `tag` answers "unavailable". The app answers it in
+  `apps/desktop/src-tauri/src/host_wiring/tools/tags/platform/macos.rs` over `macos_write.rs`, the write the pane
+  `tag_in_pane` tool makes too. **Decision: the seam's `TagAction` / `TagColor` are plain facts, and the request has its
+  own enums** (`crates/cmdr-agent-tools/src/write/tag.rs`), since a request's enums are the tool's own types.
 
 - **`OperationCredit`** (`operation_credit.rs`): which outside agent started an operation, told to the host beside the
   start, for a call whose `CallCtx.agent` is set, and asked back with `agent_of` (§ "Whose operation it is"). Every
@@ -294,14 +294,14 @@ the host's seams (`docs/specs/typed-core-plan.md` § 1). Only `shape` and the ad
 
 ## The write tools (`write/`)
 
-`create_folder`, `create_file`, and `tag_items`: path-addressed writes with no pane and no dialog. Each plans a
-`WriteIntent` first (`crates/cmdr-agent-tools/src/write/intent.rs`: kind, volume, placed sources, destination, policy,
-and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan and the real call runs from the same one.
+`create_folder`, `create_file`, and `tag`: path-addressed writes with no pane and no dialog. Each plans a `WriteIntent`
+first (`crates/cmdr-agent-tools/src/write/intent.rs`: kind, volume, placed sources, destination, policy, and the
+engine's `plan_reversibility` verdict), so a `dryRun` answers the plan and the real call runs from the same one.
 
 - **Placing** (`crates/cmdr-agent-tools/src/write/place.rs`): a path goes through `place::resolve` and must land on a
   LIVE volume; a miss is an `Ok` answer with `side: source | destination` beside the location contract's fields, and a
-  saved volume that isn't connected is `volumeNotConnected`, ❌ never a try. `tag_items` takes one volume per call (one
-  call is one operation and one undo): paths on two volumes refuse `sourcesSpanVolumes`, naming the groups.
+  saved volume that isn't connected is `volumeNotConnected`, ❌ never a try. `tag` takes one volume per call (one call
+  is one operation and one undo): paths on two volumes refuse `sourcesSpanVolumes`, naming the groups.
 - **The create is the engine's** (`create_directory_managed_as`, `create_file_managed_as`): the check, the write, the
   journal row, and the listing patch all happen there, credited to `CallCtx.initiator`. ❌ No name check here: the
   engine's typed `MutationError` maps onto `CreateRefusal` (`nameEmpty`, `nameNotAllowed` with the validation `reason`,
@@ -314,12 +314,12 @@ and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan a
   `Not(ZipEditUnsupported)` read before anything starts, and answers `started` with `operationId` (follow it with
   `operation_status`) instead of `created`. Both predicates read the engine's own routing. A cell pins the verdict,
   another the `started` shape; the zip edit itself is pinned by the engine's cells.
-- **`tag_items` never reports an `OK` on nothing done**: every file left alone (an unreadable or undecodable value, a
-  volume that stores no tags) is the refusal `nothingTagged`; a partial write answers what changed, the skips (ten
-  named, the rest counted), and `stoppedAt` with `notTagged` (that file and all after it) and `next`; files already as
-  asked count as `alreadyAsAsked` and journal nothing. A first write the share left in the middle of answers `tagged: 0`
-  with its `stoppedAt` and `operationId`, ❌ never "nothing changed": the file may hold the new tags. `clear` takes no
-  colors, `set` and `toggle` need at least one.
+- **`tag` never reports an `OK` on nothing done**: every file left alone (an unreadable or undecodable value, a volume
+  that stores no tags) is the refusal `nothingTagged`; a partial write answers what changed, the skips (ten named, the
+  rest counted), and `stoppedAt` with `notTagged` (that file and all after it) and `next`; files already as asked count
+  as `alreadyAsAsked` and journal nothing. A first write the share left in the middle of answers `tagged: 0` with its
+  `stoppedAt` and `operationId`, ❌ never "nothing changed": the file may hold the new tags. `clear` takes no colors,
+  `set` and `toggle` need at least one.
 - **Path fields come from the types** (`path_fields.rs`): `WriteTargetText` (a create's `parent`) and `WriteSourceText`
   (a tag's `paths`) are strings on the wire, marked in the derived schema with `x-cmdr-path`, which the tidy pass
   strips; `path_fields(tool)` walks the raw schema (arrays as `*`, options and branches included) and the app's path
@@ -331,10 +331,11 @@ and the engine's `plan_reversibility` verdict), so a `dryRun` answers the plan a
   `~/.config/autostart`, systemd user units, the shells' startup files, Startup folders, `.git/hooks`: an entry there
   runs later, as the person). Refusals `writeProtected` with `kind`, or `writeTargetUnchecked` when nothing proved where
   the place is; a host with no gate answers "unavailable". The app's rules: `crates/cmdr-tools/src/sensitive.rs`
-  `write_target_gate` (`AUTOSTART` in `sensitive/rules.rs`), also asked by the pane `mkdir` / `mkfile` with a name.
-  `tag_items` needs no gate: it only writes tag attributes, and the path door keeps it on its volume. It has no rename:
-  the pane `tag` tool's `rename` is a managed operation in the app, and its `scope: spotlight` (every file on the disk)
-  is the one tag call a person confirms (`crates/cmdr-tools/DETAILS.md` § Access classes, `ask_plans::plan_tag`).
+  `write_target_gate` (`AUTOSTART` in `sensitive/rules.rs`), also asked by the pane `create_folder_in_pane` /
+  `create_file_in_pane` with a name. `tag` needs no gate: it only writes tag attributes, and the path door keeps it on
+  its volume. It has no rename: the pane `tag_in_pane` tool's `rename` is a managed operation in the app, and its
+  `scope: spotlight` (every file on the disk) is the one tag call a person confirms (`crates/cmdr-tools/DETAILS.md` §
+  Access classes, `ask_plans::plan_tag`).
 - **The engine says which create it did**: `CreateOutcome::{Created(path), ArchiveEditStarted(operation id)}`, so the
   answer never guesses from a string or from the undo verdict (the verdict is still the dry run's `reversibility`).
 
@@ -396,7 +397,7 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
   `writeProtected`).
 - **The refusal type wraps the layer's** (`ExtractRefusal`: its own `ExtractOnly`, or a `TransferRefusal`, untagged), so
   the other transfer tools can add their tokens without touching this one and a token means one thing across tools.
-- **Cancel is the engine's**, as for `copy_items`. **Undo reads an original inside an archive through its route**
+- **Cancel is the engine's**, as for `copy`. **Undo reads an original inside an archive through its route**
   (`VolumeLookup::serving`, which the app answers with the volume manager's `resolve`), so rolling an extract back
   removes the landed copies for an agent and a person alike; an archive entry that lists no size (a bare `.gz`) counts
   as there only while the archive file is no newer than the copy, else undo keeps the copy. **The byte budget is also
@@ -452,20 +453,20 @@ it may still hold its place in the queue. One that's really running, queued, or 
 
 ## The transfer layer (`crates/cmdr-agent-tools/src/write/transfer.rs`, `gate.rs`)
 
-What copy and move (and trash, compress, and rename after them) share. `copy_items`
+What copy and move (and trash, compress, and rename after them) share. `copy`
 (`crates/cmdr-agent-tools/src/write/copy.rs`) is a typed `Tool` over it: its request is `TransferRequest` (`paths`,
 `volumeId`, `destination`, `destinationVolumeId`, `onConflict`, `dryRun`), its answer `TransferAnswer`, its refusal
-`TransferRefusal`, and its `run` is `transfer::start`. `move_items` (`crates/cmdr-agent-tools/src/write/move_items.rs`)
-is the same shape over `TransferKind::Move` (its `dryRun` answers `wouldMove`, and `started` says `move`). The host's
-ask calls `plan_transfer`, and a handler `start_transfer`, over the same request. ❌ A tool adds no check of its own:
-whatever keeps a copy or a move safe lives in the layer, so no tool can run around it.
+`TransferRefusal`, and its `run` is `transfer::start`. `move` (`crates/cmdr-agent-tools/src/write/move_items.rs`) is the
+same shape over `TransferKind::Move` (its `dryRun` answers `wouldMove`, and `started` says `move`). The host's ask calls
+`plan_transfer`, and a handler `start_transfer`, over the same request. ❌ A tool adds no check of its own: whatever
+keeps a copy or a move safe lives in the layer, so no tool can run around it.
 
 - **`crates/cmdr-agent-tools/src/write/carried.rs`** turns the engine's walk of what a rename or a trash would take
   whole into the cautions the question names (one per source and side, the first entry found, how many more). It matches
   entries to sources on the TYPED spelling (the walk reports `x/p` for `x/./p`), ❌ never raw request text, or an entry
   no caution names would ride a person's yes. The plan's walk takes the call's cancel (`plan_transfer` and `plan_trash`
   take a token; a stopped walk fails closed).
-- **`trash_items`** (`crates/cmdr-agent-tools/src/write/trash.rs`) has no destination, so it has its own small request
+- **`trash`** (`crates/cmdr-agent-tools/src/write/trash.rs`) has no destination, so it has its own small request
   (`TrashRequest`: `paths`, `volumeId`, `dryRun`) and plan (`trash::plan`, which the host's ask calls as `plan_trash`),
   over the layer's own steps: the same placing and one-volume grouping, the same intent, fingerprint, `answers_for`,
   `intent_to_run` (the consent switch), and `held_to_the_yes` (the start's check against what the question showed), and
@@ -833,7 +834,7 @@ How big each of up to 200 files and folders is, with the coverage each size earn
   (this machine's calendar, through jiff), for hosts: ❌ a handler here never names it. It isn't in `cmdr-search`, which
   knows no zone, and the app's search, About card, and tools all need the one.
 
-## `rename_items` and `compress_items` (`src/write/rename.rs`, `compress.rs`, `start_from.rs`)
+## `rename` and `compress` (`src/write/rename.rs`, `compress.rs`, `start_from.rs`)
 
 Typed tools over the transfer layer's gate and consent; they share its refusal enum (`TransferRefusal`), so a token
 means one thing across the family. `start_from.rs` holds what every start shares: which intent runs (`intent_to_run`:
@@ -891,8 +892,8 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
   both read them, so one copy (`is_zero` is crate-private: no app tool reads it).
 - **`pub mod schemas` (19 items)**: `queue`, `queue_move_locked`, `operations_list`, `operations_get`,
   `operations_rollback`, `operation_status`, `about_item`, `search`, `list_dir`, `folder_sizes`, `create_folder`,
-  `create_file`, `tag_items`, `copy_items`, `move_items`, `trash_items`, `rename_items`, `compress_items`,
-  `extract_archive`. One fn per tool, named after it, so the app's table names `cmdr_agent_tools::schemas::<tool>()`.
+  `create_file`, `tag`, `copy`, `move`, `trash`, `rename`, `compress`, `extract_archive`. One fn per tool, named after
+  it, so the app's table names `cmdr_agent_tools::schemas::<tool>()`.
 - **`pub mod jobs` (9 items)**: the job tools' handlers, `own_operations` (which operations a caller with a grant
   started, for the host's own views and `await`, so there's one answer), `operations_rollback`'s `plan_rollback` (the
   host's ask plans a rollback against the journal's own gate), and the `RollbackPlan` it answers, which the host words

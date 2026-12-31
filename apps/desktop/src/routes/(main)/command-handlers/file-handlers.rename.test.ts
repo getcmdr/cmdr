@@ -1,5 +1,5 @@
 /**
- * Rename on the Servers volume is "Edit server…", except MCP `rename` on a server's
+ * Rename on the Servers volume is "Edit server…", except MCP `initiate_rename` on a server's
  * share list: it names a ROW, so opening Edit server would answer a question the agent
  * never asked. It goes to the pane's rename, whose share-list refusal answers it typed.
  */
@@ -33,7 +33,7 @@ beforeEach(() => {
 })
 
 describe('file.rename on the Servers volume', () => {
-  it('hands MCP `rename` on a share list to the pane, which refuses it typed', () => {
+  it('hands MCP `initiate_rename` on a share list to the pane, which refuses it typed', () => {
     h.path = 'smb://testnas'
     const args = { initialName: 'public', expectedName: 'public', mcpRequestId: 'r-1', initiator: 'aiClient' }
 

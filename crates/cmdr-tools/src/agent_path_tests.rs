@@ -465,7 +465,7 @@ async fn the_crates_write_tools_get_their_path_fields_from_their_request_types()
         }]
     ));
     assert!(matches!(
-        fields("tag_items"),
+        fields("tag"),
         [Field {
             pointer: "/paths/*",
             slot: Slot::Path(Use::WriteSource)
@@ -480,9 +480,7 @@ async fn the_crates_write_tools_get_their_path_fields_from_their_request_types()
     assert_eq!(typed["name"], json!("../keep as typed"), "the name is no path");
 
     let tag = json!({ "paths": [format!("{base}/x/./y"), format!("{base}/z")], "action": "clear" });
-    let typed = typed_params_over(fields("tag_items"), &tag, &disk())
-        .await
-        .expect("resolves");
+    let typed = typed_params_over(fields("tag"), &tag, &disk()).await.expect("resolves");
     assert_eq!(typed["paths"], json!([format!("{base}/x/y"), format!("{base}/z")]));
 
     let relative = typed_params_over(
@@ -613,7 +611,7 @@ const NOT_APP_PATHS: &[(&str, &str)] = &[
     // How much of a disk to take down, an enum.
     ("eject", "/scope"),
     // Where a tag rename looks, an enum (this_folder, folder_and_inside, spotlight) from the pane's folder.
-    ("tag", "/scope"),
+    ("tag_in_pane", "/scope"),
     // A server's remote root, on the server's own namespace (checked by the server plan).
     ("propose_server", "/path"),
     // Place objects, not path strings: each one's `path` is declared at `/scope/*/path`.

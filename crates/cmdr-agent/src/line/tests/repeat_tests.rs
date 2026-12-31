@@ -127,18 +127,21 @@ fn only_a_non_read_that_came_back_without_a_problem_moves_the_turn_on() {
     assert!(moves_the_turn_on(&ToolId::NavToParent, &ok));
     assert!(moves_the_turn_on(&ToolId::MemoryWrite, &ok));
     assert!(moves_the_turn_on(
-        &ToolId::Copy,
+        &ToolId::InitiateCopy,
         &result(json!({ "awaitingPerson": true }))
     ));
     assert!(moves_the_turn_on(
-        &ToolId::Copy,
+        &ToolId::InitiateCopy,
         &result(json!({ "outcomeUnknown": true })),
     ));
     assert!(!moves_the_turn_on(&ToolId::ListDir, &ok));
     assert!(!moves_the_turn_on(&ToolId::InspectFile, &ok));
-    assert!(!moves_the_turn_on(&ToolId::Copy, &result(json!({ "problem": "no" }))));
     assert!(!moves_the_turn_on(
-        &ToolId::Copy,
+        &ToolId::InitiateCopy,
+        &result(json!({ "problem": "no" }))
+    ));
+    assert!(!moves_the_turn_on(
+        &ToolId::InitiateCopy,
         &result(json!({ "available": false })),
     ));
     assert!(!moves_the_turn_on(&ToolId::Unrecognized("x".into()), &ok));

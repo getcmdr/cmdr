@@ -22,7 +22,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
 - **`view.rs`**: `toggle_hidden`, `set_view_mode`, `sort`.
 - **`nav.rs`**: `nav_to_path`, `nav_to_parent`, `nav_back`, `nav_forward`, `scroll_to`, `select_volume`, `move_cursor`,
   `open_under_cursor`.
-- **`file_ops.rs`**: `copy`, `move`, `delete`, `mkdir`, `mkfile`, `refresh`, `select`.
+- **`file_ops.rs`**: `initiate_copy`, `initiate_move`, `initiate_delete`, `create_folder_in_pane`,
+  `create_file_in_pane`, `refresh`, `select`.
 - **`dialogs.rs`**: unified `dialog` tool: open / focus / close for settings, file-viewer, about, and confirmation
   dialogs. `close` on `quit-confirmation` goes to `quit.rs`, and it's the one it refuses to `open`: only the gate raises
   it.
@@ -57,8 +58,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   emits a payload-free `mcp-confirm-dialog` so the frontend does the mode's follow-up; the secret never crosses into the
   webview. ❌ **It must never dispatch an operation.** `browse` answers `retrying_listing` (a listing is a read, so the
   unlock finishes it); `transfer` answers `password_stored` and stops there, because starting the extraction is a write
-  and goes through `copy` / `move` like every other one. Full rationale, including why the parked operation is already
-  settled: § "Answering the password prompt".
+  and goes through `initiate_copy` / `initiate_move` like every other one. Full rationale, including why the parked
+  operation is already settled: § "Answering the password prompt".
 - **`downloads.rs`**: `go_to_latest_download` (resolves via `downloads::commands::go_to_latest_download`, then
   `mcp-nav-to-path` + `mcp-move-cursor`).
 - **Operation log**: `operations_list`, `operations_get`, and `operations_rollback` live in `cmdr-agent-tools`
@@ -106,9 +107,9 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   counts over every row. `dryRun: false` stages ONLY the ready rows as one rename group on the suggested-ops spine
   (`cmdr_suggested_ops::propose`, no conversation), each op carrying its listing size, mtime, and inode for the bridge's
   drift check; nothing ready or more than 10,000 ready is a typed refusal (`data.refusal`). It flushes the pane state
-  first, like `tag`, so an older push can't stand in for the selection. Paging params beside a proposal are refused,
-  since they'd read as proposing a slice. It never renames: the user approves the group in the suggested-ops dialog. Its
-  media fields refuse an outside client off direct mode.
+  first, like `tag_in_pane`, so an older push can't stand in for the selection. Paging params beside a proposal are
+  refused, since they'd read as proposing a slice. It never renames: the user approves the group in the suggested-ops
+  dialog. Its media fields refuse an outside client off direct mode.
 - **`cpu.rs`**: `cpu_diagnostics`, `memory_diagnostics`' CPU sibling, over `cmdr_fs::process_cpu` (the FFI and the diff
   live there). `measure` (default) blocks for `windowSeconds` (default 10, max 60, the `await` tool's ceiling); `mark`
   stores one process-wide baseline and `sinceMark` diffs against it without blocking, so an idle census of 20 minutes
@@ -134,11 +135,12 @@ elapsed budget on timeout.
   an OK nor an unknown outcome. Before this, a 200k folder answered "not acknowledged within 1514 ms" while the sort
   went on to finish.
 - **`SoftDialogAppeared(id)`**: fires when a soft dialog with that id is in `SoftDialogTracker`. Used by
-  `dialog open about`, and by `open_dialog` (`file_ops.rs`) for `copy`, `move`, `compress`, `delete`,
-  `change_attributes`, `rename`, and a `mkdir` or `mkfile` with no name, AFTER a round trip the frontend answers once
-  the dialog is up or with why it isn't. The round trip's budget has to outlast the frontend's wait for its rows
-  (`ROW_SETTLE_BUDGET_MS`). They answer `{ awaitingPerson, dialog, next }`. Each names its required `pane`, because
-  focus moves silently, and the ones that act on a selection refuse a pane without one (§ Nothing selected).
+  `dialog open about`, and by `open_dialog` (`file_ops.rs`) for `initiate_copy`, `initiate_move`, `initiate_compress`,
+  `initiate_delete`, `initiate_change_attributes`, `initiate_rename`, and a `create_folder_in_pane` or
+  `create_file_in_pane` with no name, AFTER a round trip the frontend answers once the dialog is up or with why it
+  isn't. The round trip's budget has to outlast the frontend's wait for its rows (`ROW_SETTLE_BUDGET_MS`). They answer
+  `{ awaitingPerson, dialog, next }`. Each names its required `pane`, because focus moves silently, and the ones that
+  act on a selection refuse a pane without one (§ Nothing selected).
 - **`SoftDialogDisappeared(id)`**: fires when a soft dialog with that id is no longer tracked. Used by
   `dialog close <confirmation>` (the FE `ModalDialog` fires `notifyDialogClosed` on unmount), and by
   `dialog_confirm <transfer|delete>`, AFTER its round-trip: the press carries the request id into the start, which
@@ -184,22 +186,22 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
   as a failure.
 
 - `move_cursor`, `set_setting` (5 s). The FE verifies the cursor actually landed (filename found, index in range), then
-  (move_cursor) flushes the MCP state push (`syncStateToMcpNow`) before replying, so a follow-up `copy`/`move`/`delete`
-  reads the new cursor instead of the stale pre-move one. A silent no-op (cursor never moved) was the original
-  false-positive-OK bug.
+  (move_cursor) flushes the MCP state push (`syncStateToMcpNow`) before replying, so a follow-up
+  `initiate_copy`/`initiate_move`/`initiate_delete` reads the new cursor instead of the stale pre-move one. A silent
+  no-op (cursor never moved) was the original false-positive-OK bug.
 - `select` (5 s, all modes): the FE applies the selection (names mode maps names → indices via the `findFileIndices`
-  batch IPC first), then flushes the state push before replying, so a follow-up `copy` reads fresh selection state.
-  Missing names come back as the round-trip error, and a name several search results share as `ambiguousName`, which
-  `tag`, `multi_rename`, and `rename` answer too. ❗ The mirror holds only the loaded rows (up to 100), so on search
-  results those three have the window look a name up among ALL of them (`named_results.rs::pane_target_paths`, a
-  `mcp-find-results` round-trip): read off the mirror, a second `notes.txt` further down went unseen and the tool acted
-  on the first. The window sends at most 20 paths per name, and `total` says when that isn't all. A row range takes only
-  rows that hold a file: never `..`, whose selection aimed `tag` at the folder above, and never past the end. A range
-  with none is an error.
+  batch IPC first), then flushes the state push before replying, so a follow-up `initiate_copy` reads fresh selection
+  state. Missing names come back as the round-trip error, and a name several search results share as `ambiguousName`,
+  which `tag_in_pane`, `multi_rename`, and `initiate_rename` answer too. ❗ The mirror holds only the loaded rows (up to
+  100), so on search results those three have the window look a name up among ALL of them
+  (`named_results.rs::pane_target_paths`, a `mcp-find-results` round-trip): read off the mirror, a second `notes.txt`
+  further down went unseen and the tool acted on the first. The window sends at most 20 paths per name, and `total` says
+  when that isn't all. A row range takes only rows that hold a file: never `..`, whose selection aimed `tag_in_pane` at
+  the folder above, and never past the end. A range with none is an error.
 - **A row number travels with the revision it was read at** (`select` with `start`, `move_cursor` with `index`, and
-  `scroll_to`, which moves the cursor too, and a `rename` without a name acts on the cursor's file; #2284). A file that
-  comes or goes makes row 12 another file, and the next copy, move, or delete is about the wrong one. The agent takes
-  `rowRevision` from the pane's block in `cmdr://state` and passes it back. Missing: `invalidParams` with
+  `scroll_to`, which moves the cursor too, and an `initiate_rename` without a name acts on the cursor's file; #2284). A
+  file that comes or goes makes row 12 another file, and the next copy, move, or delete is about the wrong one. The
+  agent takes `rowRevision` from the pane's block in `cmdr://state` and passes it back. Missing: `invalidParams` with
   `missingProperties`, before anything is sent (`row_revision_param`). Old: the window refuses with
   `data.refusal: "rowsChanged"`, its own token because `rowsUnsettled` means "ask again" and this one means "read
   again". Either way nothing changes, the pane focus included, so for a row number the focused-pane store follows the
@@ -263,14 +265,14 @@ would refuse its delete, trash, or move as a bug, `apps/desktop/src-tauri/src/co
 
 ## Nothing selected (`refuse_without_selection`)
 
-`copy`, `move`, `delete`, `compress`, and `change_attributes` go through `pane_with_selection` (`file_ops.rs`), which
-flushes the pane first, so the check reads what the pane holds now; `tag` and `multi_rename` check the same way when no
-`names` came. A pane with no selection is refused with `data.refusal: "noSelection"`, and the message says the way past:
-`select`, or the tool or parameter that names the files. **Decision (#2369)**: ❌ no fallback to the file under the
-cursor. **Why**: focus and cursor move silently, so an agent's `delete` could take a file nobody named. Only the tools
-refuse: a person's own keys and menus still take the cursor row (`file-operation-commands.ts`). The window holds to it
-too: it reads the selection again as it opens the dialog, and one cleared since the check opens nothing for a call with
-an `mcpRequestId` (`nothingOpened`).
+`initiate_copy`, `initiate_move`, `initiate_delete`, `initiate_compress`, and `initiate_change_attributes` go through
+`pane_with_selection` (`file_ops.rs`), which flushes the pane first, so the check reads what the pane holds now;
+`tag_in_pane` and `multi_rename` check the same way when no `names` came. A pane with no selection is refused with
+`data.refusal: "noSelection"`, and the message says the way past: `select`, or the tool or parameter that names the
+files. **Decision (#2369)**: ❌ no fallback to the file under the cursor. **Why**: focus and cursor move silently, so an
+agent's `initiate_delete` could take a file nobody named. Only the tools refuse: a person's own keys and menus still
+take the cursor row (`file-operation-commands.ts`). The window holds to it too: it reads the selection again as it opens
+the dialog, and one cleared since the check opens nothing for a call with an `mcpRequestId` (`nothingOpened`).
 
 ## The tool surface
 
@@ -287,46 +289,49 @@ The semantic tools, grouped by category:
   `scroll_to`. The pane-targeting tools (`nav_to_path`, `scroll_to`, `select_volume`, `move_cursor`, `select`) focus the
   target pane in BOTH the backend store and the FE (the FE side is aligned in `mcp-listeners.ts` — see
   `apps/desktop/src/routes/(main)/DETAILS.md` § Focus follows the navigated pane), so a follow-up focused-pane op
-  (`mkdir` / `copy` / `move`) acts on the pane just navigated/selected.
+  (`create_folder_in_pane` / `initiate_copy` / `initiate_move`) acts on the pane just navigated/selected.
 - Cursor/Selection (3): `move_cursor` (honest errors: a missing filename or out-of-range index is a round-trip failure,
   never a false OK), `open_under_cursor`, `select` (index ranges with their `rowRevision`, `all`, `count: 0` to clear,
   or `names: [...]`; every mode is a round-trip that replies after the new selection landed in `PaneStateStore`, and the
   names mode errors listing any names not in the listing. Focuses the target pane — both the backend store AND the FE
   focused pane, so a follow-up focused-pane operation (copy/delete) acts on the pane you just selected in)
-- File operations (8): `copy`, `move`, `delete`, `change_attributes`, `rename`, `mkdir`, `mkfile`, `refresh` (a
-  round-trip that forces a backend re-read of the focused pane's listing on every volume, watcher-backed MTP/SMB
-  included; the same command the user's ⌘R runs, so in the network browser it re-scans hosts).
-  `copy`/`move`/`delete`/`change_attributes` refuse a pane with no selection (§ Nothing selected). `pane` is required on
-  all of them but `refresh`. `copy`, `move`, `compress`, `delete`, and `change_attributes` open their dialog and answer
+- File operations (8): `initiate_copy`, `initiate_move`, `initiate_delete`, `initiate_change_attributes`,
+  `initiate_rename`, `create_folder_in_pane`, `create_file_in_pane`, `refresh` (a round-trip that forces a backend
+  re-read of the focused pane's listing on every volume, watcher-backed MTP/SMB included; the same command the user's ⌘R
+  runs, so in the network browser it re-scans hosts).
+  `initiate_copy`/`initiate_move`/`initiate_delete`/`initiate_change_attributes` refuse a pane with no selection (§
+  Nothing selected). `pane` is required on all of them but `refresh`. `initiate_copy`, `initiate_move`,
+  `initiate_compress`, `initiate_delete`, and `initiate_change_attributes` open their dialog and answer
   `{ awaitingPerson: true, dialog, next }` (`open_dialog`), with `next` saying how to check the outcome.
   `dialog_confirm` is the way past a person, and answers with the spawned `operationId` (the FE replies with the id the
-  manager minted) so a direct client can drive `queue` / `await operation_complete` next. `onConflict` on `copy` and
-  `move` is a `preset`: it takes the remembered policy's place for that dialog, wears the overwrite note, never saves,
-  and falls back to `stop` until its radios are on screen, so an Enter during the check can't send a model-chosen
-  overwrite. It governs clashing **files only** — folders always merge (a source folder landing on a same-named dest
-  folder merges into it; the policy then applies to the files inside). `rename` (`pane` and `newName` required; optional
-  `name`, defaulting to the cursor item) is a round-trip: the backend moves the cursor to the target row, and the FE
-  starts the inline rename editor prefilled with `newName` for a person to review (`StartRenameOptions.initialName`,
-  pinned to the row via `expectedName`). `mkdir` / `mkfile` are `LightWrite`: no `name` opens the naming dialog; a
-  `name` creates directly — a round-trip where the FE calls `create_directory` / `create_file` with its LIVE path for
-  that pane (never a backend `PaneStateStore` read, which lags a nav by the debounced sync and could create in the
-  pane's previous directory), returning OK or an honest conflict error. `delete`'s `mode` (`trash` | `delete`) presets
-  the dialog's trash/permanent toggle. `mode` maps to the FE's `permanent` bool (a typed IPC flag) and only rides the
-  event when given — omitted, the FE applies its per-volume default (trash where supported, forced permanent on no-trash
-  volumes and inside archives), so the volume clamp stays single-sourced in the FE. `change_attributes`
-  (`attributes.rs`) opens Change attributes prefilled: its params (`mode` octal OR `symbolic` chmod clauses, the flag
-  and DOS on/off lists, `inside`, `smartExecute`) become the dialog's own wire `AttributeChangeRequest` in Rust
-  (`request_from_params`, `parse_symbolic`, unit-tested, plus properties: generated clauses read as `chmod` applies
-  them, and only three or four octal digits read as a mode, never a signed `+64`), and the FE sets exactly those
-  controls as if clicked (`attributes-form.ts::withPrefill`), so the Change a person presses sends what a person's
-  clicks would. Symbolic differs from `chmod` twice: no `who` means everyone (no umask), and `X` only turns execute on,
-  as the dialog's smart execute. A malformed or contradictory change refuses before anything opens.
-- Tags (1): `tag` (`action` = `set` | `toggle` | `clear`, `colors` array of the seven Finder color names, required
-  `pane`, optional `names` (default selection, and it refuses with neither, since focus moves silently and `clear` would
-  wipe tags on a file nobody asked about)). A thin adapter over `file_system::tags_io` (`toggle_colors` / `apply_merge`
-  / `clear_tags`), the context-menu toggle's primitives, on the pane's volume. Every file it changed is journaled as ONE
-  `tag` operation credited to the caller (`Caller::initiator`: `agent` or `ai_client`), even when a later file refused,
-  and the `OK` names its `operationId` so `operations_rollback` can put each file's prior tags back
+  manager minted) so a direct client can drive `queue` / `await operation_complete` next. `onConflict` on
+  `initiate_copy` and `initiate_move` is a `preset`: it takes the remembered policy's place for that dialog, wears the
+  overwrite note, never saves, and falls back to `stop` until its radios are on screen, so an Enter during the check
+  can't send a model-chosen overwrite. It governs clashing **files only** — folders always merge (a source folder
+  landing on a same-named dest folder merges into it; the policy then applies to the files inside). `initiate_rename`
+  (`pane` and `newName` required; optional `name`, defaulting to the cursor item) is a round-trip: the backend moves the
+  cursor to the target row, and the FE starts the inline rename editor prefilled with `newName` for a person to review
+  (`StartRenameOptions.initialName`, pinned to the row via `expectedName`). `create_folder_in_pane` /
+  `create_file_in_pane` are `LightWrite`: no `name` opens the naming dialog; a `name` creates directly — a round-trip
+  where the FE calls `create_directory` / `create_file` with its LIVE path for that pane (never a backend
+  `PaneStateStore` read, which lags a nav by the debounced sync and could create in the pane's previous directory),
+  returning OK or an honest conflict error. `delete`'s `mode` (`trash` | `delete`) presets the dialog's trash/permanent
+  toggle. `mode` maps to the FE's `permanent` bool (a typed IPC flag) and only rides the event when given — omitted, the
+  FE applies its per-volume default (trash where supported, forced permanent on no-trash volumes and inside archives),
+  so the volume clamp stays single-sourced in the FE. `initiate_change_attributes` (`attributes.rs`) opens Change
+  attributes prefilled: its params (`mode` octal OR `symbolic` chmod clauses, the flag and DOS on/off lists, `inside`,
+  `smartExecute`) become the dialog's own wire `AttributeChangeRequest` in Rust (`request_from_params`,
+  `parse_symbolic`, unit-tested, plus properties: generated clauses read as `chmod` applies them, and only three or four
+  octal digits read as a mode, never a signed `+64`), and the FE sets exactly those controls as if clicked
+  (`attributes-form.ts::withPrefill`), so the Change a person presses sends what a person's clicks would. Symbolic
+  differs from `chmod` twice: no `who` means everyone (no umask), and `X` only turns execute on, as the dialog's smart
+  execute. A malformed or contradictory change refuses before anything opens.
+- Tags (1): `tag_in_pane` (`action` = `set` | `toggle` | `clear`, `colors` array of the seven Finder color names,
+  required `pane`, optional `names` (default selection, and it refuses with neither, since focus moves silently and
+  `clear` would wipe tags on a file nobody asked about)). A thin adapter over `file_system::tags_io` (`toggle_colors` /
+  `apply_merge` / `clear_tags`), the context-menu toggle's primitives, on the pane's volume. Every file it changed is
+  journaled as ONE `tag` operation credited to the caller (`Caller::initiator`: `agent` or `ai_client`), even when a
+  later file refused, and the `OK` names its `operationId` so `operations_rollback` can put each file's prior tags back
   (`crates/cmdr-file-tools/src/tags_journal.rs`; the undo: `crates/cmdr-operation-log/DETAILS.md` § "A tag write
   restores the exact prior value"). Resolves target paths off the pane state (`pane_target_paths`: an unresolvable
   name/selection is an honest error), then patches the focused pane's cached listing via `apply_tags_to_listing` (the
@@ -496,18 +501,19 @@ clash swallowed the NEXT one and parked the transfer forever, escapable only by 
 six-milestone rewrite of the code it lived in, an adversarial review, and a QA agent driving the app, and was finally
 found by clicking. ❌ Don't narrow this surface back: what an agent can't drive is where bugs accumulate invisibly.
 
-The loop, all MCP: `copy` → `dialog_confirm transfer-confirmation` with **`onConflict: "stop"`** (the policy that
-decides nothing) → read the `pendingConflict:` block in `cmdr://state` `operations:` → `resolve_conflict` with the
+The loop, all MCP: `initiate_copy` → `dialog_confirm transfer-confirmation` with **`onConflict: "stop"`** (the policy
+that decides nothing) → read the `pendingConflict:` block in `cmdr://state` `operations:` → `resolve_conflict` with the
 `operationId` and that block's `conflictId` → the operation raises its next clash under a new id → repeat, or answer
 with `applyToAll: true` to stop being asked.
 
 **One policy list, three tools, one frontend map.** `mod.rs::CONFLICT_POLICIES` (`stop`, `skip_all`, `overwrite_all`,
-`rename_all`, `overwrite_smaller_all`, `overwrite_older_all`) is what `copy`, `move`, and `dialog_confirm` all validate
-against, mirrored once in `#lib/file-operations/transfer/conflict-policy.ts`. Before this there were two private
-frontend maps, and they had drifted: one spelled the conditional policies `overwrite_all_smaller`, the other
-`overwrite_smaller_all`, and neither spelling was reachable through any tool, so nothing ever surfaced it. The failure
-mode is silent — an unmapped name falls back to `skip`, turning "ask me about each file" into "skip every file" over the
-user's data — so the frontend now logs a name it doesn't know instead of quietly defaulting.
+`rename_all`, `overwrite_smaller_all`, `overwrite_older_all`) is what `initiate_copy`, `initiate_move`, and
+`dialog_confirm` all validate against, mirrored once in `#lib/file-operations/transfer/conflict-policy.ts`. Before this
+there were two private frontend maps, and they had drifted: one spelled the conditional policies
+`overwrite_all_smaller`, the other `overwrite_smaller_all`, and neither spelling was reachable through any tool, so
+nothing ever surfaced it. The failure mode is silent — an unmapped name falls back to `skip`, turning "ask me about each
+file" into "skip every file" over the user's data — so the frontend now logs a name it doesn't know instead of quietly
+defaulting.
 
 **The `conflictId` is required, never defaulted.** An operation raises its clashes one at a time, but an answer's round
 trip can outlast the clash it belongs to; a tool that answered "whatever is pending" would silently decide a question
@@ -555,7 +561,7 @@ prompt left up (no event, no ack). A container it couldn't ask is a typed refusa
 - `browse` → `outcome: "retrying_listing"`. Re-listing is a READ, so unlocking completes it exactly as it does for a
   person: the pane lists the contents, or (for an archive) the prompt comes back with `wrongAttempt: true`.
 - `transfer` → `outcome: "password_stored"`. The password is held and **nothing is running**. Extracting means running
-  `copy` / `move` again.
+  `initiate_copy` / `initiate_move` again.
 
 **❌ `unlock` must never start a write. This is the whole design constraint.** A person's submit re-dispatches the
 parked copy for them; the agent path settles it instead (`unlock-flow.svelte.ts::supplyStoredPassword` →
@@ -563,9 +569,9 @@ parked copy for them; the agent path settles it instead (`unlock-flow.svelte.ts:
 is a genuinely NEW operation — the backend already settled the old one, because `retain_failure` excludes
 `ArchiveNeedsPassword` by typed variant (`crates/cmdr-operations/DETAILS.md` § "Retained failures") — and a new
 operation started from inside an unlock would be the one write on this surface reaching disk with no confirmation dialog
-in front of it. Sending the caller back through `copy` also sidesteps the re-dispatch's known hazard (it re-scans
-against birth context captured before the prompt, so a pane that moved meanwhile aims it at the wrong place —
-`file-explorer/pane/DETAILS.md` § "Birth context"); a fresh `copy` reads current pane state.
+in front of it. Sending the caller back through `initiate_copy` also sidesteps the re-dispatch's known hazard (it
+re-scans against birth context captured before the prompt, so a pane that moved meanwhile aims it at the wrong place —
+`file-explorer/pane/DETAILS.md` § "Birth context"); a fresh `initiate_copy` reads current pane state.
 
 **The secret's whole path is JSON param → `file_system::volume::unlock::unlock_within` → the container's
 `PasswordLocked::unlock`.** It never enters the prompt mirror, never renders in a resource, never appears in a log line,

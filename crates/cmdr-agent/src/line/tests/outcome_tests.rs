@@ -273,7 +273,7 @@ fn a_hallucinated_tool_is_refused_as_unavailable() {
 #[test]
 fn a_table_tool_the_gate_refused_is_refused_as_unavailable() {
     assert_eq!(
-        outcome(ToolId::Delete, fixtures::unavailable()),
+        outcome(ToolId::InitiateDelete, fixtures::unavailable()),
         refused(RefusalReason::ToolUnavailable)
     );
 }
@@ -315,7 +315,7 @@ fn the_propose_check_reads_the_tables_access_class() {
 #[test]
 fn a_dialog_waiting_for_a_person_reads_as_waiting_and_as_fine() {
     let read = outcome(
-        ToolId::Copy,
+        ToolId::InitiateCopy,
         json!({ "awaitingPerson": true, "dialog": "transfer-confirmation" }),
     );
     assert_eq!(
@@ -326,11 +326,11 @@ fn a_dialog_waiting_for_a_person_reads_as_waiting_and_as_fine() {
     );
     assert!(read.ok(), "nothing went wrong, and nothing has happened yet");
     assert_eq!(
-        outcome(ToolId::Mkdir, json!({ "awaitingPerson": true })),
+        outcome(ToolId::CreateFolderInPane, json!({ "awaitingPerson": true })),
         ToolOutcome::AwaitingPerson { dialog: None }
     );
     assert_eq!(
-        outcome(ToolId::Copy, json!({ "awaitingPerson": false })),
+        outcome(ToolId::InitiateCopy, json!({ "awaitingPerson": false })),
         ToolOutcome::Answered
     );
 }
@@ -523,7 +523,7 @@ fn ok_agrees_with_dispatch_ok_except_typed_refusals_without_a_problem_key() {
 fn an_unknown_outcome_reads_as_its_own_thing() {
     assert_eq!(
         outcome(
-            ToolId::Copy,
+            ToolId::InitiateCopy,
             json!({ "outcomeUnknown": true, "detail": "Check the queue." })
         ),
         ToolOutcome::OutcomeUnknown
@@ -534,9 +534,10 @@ fn an_unknown_outcome_reads_as_its_own_thing() {
 /// A tool that waits for a turn you start isn't "not a tool it has", since it's on the list.
 #[test]
 fn a_tool_refused_in_the_background_says_so_and_a_never_tool_stays_unavailable() {
-    let refused = |refusal: &str| json!({ "available": false, "requested": "copy", "refusal": refusal, "reason": "…" });
+    let refused =
+        |refusal: &str| json!({ "available": false, "requested": "initiate_copy", "refusal": refusal, "reason": "…" });
     assert_eq!(
-        outcome(ToolId::Copy, refused("refusedInBackground")),
+        outcome(ToolId::InitiateCopy, refused("refusedInBackground")),
         ToolOutcome::Refused {
             reason: RefusalReason::InBackground
         }

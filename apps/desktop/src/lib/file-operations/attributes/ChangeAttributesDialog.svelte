@@ -46,7 +46,7 @@
         /** Reads the selection's attributes; the opener binds it to the pane's press. */
         read: OverviewRead
         /** The confirmed change: only what the person touched. */
-        /** A change to start from, set as if clicked (the `change_attributes` tool's ask). */
+        /** A change to start from, set as if clicked (the `initiate_change_attributes` tool's ask). */
         prefill?: AttributeChangeRequest
         /** Who opened it, when it opened by itself: it arms before a keystroke counts. */
         startedBy?: ToolInitiator

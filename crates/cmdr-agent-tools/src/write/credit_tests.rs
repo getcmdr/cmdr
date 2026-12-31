@@ -124,21 +124,21 @@ async fn every_write_tool_credits_the_agent_behind_the_call() {
     let answer = create_file(&rig.host, &call, &json!({ "parent": root, "name": "made.txt" })).await;
     assert_credited(&row_of(&log, &answer.expect("a file")).await, "create_file");
     let answer = copy_items(&rig.host, &call, &rig.params(&["docs/a.txt"], "out")).await;
-    assert_credited(&row_of(&log, &answer.expect("a copy")).await, "copy_items");
+    assert_credited(&row_of(&log, &answer.expect("a copy")).await, "copy");
     let answer = move_items(&rig.host, &call, &rig.params(&["docs/b.txt"], "moved")).await;
-    assert_credited(&row_of(&log, &answer.expect("a move")).await, "move_items");
+    assert_credited(&row_of(&log, &answer.expect("a move")).await, "move");
     let one = json!({ "renames": [{ "path": rig.path("docs/a.txt"), "newName": "one.txt" }] });
     let answer = rename_items(&rig.host, &call, &one).await;
-    assert_credited(&row_of(&log, &answer.expect("a rename")).await, "rename_items, one");
+    assert_credited(&row_of(&log, &answer.expect("a rename")).await, "rename, one");
     let batch = json!({ "renames": [
         { "path": rig.path("docs/one.txt"), "newName": "first.txt" },
         { "path": rig.path("docs/c.txt"), "newName": "second.txt" },
     ] });
     let answer = rename_items(&rig.host, &call, &batch).await;
-    assert_credited(&row_of(&log, &answer.expect("renames")).await, "rename_items, a batch");
+    assert_credited(&row_of(&log, &answer.expect("renames")).await, "rename, a batch");
     let packed = json!({ "paths": [rig.path("docs")], "destination": rig.path("out/a.zip") });
     let answer = compress_items(&rig.host, &call, &packed).await;
-    assert_credited(&row_of(&log, &answer.expect("a compress")).await, "compress_items");
+    assert_credited(&row_of(&log, &answer.expect("a compress")).await, "compress");
     let zip = rig.zip("b.zip", &build_zip(&[stored("b.txt", "b")]));
     let unpack = json!({ "path": zip, "destination": rig.path("unpacked") });
     let answer = extract_archive(&rig.host, &call, &unpack).await;
@@ -160,7 +160,7 @@ async fn a_zip_rename_credits_the_agent_under_the_returned_id() {
     let answer = rename_items(&rig.host, &call, &params).await.expect("a zip rename");
     let row = row_of(&log, &answer).await;
     assert_eq!(row.execution_status, ExecutionStatus::Done);
-    assert_credited(&row, "rename_items inside a zip");
+    assert_credited(&row, "rename inside a zip");
 }
 
 /// Agents that work at once keep their own operations, whichever wait their turn and whatever finishes

@@ -292,7 +292,8 @@ fn the_file_has_a_persons_word_for_each_name_only_mcp_knows() {
     let file: Value = serde_json::from_str(&write(&table())).unwrap();
     let words = &file["words"];
     for (from, to) in [
-        ("copy_items", "cmdr copy"),
+        ("`copy`", "`cmdr copy`"),
+        ("list_dir", "cmdr list"),
         ("queue cancel", "cmdr cancel"),
         ("queue continue_without_gone", "cmdr skip-missing"),
         ("cmdr://state operations", "cmdr jobs"),
@@ -303,6 +304,10 @@ fn the_file_has_a_persons_word_for_each_name_only_mcp_knows() {
     }
     for entry in table().iter().filter(|entry| entry.tool.contains('_')) {
         assert!(words[&entry.tool].is_string(), "{}", entry.tool);
+    }
+    // Plain words mean no tool: "a copy" stays one.
+    for plain in ["copy", "tag", "tag set", "search"] {
+        assert!(words[plain].is_null(), "{plain}");
     }
 }
 

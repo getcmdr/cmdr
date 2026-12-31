@@ -56,8 +56,14 @@ fn test_view_tools_exist() {
 fn test_file_op_tools_exist() {
     let tools = every_listed_tool();
 
-    // File operation tools: copy, compress, delete, mkdir, refresh
-    let expected = ["copy", "compress", "delete", "mkdir", "refresh"];
+    // Tools that act on a pane.
+    let expected = [
+        "initiate_copy",
+        "initiate_compress",
+        "initiate_delete",
+        "create_folder_in_pane",
+        "refresh",
+    ];
     for name in expected {
         assert!(tools.iter().any(|t| t.name == name), "Missing file op tool: {}", name);
     }

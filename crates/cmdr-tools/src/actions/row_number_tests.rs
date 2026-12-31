@@ -177,7 +177,7 @@ fn long_results() -> PaneState {
     }
 }
 
-/// The second `notes.txt` sits past the loaded rows, where `tag` and `multi_rename` never looked:
+/// The second `notes.txt` sits past the loaded rows, where `tag_in_pane` and `multi_rename` never looked:
 /// they acted on the first.
 #[tokio::test]
 async fn a_name_two_results_share_is_refused_wherever_the_second_one_sits() {

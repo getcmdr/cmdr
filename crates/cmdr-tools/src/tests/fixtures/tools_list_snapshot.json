@@ -136,7 +136,7 @@
     },
     {
       "name": "move_cursor",
-      "description": "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row; every other file tool needs a selection (select).",
+      "description": "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. initiate_rename then acts on this row; every other file tool needs a selection (select).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -185,7 +185,7 @@
     },
     {
       "name": "select",
-      "description": "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following copy / move / delete / compress acts on this selection.",
+      "description": "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following initiate_copy / initiate_move / initiate_delete / initiate_compress acts on this selection.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -240,7 +240,7 @@
       }
     },
     {
-      "name": "copy",
+      "name": "initiate_copy",
       "description": "Open the dialog that copies a pane's selection into the folder the other pane shows; already there duplicates each as name (1). A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected. onConflict presets the dialog's choice for clashes.",
       "inputSchema": {
         "type": "object",
@@ -276,7 +276,7 @@
       }
     },
     {
-      "name": "move",
+      "name": "initiate_move",
       "description": "Open the dialog that moves a pane's selection to the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected. onConflict presets the dialog's choice for clashes.",
       "inputSchema": {
         "type": "object",
@@ -312,8 +312,8 @@
       }
     },
     {
-      "name": "compress",
-      "description": "Open the dialog that zips a pane's selection into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; compress_items takes paths.",
+      "name": "initiate_compress",
+      "description": "Open the dialog that zips a pane's selection into a new archive in the other pane. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; the compress tool takes paths.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -336,8 +336,8 @@
       }
     },
     {
-      "name": "delete",
-      "description": "Open the dialog that deletes a pane's selection. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; trash_items takes paths. mode presets trash vs permanent; omit for the pane's default.",
+      "name": "initiate_delete",
+      "description": "Open the dialog that deletes a pane's selection. A person confirms it, so nothing has happened yet when this returns. Refuses with nothing selected; the trash tool takes paths. mode presets trash vs permanent; omit for the pane's default.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -368,7 +368,7 @@
       }
     },
     {
-      "name": "change_attributes",
+      "name": "initiate_change_attributes",
       "description": "Open the Change attributes dialog on a pane's selection, prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run. Refuses with nothing selected.",
       "inputSchema": {
         "type": "object",
@@ -461,7 +461,7 @@
       }
     },
     {
-      "name": "rename",
+      "name": "initiate_rename",
       "description": "Open the inline rename editor on an item (the named item, else the cursor item) in a pane, prefilled with newName. A person confirms it, so nothing has happened yet when this returns.",
       "inputSchema": {
         "type": "object",
@@ -609,7 +609,7 @@
       }
     },
     {
-      "name": "mkdir",
+      "name": "create_folder_in_pane",
       "description": "Create a folder in a pane. A name creates it directly (errors on a name conflict); no name opens the naming dialog for a person.",
       "inputSchema": {
         "type": "object",
@@ -637,7 +637,7 @@
       }
     },
     {
-      "name": "mkfile",
+      "name": "create_file_in_pane",
       "description": "Create an empty file in a pane. A name creates it directly (errors on a name conflict); no name opens the naming dialog for a person.",
       "inputSchema": {
         "type": "object",
@@ -678,7 +678,7 @@
       }
     },
     {
-      "name": "tag",
+      "name": "tag_in_pane",
       "description": "Change macOS Finder tags on files by name (else selection; refuses with neither). set: exact colors (keeps colorless tags). toggle: flip each color. clear: remove all. add / remove: named tags, one write per file. rename: a tag across the pane's folder, as a background operation (await it by operationId). Tags show in cmdr://state as [tags:red,blue]. operations_rollback restores prior tags. A person confirms first only for a rename with scope spotlight (every file on this disk).",
       "inputSchema": {
         "type": "object",
@@ -1659,7 +1659,7 @@
     },
     {
       "name": "unlock",
-      "description": "Answer the password prompt for a locked archive or backup repo in cmdr://state, naming its path. A repo checks the password first: wrong_password means nothing was kept. browse mode: it re-lists and you're in. transfer mode: it hands over the password ONLY, since supplying one never starts a write; run copy or move again to extract.",
+      "description": "Answer the password prompt for a locked archive or backup repo in cmdr://state, naming its path. A repo checks the password first: wrong_password means nothing was kept. browse mode: it re-lists and you're in. transfer mode: it hands over the password ONLY, since supplying one never starts a write; run initiate_copy or initiate_move again to extract.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3038,7 +3038,7 @@
       }
     },
     {
-      "name": "tag_items",
+      "name": "tag",
       "description": "Change macOS Finder color tags on up to 200 files by path, on one volume. set makes the colors exactly those given (colorless tags stay); toggle flips each color; clear removes every tag. Answers how many changed and an operationId; operations_rollback puts every file's prior tags back. A file whose tags can't be read whole is left alone and named; if all are, the call is refused (nothingTagged). dryRun true answers which files it would tag and changes nothing.",
       "inputSchema": {
         "type": "object",
@@ -3097,7 +3097,7 @@
       }
     },
     {
-      "name": "copy_items",
+      "name": "copy",
       "description": "Copy up to 200 items (one volume) into a folder by path. A person confirms first and sees what you named; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) or keepBoth; never overwrites or follows a link inside a folder. Protected entries in a folder (credentials, .env) stay behind: operation_status outcome.leftOut lists them (null: unknown, check the destination), so tell the user. operations_rollback can undo it (dryRun's reversibility says). dryRun true plans only.",
       "inputSchema": {
         "type": "object",
@@ -3147,7 +3147,7 @@
       }
     },
     {
-      "name": "rename_items",
+      "name": "rename",
       "description": "Rename up to 10,000 items (one volume) by path: renames is a list of {path, newName}, each new name one plain name in the item's own folder. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). A taken name is refused (alreadyExists); swaps and chains work; nothing is replaced. Credentials, Cmdr's data, and program-start places are refused (protected, writeProtected). Several renames start an operation (operation_status). operations_rollback undoes it. dryRun plans only.",
       "inputSchema": {
         "type": "object",
@@ -3196,7 +3196,7 @@
       }
     },
     {
-      "name": "compress_items",
+      "name": "compress",
       "description": "Compress up to 200 items (one volume) into a NEW archive by path: destination is the archive's own path ending in .zip or .7z (or give format to add the ending), and nothing may be there yet (destinationExists). A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). Protected entries (credentials, .env) stay out: operation_status outcome.leftOut lists them (null: unknown), so tell the user. operations_rollback removes the archive. dryRun plans only.",
       "inputSchema": {
         "type": "object",
@@ -3246,7 +3246,7 @@
       }
     },
     {
-      "name": "move_items",
+      "name": "move",
       "description": "Move up to 200 items (one volume) into a folder by path. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). onConflict skip (default) leaves a taken name; keepBoth lands it as 'name (1)'. Never overwrites or follows a link. Protected entries (credentials, .env) move only with a yes, and never between volumes or on S3 (leavesBehind); Cmdr's own data never. outcome.leftOut lists what stayed (null: unknown); tell the user. operations_rollback can undo it. dryRun plans only.",
       "inputSchema": {
         "type": "object",
@@ -3296,7 +3296,7 @@
       }
     },
     {
-      "name": "trash_items",
+      "name": "trash",
       "description": "Move up to 200 items (one volume) to the Trash by path, never a permanent delete. A person confirms first; with nobody to ask, what needs a yes is refused (needsPerson). A place with no Trash (a share, a phone, a server, an archive) is refused (noTrashHere) and nothing is deleted. A folder holding protected entries (credentials, .env) goes only with the person's yes; Cmdr's own data never does. operations_rollback puts it back (dryRun's reversibility says). dryRun plans only.",
       "inputSchema": {
         "type": "object",

@@ -17,7 +17,7 @@ const OWN_FLAGS: [&str; 7] = ["help", "json", "jsonl", "no-wait", "params", "tim
 /// Values no verb fixes, though a sibling verb fixes the same field: `(tool, field, value)`.
 const VALUES_WITHOUT_A_VERB: [(&str, &str, &str); 1] = [
     // A script says what it wants. Flipping what's there gives another answer each time it runs.
-    ("tag_items", "action", "toggle"),
+    ("tag", "action", "toggle"),
 ];
 
 /// What a sentence for a person says in place of a tool no verb runs. Any other such tool is `Cmdr`.

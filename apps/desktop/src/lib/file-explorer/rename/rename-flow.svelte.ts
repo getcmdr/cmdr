@@ -240,7 +240,7 @@ export function createRenameFlow(deps: RenameFlowDeps) {
     rename.activate(target)
     const sessionId = rename.sessionId
     nameRules.ask(target.parentPath, sessionId, revalidate)
-    // Seed a proposed name (MCP `rename`) instead of the current one, and validate
+    // Seed a proposed name (MCP `initiate_rename`) instead of the current one, and validate
     // it so a bad proposal shows the red border immediately (the directory's names
     // may still be loading; they re-validate on the first keystroke). The editor
     // still selects the name-minus-extension on mount, so the user can accept it

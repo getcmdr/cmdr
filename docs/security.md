@@ -505,11 +505,12 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
 (`askCmdr.enabled`); that's a feature switch, not consent.
 
 - **The agent can start anything; a person finishes anything sensitive.** On a turn the user started it works the app,
-  opens the dialog or editor a person confirms, and puts a question to a person before anything `Sensitive`; `mkdir`,
-  `mkfile`, and `tag` are the one written exception, running with no question. A turn Cmdr started gets reads,
-  proposals, and memory only. `cmdr_tools::policy::admit` alone decides, and no tool answers a dialog, a question, or a
-  proposal for a person: the matrix is `crates/cmdr-tools/DETAILS.md` § The rule. None of this moves data by itself, but
-  it's why the disclosure says what the agent can do as well as what it sends.
+  opens the dialog or editor a person confirms, and puts a question to a person before anything `Sensitive`;
+  `create_folder_in_pane`, `create_file_in_pane`, and `tag_in_pane` are the one written exception, running with no
+  question. A turn Cmdr started gets reads, proposals, and memory only. `cmdr_tools::policy::admit` alone decides, and
+  no tool answers a dialog, a question, or a proposal for a person: the matrix is `crates/cmdr-tools/DETAILS.md` § The
+  rule. None of this moves data by itself, but it's why the disclosure says what the agent can do as well as what it
+  sends.
 - **What reaches the provider, as a set:** the user's messages (a password typed there to unlock an archive included);
   file and folder names, paths, sizes, and dates; the app-state envelope; the bounded file contents and image-derived
   text below; EXIF and music tags a `multi_rename` mask reads, which come back in its preview; the agent's notes; the

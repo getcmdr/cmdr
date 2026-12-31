@@ -3,7 +3,7 @@
 //! The host owns the I/O (a volume's extended attributes, the journal, the open panes' rows), so
 //! one path writes tags for the window's menu and for an agent. The crate says WHAT to change
 //! and who asked; the host answers what landed. A host without tags (every platform but macOS)
-//! supplies no seam, and `tag_items` answers "unavailable".
+//! supplies no seam, and `tag` answers "unavailable".
 
 use cmdr_fs::volume::VolumeId;
 use std::future::Future;

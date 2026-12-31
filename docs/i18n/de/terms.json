@@ -2425,7 +2425,7 @@
     "chosen": "Neuer Ordner",
     "confidence": "high",
     "exceptions": {
-      "askCmdr.tool.mkdir.tried": "The tool line’s tried arm, Ordner nicht erstellt, says it did not happen."
+      "askCmdr.tool.createFolder.tried": "The tool line’s tried arm, Ordner nicht erstellt, says it did not happen."
     },
     "sources": "macOS Finder (Neuer Ordner)"
   },

@@ -63,12 +63,12 @@ pub fn path_fields(tool: &str) -> &'static [PathField] {
         vec![
             ("create_folder", fields_of::<crate::write::CreateFolderRequest>()),
             ("create_file", fields_of::<crate::write::CreateFileRequest>()),
-            ("tag_items", fields_of::<crate::write::TagItemsRequest>()),
-            ("copy_items", fields_of::<crate::write::TransferRequest>()),
-            ("rename_items", fields_of::<crate::write::RenameRequest>()),
-            ("compress_items", fields_of::<crate::write::CompressRequest>()),
-            ("move_items", fields_of::<crate::write::TransferRequest>()),
-            ("trash_items", fields_of::<crate::write::TrashRequest>()),
+            ("tag", fields_of::<crate::write::TagItemsRequest>()),
+            ("copy", fields_of::<crate::write::TransferRequest>()),
+            ("rename", fields_of::<crate::write::RenameRequest>()),
+            ("compress", fields_of::<crate::write::CompressRequest>()),
+            ("move", fields_of::<crate::write::TransferRequest>()),
+            ("trash", fields_of::<crate::write::TrashRequest>()),
             ("extract_archive", fields_of::<crate::write::ExtractRequest>()),
             ("folder_sizes", fields_of::<crate::read::FolderSizesRequest>()),
         ]

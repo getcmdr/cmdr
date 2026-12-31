@@ -17,8 +17,8 @@ fn classes() -> [(&'static str, ToolId, bool); 9] {
         ("Memory", ToolId::MemoryWrite, true),
         ("Session", ToolId::ConnectVolume, false),
         ("AppState", ToolId::NavToParent, false),
-        ("Initiate", ToolId::Copy, false),
-        ("LightWrite", ToolId::Mkdir, false),
+        ("Initiate", ToolId::InitiateCopy, false),
+        ("LightWrite", ToolId::CreateFolderInPane, false),
         ("Sensitive", ToolId::Quit, false),
     ]
 }

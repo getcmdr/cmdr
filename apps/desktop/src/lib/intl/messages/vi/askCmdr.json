@@ -1791,76 +1791,76 @@
   "@askCmdr.tool.select.tried": {
     "sourceHash": "e87c070"
   },
-  "askCmdr.tool.copy.doing": "Đang mở hộp thoại Sao chép",
-  "@askCmdr.tool.copy.doing": {
+  "askCmdr.tool.initiateCopy.doing": "Đang mở hộp thoại Sao chép",
+  "@askCmdr.tool.initiateCopy.doing": {
     "sourceHash": "f12697b"
   },
-  "askCmdr.tool.copy.done": "Đã mở hộp thoại Sao chép",
-  "@askCmdr.tool.copy.done": {
+  "askCmdr.tool.initiateCopy.done": "Đã mở hộp thoại Sao chép",
+  "@askCmdr.tool.initiateCopy.done": {
     "sourceHash": "08643aa"
   },
-  "askCmdr.tool.copy.tried": "Đã thử mở hộp thoại Sao chép",
-  "@askCmdr.tool.copy.tried": {
+  "askCmdr.tool.initiateCopy.tried": "Đã thử mở hộp thoại Sao chép",
+  "@askCmdr.tool.initiateCopy.tried": {
     "sourceHash": "ca20124"
   },
-  "askCmdr.tool.copyItems.doing": "Đang sao chép tệp",
-  "@askCmdr.tool.copyItems.doing": {
+  "askCmdr.tool.copy.doing": "Đang sao chép tệp",
+  "@askCmdr.tool.copy.doing": {
     "sourceHash": "9d62832"
   },
-  "askCmdr.tool.copyItems.done": "Đã xử lý một yêu cầu sao chép",
-  "@askCmdr.tool.copyItems.done": {
+  "askCmdr.tool.copy.done": "Đã xử lý một yêu cầu sao chép",
+  "@askCmdr.tool.copy.done": {
     "sourceHash": "705edbe"
   },
-  "askCmdr.tool.copyItems.tried": "Đã thử sao chép tệp",
-  "@askCmdr.tool.copyItems.tried": {
+  "askCmdr.tool.copy.tried": "Đã thử sao chép tệp",
+  "@askCmdr.tool.copy.tried": {
     "sourceHash": "a1404a5"
   },
-  "askCmdr.tool.renameItems.doing": "Đang đổi tên tệp",
-  "@askCmdr.tool.renameItems.doing": {
+  "askCmdr.tool.rename.doing": "Đang đổi tên tệp",
+  "@askCmdr.tool.rename.doing": {
     "sourceHash": "c4c9db3"
   },
-  "askCmdr.tool.renameItems.done": "Đã xử lý một yêu cầu đổi tên",
-  "@askCmdr.tool.renameItems.done": {
+  "askCmdr.tool.rename.done": "Đã xử lý một yêu cầu đổi tên",
+  "@askCmdr.tool.rename.done": {
     "sourceHash": "5a9d1d4"
   },
-  "askCmdr.tool.renameItems.tried": "Đã thử đổi tên tệp",
-  "@askCmdr.tool.renameItems.tried": {
+  "askCmdr.tool.rename.tried": "Đã thử đổi tên tệp",
+  "@askCmdr.tool.rename.tried": {
     "sourceHash": "e139b10"
   },
-  "askCmdr.tool.compressItems.doing": "Đang nén tệp",
-  "@askCmdr.tool.compressItems.doing": {
+  "askCmdr.tool.compress.doing": "Đang nén tệp",
+  "@askCmdr.tool.compress.doing": {
     "sourceHash": "e73644e"
   },
-  "askCmdr.tool.compressItems.done": "Đã xử lý một yêu cầu nén",
-  "@askCmdr.tool.compressItems.done": {
+  "askCmdr.tool.compress.done": "Đã xử lý một yêu cầu nén",
+  "@askCmdr.tool.compress.done": {
     "sourceHash": "c4b01df"
   },
-  "askCmdr.tool.compressItems.tried": "Đã thử nén tệp",
-  "@askCmdr.tool.compressItems.tried": {
+  "askCmdr.tool.compress.tried": "Đã thử nén tệp",
+  "@askCmdr.tool.compress.tried": {
     "sourceHash": "3a751b9"
   },
-  "askCmdr.tool.moveItems.doing": "Đang di chuyển tệp",
-  "@askCmdr.tool.moveItems.doing": {
+  "askCmdr.tool.move.doing": "Đang di chuyển tệp",
+  "@askCmdr.tool.move.doing": {
     "sourceHash": "a5860e0"
   },
-  "askCmdr.tool.moveItems.done": "Đã xử lý một yêu cầu di chuyển",
-  "@askCmdr.tool.moveItems.done": {
+  "askCmdr.tool.move.done": "Đã xử lý một yêu cầu di chuyển",
+  "@askCmdr.tool.move.done": {
     "sourceHash": "2654aee"
   },
-  "askCmdr.tool.moveItems.tried": "Đã thử di chuyển tệp",
-  "@askCmdr.tool.moveItems.tried": {
+  "askCmdr.tool.move.tried": "Đã thử di chuyển tệp",
+  "@askCmdr.tool.move.tried": {
     "sourceHash": "3e4bfd6"
   },
-  "askCmdr.tool.trashItems.doing": "Đang gỡ bỏ tệp",
-  "@askCmdr.tool.trashItems.doing": {
+  "askCmdr.tool.trash.doing": "Đang gỡ bỏ tệp",
+  "@askCmdr.tool.trash.doing": {
     "sourceHash": "52d686d"
   },
-  "askCmdr.tool.trashItems.done": "Đã xử lý một yêu cầu gỡ bỏ",
-  "@askCmdr.tool.trashItems.done": {
+  "askCmdr.tool.trash.done": "Đã xử lý một yêu cầu gỡ bỏ",
+  "@askCmdr.tool.trash.done": {
     "sourceHash": "521b63b"
   },
-  "askCmdr.tool.trashItems.tried": "Đã thử gỡ bỏ tệp",
-  "@askCmdr.tool.trashItems.tried": {
+  "askCmdr.tool.trash.tried": "Đã thử gỡ bỏ tệp",
+  "@askCmdr.tool.trash.tried": {
     "sourceHash": "6003533"
   },
   "askCmdr.tool.extractArchive.doing": "Đang giải nén tệp nén",
@@ -1875,40 +1875,40 @@
   "@askCmdr.tool.extractArchive.tried": {
     "sourceHash": "d596bd7"
   },
-  "askCmdr.tool.move.doing": "Đang mở hộp thoại Di chuyển",
-  "@askCmdr.tool.move.doing": {
+  "askCmdr.tool.initiateMove.doing": "Đang mở hộp thoại Di chuyển",
+  "@askCmdr.tool.initiateMove.doing": {
     "sourceHash": "4320e9e"
   },
-  "askCmdr.tool.move.done": "Đã mở hộp thoại Di chuyển",
-  "@askCmdr.tool.move.done": {
+  "askCmdr.tool.initiateMove.done": "Đã mở hộp thoại Di chuyển",
+  "@askCmdr.tool.initiateMove.done": {
     "sourceHash": "dc9afd0"
   },
-  "askCmdr.tool.move.tried": "Đã thử mở hộp thoại Di chuyển",
-  "@askCmdr.tool.move.tried": {
+  "askCmdr.tool.initiateMove.tried": "Đã thử mở hộp thoại Di chuyển",
+  "@askCmdr.tool.initiateMove.tried": {
     "sourceHash": "6d259bf"
   },
-  "askCmdr.tool.compress.doing": "Đang mở hộp thoại Nén",
-  "@askCmdr.tool.compress.doing": {
+  "askCmdr.tool.initiateCompress.doing": "Đang mở hộp thoại Nén",
+  "@askCmdr.tool.initiateCompress.doing": {
     "sourceHash": "3a5f25d"
   },
-  "askCmdr.tool.compress.done": "Đã mở hộp thoại Nén",
-  "@askCmdr.tool.compress.done": {
+  "askCmdr.tool.initiateCompress.done": "Đã mở hộp thoại Nén",
+  "@askCmdr.tool.initiateCompress.done": {
     "sourceHash": "486c68f"
   },
-  "askCmdr.tool.compress.tried": "Đã thử mở hộp thoại Nén",
-  "@askCmdr.tool.compress.tried": {
+  "askCmdr.tool.initiateCompress.tried": "Đã thử mở hộp thoại Nén",
+  "@askCmdr.tool.initiateCompress.tried": {
     "sourceHash": "05ee679"
   },
-  "askCmdr.tool.changeAttributes.doing": "Đang mở hộp thoại Thay đổi thuộc tính",
-  "@askCmdr.tool.changeAttributes.doing": {
+  "askCmdr.tool.initiateChangeAttributes.doing": "Đang mở hộp thoại Thay đổi thuộc tính",
+  "@askCmdr.tool.initiateChangeAttributes.doing": {
     "sourceHash": "399541d"
   },
-  "askCmdr.tool.changeAttributes.done": "Đã mở hộp thoại Thay đổi thuộc tính",
-  "@askCmdr.tool.changeAttributes.done": {
+  "askCmdr.tool.initiateChangeAttributes.done": "Đã mở hộp thoại Thay đổi thuộc tính",
+  "@askCmdr.tool.initiateChangeAttributes.done": {
     "sourceHash": "c7d7a7e"
   },
-  "askCmdr.tool.changeAttributes.tried": "Đã thử mở hộp thoại Thay đổi thuộc tính",
-  "@askCmdr.tool.changeAttributes.tried": {
+  "askCmdr.tool.initiateChangeAttributes.tried": "Đã thử mở hộp thoại Thay đổi thuộc tính",
+  "@askCmdr.tool.initiateChangeAttributes.tried": {
     "sourceHash": "6c5e472"
   },
   "askCmdr.tool.compareFolders.doing": "Đang so sánh hai cây thư mục",
@@ -1939,28 +1939,28 @@
   "@askCmdr.tool.proposeSync.tried": {
     "sourceHash": "7615a0d"
   },
-  "askCmdr.tool.delete.doing": "Đang mở hộp thoại Xóa",
-  "@askCmdr.tool.delete.doing": {
+  "askCmdr.tool.initiateDelete.doing": "Đang mở hộp thoại Xóa",
+  "@askCmdr.tool.initiateDelete.doing": {
     "sourceHash": "d32692c"
   },
-  "askCmdr.tool.delete.done": "Đã mở hộp thoại Xóa",
-  "@askCmdr.tool.delete.done": {
+  "askCmdr.tool.initiateDelete.done": "Đã mở hộp thoại Xóa",
+  "@askCmdr.tool.initiateDelete.done": {
     "sourceHash": "bb1551b"
   },
-  "askCmdr.tool.delete.tried": "Đã thử mở hộp thoại Xóa",
-  "@askCmdr.tool.delete.tried": {
+  "askCmdr.tool.initiateDelete.tried": "Đã thử mở hộp thoại Xóa",
+  "@askCmdr.tool.initiateDelete.tried": {
     "sourceHash": "f713143"
   },
-  "askCmdr.tool.rename.doing": "Đang mở ô đổi tên",
-  "@askCmdr.tool.rename.doing": {
+  "askCmdr.tool.initiateRename.doing": "Đang mở ô đổi tên",
+  "@askCmdr.tool.initiateRename.doing": {
     "sourceHash": "c808a09"
   },
-  "askCmdr.tool.rename.done": "Đã mở ô đổi tên",
-  "@askCmdr.tool.rename.done": {
+  "askCmdr.tool.initiateRename.done": "Đã mở ô đổi tên",
+  "@askCmdr.tool.initiateRename.done": {
     "sourceHash": "4e17e71"
   },
-  "askCmdr.tool.rename.tried": "Đã thử mở ô đổi tên",
-  "@askCmdr.tool.rename.tried": {
+  "askCmdr.tool.initiateRename.tried": "Đã thử mở ô đổi tên",
+  "@askCmdr.tool.initiateRename.tried": {
     "sourceHash": "576a72e"
   },
   "askCmdr.tool.multiRename.doing": "Đang soạn tên mới",
@@ -1975,28 +1975,28 @@
   "@askCmdr.tool.multiRename.tried": {
     "sourceHash": "3595757"
   },
-  "askCmdr.tool.mkdir.doing": "Đang tạo thư mục",
-  "@askCmdr.tool.mkdir.doing": {
+  "askCmdr.tool.createFolder.doing": "Đang tạo thư mục",
+  "@askCmdr.tool.createFolder.doing": {
     "sourceHash": "e1827e9"
   },
-  "askCmdr.tool.mkdir.done": "Đã tạo thư mục",
-  "@askCmdr.tool.mkdir.done": {
+  "askCmdr.tool.createFolder.done": "Đã tạo thư mục",
+  "@askCmdr.tool.createFolder.done": {
     "sourceHash": "af38948"
   },
-  "askCmdr.tool.mkdir.tried": "Đã thử tạo thư mục",
-  "@askCmdr.tool.mkdir.tried": {
+  "askCmdr.tool.createFolder.tried": "Đã thử tạo thư mục",
+  "@askCmdr.tool.createFolder.tried": {
     "sourceHash": "ce4aae3"
   },
-  "askCmdr.tool.mkfile.doing": "Đang tạo tệp",
-  "@askCmdr.tool.mkfile.doing": {
+  "askCmdr.tool.createFile.doing": "Đang tạo tệp",
+  "@askCmdr.tool.createFile.doing": {
     "sourceHash": "689cfca"
   },
-  "askCmdr.tool.mkfile.done": "Đã tạo tệp",
-  "@askCmdr.tool.mkfile.done": {
+  "askCmdr.tool.createFile.done": "Đã tạo tệp",
+  "@askCmdr.tool.createFile.done": {
     "sourceHash": "ca289f0"
   },
-  "askCmdr.tool.mkfile.tried": "Đã thử tạo tệp",
-  "@askCmdr.tool.mkfile.tried": {
+  "askCmdr.tool.createFile.tried": "Đã thử tạo tệp",
+  "@askCmdr.tool.createFile.tried": {
     "sourceHash": "7d64656"
   },
   "askCmdr.tool.refresh.doing": "Đang làm mới một khung",
@@ -2423,12 +2423,12 @@
   "@askCmdr.tool.unlock.place.tried": {
     "sourceHash": "3c519dd"
   },
-  "askCmdr.tool.mkdir.waiting": "Đã mở hộp thoại Thư mục mới",
-  "@askCmdr.tool.mkdir.waiting": {
+  "askCmdr.tool.createFolder.waiting": "Đã mở hộp thoại Thư mục mới",
+  "@askCmdr.tool.createFolder.waiting": {
     "sourceHash": "fa83e05"
   },
-  "askCmdr.tool.mkfile.waiting": "Đã mở hộp thoại Tệp mới",
-  "@askCmdr.tool.mkfile.waiting": {
+  "askCmdr.tool.createFile.waiting": "Đã mở hộp thoại Tệp mới",
+  "@askCmdr.tool.createFile.waiting": {
     "sourceHash": "651559c"
   },
   "askCmdr.tool.outcome.awaitingPerson": "đang chờ bạn",

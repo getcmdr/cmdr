@@ -447,7 +447,7 @@ describeSmb('SMB share browsing', () => {
     await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
     await mcpCall('move_cursor', { pane: 'left', filename: SMB_GUEST_SHARE })
 
-    const answer = await mcpCallRaw('copy', { pane: 'left' })
+    const answer = await mcpCallRaw('initiate_copy', { pane: 'left' })
     expect(answer.error, 'a share list is no copy source').toBeDefined()
 
     await dispatchMenuCommand(tauriPage, 'file.copy')

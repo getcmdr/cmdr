@@ -33,7 +33,7 @@ export const REMEMBERED_CONFLICT_POLICY_SETTING = 'fileOperations.defaultConflic
 
 /**
  * Where the dialog's current policy came from: the saved setting, the person's
- * own pick in the radios, what an MCP `copy` / `move` opened it on, or a
+ * own pick in the radios, what an MCP `initiate_copy` / `initiate_move` opened it on, or a
  * `dialog_confirm` that named one.
  */
 export type ConflictPolicySource = 'remembered' | 'picked' | 'preset' | 'explicit'

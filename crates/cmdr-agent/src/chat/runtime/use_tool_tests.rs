@@ -64,9 +64,9 @@ async fn through_the_gate(call: (ToolId, Value), origin: TurnOrigin) -> Value {
 #[tokio::test]
 async fn admit_judges_the_tool_it_names_on_every_origin() {
     for origin in [TurnOrigin::Wake, TurnOrigin::Outcomes] {
-        let answer = through_the_gate(use_tool("delete", json!({ "pane": "left" })), origin).await;
+        let answer = through_the_gate(use_tool("initiate_delete", json!({ "pane": "left" })), origin).await;
         assert_eq!(answer["refusal"], "refusedInBackground", "{answer}");
-        assert_eq!(answer["requested"], "delete", "{answer}");
+        assert_eq!(answer["requested"], "initiate_delete", "{answer}");
     }
     for origin in [TurnOrigin::Text, TurnOrigin::Resume, TurnOrigin::Wake] {
         let answer = through_the_gate(use_tool("dialog_confirm", json!({})), origin).await;
@@ -77,7 +77,7 @@ async fn admit_judges_the_tool_it_names_on_every_origin() {
 
 /// The inner call answers to its own schema, and `use_tool`'s own closed one refuses anything beside
 /// `name` and `params`, rather than acting on less than was asked.
-/// `sort` stands in for any deferred tool: `tag` needs macOS Finder tags, so on Linux it refuses as unavailable before the schema gate runs.
+/// `sort` stands in for any deferred tool: `tag_in_pane` needs macOS Finder tags, so on Linux it refuses as unavailable before the schema gate runs.
 #[tokio::test]
 async fn the_schema_gate_reads_the_inner_call_and_a_stray_key_refuses_by_name() {
     let answer = through_the_gate(use_tool("sort", json!({ "notAParameter": true })), TurnOrigin::Text).await;
@@ -100,7 +100,7 @@ async fn the_schema_gate_reads_the_inner_call_and_a_stray_key_refuses_by_name() 
 #[tokio::test]
 async fn nesting_refuses_and_runs_nothing() {
     for target in ["use_tool", "tool_details"] {
-        let answer = through_the_gate(use_tool(target, json!({ "name": "delete" })), TurnOrigin::Text).await;
+        let answer = through_the_gate(use_tool(target, json!({ "name": "initiate_delete" })), TurnOrigin::Text).await;
         assert!(answer["problem"].as_str().is_some(), "{target}: {answer}");
     }
 }
@@ -129,7 +129,7 @@ async fn a_name_outside_the_table_refuses_like_any_other() {
 /// The model can skip the wrapper: a deferred tool parses like any other, and runs the same way.
 #[tokio::test]
 async fn a_deferred_tool_called_directly_works_too() {
-    let answer = through_the_gate((ToolId::Tag, json!({ "notAParameter": true })), TurnOrigin::Text).await;
+    let answer = through_the_gate((ToolId::TagInPane, json!({ "notAParameter": true })), TurnOrigin::Text).await;
     assert_eq!(
         answer["data"]["unknownProperties"],
         json!(["notAParameter"]),
@@ -233,6 +233,44 @@ async fn a_guessed_name_is_pointed_at_the_tool_it_was_reaching_for() {
     let answer = through_the_gate(use_tool("read_logs", json!({})), TurnOrigin::Text).await;
     assert_eq!(answer["closest"][0], "read_resource", "{answer}");
     assert_eq!(answer["tool"]["name"], "read_resource", "{answer}");
+}
+
+/// A model with the old names in its head, or in an old chat, hears the new one and nothing runs. Where the old
+/// name is another tool's now, the `pane` it sends gives it away.
+#[tokio::test]
+async fn an_old_name_is_answered_with_the_new_one() {
+    for (call, new, deferred) in [
+        (
+            (ToolId::from_wire_name("delete"), json!({ "pane": "left" })),
+            "initiate_delete",
+            false,
+        ),
+        (
+            use_tool("mkfile", json!({ "pane": "left" })),
+            "create_file_in_pane",
+            true,
+        ),
+        (
+            use_tool("copy_items", json!({ "paths": ["/a"], "destination": "/b" })),
+            "copy",
+            true,
+        ),
+    ] {
+        let answer = through_the_gate(call.clone(), TurnOrigin::Text).await;
+        assert_eq!(answer["available"], false, "{call:?}: {answer}");
+        assert_eq!(answer["refusal"], "toolRenamed", "{call:?}: {answer}");
+        assert_eq!(answer["renamedTo"], new, "{call:?}: {answer}");
+        assert_eq!(answer["tool"]["name"] == new, deferred, "{call:?}: {answer}");
+    }
+
+    for call in [
+        (ToolId::from_wire_name("copy"), json!({ "pane": "left" })),
+        use_tool("copy", json!({ "pane": "left", "onConflict": "stop" })),
+    ] {
+        let answer = through_the_gate(call.clone(), TurnOrigin::Text).await;
+        assert_eq!(answer["data"]["refusal"], "invalidParams", "{call:?}: {answer}");
+        assert_eq!(answer["data"]["renamedTo"], "initiate_copy", "{call:?}: {answer}");
+    }
 }
 
 /// "Open a new tab" reads as a dialog to a weak model, and the refusal sends it to the right tool.
@@ -385,8 +423,8 @@ async fn the_repeat_breaker_keys_on_the_inner_call() {
     let id = conversation(&conn);
     let dispatcher = FailingDispatcher::default();
     let llm = llm_of(vec![
-        vec![use_tool("tag", json!({ "pane": "left" }))],
-        vec![(ToolId::Tag, json!({ "pane": "left" }))],
+        vec![use_tool("tag_in_pane", json!({ "pane": "left" }))],
+        vec![(ToolId::TagInPane, json!({ "pane": "left" }))],
     ]);
     let (tx, _rx) = unbounded_channel();
     run_turn(
@@ -401,7 +439,7 @@ async fn the_repeat_breaker_keys_on_the_inner_call() {
     .await;
 
     assert_eq!(dispatcher.dispatched().len(), 1, "the identical retry never ran");
-    assert_eq!(dispatcher.dispatched()[0].0, "tag");
+    assert_eq!(dispatcher.dispatched()[0].0, "tag_in_pane");
     assert_eq!(last_answer(&llm)["repeatedCall"], true);
 }
 

@@ -225,7 +225,7 @@ export const fileHandlers = {
   },
 
   'file.changeAttributes': ({ explorerRef, dispatchArgs }) => {
-    // Arg-less from ⌃A, the menus, and the palette; the `change_attributes` tool names the pane,
+    // Arg-less from ⌃A, the menus, and the palette; the `initiate_change_attributes` tool names the pane,
     // its prefill, and a round trip to answer once the dialog is up.
     const args = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.changeAttributes']
     detached(explorerRef?.openChangeAttributesDialog(args))
@@ -257,7 +257,7 @@ export const fileHandlers = {
     const args = dispatchArgs as CommandArgs['file.rename'] | undefined
     // On the Servers volume, Rename is "Edit server…": the name is what a server has to
     // rename. ❗ Opened, ❌ never awaited: the sheet stays up as long as the user types.
-    // ❗ Except MCP `rename` on a share list, which names a ROW to rename: Edit server
+    // ❗ Except MCP `initiate_rename` on a share list, which names a ROW to rename: Edit server
     // would open a sheet the agent never asked for, so the rename refuses it, typed.
     const mcpRenameOnShareList =
       args?.mcpRequestId !== undefined &&
@@ -266,7 +266,7 @@ export const fileHandlers = {
       detached(serverInView(explorerRef).then(editServerInView))
       return
     }
-    // Arg-less from F2 / the palette (seed the current name); the MCP `rename`
+    // Arg-less from F2 / the palette (seed the current name); the MCP `initiate_rename`
     // tool passes `{ initialName, expectedName }` to seed a proposed name and pin
     // activation to the target row.
     explorerRef?.startRename(args)
@@ -291,7 +291,7 @@ export const fileHandlers = {
 
   'file.copy': ({ explorerRef, dispatchArgs }) => {
     // Arg-less from the F-bar / palette / keyboard (open the dialog with no
-    // preset); the MCP `copy` tool passes `{ pane, onConflict, mcpRequestId, initiator }`
+    // preset); the MCP `initiate_copy` tool passes `{ pane, onConflict, mcpRequestId, initiator }`
     // to aim it, preset the conflict policy, hear the dialog opened, and tag provenance.
     const copyArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.copy']
     detached(explorerRef?.openCopyDialog(copyArgs))
@@ -318,12 +318,12 @@ export const fileHandlers = {
   },
 
   'file.newFolder': ({ explorerRef, dispatchArgs }) => {
-    // Arg-less from F7 / the palette; the MCP `mkdir` tool with no name passes `{ pane }`
+    // Arg-less from F7 / the palette; the MCP `create_folder_in_pane` tool with no name passes `{ pane }`
     // to target a specific pane, plus `{ initiator }` to tag provenance. (With a name it
     // creates directly, never reaching here.)
     const args = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.newFolder']
     // On the Servers list, F7 is "Add server": the new item a list of servers takes. An
-    // agent's `mkdir` there keeps the folder road and its refusal (it names a folder).
+    // agent's `create_folder_in_pane` there keeps the folder road and its refusal (it names a folder).
     if (onServersList() && args.mcpRequestId === undefined) {
       detached(openAddServer(explorerRef))
       return
@@ -337,11 +337,11 @@ export const fileHandlers = {
   },
 
   'file.delete': ({ explorerRef, dispatchArgs }) => {
-    // The MCP `delete` tool may pass `permanent` (from its `mode`); F8 omits it
+    // The MCP `initiate_delete` tool may pass `permanent` (from its `mode`); F8 omits it
     // (trash-default). The dialog still clamps to permanent on no-trash volumes.
     const deleteArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.delete']
     // On the Servers list, F8 is "Forget": the server under the cursor, after asking. An
-    // agent's `delete` there keeps the delete road and its refusal.
+    // agent's `initiate_delete` there keeps the delete road and its refusal.
     if (onServersList() && deleteArgs.mcpRequestId === undefined) {
       detached(forgetServerInView(explorerRef))
       return

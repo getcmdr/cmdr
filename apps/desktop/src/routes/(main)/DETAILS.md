@@ -402,12 +402,12 @@ The nav-family handlers that take a `pane` (`mcp-nav-to-path`, `mcp-select-names
 `explorerRef.setFocusedPane(pane)` so FE focus matches the backend `PaneStateStore`, whose focused pane the Rust
 `nav_to_path` / `scroll_to` / `select` handlers set optimistically. Without it, FE focus and the backend store diverge
 (`navigate()`'s in-place same-volume arm deliberately keeps focus put for keyboard nav), so `cmdr://state` reports one
-pane focused while a follow-up focused-pane op (`mkdir` / `copy` / `move`) acts on the other — the wrong-pane
-data-safety bug. `mcp-move-cursor`, `mcp-scroll-to`, `mcp-select`, and `mcp-volume-select` don't need the explicit call:
-`moveCursor` (both cursor tools) and `handleMcpSelect` focus internally (❗ after the revision check for a row number,
-on both sides: a refused one moves no focus), and the volume-switch arm shifts focus itself. Don't remove these
-`setFocusedPane` calls. (`mkdir` / `mkfile` additionally carry an optional `pane` so a create never races FE focus
-timing.)
+pane focused while a follow-up focused-pane op (`create_folder_in_pane` / `initiate_copy` / `initiate_move`) acts on the
+other — the wrong-pane data-safety bug. `mcp-move-cursor`, `mcp-scroll-to`, `mcp-select`, and `mcp-volume-select` don't
+need the explicit call: `moveCursor` (both cursor tools) and `handleMcpSelect` focus internally (❗ after the revision
+check for a row number, on both sides: a refused one moves no focus), and the volume-switch arm shifts focus itself.
+Don't remove these `setFocusedPane` calls. (`create_folder_in_pane` / `create_file_in_pane` additionally carry an
+optional `pane` so a create never races FE focus timing.)
 
 A `mcp-key` GoBack/GoForward routes through the bus (`nav.back`/`nav.forward`), whose handlers call
 `explorerRef.navigate({ pane, to: { history: 'back' | 'forward' }, source: 'user' })`, same shape as `nav.parent`

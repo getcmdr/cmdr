@@ -291,7 +291,7 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
 
     // By position, as the cursor was put there: row 0 is `..`, row 1 the one file.
     await mcpCall('select', { pane: 'left', start: 1, count: 1, rowRevision: await mcpRowRevision('left') })
-    await mcpCall('copy', { pane: 'left' })
+    await mcpCall('initiate_copy', { pane: 'left' })
     await mcpCall('dialog_confirm', { type: 'transfer-confirmation' })
     // The folder holds the raw name and nothing else: no U+FFFD look-alike beside it. Polled as
     // hex, so a miss prints the bytes that did land.

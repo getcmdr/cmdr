@@ -1,4 +1,4 @@
-//! `trash_items`: items go to the Trash, by path, with no pane or dialog. Never a delete: a place
+//! `trash`: items go to the Trash, by path, with no pane or dialog. Never a delete: a place
 //! with no Trash refuses `noTrashHere` before anything starts.
 //!
 //! A trash is a source leaving its place whole, like a rename, so it runs the transfer layer's
@@ -235,7 +235,7 @@ impl Tool for TrashItems {
     }
 }
 
-/// `trash_items`: move items to the Trash, planned and gated first, credited to the caller.
+/// `trash`: move items to the Trash, planned and gated first, credited to the caller.
 pub async fn trash_items(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<TrashItems>(host, ctx, params).await
 }

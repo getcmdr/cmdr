@@ -515,7 +515,7 @@ test.describe('MTP file operations', () => {
     await mcpAwaitItem('left', 'Documents')
 
     // Create folder via MCP: mkdir opens the dialog, then we type the name and confirm
-    await mcpCall('mkdir', { pane: 'left' })
+    await mcpCall('create_folder_in_pane', { pane: 'left' })
     await tauriPage.waitForSelector(MKDIR_DIALOG, 5000)
     await tauriPage.waitForSelector(`${MKDIR_DIALOG} input.text-field-control`, 3000)
     await tauriPage.fill(`${MKDIR_DIALOG} input.text-field-control`, 'NewFolder')

@@ -1,6 +1,6 @@
 /**
  * E2E for what Ask Cmdr can do from the rail, and what it can't finish alone, against the real
- * webview. A message `[tool:copy] {"pane":"left"}` makes the rail's fake call that tool through the
+ * webview. A message `[tool:initiate_copy] {"pane":"left"}` makes the rail's fake call that tool through the
  * real gate (`chat/e2e_fake.rs`, `rail_fake_tool_trigger`), so every call here is the agent's.
  *
  * ⚠️ An E2E run is direct mode for outside clients, so `mcpCall` can do what the agent can't. The
@@ -180,7 +180,7 @@ test.describe('Ask Cmdr from the rail', () => {
     const page = tauriPage as TauriPage
     const fixtureRoot = getFixtureRoot()
     await selectFileA(fixtureRoot)
-    await agentCalls(page, 'mkdir', { pane: 'right', name: 'made-by-the-agent' })
+    await agentCalls(page, 'create_folder_in_pane', { pane: 'right', name: 'made-by-the-agent' })
     await expect
       .poll(() => fs.existsSync(path.join(fixtureRoot, 'right', 'made-by-the-agent')), { timeout: waitBudget(5000) })
       .toBeTruthy()
@@ -194,9 +194,9 @@ test.describe('Ask Cmdr from the rail', () => {
     await selectFileA(fixtureRoot)
 
     for (const [tool, dialog] of [
-      ['copy', TRANSFER],
-      ['move', TRANSFER],
-      ['delete', DELETE],
+      ['initiate_copy', TRANSFER],
+      ['initiate_move', TRANSFER],
+      ['initiate_delete', DELETE],
     ]) {
       await agentCalls(page, tool, { pane: 'left' })
       await untilOpenAndArmed(page, dialog)
@@ -209,7 +209,7 @@ test.describe('Ask Cmdr from the rail', () => {
       expect(fs.existsSync(path.join(fixtureRoot, 'right', 'file-a.txt'))).toBe(false)
     }
 
-    await agentCalls(page, 'rename', { pane: 'left', name: 'file-a.txt', newName: 'renamed.txt' })
+    await agentCalls(page, 'initiate_rename', { pane: 'left', name: 'file-a.txt', newName: 'renamed.txt' })
     await expect
       .poll(
         () =>
@@ -236,7 +236,7 @@ test.describe('Ask Cmdr from the rail', () => {
     const fixtureRoot = getFixtureRoot()
     await selectFileA(fixtureRoot)
 
-    await agentCalls(page, 'rename', { pane: 'left', name: 'file-a.txt', newName: 'file-b.txt' })
+    await agentCalls(page, 'initiate_rename', { pane: 'left', name: 'file-a.txt', newName: 'file-b.txt' })
     await expect
       .poll(
         () =>
@@ -263,7 +263,7 @@ test.describe('Ask Cmdr from the rail', () => {
     const page = tauriPage as TauriPage
     const fixtureRoot = getFixtureRoot()
     await selectFileA(fixtureRoot)
-    await agentCalls(page, 'copy', { pane: 'left' })
+    await agentCalls(page, 'initiate_copy', { pane: 'left' })
     await untilOpenAndArmed(page, TRANSFER)
 
     const confirm = { type: TRANSFER }
@@ -292,9 +292,9 @@ test.describe('Ask Cmdr from the rail', () => {
     await mcpCall('set_setting', { id: SKIP_CONFIRMATION, value: true })
     try {
       for (const [tool, dialog] of [
-        ['copy', TRANSFER],
-        ['move', TRANSFER],
-        ['delete', DELETE],
+        ['initiate_copy', TRANSFER],
+        ['initiate_move', TRANSFER],
+        ['initiate_delete', DELETE],
       ]) {
         await agentCalls(page, tool, { pane: 'left' })
         await untilOpenAndArmed(page, dialog)
@@ -325,7 +325,7 @@ test.describe('Ask Cmdr from the rail', () => {
     const copied = path.join(fixtureRoot, 'right', 'file-a.txt')
     await selectFileA(fixtureRoot)
 
-    await agentCalls(page, 'copy', { pane: 'left' })
+    await agentCalls(page, 'initiate_copy', { pane: 'left' })
     await untilOpenAndArmed(page, TRANSFER)
     await clickButtonByText(page, `${dialogSelector(TRANSFER)} .btn-primary`, 'Copy')
     await expect.poll(() => fs.existsSync(copied), { timeout: waitBudget(10000) }).toBeTruthy()

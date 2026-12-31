@@ -4148,8 +4148,8 @@
     "decision": "Remove from a list",
     "exceptions": {
       "commands.queueToggleSelected.label": "Taking a queue row out of the selection is unticking it: «снять выбор», as «снять выделение» for files.",
-      "askCmdr.tool.trashItems.done": "This \"remove\" is a move to the trash, and Russian names the trash «Корзина» on macOS and Windows alike, so the line says «перемещение в Корзину» (the move-to-trash ruling) on every platform.",
-      "askCmdr.tool.trashItems.tried": "This \"remove\" is a move to the trash, and Russian names the trash «Корзина» on macOS and Windows alike, so the line says «переместить файлы в Корзину» (the move-to-trash ruling) on every platform."
+      "askCmdr.tool.trash.done": "This \"remove\" is a move to the trash, and Russian names the trash «Корзина» on macOS and Windows alike, so the line says «перемещение в Корзину» (the move-to-trash ruling) on every platform.",
+      "askCmdr.tool.trash.tried": "This \"remove\" is a move to the trash, and Russian names the trash «Корзина» on macOS and Windows alike, so the line says «переместить файлы в Корзину» (the move-to-trash ruling) on every platform."
     }
   },
   "rename": {

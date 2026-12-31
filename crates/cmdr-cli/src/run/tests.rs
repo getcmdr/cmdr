@@ -90,6 +90,7 @@ fn a_refusal_ends_with_its_tokens_code() {
         ("declined", 5),
         ("sourceUnavailable", 6),
         ("unknownTool", 7),
+        ("toolRenamed", 7),
     ] {
         assert_eq!(
             end("copy", refusal(-32602, json!({ "refusal": token })), true).code,
@@ -147,10 +148,10 @@ fn without_json_a_refusal_is_a_sentence_on_stderr_and_nothing_on_stdout() {
 fn a_refusal_names_the_verb_and_the_flag_that_were_typed() {
     let refused = || Reply::Refusal {
         code: -32602,
-        message: "'onConflict' takes 'skip'; got \"a\nb\u{1b}[2J\". Try copy_items again, or trash_items.".to_string(),
+        message: "'onConflict' takes 'skip'; got \"a\nb\u{1b}[2J\". Try list_dir again, or `trash`.".to_string(),
         data: json!({ "refusal": "invalidParams", "field": "onConflict" }),
     };
-    let sentence = "`--on-conflict` takes 'skip'; got \"a\nb\u{1b}[2J\". Try cmdr copy again, or cmdr trash.";
+    let sentence = "`--on-conflict` takes 'skip'; got \"a\nb\u{1b}[2J\". Try cmdr list again, or `cmdr trash`.";
     let as_json = end("copy", refused(), true).out.expect("an object");
     let said: Value = serde_json::from_str(&as_json).expect("JSON");
     assert_eq!(said["message"], sentence);
@@ -160,7 +161,7 @@ fn a_refusal_names_the_verb_and_the_flag_that_were_typed() {
     );
     assert_eq!(
         end("copy", refused(), false).err,
-        [r#"`--on-conflict` takes 'skip'; got "a\nb\u{1b}[2J". Try cmdr copy again, or cmdr trash."#]
+        [r#"`--on-conflict` takes 'skip'; got "a\nb\u{1b}[2J". Try cmdr list again, or `cmdr trash`."#]
     );
 }
 
@@ -176,7 +177,7 @@ fn a_refusal_never_changes_the_name_of_a_file() {
         let out = end("mkdir", reply, true).out.expect("an object");
         serde_json::from_str::<Value>(&out).expect("JSON")["message"].clone()
     };
-    for name in ["list_dir", "name", "old copy_items", "queue cancel"] {
+    for name in ["list_dir", "name", "old list_volumes", "queue cancel"] {
         let taken = format!("Something named '{name}' already exists there, or two renames would land on it.");
         assert_eq!(said(&taken, json!({ "refusal": "alreadyExists", "name": name })), taken);
         let path = format!("/Users/test_user_1/{name}");
@@ -400,7 +401,7 @@ const COPY: [&str; 4] = ["copy", "/a", "/b", "--json"];
 fn copying(statuses: Vec<Vec<Heard>>) -> impl FnMut(&str, &Value) -> Vec<Heard> {
     let mut statuses = statuses.into_iter();
     move |tool, _| match tool {
-        "copy_items" => vec![started()],
+        "copy" => vec![started()],
         "operation_status" => statuses.next().expect("asked once more than there's an answer"),
         other => panic!("nobody asked for {other}"),
     }
@@ -502,7 +503,7 @@ fn a_timeout_ends_the_wait_and_leaves_the_job() {
 fn ctrl_c_cancels_the_job_and_waits_until_it_has_stopped() {
     let mut waits = 0;
     let ran = ran(&COPY, false, move |tool, arguments| match tool {
-        "copy_items" => vec![started()],
+        "copy" => vec![started()],
         "operation_status" => {
             waits += 1;
             // Its answer comes once the job has stopped.
@@ -539,7 +540,7 @@ fn ctrl_c_cancels_the_job_and_waits_until_it_has_stopped() {
 fn after_ctrl_c_no_ending_is_anything_but_130() {
     for (exit, says) in [(0, "done before"), (11, "can't say")] {
         let ran = ran(&COPY, false, move |tool, _| match tool {
-            "copy_items" => vec![started()],
+            "copy" => vec![started()],
             "operation_status" => vec![Heard::CtrlC, settled("completed", exit)],
             _ => vec![],
         });
@@ -552,7 +553,7 @@ fn after_ctrl_c_no_ending_is_anything_but_130() {
 #[test]
 fn ctrl_c_before_the_answer_still_cancels_what_it_started() {
     let ran = ran(&COPY, false, |tool, _| match tool {
-        "copy_items" => vec![Heard::CtrlC, started()],
+        "copy" => vec![Heard::CtrlC, started()],
         "queue" => vec![],
         _ => vec![settled("cancelled", 9)],
     });
@@ -581,7 +582,7 @@ fn ctrl_c_with_a_question_up_ends_at_once_with_nothing_started() {
 #[test]
 fn ctrl_c_cancels_a_job_that_began_as_its_question_was_taken_down() {
     let ran = ran(&COPY, false, |tool, _| match tool {
-        "copy_items" => vec![Heard::CtrlC],
+        "copy" => vec![Heard::CtrlC],
         "ping" => vec![with_id(started(), 2)],
         "queue" => vec![answered(&json!({ "action": "cancel" }), 0, None)],
         "operation_status" => vec![settled("cancelled", 9)],
@@ -602,7 +603,7 @@ fn a_ctrl_c_that_came_with_the_answer_is_no_zero() {
         let mut last = Some(last);
         let ran = ran_under(&ctrl_c, words, false, |_| {
             Box::new(move |tool, _| match tool {
-                "copy_items" => vec![started()],
+                "copy" => vec![started()],
                 _ => {
                     pressed.press();
                     vec![last.take().expect("asked once"), Heard::CtrlC]
@@ -618,7 +619,7 @@ fn a_ctrl_c_that_came_with_the_answer_is_no_zero() {
 #[test]
 fn ctrl_c_on_a_job_still_in_the_queue_says_that_it_never_began() {
     let ran = ran(&COPY, false, |tool, _| match tool {
-        "copy_items" => vec![started()],
+        "copy" => vec![started()],
         "operation_status" => vec![Heard::CtrlC, answered(&json!({ "state": "unknown" }), 6, None)],
         _ => vec![],
     });
@@ -634,7 +635,7 @@ fn a_timeout_doesnt_cut_the_cancel_short() {
         &["copy", "/a", "/b", "--timeout", "0"],
         false,
         move |tool, _| match tool {
-            "copy_items" => vec![started()],
+            "copy" => vec![started()],
             "operation_status" => {
                 waits += 1;
                 match waits {
@@ -679,7 +680,7 @@ fn a_job_that_began_without_all_of_it_never_ends_with_a_zero() {
 fn ctrl_c_that_cmdr_refuses_says_so_and_ends() {
     let mut waits = 0;
     let ran = ran(&COPY, false, move |tool, _| match tool {
-        "copy_items" => vec![started()],
+        "copy" => vec![started()],
         "queue" => vec![Heard::Said(
             json!({ "error": { "code": -32602, "message": "Not from here." } }),
         )],

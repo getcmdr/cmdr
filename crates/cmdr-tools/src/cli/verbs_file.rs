@@ -241,7 +241,9 @@ impl Words {
                 Cli::Verbs(verbs) => verbs,
                 _ => &[],
             };
-            for verb in verbs {
+            // `tag` runs `cmdr tag`, and `tag set` is two plain words too.
+            let own_verb = verbs.iter().find(|verb| verb.name == entry.tool);
+            for verb in verbs.iter().filter(|_| own_verb.is_none()) {
                 for (_, value) in verb.sets {
                     words.insert(format!("{} {value}", entry.tool), format!("cmdr {}", verb.name));
                 }
@@ -257,6 +259,9 @@ impl Words {
                     (None, None) => "Cmdr".to_string(),
                 };
                 words.insert(entry.tool.clone(), word);
+            } else if let Some(verb) = own_verb {
+                // In backticks it does mean the tool.
+                words.insert(format!("`{}`", entry.tool), format!("`cmdr {}`", verb.name));
             }
         }
         words.extend(WORDS_FOR_VIEWS.map(|(view, word)| (view.to_string(), word.to_string())));

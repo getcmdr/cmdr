@@ -1,7 +1,7 @@
 //! The human gate over an agent's path write, end to end with the app's real rules: the plan a
 //! person is asked about, the second read after their yes, and the start that runs from what they
 //! agreed to. Real folders, the app's real `ContentGate` and engine hook, a fake person listening
-//! on the event the dialog listens on. `copy_items`, `move_items`, and `trash_items` are registered over it.
+//! on the event the dialog listens on. `copy`, `move`, and `trash` are registered over it.
 #![cfg(unix)]
 
 use cmdr_fs::testing::test_volume_id;
@@ -789,7 +789,7 @@ async fn a_caution_the_walk_found_names_its_item_and_entry_and_lists_the_item_fi
 }
 
 // ============================================================================
-// `copy_items`: the tool over the layer, with the app's real rules
+// `copy`: the tool over the layer, with the app's real rules
 // ============================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -83,32 +83,32 @@ pub fn create_file() -> Value {
     json::schema_of::<CreateFileRequest>()
 }
 
-/// `tag_items`: Finder color tags on files, by path.
+/// `tag`: Finder color tags on files, by path.
 pub fn tag_items() -> Value {
     json::schema_of::<TagItemsRequest>()
 }
 
-/// `copy_items`: copies of items into a folder, by path.
+/// `copy`: copies of items into a folder, by path.
 pub fn copy_items() -> Value {
     json::schema_of::<TransferRequest>()
 }
 
-/// `rename_items`: new names for items in their own folders, by path.
+/// `rename`: new names for items in their own folders, by path.
 pub fn rename_items() -> Value {
     json::schema_of::<RenameRequest>()
 }
 
-/// `compress_items`: a new zip or 7z archive of items, by path.
+/// `compress`: a new zip or 7z archive of items, by path.
 pub fn compress_items() -> Value {
     json::schema_of::<CompressRequest>()
 }
 
-/// `move_items`: items into a folder, by path.
+/// `move`: items into a folder, by path.
 pub fn move_items() -> Value {
     json::schema_of::<TransferRequest>()
 }
 
-/// `trash_items`: items to the Trash, by path.
+/// `trash`: items to the Trash, by path.
 pub fn trash_items() -> Value {
     json::schema_of::<TrashRequest>()
 }

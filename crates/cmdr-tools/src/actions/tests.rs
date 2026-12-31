@@ -175,7 +175,7 @@ async fn test_validate_path_exists() {
     assert!(validate_path_exists("smb://server/share/missing").await.is_ok());
 }
 
-/// The `rename` tool opens only what a person's F2 could (#529): no rename
+/// The `initiate_rename` tool opens only what a person's F2 could (#529): no rename
 /// inside the read-only `.git/worktrees/` portal pane, none of a `.git/` listing's
 /// category rows (they stand in for git's real folders), and none onto one.
 #[test]

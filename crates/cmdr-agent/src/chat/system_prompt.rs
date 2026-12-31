@@ -16,7 +16,7 @@
 //! What it must always carry (the tests pin each one):
 //! - **what it can start, and what waits for a person**: the four ways a change goes, `awaitingPerson`
 //!   as "the dialog is open, nothing has happened yet" (the mirror of `readyForReview`), a decline
-//!   that sticks, `tag` writing with no question and undoing through `operations_rollback`, an unknown outcome that may still be running, what a turn Cmdr
+//!   that sticks, `tag_in_pane` writing with no question and undoing through `operations_rollback`, an unknown outcome that may still be running, what a turn Cmdr
 //!   started can't do, and dialogs for now vs. plans for later. A model told it can't touch anything
 //!   refuses what it can do, and one told only that it can says "copied" over an open dialog,
 //! - **the tools past the core**, one generated line each (`{{more_tools}}`, from the table), and the

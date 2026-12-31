@@ -1,4 +1,4 @@
-//! The `tag` tool's named-tag actions, macOS only like the rest of it (`tags.rs` declares this
+//! The `tag_in_pane` tool's named-tag actions, macOS only like the rest of it (`tags.rs` declares this
 //! under its one gate): `add` / `remove` through the tag editor's write, and `rename` as the
 //! managed operation the rename dialog starts.
 

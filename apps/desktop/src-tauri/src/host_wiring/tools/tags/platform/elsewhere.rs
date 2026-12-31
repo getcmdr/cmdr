@@ -1,4 +1,4 @@
-//! No Finder tags here: `tag_items` answers "unavailable".
+//! No Finder tags here: `tag` answers "unavailable".
 
 use std::sync::Arc;
 

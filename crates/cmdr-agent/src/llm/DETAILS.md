@@ -95,12 +95,12 @@ Caveats for the picker:
 (the genai `fn_name`, the DB token, and the IPC string are one identical value). `mcp_tools!` generates it from the tool
 table, one variant per entry; `types.rs` re-exports it (`crates/cmdr-tools/DETAILS.md` § The table). `from_wire_name` is
 total: a name outside the table resolves to `Unrecognized` rather than failing, so the raw name stays representable for
-the transparent UI and the typed "tool not available" result. Being known says nothing about being allowed: `delete`
-parses as `ToolId::Delete`, and the gate refuses it by a typed view-membership check, never a string match
-(`../tool_gate.rs::refuse_unavailable`). `ToolId::KNOWN` is every table entry and excludes `Unrecognized` by design. A
-stored call reloads through the same parse, so an old thread's refused `delete` line now reads as that tool, refused.
-`NothingToSuggest` is the odd one out — a pure SIGNAL whose handler changes nothing, so that a wake's outcome is
-observable typed rather than read out of the model's wording.
+the transparent UI and the typed "tool not available" result. Being known says nothing about being allowed:
+`initiate_delete` parses as `ToolId::InitiateDelete`, and the gate refuses it by a typed view-membership check, never a
+string match (`../tool_gate.rs::refuse_unavailable`). `ToolId::KNOWN` is every table entry and excludes `Unrecognized`
+by design. A stored call reloads through the same parse, so an old thread's refused `initiate_delete` line now reads as
+that tool, refused. `NothingToSuggest` is the odd one out — a pure SIGNAL whose handler changes nothing, so that a
+wake's outcome is observable typed rather than read out of the model's wording.
 
 ## Tests
 

@@ -532,7 +532,7 @@ export interface AttributesDialogPropsData {
   initiator: Initiator
   /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
   guard?: boolean
-  /** The change it starts from, set as if clicked (the `change_attributes` tool). */
+  /** The change it starts from, set as if clicked (the `initiate_change_attributes` tool). */
   prefill?: AttributeChangeRequest
 }
 

@@ -36,7 +36,7 @@ const INSTRUCTIONS: &str = concat!(
     "positions, and selections before taking actions. Most tools target a specific pane (left ",
     "or right); the state resource tells you which pane is focused. Navigation tools ",
     "(nav_to_path, nav_to_parent, nav_back, nav_forward) and view tools (sort, set_view_mode, ",
-    "toggle_hidden) affect one pane at a time. File operations like copy work on the current ",
+    "toggle_hidden) affect one pane at a time. File operations like initiate_copy work on the current ",
     "selection and target the opposite pane. The dialog tool manages modal dialogs (settings, ",
     "file viewer, about); only one instance of each type can be open.\n\n",
     "A tool whose description says a person confirms first doesn't reply until that person ",

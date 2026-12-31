@@ -2,7 +2,7 @@
  * E2E for Change attributes: the command's key opens the dialog over the pane's selection, the
  * keyboard changes one bit, Return confirms, the operation lands exactly that bit on every item
  * (each keeps its own value of the rest), and the completion toast's Undo puts each item back.
- * The `change_attributes` tool opens the same dialog prefilled, and nothing changes until a
+ * The `initiate_change_attributes` tool opens the same dialog prefilled, and nothing changes until a
  * person presses Change.
  *
  * A keyboard-only run (arrows, an octal, Return) and the dialog's "nothing can change" state live
@@ -125,7 +125,7 @@ test.describe('Change attributes', () => {
     }
   })
 
-  test('the change_attributes tool opens the dialog prefilled, and only a person’s Change runs it', async ({
+  test('the initiate_change_attributes tool opens the dialog prefilled, and only a person’s Change runs it', async ({
     tauriPage,
   }) => {
     await ensureAppReady(tauriPage)
@@ -140,7 +140,7 @@ test.describe('Change attributes', () => {
 
       expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
       await mcpCall('select', { pane: 'left', names: ['file-a.txt', 'file-b.txt'] })
-      const result = await mcpCall('change_attributes', { pane: 'left', symbolic: 'g-w' })
+      const result = await mcpCall('initiate_change_attributes', { pane: 'left', symbolic: 'g-w' })
       expect(expectAwaitingPerson(result)).toBe('change-attributes')
 
       // Prefilled: Group write shows off, Change is ready, and nothing has changed yet.

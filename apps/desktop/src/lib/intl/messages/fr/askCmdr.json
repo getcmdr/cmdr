@@ -1794,76 +1794,76 @@
   "@askCmdr.tool.select.tried": {
     "sourceHash": "e87c070"
   },
-  "askCmdr.tool.copy.doing": "Ouverture de la boîte de dialogue de copie",
-  "@askCmdr.tool.copy.doing": {
+  "askCmdr.tool.initiateCopy.doing": "Ouverture de la boîte de dialogue de copie",
+  "@askCmdr.tool.initiateCopy.doing": {
     "sourceHash": "f12697b"
   },
-  "askCmdr.tool.copy.done": "A ouvert la boîte de dialogue de copie",
-  "@askCmdr.tool.copy.done": {
+  "askCmdr.tool.initiateCopy.done": "A ouvert la boîte de dialogue de copie",
+  "@askCmdr.tool.initiateCopy.done": {
     "sourceHash": "08643aa"
   },
-  "askCmdr.tool.copy.tried": "A essayé d’ouvrir la boîte de dialogue de copie",
-  "@askCmdr.tool.copy.tried": {
+  "askCmdr.tool.initiateCopy.tried": "A essayé d’ouvrir la boîte de dialogue de copie",
+  "@askCmdr.tool.initiateCopy.tried": {
     "sourceHash": "ca20124"
   },
-  "askCmdr.tool.copyItems.doing": "Copie de fichiers",
-  "@askCmdr.tool.copyItems.doing": {
+  "askCmdr.tool.copy.doing": "Copie de fichiers",
+  "@askCmdr.tool.copy.doing": {
     "sourceHash": "9d62832"
   },
-  "askCmdr.tool.copyItems.done": "A traité une demande de copie",
-  "@askCmdr.tool.copyItems.done": {
+  "askCmdr.tool.copy.done": "A traité une demande de copie",
+  "@askCmdr.tool.copy.done": {
     "sourceHash": "705edbe"
   },
-  "askCmdr.tool.copyItems.tried": "A essayé de copier des fichiers",
-  "@askCmdr.tool.copyItems.tried": {
+  "askCmdr.tool.copy.tried": "A essayé de copier des fichiers",
+  "@askCmdr.tool.copy.tried": {
     "sourceHash": "a1404a5"
   },
-  "askCmdr.tool.renameItems.doing": "Renommage de fichiers",
-  "@askCmdr.tool.renameItems.doing": {
+  "askCmdr.tool.rename.doing": "Renommage de fichiers",
+  "@askCmdr.tool.rename.doing": {
     "sourceHash": "c4c9db3"
   },
-  "askCmdr.tool.renameItems.done": "A traité une demande de renommage",
-  "@askCmdr.tool.renameItems.done": {
+  "askCmdr.tool.rename.done": "A traité une demande de renommage",
+  "@askCmdr.tool.rename.done": {
     "sourceHash": "5a9d1d4"
   },
-  "askCmdr.tool.renameItems.tried": "A essayé de renommer des fichiers",
-  "@askCmdr.tool.renameItems.tried": {
+  "askCmdr.tool.rename.tried": "A essayé de renommer des fichiers",
+  "@askCmdr.tool.rename.tried": {
     "sourceHash": "e139b10"
   },
-  "askCmdr.tool.compressItems.doing": "Compression de fichiers",
-  "@askCmdr.tool.compressItems.doing": {
+  "askCmdr.tool.compress.doing": "Compression de fichiers",
+  "@askCmdr.tool.compress.doing": {
     "sourceHash": "e73644e"
   },
-  "askCmdr.tool.compressItems.done": "A traité une demande de compression",
-  "@askCmdr.tool.compressItems.done": {
+  "askCmdr.tool.compress.done": "A traité une demande de compression",
+  "@askCmdr.tool.compress.done": {
     "sourceHash": "c4b01df"
   },
-  "askCmdr.tool.compressItems.tried": "A essayé de compresser des fichiers",
-  "@askCmdr.tool.compressItems.tried": {
+  "askCmdr.tool.compress.tried": "A essayé de compresser des fichiers",
+  "@askCmdr.tool.compress.tried": {
     "sourceHash": "3a751b9"
   },
-  "askCmdr.tool.moveItems.doing": "Déplacement de fichiers",
-  "@askCmdr.tool.moveItems.doing": {
+  "askCmdr.tool.move.doing": "Déplacement de fichiers",
+  "@askCmdr.tool.move.doing": {
     "sourceHash": "a5860e0"
   },
-  "askCmdr.tool.moveItems.done": "A traité une demande de déplacement",
-  "@askCmdr.tool.moveItems.done": {
+  "askCmdr.tool.move.done": "A traité une demande de déplacement",
+  "@askCmdr.tool.move.done": {
     "sourceHash": "2654aee"
   },
-  "askCmdr.tool.moveItems.tried": "A essayé de déplacer des fichiers",
-  "@askCmdr.tool.moveItems.tried": {
+  "askCmdr.tool.move.tried": "A essayé de déplacer des fichiers",
+  "@askCmdr.tool.move.tried": {
     "sourceHash": "3e4bfd6"
   },
-  "askCmdr.tool.trashItems.doing": "Retrait de fichiers",
-  "@askCmdr.tool.trashItems.doing": {
+  "askCmdr.tool.trash.doing": "Retrait de fichiers",
+  "@askCmdr.tool.trash.doing": {
     "sourceHash": "52d686d"
   },
-  "askCmdr.tool.trashItems.done": "A traité une demande de retrait",
-  "@askCmdr.tool.trashItems.done": {
+  "askCmdr.tool.trash.done": "A traité une demande de retrait",
+  "@askCmdr.tool.trash.done": {
     "sourceHash": "521b63b"
   },
-  "askCmdr.tool.trashItems.tried": "A essayé de retirer des fichiers",
-  "@askCmdr.tool.trashItems.tried": {
+  "askCmdr.tool.trash.tried": "A essayé de retirer des fichiers",
+  "@askCmdr.tool.trash.tried": {
     "sourceHash": "6003533"
   },
   "askCmdr.tool.extractArchive.doing": "Extraction d’une archive",
@@ -1878,40 +1878,40 @@
   "@askCmdr.tool.extractArchive.tried": {
     "sourceHash": "d596bd7"
   },
-  "askCmdr.tool.move.doing": "Ouverture de la boîte de dialogue de déplacement",
-  "@askCmdr.tool.move.doing": {
+  "askCmdr.tool.initiateMove.doing": "Ouverture de la boîte de dialogue de déplacement",
+  "@askCmdr.tool.initiateMove.doing": {
     "sourceHash": "4320e9e"
   },
-  "askCmdr.tool.move.done": "A ouvert la boîte de dialogue de déplacement",
-  "@askCmdr.tool.move.done": {
+  "askCmdr.tool.initiateMove.done": "A ouvert la boîte de dialogue de déplacement",
+  "@askCmdr.tool.initiateMove.done": {
     "sourceHash": "dc9afd0"
   },
-  "askCmdr.tool.move.tried": "A essayé d’ouvrir la boîte de dialogue de déplacement",
-  "@askCmdr.tool.move.tried": {
+  "askCmdr.tool.initiateMove.tried": "A essayé d’ouvrir la boîte de dialogue de déplacement",
+  "@askCmdr.tool.initiateMove.tried": {
     "sourceHash": "6d259bf"
   },
-  "askCmdr.tool.compress.doing": "Ouverture de la boîte de dialogue de compression",
-  "@askCmdr.tool.compress.doing": {
+  "askCmdr.tool.initiateCompress.doing": "Ouverture de la boîte de dialogue de compression",
+  "@askCmdr.tool.initiateCompress.doing": {
     "sourceHash": "3a5f25d"
   },
-  "askCmdr.tool.compress.done": "A ouvert la boîte de dialogue de compression",
-  "@askCmdr.tool.compress.done": {
+  "askCmdr.tool.initiateCompress.done": "A ouvert la boîte de dialogue de compression",
+  "@askCmdr.tool.initiateCompress.done": {
     "sourceHash": "486c68f"
   },
-  "askCmdr.tool.compress.tried": "A essayé d’ouvrir la boîte de dialogue de compression",
-  "@askCmdr.tool.compress.tried": {
+  "askCmdr.tool.initiateCompress.tried": "A essayé d’ouvrir la boîte de dialogue de compression",
+  "@askCmdr.tool.initiateCompress.tried": {
     "sourceHash": "05ee679"
   },
-  "askCmdr.tool.changeAttributes.doing": "Ouverture de la boîte de dialogue Modifier les attributs",
-  "@askCmdr.tool.changeAttributes.doing": {
+  "askCmdr.tool.initiateChangeAttributes.doing": "Ouverture de la boîte de dialogue Modifier les attributs",
+  "@askCmdr.tool.initiateChangeAttributes.doing": {
     "sourceHash": "399541d"
   },
-  "askCmdr.tool.changeAttributes.done": "A ouvert la boîte de dialogue Modifier les attributs",
-  "@askCmdr.tool.changeAttributes.done": {
+  "askCmdr.tool.initiateChangeAttributes.done": "A ouvert la boîte de dialogue Modifier les attributs",
+  "@askCmdr.tool.initiateChangeAttributes.done": {
     "sourceHash": "c7d7a7e"
   },
-  "askCmdr.tool.changeAttributes.tried": "A essayé d’ouvrir la boîte de dialogue Modifier les attributs",
-  "@askCmdr.tool.changeAttributes.tried": {
+  "askCmdr.tool.initiateChangeAttributes.tried": "A essayé d’ouvrir la boîte de dialogue Modifier les attributs",
+  "@askCmdr.tool.initiateChangeAttributes.tried": {
     "sourceHash": "6c5e472"
   },
   "askCmdr.tool.compareFolders.doing": "Comparaison de deux arborescences de dossiers",
@@ -1942,28 +1942,28 @@
   "@askCmdr.tool.proposeSync.tried": {
     "sourceHash": "7615a0d"
   },
-  "askCmdr.tool.delete.doing": "Ouverture de la boîte de dialogue de suppression",
-  "@askCmdr.tool.delete.doing": {
+  "askCmdr.tool.initiateDelete.doing": "Ouverture de la boîte de dialogue de suppression",
+  "@askCmdr.tool.initiateDelete.doing": {
     "sourceHash": "d32692c"
   },
-  "askCmdr.tool.delete.done": "A ouvert la boîte de dialogue de suppression",
-  "@askCmdr.tool.delete.done": {
+  "askCmdr.tool.initiateDelete.done": "A ouvert la boîte de dialogue de suppression",
+  "@askCmdr.tool.initiateDelete.done": {
     "sourceHash": "bb1551b"
   },
-  "askCmdr.tool.delete.tried": "A essayé d’ouvrir la boîte de dialogue de suppression",
-  "@askCmdr.tool.delete.tried": {
+  "askCmdr.tool.initiateDelete.tried": "A essayé d’ouvrir la boîte de dialogue de suppression",
+  "@askCmdr.tool.initiateDelete.tried": {
     "sourceHash": "f713143"
   },
-  "askCmdr.tool.rename.doing": "Ouverture de l’éditeur de renommage",
-  "@askCmdr.tool.rename.doing": {
+  "askCmdr.tool.initiateRename.doing": "Ouverture de l’éditeur de renommage",
+  "@askCmdr.tool.initiateRename.doing": {
     "sourceHash": "c808a09"
   },
-  "askCmdr.tool.rename.done": "A ouvert l’éditeur de renommage",
-  "@askCmdr.tool.rename.done": {
+  "askCmdr.tool.initiateRename.done": "A ouvert l’éditeur de renommage",
+  "@askCmdr.tool.initiateRename.done": {
     "sourceHash": "4e17e71"
   },
-  "askCmdr.tool.rename.tried": "A essayé d’ouvrir l’éditeur de renommage",
-  "@askCmdr.tool.rename.tried": {
+  "askCmdr.tool.initiateRename.tried": "A essayé d’ouvrir l’éditeur de renommage",
+  "@askCmdr.tool.initiateRename.tried": {
     "sourceHash": "576a72e"
   },
   "askCmdr.tool.multiRename.doing": "Préparation de nouveaux noms",
@@ -1978,28 +1978,28 @@
   "@askCmdr.tool.multiRename.tried": {
     "sourceHash": "3595757"
   },
-  "askCmdr.tool.mkdir.doing": "Création d’un dossier",
-  "@askCmdr.tool.mkdir.doing": {
+  "askCmdr.tool.createFolder.doing": "Création d’un dossier",
+  "@askCmdr.tool.createFolder.doing": {
     "sourceHash": "e1827e9"
   },
-  "askCmdr.tool.mkdir.done": "A créé un dossier",
-  "@askCmdr.tool.mkdir.done": {
+  "askCmdr.tool.createFolder.done": "A créé un dossier",
+  "@askCmdr.tool.createFolder.done": {
     "sourceHash": "af38948"
   },
-  "askCmdr.tool.mkdir.tried": "A essayé de créer un dossier",
-  "@askCmdr.tool.mkdir.tried": {
+  "askCmdr.tool.createFolder.tried": "A essayé de créer un dossier",
+  "@askCmdr.tool.createFolder.tried": {
     "sourceHash": "ce4aae3"
   },
-  "askCmdr.tool.mkfile.doing": "Création d’un fichier",
-  "@askCmdr.tool.mkfile.doing": {
+  "askCmdr.tool.createFile.doing": "Création d’un fichier",
+  "@askCmdr.tool.createFile.doing": {
     "sourceHash": "689cfca"
   },
-  "askCmdr.tool.mkfile.done": "A créé un fichier",
-  "@askCmdr.tool.mkfile.done": {
+  "askCmdr.tool.createFile.done": "A créé un fichier",
+  "@askCmdr.tool.createFile.done": {
     "sourceHash": "ca289f0"
   },
-  "askCmdr.tool.mkfile.tried": "A essayé de créer un fichier",
-  "@askCmdr.tool.mkfile.tried": {
+  "askCmdr.tool.createFile.tried": "A essayé de créer un fichier",
+  "@askCmdr.tool.createFile.tried": {
     "sourceHash": "7d64656"
   },
   "askCmdr.tool.refresh.doing": "Actualisation d’un panneau",
@@ -2426,12 +2426,12 @@
   "@askCmdr.tool.unlock.place.tried": {
     "sourceHash": "3c519dd"
   },
-  "askCmdr.tool.mkdir.waiting": "A ouvert la boîte de dialogue Nouveau dossier",
-  "@askCmdr.tool.mkdir.waiting": {
+  "askCmdr.tool.createFolder.waiting": "A ouvert la boîte de dialogue Nouveau dossier",
+  "@askCmdr.tool.createFolder.waiting": {
     "sourceHash": "fa83e05"
   },
-  "askCmdr.tool.mkfile.waiting": "A ouvert la boîte de dialogue Nouveau fichier",
-  "@askCmdr.tool.mkfile.waiting": {
+  "askCmdr.tool.createFile.waiting": "A ouvert la boîte de dialogue Nouveau fichier",
+  "@askCmdr.tool.createFile.waiting": {
     "sourceHash": "651559c"
   },
   "askCmdr.tool.outcome.awaitingPerson": "vous attend",

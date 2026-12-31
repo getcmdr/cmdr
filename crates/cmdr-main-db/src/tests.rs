@@ -226,6 +226,129 @@ fn a_v11_db_backfills_each_groups_shared_source_folder() {
     assert_eq!(folder(2), None, "a group spanning folders names none");
 }
 
+/// The 15 tools that got another name, as a v18 database has them and as they're called now.
+const RENAMED_TOOLS: [(&str, &str); 15] = [
+    ("copy", "initiate_copy"),
+    ("move", "initiate_move"),
+    ("compress", "initiate_compress"),
+    ("rename", "initiate_rename"),
+    ("delete", "initiate_delete"),
+    ("change_attributes", "initiate_change_attributes"),
+    ("tag", "tag_in_pane"),
+    ("mkdir", "create_folder_in_pane"),
+    ("mkfile", "create_file_in_pane"),
+    ("copy_items", "copy"),
+    ("move_items", "move"),
+    ("compress_items", "compress"),
+    ("rename_items", "rename"),
+    ("tag_items", "tag"),
+    ("trash_items", "trash"),
+];
+
+/// A database at v18 with one conversation, and `rows` (role and stored text) as its messages.
+fn v18_db_with(rows: &[(&str, String)]) -> Connection {
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    run_migrations(&conn, &MIGRATIONS[..18]).expect("run up to v18");
+    conn.execute(
+        "INSERT INTO conversations (id, title, created_at, updated_at) VALUES (100, 'old thread', 10, 10)",
+        [],
+    )
+    .expect("a conversation");
+    for (seq, (role, text)) in rows.iter().enumerate() {
+        conn.execute(
+            "INSERT INTO messages (conversation_id, seq, role, content_blocks, text_for_search, created_at)
+             VALUES (100, ?1, ?2, ?3, 'copy the invoices', 10)",
+            rusqlite::params![seq as i64, role, text],
+        )
+        .expect("a message");
+    }
+    conn
+}
+
+fn stored_texts(conn: &Connection) -> Vec<String> {
+    conn.prepare("SELECT content_blocks FROM messages ORDER BY seq")
+        .and_then(|mut stmt| stmt.query_map([], |row| row.get(0))?.collect())
+        .expect("the messages")
+}
+
+/// A stored `copy` opened a dialog, and today's `copy` copies: an old chat keeps saying what it did, called
+/// directly or through `use_tool`. Running the ladder again changes nothing, or `copy` would move on.
+#[test]
+fn a_v18_dbs_calls_take_their_tools_new_names_once() {
+    let calls = |name: fn(&(&'static str, &'static str)) -> &'static str| -> String {
+        let parts: Vec<String> = RENAMED_TOOLS
+            .iter()
+            .map(name)
+            .flat_map(|tool| {
+                [
+                    format!(r#"{{"tool_call":{{"call_id":"a","tool":"{tool}","arguments":{{"pane":"left"}}}}}}"#),
+                    format!(
+                        r#"{{"tool_call":{{"call_id":"b","tool":"use_tool","arguments":{{"name":"{tool}","params":{{"name":"copy"}}}}}}}}"#
+                    ),
+                ]
+            })
+            .collect();
+        format!(r#"[{{"text":"I'll copy it."}},{}]"#, parts.join(","))
+    };
+    let conn = v18_db_with(&[("assistant", calls(|(old, _)| old))]);
+
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
+    assert_eq!(stored_texts(&conn), [calls(|(_, new)| new)]);
+
+    run_migrations(&conn, MIGRATIONS).expect("a second open");
+    assert_eq!(stored_texts(&conn), [calls(|(_, new)| new)], "each is renamed once");
+
+    let found: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM messages_fts WHERE messages_fts MATCH 'invoices'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("the search index");
+    assert_eq!(found, 1, "search still finds the message, once");
+}
+
+/// Only a call is renamed, to the letter: an answer, a text, another tool, and a provider's own state stay as
+/// they were, and a row nobody can read keeps no database from opening.
+#[test]
+fn a_v18_db_keeps_everything_but_the_calls_names() {
+    let untouched = [
+        ("user", r#"[{"text":"rename and copy_items"},{"envelope":"tag"}]"#),
+        (
+            "assistant",
+            r#"[{"tool_call":{"call_id":"c","tool":"select","arguments":{"pane":"left","name":"copy"}}}]"#,
+        ),
+        (
+            "assistant",
+            r#"[{"tool_call":{"call_id":"d","tool":"tool_details","arguments":{"names":["compress"]}}}]"#,
+        ),
+        (
+            "assistant",
+            r#"[{"tool_call":{"call_id":"e","tool":"use_tool","arguments":"{not json"}}]"#,
+        ),
+        (
+            "assistant",
+            r#"[{"tool_call":{"call_id":"f","tool":"use_tool","arguments":{"name":5}}}, "copy", 7]"#,
+        ),
+        (
+            "tool",
+            r#"[{"tool_result":{"call_id":"d","content":{"tools":[{"name":"compress"}],"requested":"delete"},"elided":false}}]"#,
+        ),
+        ("event", r#"{"tool_call":{"tool":"copy"}}"#),
+        ("assistant", r#"{"tool_call":{"tool":"copy"}}"#),
+        ("assistant", "not json"),
+    ];
+    let rows: Vec<(&str, String)> = untouched.iter().map(|(role, text)| (*role, text.to_string())).collect();
+    let conn = v18_db_with(&rows);
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
+    assert_eq!(stored_texts(&conn), untouched.map(|(_, text)| text.to_string()));
+
+    let odd = r#"[{"reasoning":{"provider":"gemini","blob":{"z":1.50,"a":"\u00e9","n":12345678901234567890}}},{"tool_call":{"call_id":"g","tool":"NAME","arguments":{"z":1,"a":[]},"reasoning":{"provider":"gemini","blob":{"sig":"x\/y"}}}}]"#;
+    let conn = v18_db_with(&[("assistant", odd.replace("NAME", "move_items"))]);
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
+    assert_eq!(stored_texts(&conn), [odd.replace("NAME", "move")]);
+}
+
 // ── Token round-trips + uniqueness ─────────────────────────────────────────────
 
 #[test]

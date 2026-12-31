@@ -131,7 +131,7 @@ fn a_stub_for_tool_details_says_how_to_fetch_them_again() {
     let content = json!({ "tools": rows, "returned": 8, "total": 8, "truncated": false });
     let stub = stub_of_an_aged_out_call(
         ToolId::ToolDetails,
-        json!({ "names": ["tag", "sort", "tab", "mkfile"] }),
+        json!({ "names": ["tag_in_pane", "sort", "tab", "create_file_in_pane"] }),
         content,
     );
     assert_eq!(stub["tool"], "tool_details");

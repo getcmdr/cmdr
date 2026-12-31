@@ -1,4 +1,4 @@
-//! `rename_items`: items get new names in their own folders, by path, with no pane or editor.
+//! `rename`: items get new names in their own folders, by path, with no pane or editor.
 //!
 //! Over the transfer layer's rules (`start_from.rs`, `gate.rs`): a rename takes an item OUT of the
 //! name its protection sat on, and puts it under another, so
@@ -64,7 +64,7 @@ pub(crate) struct RenameRow {
     pub(crate) new_name: String,
 }
 
-/// `rename_items`' request: renames of items on one volume.
+/// `rename`'s request: renames of items on one volume.
 #[derive(Deserialize, JsonSchema, Debug)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct RenameRequest {
@@ -475,7 +475,7 @@ impl Tool for RenameItems {
     }
 }
 
-/// `rename_items`: new names for items, by path, gated and planned first, credited to the caller.
+/// `rename`: new names for items, by path, gated and planned first, credited to the caller.
 pub async fn rename_items(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
     json::run::<RenameItems>(host, ctx, params).await
 }

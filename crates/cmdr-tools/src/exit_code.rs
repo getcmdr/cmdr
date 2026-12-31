@@ -122,8 +122,8 @@ pub(crate) fn of_answer(tool: &str, answer: &Value) -> Option<ExitCode> {
         // Every other way it goes is a refusal.
         "eject" => Done,
         "queue" => of_queue(answer),
-        "create_folder" | "create_file" | "tag_items" | "copy_items" | "move_items" | "trash_items"
-        | "rename_items" | "compress_items" | "extract_archive" => {
+        "create_folder" | "create_file" | "tag" | "copy" | "move" | "trash" | "rename" | "compress"
+        | "extract_archive" => {
             if missed {
                 NotThere
             } else if answer.get("dryRun") == Some(&Value::Bool(true)) {

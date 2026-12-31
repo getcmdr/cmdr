@@ -213,7 +213,7 @@ test.describe('Git portal', () => {
     await ensureMcpClient(tauriPage)
     await mcpNavToPath('left', path.join(repoPath(), '.git'))
 
-    await expect(mcpCall('rename', { pane: 'left', name: 'branches', newName: 'renamed' })).rejects.toThrow(
+    await expect(mcpCall('initiate_rename', { pane: 'left', name: 'branches', newName: 'renamed' })).rejects.toThrow(
       'read-only git portal',
     )
 

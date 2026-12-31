@@ -1737,7 +1737,7 @@ var surfaceGuardedCrates = []struct {
 		// serializer the app's pane tools share. `is_zero` went crate-private (no app caller).
 		//
 		// M7 (#1993) added `pub mod write` (the write tools' family: `create_folder`,
-		// `create_file`, `tag_items`), their three schema fns, the `Tags` seam a host answers
+		// `create_file`, `tag`), their three schema fns, the `Tags` seam a host answers
 		// (its trait plus the six types it speaks: `TagChange`, `TagAction`, `TagColor`,
 		// `TagsWritten`, `TagSkip`, `TagSkipReason`), and `path_fields` with its `PathField` and
 		// `PathUse`: the path door's list for the crate's own tools, read off the request types.
@@ -1750,13 +1750,13 @@ var surfaceGuardedCrates = []struct {
 		// compare) and `leave_out_hook` (the one fn that turns the host's `ContentGate` into
 		// the engine's protected-entries hook, so one rule feeds both), and three items in
 		// `write`: `TransferKind`, `plan_transfer` (the intent the host's ask shows a person),
-		// and `start_transfer` (the start that runs from what they agreed to). `copy_items` and
-		// `move_items` call the same layer, so they add only their schema fn and handler fn.
+		// and `start_transfer` (the start that runs from what they agreed to). `copy` and
+		// `move` call the same layer, so they add only their schema fn and handler fn.
 		// The review round adds `Caution` (what a person must agree to knowingly: protected ground
 		// under a source that moves or under a place a folder merges into), a field type of
 		// `WriteIntent` the host's question words. Measured 2026-12-19: 55 root promises, 51 items.
 		//
-		// M8b2 (#1993, `copy_items`) adds exactly the two fns the line above promised: its schema
+		// M8b2 (#1993, `copy`) adds exactly the two fns the line above promised: its schema
 		// fn and its handler fn. Its request, answer, and refusal are the layer's, crate-private.
 		// Measured 2026-12-20: 55 root promises, 53 items.
 		//
@@ -1764,11 +1764,11 @@ var surfaceGuardedCrates = []struct {
 		// not asked), the type `CallCtx::consent` carries, so a host can build one, and `SkipList` (where a
 		// settled record's skip list stands: pending, known, or unrecorded), which a host's `SettledOp` carries: 57.
 		//
-		// M9b (#1993, `rename_items` and `compress_items`) adds six items: each tool's schema fn and
+		// M9b (#1993, `rename` and `compress`) adds six items: each tool's schema fn and
 		// handler fn, and one `plan_*` fn each (`plan_rename`, `plan_compress`), since the host's ask plans
 		// a rename or a compress from the call's params the way `plan_transfer` plans a copy. Their requests,
 		// answers, and refusals stay crate-private (the layer's `TransferRefusal` carries the new tokens).
-		// M9a (#1993, `move_items` and `trash_items`) adds five fns: each tool's schema fn and handler
+		// M9a (#1993, `move` and `trash`) adds five fns: each tool's schema fn and handler
 		// fn, and `write::plan_trash`, the one the app's ask calls to plan a trash. A trash has no
 		// destination, so it can't ride `plan_transfer`'s request without a variant every transfer step
 		// would then have to refuse. Their requests, answers, and refusals stay crate-private. 57 root
