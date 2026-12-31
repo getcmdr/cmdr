@@ -69,7 +69,7 @@ mod folders;
 use folders::{StagedFolders, journal_made_folders};
 #[path = "cross_fs_endings.rs"]
 mod endings;
-use endings::{LINK_LOOP, LOCKED, plan_endings, settle_landed};
+use endings::{LOCKED, left_out_by_the_scan, plan_endings, settle_landed};
 #[path = "cross_fs_stop.rs"]
 mod stop;
 use stop::{
@@ -155,7 +155,7 @@ pub(in crate::transfer) fn move_with_staging(
     );
     let tree = state.transfer_tree.reporter();
     plan_endings(state, &scan_result, already_in_place);
-    scan_result.note_loops_left_out(&state.skips);
+    scan_result.note_left_out(&state.skips);
 
     // Pre-flight filesystem-limit check: a cross-FS move stages a full copy, so
     // the destination's per-file cap (FAT32's 4 GiB) applies. Block before
@@ -511,7 +511,7 @@ pub(in crate::transfer) fn move_with_staging(
 
     // Phase 3: Atomic rename from staging to final destination
     let mut taken_up = 0;
-    let loops: HashSet<&PathBuf> = scan_result.loops_left_out.iter().collect();
+    let unwalked: HashMap<&PathBuf, NotLanded> = left_out_by_the_scan(&scan_result).collect();
     let rename_result: Result<(), WriteOperationError> = (|| {
         for source in sources {
             taken_up += 1;
@@ -540,14 +540,14 @@ pub(in crate::transfer) fn move_with_staging(
                     .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf); // allowed-std-join: the local move's native paths
                 let final_path = destination.join(leaf); // allowed-std-join: the local move's native paths
 
-                // Kept out of the copy, on a Locked skip or as a link back up its own path that a
-                // mounted share calls a folder: nothing was staged to land.
+                // Kept out of the copy, on a Locked skip, as a link back up its own path that a
+                // mounted share calls a folder, or as a pipe: nothing was staged to land.
                 if locked.skips(source) {
                     skipped_source_paths.insert(source.clone(), LOCKED);
                     return Ok(());
                 }
-                if loops.contains(source) {
-                    skipped_source_paths.insert(source.clone(), LINK_LOOP);
+                if let Some(&why) = unwalked.get(source) {
+                    skipped_source_paths.insert(source.clone(), why);
                     return Ok(());
                 }
                 // Or left out of it on its own: a link this drive can't hold, a name it refused.

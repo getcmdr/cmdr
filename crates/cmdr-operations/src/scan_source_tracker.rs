@@ -141,7 +141,12 @@ pub(super) fn count_left_behind(
             }
             Some(files) if files.is_the_source => behind.top_level.files += 1,
             Some(_) => behind.top_level.folders += 1,
-            None => behind.top_level.folders += usize::from(left.contains_key(source)),
+            // Not in the scan at all: a pipe, a socket, or a device, else a link the mount calls a folder.
+            None => match left.get(source) {
+                Some(why) if why.reason() == Some(SkipReason::NoContent) => behind.top_level.files += 1,
+                Some(_) => behind.top_level.folders += 1,
+                None => {}
+            },
         }
     }
     for (path, &why) in left {

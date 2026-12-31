@@ -97,6 +97,8 @@ pub(super) struct CachedScanResult {
     left_out_by_filter: LeftOutByFilter<AppPathBuf>,
     /// See [`ScanResult::loops_left_out`].
     loops_left_out: Vec<PathBuf>,
+    /// See [`ScanResult::special_left_out`].
+    special_left_out: Vec<PathBuf>,
     /// See [`ScanResult::out_of_reach`].
     out_of_reach: Vec<PathBuf>,
     /// The top-level items' native paths, for a VOLUME scan of one of this computer's own drives
@@ -147,6 +149,14 @@ impl CachedScanResult {
     /// Records the links back up their own path the walk left out.
     pub(super) fn noting_loops(self, loops_left_out: Vec<PathBuf>) -> Self {
         Self { loops_left_out, ..self }
+    }
+
+    /// Records the pipes, sockets, and devices the walk left out.
+    pub(super) fn noting_special_files(self, special_left_out: Vec<PathBuf>) -> Self {
+        Self {
+            special_left_out,
+            ..self
+        }
     }
 
     /// Carries where a volume scan of this computer's own drive started ([`Self::native_tops`]).
@@ -204,6 +214,7 @@ impl CachedScanResult {
             leaves_out: LeftOutFiles::default(),
             left_out_by_filter: LeftOutByFilter::default(),
             loops_left_out: Vec::new(),
+            special_left_out: Vec::new(),
             native_tops: Vec::new(),
             found_stream: super::stream_losses::FoundStream::default(),
             out_of_reach: Vec::new(),
@@ -235,6 +246,7 @@ impl CachedScanResult {
             leaves_out: LeftOutFiles::default(),
             left_out_by_filter: LeftOutByFilter::default(),
             loops_left_out: Vec::new(),
+            special_left_out: Vec::new(),
             native_tops: Vec::new(),
             found_stream: super::stream_losses::FoundStream::default(),
             out_of_reach: Vec::new(),
@@ -252,6 +264,7 @@ impl CachedScanResult {
             per_path: self.per_path,
             tree: self.tree,
             loops_left_out: self.loops_left_out,
+            special_left_out: self.special_left_out,
             out_of_reach: self.out_of_reach,
             left_out_by_filter: self.left_out_by_filter,
             unreadable: Vec::new(),
@@ -381,6 +394,9 @@ pub(super) struct ScanResult<K = PathBuf> {
     /// walk left out (`cmdr_fs::dir_read::hidden_loops`). A transfer counts each as
     /// skipped; a delete refuses.
     pub loops_left_out: Vec<PathBuf>,
+    /// Pipes, sockets, and devices, which the walk left out: there's nothing in one to copy. A transfer
+    /// counts each as skipped.
+    pub special_left_out: Vec<PathBuf>,
     /// What the walk left out because no path reaches it, a path per row
     /// (`WalkContext::on_out_of_reach`). Whoever acts on this result owes
     /// `out_of_reach::note_unreached_paths`, so the completion names it.
@@ -453,6 +469,7 @@ impl ScanResult<AppPathBuf> {
             per_path,
             tree: self.tree,
             loops_left_out: self.loops_left_out,
+            special_left_out: self.special_left_out,
             out_of_reach: self.out_of_reach,
             unreadable: self.unreadable,
         }
@@ -503,6 +520,7 @@ impl ScanResult {
         self.files.retain(|file| under(&file.path));
         self.dirs.retain(|dir| under(dir));
         self.loops_left_out.retain(|link| under(link));
+        self.special_left_out.retain(|path| under(path));
         self.out_of_reach.retain(|path| under(path));
         self.file_count = self.files.len();
         self.total_bytes = self.files.iter().map(|file| file.size).sum();
@@ -510,14 +528,23 @@ impl ScanResult {
         self
     }
 
-    /// Names each link the walk left out in the operation's skip list, and says
-    /// how many there are: a transfer settles each as `SkipReason::LinkLoop`. ❌ Not the whole
-    /// operation state, which is built on this module.
-    pub(super) fn note_loops_left_out(&self, skips: &super::skip_list::SkipList) -> usize {
-        for link in &self.loops_left_out {
-            skips.record(crate::wire_paths::engine_text(link), super::types::SkipCause::Link);
+    /// What the walk met and listed nowhere, so nothing walks it and it stays where it is.
+    pub(super) fn unwalked(&self) -> impl Iterator<Item = &PathBuf> {
+        self.loops_left_out.iter().chain(&self.special_left_out)
+    }
+
+    /// Names each link and each special file the walk left out in the operation's skip list. A transfer settles
+    /// them as `SkipReason::LinkLoop` and `SkipReason::NoContent`. ❌ Not the whole operation state, which is
+    /// built on this module.
+    pub(super) fn note_left_out(&self, skips: &super::skip_list::SkipList) {
+        for (paths, cause) in [
+            (&self.loops_left_out, super::types::SkipCause::Link),
+            (&self.special_left_out, super::types::SkipCause::SpecialFile),
+        ] {
+            for path in paths {
+                skips.record(crate::wire_paths::engine_text(path), cause);
+            }
         }
-        self.loops_left_out.len()
     }
 
     /// The transfer's live tree for what this local walk found, with `files`

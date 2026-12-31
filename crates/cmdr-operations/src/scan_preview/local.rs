@@ -136,6 +136,7 @@ pub(crate) fn run_scan_preview(
     let mut per_path: Vec<(PathBuf, CopyScanResult)> = Vec::new();
 
     let loops_left_out = std::cell::RefCell::new(Vec::new());
+    let special_left_out = std::cell::RefCell::new(Vec::new());
 
     let out_of_reach = std::cell::RefCell::new(Vec::new());
     let filter = FilterWatch::new(state.leaves_out.filter.clone());
@@ -193,7 +194,7 @@ pub(crate) fn run_scan_preview(
                 path: crate::wire_paths::engine_text(path),
             },
             on_hidden_loop: &|path| loops_left_out.borrow_mut().push(path.to_path_buf()),
-            on_special_file: &|_| {},
+            on_special_file: &|path| special_left_out.borrow_mut().push(path.to_path_buf()),
             // A delete's preview stops where its delete would: the delete reuses
             // this walk's file list, so a list that crossed a mount would be
             // deleted as is.
@@ -348,6 +349,7 @@ pub(crate) fn run_scan_preview(
                     )
                     .with_tree(tree)
                     .noting_loops(loops_left_out.into_inner())
+                    .noting_special_files(special_left_out.into_inner())
                     .leaving_out(state.leaves_out.clone())
                     .filtering_out_native(left_out)
                     .without_reaching(out_of_reach.into_inner()),

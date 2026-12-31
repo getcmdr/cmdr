@@ -199,20 +199,8 @@ fn scan_sources_internal(
         }
         left_out
     };
-    let leave_out_special = |path: &Path| {
-        if !matches!(operation_type, WriteOperationType::Copy | WriteOperationType::Move) {
-            return;
-        }
-        state
-            .skips
-            .record(crate::wire_paths::engine_text(path), SkipCause::SpecialFile);
-        // As for a protected one: never in the scan's list, so nobody else can say it.
-        state.settle(NotLanded::because(SkipReason::NoContent).ending(0), 1);
-        if sources.iter().any(|source| source == path) {
-            state.endings.source_left_out(false);
-        }
-    };
     let loops_left_out = std::cell::RefCell::new(Vec::new());
+    let special_left_out = std::cell::RefCell::new(Vec::new());
     let out_of_reach = std::cell::RefCell::new(Vec::new());
     let filter = FilterWatch::new(state.copy_filter.clone());
     let unreadable = std::cell::RefCell::new(Vec::new());
@@ -252,7 +240,7 @@ fn scan_sources_internal(
             path: crate::wire_paths::engine_text(path),
         },
         on_hidden_loop: &|path| loops_left_out.borrow_mut().push(path.to_path_buf()),
-        on_special_file: &leave_out_special,
+        on_special_file: &|path| special_left_out.borrow_mut().push(path.to_path_buf()),
         on_mount_boundary: (operation_type == WriteOperationType::Delete).then_some(&refuse_mounted_volume),
         on_progress: &|files_done, dirs_done, bytes_done, current_file, current_dir| {
             log::debug!(
@@ -355,6 +343,7 @@ fn scan_sources_internal(
         per_path: Vec::new(),
         tree: None,
         loops_left_out: loops_left_out.into_inner(),
+        special_left_out: special_left_out.into_inner(),
         out_of_reach: out_of_reach.into_inner(),
         left_out_by_filter: filter.into_left_out(),
         unreadable: unreadable.into_inner(),

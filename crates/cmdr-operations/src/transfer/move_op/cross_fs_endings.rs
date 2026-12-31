@@ -12,8 +12,10 @@ use crate::scan_cache::ScanResult;
 use crate::scan_source_tracker::count_left_behind;
 use crate::state::WriteOperationState;
 
-/// A link back up its own path, which the scan left out.
-pub(super) const LINK_LOOP: NotLanded = NotLanded::because(SkipReason::LinkLoop);
+/// A link back up its own path.
+const LINK_LOOP: NotLanded = NotLanded::because(SkipReason::LinkLoop);
+/// A pipe, a socket, or a device, which has nothing to copy.
+const SPECIAL_FILE: NotLanded = NotLanded::because(SkipReason::NoContent);
 /// A Locked item the move leaves where it is.
 pub(super) const LOCKED: NotLanded = NotLanded::because(SkipReason::Locked);
 
@@ -26,7 +28,7 @@ pub(super) fn plan_endings(state: &WriteOperationState, scan: &ScanResult, alrea
 
 /// Records how each item ended, after Phase 3: what `skipped` names stayed, with what's under it,
 /// and everything else landed. Adds what never reached the copy: a Locked item kept out of it
-/// keeps everything under it, and a loop was never walked. Phase 4 keeps originals by the same set.
+/// keeps everything under it, and what the scan left out was never walked. Phase 4 keeps originals by the same set.
 ///
 /// ❌ Never while Phases 2 and 3 run: a folder skipped whole stays with every file it holds, each
 /// counted as it staged.
@@ -38,7 +40,7 @@ pub(super) fn settle_landed(
     skipped: &mut HashMap<PathBuf, NotLanded>,
 ) {
     skipped.extend(locked.skipped().map(|path| (path.to_path_buf(), LOCKED)));
-    skipped.extend(scan.loops_left_out.iter().map(|link| (link.clone(), LINK_LOOP)));
+    skipped.extend(left_out_by_the_scan(scan).map(|(path, why)| (path.clone(), why)));
     let behind = count_left_behind(&scan.files, sources, skipped);
     landed(
         state,
@@ -49,6 +51,12 @@ pub(super) fn settle_landed(
         state.settle(why.ending(bytes), items);
     }
     state.endings.sources_left_out(behind.top_level);
+}
+
+/// What the scan met and didn't list, so nothing of it is staged and it stays where it is.
+pub(super) fn left_out_by_the_scan(scan: &ScanResult) -> impl Iterator<Item = (&PathBuf, NotLanded)> {
+    let loops = scan.loops_left_out.iter().map(|link| (link, LINK_LOOP));
+    loops.chain(scan.special_left_out.iter().map(|path| (path, SPECIAL_FILE)))
 }
 
 fn landed(state: &WriteOperationState, bytes: u64, items: usize) {

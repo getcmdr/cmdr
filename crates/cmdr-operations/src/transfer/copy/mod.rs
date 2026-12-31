@@ -59,7 +59,7 @@ use rollback::roll_back_and_report;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
 pub(super) use settle::{JournalDestUnder, LoopTotals, leave_out_brought, leave_out_failed};
 use settle::{
-    commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_loops_out, leave_unreadable_out,
+    commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_out_unwalked, leave_unreadable_out,
     stop_keeping_displaced_aside,
 };
 pub(super) use single_item::copy_single_item;
@@ -162,7 +162,7 @@ pub(crate) fn copy_files_with_progress_inner(
     );
     let tree = state.transfer_tree.reporter();
     state.endings.plan(scan_result.file_count, scan_result.total_bytes);
-    leave_loops_out(events, operation_id, state, sources, &scan_result);
+    leave_out_unwalked(events, operation_id, state, sources, &scan_result);
 
     // Nor what wouldn't open, when the copy goes on without it.
     leave_unreadable_out(events, operation_id, state, sources, &scan_result, &landings).map_err(|e| before.ended(e))?;
