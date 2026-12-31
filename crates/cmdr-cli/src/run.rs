@@ -364,7 +364,7 @@ impl<W: Write> Command<'_, '_, W> {
                     "Cmdr doesn't know job {id} anymore. Somebody may have taken it out of the queue. Look before you try again."
                 )],
             ),
-            Ended::Unknown { status } => of_status(&status, NOT_THERE, Vec::new()),
+            Ended::Unknown { status } => answer_end(verbs, verb, &line.params, status, NOT_THERE, units),
             Ended::NeedsSomeone { status } => {
                 let why = match status["state"].as_str() {
                     Some("paused") => {
@@ -509,6 +509,16 @@ fn answer_end(verbs: &Verbs, verb: &Verb, params: &Value, mut answer: Value, cod
         // In the object as it's said here, like a refusal's `message`: `--json` then says it once.
         answer["detail"] = json!(why);
         err.push(why);
+        return End {
+            answer: Some(answer),
+            plain: None,
+            err,
+            code,
+        };
+    }
+    // A job Cmdr has forgotten, or never had: like a path where nothing is.
+    if let (Some("unknown"), Some(id)) = (answer["state"].as_str(), answer["operationId"].as_str()) {
+        err.push(format!("Cmdr knows no job {id}. `cmdr jobs` lists the ones it knows."));
         return End {
             answer: Some(answer),
             plain: None,

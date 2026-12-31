@@ -305,7 +305,7 @@ impl Outcome {
         );
         let record = journal.left_out.as_deref();
         Some(Self::from_settled(match may_lack || record.is_some() {
-            true => settled.as_logged(record),
+            true => settled.told_by_the_log(record),
             false => settled,
         }))
     }
