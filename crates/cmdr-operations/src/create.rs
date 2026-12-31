@@ -40,7 +40,7 @@ use super::types::{ReadOnlySide, WriteOperationType};
 use cmdr_archive::mutator::{AddEntry, AddSource, Changeset};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{MutationEvent, Volume, VolumeId, root_volume_id, root_volume_id_ref};
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{EntryType, OpKind, OperationId};
 
 /// What a managed create answered, so a caller never guesses from a string which of the two it got.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,12 +60,6 @@ impl CreateOutcome {
             Self::Created(text) | Self::ArchiveEditStarted(text) => text,
         }
     }
-}
-
-/// Whether a routed archive add creates a directory entry or an empty file.
-enum ArchiveEntryKind {
-    Dir,
-    File,
 }
 
 /// Parent-aware "does this create target land at or inside a `.zip`?" — the
@@ -142,14 +136,8 @@ impl Operations {
         name: String,
         initiator: cmdr_operation_log::types::Initiator,
     ) -> Result<CreateOutcome, MutationError> {
-        // Wrapped, not emitted per branch: the archive route is an early return and
-        // the instant path has three `?`s after it, so any in-body emit would count a
-        // biased subset. See `rename_managed`, which is wrapped for the same reason.
-        let (result, target) =
-            create_directory_managed_inner(self, operation_id, volume_id, parent, name, initiator).await;
-        let fact = InstantMutationFact::of(InstantOp::CreateFolder, initiator, target, &result);
-        self.host().events().instant_mutation_settled(fact);
-        result
+        self.create_managed_as(CreatedKind::Folder, operation_id, volume_id, parent, name, initiator)
+            .await
     }
 
     /// Creates an empty file as a managed instant op and returns its new path.
@@ -183,11 +171,29 @@ impl Operations {
         name: String,
         initiator: cmdr_operation_log::types::Initiator,
     ) -> Result<CreateOutcome, MutationError> {
+        self.create_managed_as(CreatedKind::EmptyFile, operation_id, volume_id, parent, name, initiator)
+            .await
+    }
+
+    /// The create of either kind, and the one event that says how it ended.
+    async fn create_managed_as(
+        &self,
+        kind: CreatedKind,
+        operation_id: OperationId,
+        volume_id: Option<VolumeId>,
+        parent: AppPathBuf,
+        name: String,
+        initiator: cmdr_operation_log::types::Initiator,
+    ) -> Result<CreateOutcome, MutationError> {
         // Wrapped, not emitted per branch: the archive route is an early return and
         // the instant path has three `?`s after it, so any in-body emit would count a
         // biased subset. See `rename_managed`, which is wrapped for the same reason.
-        let (result, target) = create_file_managed_inner(self, operation_id, volume_id, parent, name, initiator).await;
-        let fact = InstantMutationFact::of(InstantOp::CreateFile, initiator, target, &result);
+        let (result, target) = create_managed_inner(self, kind, operation_id, volume_id, parent, name, initiator).await;
+        let op = match kind {
+            CreatedKind::Folder => InstantOp::CreateFolder,
+            CreatedKind::EmptyFile => InstantOp::CreateFile,
+        };
+        let fact = InstantMutationFact::of(op, initiator, target, &result);
         self.host().events().instant_mutation_settled(fact);
         result
     }
@@ -195,20 +201,25 @@ impl Operations {
 
 /// The create itself. Returns where the new entry landed alongside its result, so
 /// the wrapper above can label the event without re-deriving the route.
-async fn create_directory_managed_inner(
+async fn create_managed_inner(
     engine: &Operations,
+    kind: CreatedKind,
     operation_id: OperationId,
     volume_id: Option<VolumeId>,
     parent: AppPathBuf,
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
+    let (operation_type, op_kind, entry_type) = match kind {
+        CreatedKind::Folder => (WriteOperationType::CreateFolder, OpKind::CreateFolder, EntryType::Dir),
+        CreatedKind::EmptyFile => (WriteOperationType::CreateFile, OpKind::CreateFile, EntryType::File),
+    };
     // At the root its share answers at now (`serving_root.rs`).
     let parent = match volume_id.as_ref() {
         Some(volume_id) => engine.serving_root(volume_id).await.place(parent),
         None => parent,
     };
-    // A parent that crosses into a `.zip` means the new folder lands INSIDE the
+    // A parent that crosses into a `.zip` means the new entry lands INSIDE the
     // archive: route to the managed archive-edit driver (an O(archive) rewrite
     // with a real progress bar), not the instant path. Returns the operation id
     // (the FE queue window shows it), not a filesystem path. Parent-aware detection
@@ -216,7 +227,7 @@ async fn create_directory_managed_inner(
     // (direct SMB / MTP) routes too.
     if parent_crosses_archive_boundary(engine.host(), volume_id.as_ref(), &parent).await {
         return (
-            route_archive_create(engine, &parent, &name, ArchiveEntryKind::Dir, volume_id, initiator)
+            route_archive_create(engine, &parent, &name, kind, volume_id, initiator)
                 .await
                 .map(CreateOutcome::ArchiveEditStarted),
             InstantTarget::Archive,
@@ -230,32 +241,18 @@ async fn create_directory_managed_inner(
     // Journal under the REAL volume id (`"root"` for the local drive) — the
     // volume-aware open/finalize collapse to the local shape when the id is root.
     let journal_volume_id = volume_id.as_ref().unwrap_or(root_volume_id_ref()).clone();
-    let descriptor = instant_descriptor(
-        engine.host(),
-        operation_id,
-        WriteOperationType::CreateFolder,
-        volume_id.as_ref(),
-        &name,
-    );
+    let descriptor = instant_descriptor(engine.host(), operation_id, operation_type, volume_id.as_ref(), &name);
     let op_id = descriptor.operation_id.clone();
     // The op's own scope on the engine, which journals it: an instant op has no
     // state to carry one.
     let scope = engine.op_scope();
-    super::journal::open_volume_op(
-        &scope,
-        &op_id,
-        cmdr_operation_log::types::OpKind::CreateFolder,
-        initiator,
-        &journal_volume_id,
-        None,
-        1,
-    );
+    super::journal::open_volume_op(&scope, &op_id, op_kind, initiator, &journal_volume_id, None, 1);
 
     // The op's own state, which a share that drops under the create waits with,
     // and where it says so.
     let state = engine.instant_state();
     let events = engine.host().operation_sink();
-    let announce = instant_announce(events.as_deref(), &op_id, WriteOperationType::CreateFolder);
+    let announce = instant_announce(events.as_deref(), &op_id, operation_type);
     let wait = InstantWait {
         state: &state,
         announce: announce.as_ref(),
@@ -263,20 +260,12 @@ async fn create_directory_managed_inner(
     // Journaled inside the instant op, so the queue never drops an operation the
     // history still calls running (`DETAILS.md` § "Managed instant ops").
     let create = async {
-        let result = create_entry_core_on(
-            engine.host(),
-            volume_id,
-            &parent,
-            &name,
-            CreatedKind::Folder,
-            Some(&wait),
-        )
-        .await;
+        let result = create_entry_core_on(engine.host(), volume_id, &parent, &name, kind, Some(&wait)).await;
         state.endings.mutation_failed(result.as_ref().err());
         super::journal::journal_instant_create(
             &scope,
-            cmdr_operation_log::types::OpKind::CreateFolder,
-            cmdr_operation_log::types::EntryType::Dir,
+            op_kind,
+            entry_type,
             &journal_volume_id,
             result.as_ref().ok().map(|created| &*created.app),
             &state.endings,
@@ -305,109 +294,6 @@ async fn create_directory_managed_inner(
     )
 }
 
-/// The create itself. Returns where the new entry landed alongside its result, so
-/// the wrapper above can label the event without re-deriving the route.
-async fn create_file_managed_inner(
-    engine: &Operations,
-    operation_id: OperationId,
-    volume_id: Option<VolumeId>,
-    parent: AppPathBuf,
-    name: String,
-    initiator: cmdr_operation_log::types::Initiator,
-) -> (Result<CreateOutcome, MutationError>, InstantTarget) {
-    // At the root its share answers at now (`serving_root.rs`).
-    let parent = match volume_id.as_ref() {
-        Some(volume_id) => engine.serving_root(volume_id).await.place(parent),
-        None => parent,
-    };
-    // See `create_directory_managed`: a `.zip`-crossing parent routes the new
-    // (empty) file into the archive via the managed edit driver (parent-aware, so
-    // a REMOTE zip routes too).
-    if parent_crosses_archive_boundary(engine.host(), volume_id.as_ref(), &parent).await {
-        return (
-            route_archive_create(engine, &parent, &name, ArchiveEntryKind::File, volume_id, initiator)
-                .await
-                .map(CreateOutcome::ArchiveEditStarted),
-            InstantTarget::Archive,
-        );
-    }
-    if let Some(refusal) = refuse_routed_create(engine.host(), volume_id.as_ref(), &parent, &name).await {
-        return (Err(refusal), InstantTarget::Volume);
-    }
-
-    let volume_id_for_diff = volume_id.clone();
-    let journal_volume_id = volume_id.as_ref().unwrap_or(root_volume_id_ref()).clone();
-    let descriptor = instant_descriptor(
-        engine.host(),
-        operation_id,
-        WriteOperationType::CreateFile,
-        volume_id.as_ref(),
-        &name,
-    );
-    let op_id = descriptor.operation_id.clone();
-    // The op's own scope on the engine, which journals it: an instant op has no
-    // state to carry one.
-    let scope = engine.op_scope();
-    super::journal::open_volume_op(
-        &scope,
-        &op_id,
-        cmdr_operation_log::types::OpKind::CreateFile,
-        initiator,
-        &journal_volume_id,
-        None,
-        1,
-    );
-
-    // The op's own state, which a share that drops under the create waits with,
-    // and where it says so.
-    let state = engine.instant_state();
-    let events = engine.host().operation_sink();
-    let announce = instant_announce(events.as_deref(), &op_id, WriteOperationType::CreateFile);
-    let wait = InstantWait {
-        state: &state,
-        announce: announce.as_ref(),
-    };
-    // Journaled inside the instant op, so the queue never drops an operation the
-    // history still calls running (`DETAILS.md` § "Managed instant ops").
-    let create = async {
-        let result = create_entry_core_on(
-            engine.host(),
-            volume_id,
-            &parent,
-            &name,
-            CreatedKind::EmptyFile,
-            Some(&wait),
-        )
-        .await;
-        state.endings.mutation_failed(result.as_ref().err());
-        super::journal::journal_instant_create(
-            &scope,
-            cmdr_operation_log::types::OpKind::CreateFile,
-            cmdr_operation_log::types::EntryType::File,
-            &journal_volume_id,
-            result.as_ref().ok().map(|created| &*created.app),
-            &state.endings,
-        );
-        result
-    };
-    let result = engine
-        .manager()
-        .run_instant(descriptor, Arc::clone(&state), create)
-        .await;
-    let created = match result {
-        Ok(created) => created,
-        Err(e) => return (Err(e), InstantTarget::Volume),
-    };
-
-    if should_emit_synthetic_diff(engine.host(), volume_id_for_diff.as_ref()) {
-        created.patch_listings(engine.host(), volume_id_for_diff.as_ref());
-    }
-    (
-        Ok(CreateOutcome::Created(created.placed.wire().into_owned())),
-        InstantTarget::Volume,
-    )
-}
-
 /// Routes an in-archive mkdir/mkfile to the managed archive-edit driver. Builds
 /// a one-entry changeset (an explicit directory entry, or a zero-byte file),
 /// starts the managed op, and returns its operation id.
@@ -420,7 +306,7 @@ async fn route_archive_create(
     engine: &Operations,
     parent: &AppPath,
     name: &str,
-    kind: ArchiveEntryKind,
+    kind: CreatedKind,
     volume_id: Option<VolumeId>,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> Result<String, MutationError> {
@@ -453,11 +339,11 @@ async fn route_archive_create(
     }
 
     let changeset = match kind {
-        ArchiveEntryKind::Dir => Changeset {
+        CreatedKind::Folder => Changeset {
             mkdirs: vec![inner_path],
             ..Default::default()
         },
-        ArchiveEntryKind::File => Changeset {
+        CreatedKind::EmptyFile => Changeset {
             adds: vec![AddEntry {
                 inner_path,
                 source: AddSource::Bytes(Vec::new()),
@@ -476,8 +362,8 @@ async fn route_archive_create(
         &archive_path,
         [name].into_iter(),
         match kind {
-            ArchiveEntryKind::Dir => WriteOperationType::CreateFolder,
-            ArchiveEntryKind::File => WriteOperationType::CreateFile,
+            CreatedKind::Folder => WriteOperationType::CreateFolder,
+            CreatedKind::EmptyFile => WriteOperationType::CreateFile,
         },
     );
     let request = ArchiveEditRequest {

@@ -769,7 +769,7 @@ async fn route_archive_create_on_an_existing_inner_name_errors_without_building_
         &engine,
         &crate::testing::app_path_of(Path::new(&root_parent)),
         "existing.txt",
-        ArchiveEntryKind::File,
+        CreatedKind::EmptyFile,
         None,
         cmdr_operation_log::types::Initiator::User,
     )
@@ -786,7 +786,7 @@ async fn route_archive_create_on_an_existing_inner_name_errors_without_building_
         &engine,
         &crate::testing::app_path_of(Path::new(&sub_parent)),
         "existing.txt",
-        ArchiveEntryKind::Dir,
+        CreatedKind::Folder,
         None,
         cmdr_operation_log::types::Initiator::User,
     )
