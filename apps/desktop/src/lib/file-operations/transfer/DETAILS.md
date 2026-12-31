@@ -1829,7 +1829,9 @@ partway says it at the end of its error dialog (`transfer-error-so-far.ts`). Pin
 Cancel through `cancelTransferFromDialog`.
 
 A pasted cut that stopped partway, canceled or on a problem, adds "Paste again to move the rest." here and in the error
-dialog, only while the clipboard holds it (`cut-rest.svelte.ts`).
+dialog, only while the clipboard holds it (`cut-rest.svelte.ts`) and ❗ never beside "Move the rest": one way on, not
+two. The alert waits for the backend's word on the button first, or the sentence would flash by. A cancel from the queue
+window has no alert, so the toast says it (`raiseCancelRollbackToast`, `saysPasteAgain`).
 
 ### The rest of a canceled job
 
@@ -1845,8 +1847,8 @@ press that the originals go only after a comparison. The press closes both dialo
 - A rest that's canceled in turn counts what it did itself, and says "more" (`rollback.goesOn`): "No files were copied"
   would hide what the first run brought.
 - R presses it, after `DECISION_KEYS_ARM_MS`. A refused start says why in the alert.
-- **A cancel from the queue window has none**: that window says nothing about what stayed, and neither does the toast
-  the dialog leaves when it's stopped from there.
+- **A cancel from the queue window has none**: that window says nothing about what stayed, and the toast the dialog
+  leaves when it's stopped from there has no button either. For a pasted cut it says that pasting again moves the rest.
 
 ### Closing, and a Cancel before the id
 

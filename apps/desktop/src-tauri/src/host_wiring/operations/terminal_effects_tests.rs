@@ -335,6 +335,44 @@ fn only_a_full_rollback_settles_the_cut_as_put_back() {
     }
 }
 
+fn in_both(event: &mut WriteCancelledEvent) {
+    let originals = json!({ "count": 1, "files": null });
+    event.rollback.originals_still_in_place = serde_json::from_value(originals).expect("one original");
+}
+
+/// "Paste again to move the rest" is said only of a move that brought some of it, ❌ never of one that took
+/// nothing or whose rollback took some back.
+#[test]
+fn a_move_that_stopped_says_whether_some_of_the_cut_arrived() {
+    type Change = fn(&mut WriteCancelledEvent);
+    let cells: [(&str, Change, MoveEnding); 4] = [
+        ("some moved", |event| event.files_processed = 3, MoveEnding::SomeArrived),
+        ("some are in both places", in_both, MoveEnding::SomeArrived),
+        ("nothing", |_| (), MoveEnding::LeftSome),
+        (
+            "some went back",
+            |event| {
+                in_both(event);
+                event.rollback.outcome = CancelRollbackOutcome::PartiallyRolledBack;
+            },
+            MoveEnding::LeftSome,
+        ),
+    ];
+    for (cell, change, ending) in cells {
+        let fx = Recorder::default();
+        let mut event = cancelled_event("op-arrived");
+        event.operation_type = WriteOperationType::Move;
+        event.files_processed = 0;
+        change(&mut event);
+        terminal_effects::cancelled(&fx, event, |_| fx.push(Fired::Emitted));
+        assert!(
+            fx.fired().contains(&Fired::CutSettled(ending)),
+            "{cell}: {:?}",
+            fx.fired()
+        );
+    }
+}
+
 /// A move that skipped something on a conflict left part of the cut in its source: the source
 /// app isn't told the paste took it all.
 #[test]

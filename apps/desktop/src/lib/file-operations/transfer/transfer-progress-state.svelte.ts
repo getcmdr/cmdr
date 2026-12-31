@@ -569,7 +569,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
         // cancelled event, and both the started and the adopted arms reach this
         // one place. Raised before the close so the summary is already up when
         // the dialog gets out of the way.
-        raiseCancelRollbackToast(event)
+        raiseCancelRollbackToast(event, { saysPasteAgain: true })
         close(() => {
           config.onCancelled(event.filesProcessed)
         })

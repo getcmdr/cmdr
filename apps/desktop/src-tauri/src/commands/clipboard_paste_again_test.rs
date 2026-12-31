@@ -181,6 +181,41 @@ async fn pasting_a_cut_again_after_a_cancel_asks_nothing_and_finishes_it() {
     assert!(rig.board.held().is_empty(), "the cut is used up");
 }
 
+/// A cut folder never leaves whole before the end, so nothing of the cut is off the clipboard. ❗ The person is told
+/// all the same that pasting again takes the rest, and only once some of it is at the destination.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cut_folder_that_arrived_in_part_is_spoken_of_as_a_rest() {
+    let _turn = TURN.lock().await;
+    for some_arrive in [true, false] {
+        let mut rig = Rig::new(&format!("paste_again_folder_{some_arrive}")).await;
+        let from = rig.cut[0].parent().expect("a folder").to_path_buf();
+        // In the order the move takes them: what comes first is there when the next one asks.
+        let mut names = vec!["1-album", "2-album"];
+        if !some_arrive {
+            names.remove(0);
+        }
+        rig.cut = names.iter().map(|name| from.join(name)).collect();
+        for folder in &rig.cut {
+            std::fs::create_dir(folder).expect("a cut folder");
+            std::fs::write(folder.join("b.txt"), b"mine").expect("a file");
+        }
+        rig.server
+            .create_directory(&at("/inbox/2-album"))
+            .await
+            .expect("a folder");
+        rig.theirs("/inbox/2-album/b.txt").await;
+        rig.board.cut(&rig.cut);
+
+        let (asked, _) = rig.paste("/inbox").await;
+
+        assert!(asked[0].ends_with("2-album/b.txt"), "{asked:?}");
+        assert_eq!(rig.stands("/inbox/1-album/b.txt").await, some_arrive);
+        assert_eq!(rig.board.held(), rig.cut, "all of it stays cut");
+        let told = rig.board.told.lock_ignore_poison().len();
+        assert_eq!(told, usize::from(some_arrive), "❗ some arrived: {some_arrive}");
+    }
+}
+
 /// What it brought is known through two stops.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_second_cancel_forgets_nothing() {

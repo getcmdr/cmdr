@@ -440,8 +440,11 @@ const REASONS_TIMEOUT_MS = 12000
  *  rather than stacking a second conversation about undone files. */
 const CANCEL_ROLLBACK_TOAST_ID = 'cancel-rollback'
 
-/** Say what the reversal after a cancel managed, when there's anything to say. */
-export function raiseCancelRollbackToast(event: WriteCancelledEvent): void {
+/**
+ * Say what the reversal after a cancel managed, when there's anything to say. `saysPasteAgain`: no alert came before
+ * it, so it's the place to say that pasting a cut again moves its rest, once the clipboard holds that.
+ */
+export function raiseCancelRollbackToast(event: WriteCancelledEvent, { saysPasteAgain = false } = {}): void {
   raiseMayBeDeletedToast(event.rollback.mayBeDeleted ?? null)
   const readout = readCancelRollback(event.rollback, event.operationType)
   if (readout === null) return
@@ -452,7 +455,11 @@ export function raiseCancelRollbackToast(event: WriteCancelledEvent): void {
       readout.reasons.length > 0 || readout.recovered.length > 0 || readout.staged.length > 0
         ? REASONS_TIMEOUT_MS
         : SUMMARY_TIMEOUT_MS,
-    props: { readout, tryAgain: tryAgainLine(event.operationId, event.rollback.skips) },
+    props: {
+      readout,
+      tryAgain: tryAgainLine(event.operationId, event.rollback.skips),
+      pasteAgainAfter: saysPasteAgain ? event.operationId : null,
+    },
   })
 }
 

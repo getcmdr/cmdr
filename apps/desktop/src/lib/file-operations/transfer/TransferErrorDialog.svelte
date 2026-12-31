@@ -59,8 +59,6 @@
         onAskFinder !== undefined && error.type === 'trash_refused' && offersAskFinder(error.finderMayTrash),
     )
 
-    /** The failed move was a pasted cut, and the clipboard holds what it didn't move. */
-    const restIsCut = $derived(leftRestOfCut(getForegroundFailureId()))
 
     let showDetails = $state(false)
 
@@ -133,6 +131,10 @@
         if (rest.starting) return tString('fileOperations.transferProgress.titleStarting')
         return tally === null ? tString('fileOperations.errorDialog.retry') : restLabel
     })
+
+    /** The failed move was a pasted cut, and the clipboard holds what it didn't move. ❗ Not beside "Move the rest",
+     *  which does the same. */
+    const saysPasteAgain = $derived(!(showRetry && tally !== null) && leftRestOfCut(getForegroundFailureId()))
 
     /** "Copy anyway": a space shortfall is the person's call (`SpaceShortfall` in the backend). */
     const showCopyAnyway = $derived(
@@ -266,7 +268,7 @@
 
     <FallbackErrorContent {error} {operationType} {progressAtStop} tally={numbers} restButton={offersOnceAllowed ? restLabel : null} />
 
-    {#if restIsCut}
+    {#if saysPasteAgain}
         <p class="paste-for-rest type-hint">{tString('fileOperations.transferProgress.pasteForRest')}</p>
     {/if}
 

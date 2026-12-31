@@ -42,6 +42,8 @@
     const REST_ID = 'canceled-alert-rest'
 
     let canGoOn = $state(false)
+    /** The backend answered, or there was nothing to ask. */
+    let isKnown = $state(false)
     let armed = $state(false)
     onMount(() => {
         const timer = setTimeout(() => {
@@ -56,6 +58,11 @@
                 .catch((error: unknown) => {
                     log.warn('Could not ask for the rest of the canceled op={operationId}: {error}', { operationId, error })
                 })
+                .finally(() => {
+                    isKnown = true
+                })
+        } else {
+            isKnown = true
         }
         return () => {
             clearTimeout(timer)
@@ -83,6 +90,10 @@
         },
     })
 
+    /** ❗ One way on, ❌ never two: pasting again is for where the button isn't. Said once that's known, or it
+     *  would flash by before the button. */
+    const saysPasteAgain = $derived(isKnown && !canGoOn && leftRestOfCut(operationId))
+
     const restLabel = $derived(
         tString(operationType === 'move' ? 'fileOperations.partlyDone.moveRest' : 'fileOperations.partlyDone.copyRest'),
     )
@@ -97,7 +108,7 @@
 
 <AlertDialog
     title={canceledTitle(canceled, { extracted })}
-    message={canceledMessage(canceled, { extracted, restIsCut: leftRestOfCut(operationId) })}
+    message={canceledMessage(canceled, { extracted, restIsCut: saysPasteAgain })}
     {onClose}
     onkeydown={handleKeydown}
     action={canGoOn ? action : undefined}

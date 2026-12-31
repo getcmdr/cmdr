@@ -7,10 +7,12 @@
  * owns the wording itself.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushSync, tick } from 'svelte'
 import CancelRollbackToastContent from './CancelRollbackToastContent.svelte'
 import type { CancelRollbackReadout } from './cancel-rollback-toast'
+
+vi.mock('./cut-rest.svelte', () => ({ leftRestOfCut: (id: string | null) => id === 'op-cut' }))
 
 let target: HTMLElement
 
@@ -30,6 +32,28 @@ beforeEach(() => {
 })
 
 describe('CancelRollbackToastContent', () => {
+  it('says that pasting a canceled cut again moves the rest, only for the move it was told of', () => {
+    const readout: CancelRollbackReadout = {
+      headline: 'Cmdr moved 3 files, then stopped.',
+      leftBehind: null,
+      reasons: [],
+      recovered: [],
+      staged: [],
+      level: 'info',
+    }
+    const tryAgain = Promise.resolve(null)
+    for (const [pasteAgainAfter, says] of [
+      ['op-cut', true],
+      ['op-other', false],
+      [null, false],
+    ] as const) {
+      target = document.createElement('div')
+      mount(CancelRollbackToastContent, { target, props: { readout, tryAgain, pasteAgainAfter } })
+      flushSync()
+      expect(target.textContent.includes('Paste again to move the rest.')).toBe(says)
+    }
+  })
+
   it('shows a clean reversal as one line, with nothing to explain', () => {
     render({
       headline: 'Removed the 3 items Cmdr had written.',

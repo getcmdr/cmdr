@@ -21,7 +21,7 @@ use cmdr_fs::volume::VolumeId;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
     Operations, SkippedItems, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteOperationType, WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 use cmdr_ui_state::terminal_ops;
 
@@ -258,6 +258,19 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
     emit(event);
 }
 
+fn stopped_with(some_arrived: bool) -> MoveEnding {
+    match some_arrived {
+        true => MoveEnding::SomeArrived,
+        false => MoveEnding::LeftSome,
+    }
+}
+
+/// Whether a canceled move has some of its files at the destination: gone from their old place, or in both.
+fn some_arrived_by_cancel(event: &WriteCancelledEvent) -> bool {
+    event.operation_type == WriteOperationType::Move
+        && (event.files_processed > 0 || event.rollback.originals_still_in_place.is_some())
+}
+
 /// `write-cancelled`: the ring, the drop-folder release, what a move brought, the clipboard cut's settle, then
 /// the emit.
 pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, emit: impl FnOnce(WriteCancelledEvent)) {
@@ -283,7 +296,7 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
     let ending = if event.rollback.put_everything_back() {
         MoveEnding::PutBack
     } else {
-        MoveEnding::LeftSome
+        stopped_with(event.rollback.took_nothing_back() && some_arrived_by_cancel(&event))
     };
     if event.rollback.took_nothing_back() {
         fx.retain_canceled(&event);
@@ -315,7 +328,9 @@ pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: imp
             archive_files_left_out: 0,
         },
     );
-    fx.settle_clipboard_cut(&operation_id, MoveEnding::LeftSome);
+    let tally = stop.and_then(|at| at.tally);
+    let some_arrived = tally.is_some_and(|tally| tally.done + tally.in_both_places + tally.brought_before > 0);
+    fx.settle_clipboard_cut(&operation_id, stopped_with(some_arrived));
     fx.warn_failure(&event);
     fx.note_volume_gone(&event);
     // Retained so the failure outlives the record the manager is about to

@@ -22,6 +22,9 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getKeptOperation: hooks.kept,
 }))
 
+const cut = vi.hoisted(() => ({ leftBy: null as string | null }))
+vi.mock('./cut-rest.svelte', () => ({ leftRestOfCut: (id: string | null) => id !== null && id === cut.leftBy }))
+
 let mounted: ReturnType<typeof mount> | null = null
 let target: HTMLElement
 let order: string[] = []
@@ -70,6 +73,7 @@ const canceled = (over: Partial<OperationSnapshot> = {}) =>
 beforeEach(() => {
   vi.useFakeTimers()
   order = []
+  cut.leftBy = null
   onClose.mockClear()
   hooks.retry.mockReset().mockResolvedValue({ kind: 'started', operationId: 'op-2' })
   hooks.kept.mockReset().mockResolvedValue(canceled())
@@ -155,6 +159,45 @@ describe('after a canceled move', () => {
     await vi.advanceTimersByTimeAsync(DECISION_KEYS_ARM_MS)
     press('r', 'KeyR')
     expect(hooks.retry).not.toHaveBeenCalled()
+  })
+})
+
+describe('after a canceled paste of cut files', () => {
+  beforeEach(() => {
+    cut.leftBy = 'op-1'
+  })
+
+  it('offers the button alone where it is there', async () => {
+    await render()
+    expect(button('Move the rest')).toBeDefined()
+    expect(target.textContent).not.toContain('Paste again')
+  })
+
+  it('says that pasting again moves the rest where the button isn’t', async () => {
+    hooks.kept.mockResolvedValue(null)
+    await render()
+    expect(button('Move the rest')).toBeUndefined()
+    expect(target.textContent).toContain('Paste again to move the rest.')
+  })
+
+  it('says neither before it knows, or the sentence would flash by', async () => {
+    let answer: (kept: null) => void = () => {}
+    hooks.kept.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    await render()
+    expect(target.textContent).not.toContain('Paste again')
+    answer(null)
+    await settle()
+    expect(target.textContent).toContain('Paste again to move the rest.')
+  })
+
+  it('says it too when nobody can ask', async () => {
+    hooks.kept.mockRejectedValue(new Error('gone'))
+    await render()
+    expect(target.textContent).toContain('Paste again to move the rest.')
   })
 })
 

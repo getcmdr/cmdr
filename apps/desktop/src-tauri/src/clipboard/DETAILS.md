@@ -130,7 +130,9 @@ paste takes the rest. Nothing left, and it's empty. The same on every OS for an 
 2. **The sink tells which sources left** (`terminal_effects::source_done`, on `source_removed`). ❗ Those are out for
    good. A file that has such a name later is somebody else's, and a cut that named it would move it. A move within a phone
    reports `/DCIM/x` for a cut's `mtp://…/DCIM/x`, so both spellings count (`RemoteCut`).
-3. **The terminal event settles** with a `MoveEnding`. A move that took everything uses the cut up. A cancel whose rollback
+3. **The terminal event settles** with a `MoveEnding`. A move that took everything uses the cut up. One that stopped with
+   some files at the destination says so (`SomeArrived`): a cut folder that arrived in part is still in its place whole,
+   so what left its place can't tell. A cancel whose rollback
    undid everything clears the list of step 2: the reversal puts a file back only where nothing took its place.
 4. **Every other item is asked for at its source** (`commands/clipboard_rest.rs`), off the terminal event: a stop can land
    between the removal and its report. It stays only if it's there, or if its server or phone
@@ -147,7 +149,8 @@ paste takes the rest. Nothing left, and it's empty. The same on every OS for an 
    that cut without what left (`keep_ended_cut`), Explorer's too. Only Cmdr's next run, or another app, can't know.
 6. **The windows hear `cut-rest-left`** with the move's id, once the rest is on the clipboard (`RestIsOn`, which each arm of
    step 5 calls). The move's dialog then adds "Paste again to move the rest." (`apps/desktop/src/lib/file-operations/transfer/cut-rest.svelte.ts`). ❗ Never from
-   the move's own ending, which comes before anybody knows; nor when the clipboard moved on, or the move took nothing.
+   the move's own ending, which comes before anybody knows; nor when the clipboard moved on, or the move brought nothing.
+   A cut that stays whole counts once some of it arrived (step 3).
    Each arm calls it after `state.rs` has the write, since the sentence also needs an item that surely still waits
    (`state.rs::cut_waits`, `RemoteCut::waits`): ❌ not when Cmdr took the whole rest another way meanwhile (Retry, F6), nor when
    a phone that went away can't say whether any of it stayed.

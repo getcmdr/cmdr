@@ -340,6 +340,7 @@ async fn read_remote_for_paste(
                 return;
             }
             let operation_id = operation_id.clone();
+            let some_arrived = end.some_arrived();
             if let Some(held) = clipboard::cut_paste::entry_now(&mark) {
                 clipboard::entry_is_asked_about(&held);
                 clipboard::note_last_paste(&held, &operation_id);
@@ -363,7 +364,9 @@ async fn read_remote_for_paste(
                 let left = clipboard::cut_paste::still_on(&mark, left.paths);
                 let count = left.len();
                 log::info!(target: "clipboard", "A move of cut items stopped early: {count} of {cut} stay cut");
-                if count == cut {
+                // ❗ One that arrived in part takes the road below with all of it: only what ends there knows
+                // whether the clipboard still holds this cut.
+                if count == cut && !some_arrived {
                     return;
                 }
                 let stays: HashSet<&String> = left.iter().collect();
@@ -486,13 +489,14 @@ async fn read_for_paste(
         Box::new(move |operation_id, end| {
             let operation_id = operation_id.clone();
             tauri::async_runtime::spawn_blocking(move || {
+                let some_arrived = end.some_arrived();
                 let left = clipboard_rest::of_local(natives, &paths, end);
-                // A move that took nothing left no "rest": the cut is what it was.
+                // A move that brought nothing left no "rest": the cut is what it was.
                 let mut rest_of_it = Vec::new();
                 if let CutLeft::Files(rest) = &left {
                     let (count, cut) = (rest.len(), paths.len());
                     log::info!(target: "clipboard", "A move of cut items stopped early: {count} of {cut} stay cut");
-                    if count < cut {
+                    if count < cut || some_arrived {
                         rest_of_it.clone_from(rest);
                     }
                 }

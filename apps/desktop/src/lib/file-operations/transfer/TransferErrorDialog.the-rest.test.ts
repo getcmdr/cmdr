@@ -29,6 +29,9 @@ vi.mock('#lib/file-operations/queue/main-window-operations.svelte.js', () => ({
   getMainWindowOperationRows: () => hooks.rows,
 }))
 
+const cut = vi.hoisted(() => ({ isLeft: false }))
+vi.mock('./cut-rest.svelte', () => ({ leftRestOfCut: () => cut.isLeft }))
+
 const full: WriteOperationError = {
   type: 'destination_full',
   path: '/disk/backup',
@@ -101,6 +104,7 @@ beforeEach(() => {
   hooks.show.mockClear()
   hooks.rows = [{ snapshot: keptRow({ status: 'failed' }), progress: null }]
   onClose.mockClear()
+  cut.isLeft = false
   closed = false
   onRetry.mockClear()
 })
@@ -109,6 +113,25 @@ afterEach(() => {
   if (mounted) void unmount(mounted)
   mounted = null
   vi.useRealTimers()
+})
+
+describe('a pasted cut that had to stop', () => {
+  beforeEach(() => {
+    cut.isLeft = true
+  })
+
+  it('offers the button alone', async () => {
+    await render(stopped, 'move')
+    expect(button('Move the rest')).toBeDefined()
+    expect(target.textContent).not.toContain('Paste again')
+  })
+
+  it('says that pasting again moves the rest where the button isn’t', async () => {
+    hooks.rows = [{ snapshot: keptRow({ status: 'failed', canRetry: false }), progress: null }]
+    await render(stopped, 'move')
+    expect(button('Move the rest')).toBeUndefined()
+    expect(target.textContent).toContain('Paste again to move the rest.')
+  })
 })
 
 describe('a copy that had to stop', () => {

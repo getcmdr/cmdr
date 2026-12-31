@@ -11,7 +11,9 @@
      * Every line arrives already localized (`cancel-rollback-toast.ts`); this
      * file decides only how they stack.
      */
+    import { tString } from '#lib/intl/messages.svelte.js'
     import type { CancelRollbackReadout } from './cancel-rollback-toast'
+    import { leftRestOfCut } from './cut-rest.svelte'
 
     interface Props {
         /** The composed lines. `headline` is absent when the reversal undid
@@ -19,14 +21,20 @@
         readout: CancelRollbackReadout
         /** How to undo the rest later, once the operation log has said whether it can. */
         tryAgain: Promise<string | null>
+        /** The canceled move, where this says that pasting its cut again moves the rest. The clipboard has it only a
+         *  moment later. */
+        pasteAgainAfter?: string | null
     }
 
-    const { readout, tryAgain }: Props = $props()
+    const { readout, tryAgain, pasteAgainAfter = null }: Props = $props()
 </script>
 
 <div>
     {#if readout.headline !== null}
         <span class="headline">{readout.headline}</span>
+    {/if}
+    {#if leftRestOfCut(pasteAgainAfter)}
+        <span class="paste-again">{tString('fileOperations.transferProgress.pasteForRest')}</span>
     {/if}
     {#if readout.leftBehind !== null}
         <span class="left-behind">{readout.leftBehind}</span>
@@ -69,6 +77,7 @@
     /* The expectation-setting line and the reasons under it are the explanation,
        not the news, so they sit a step back from the headline. */
     .left-behind,
+    .paste-again,
     .reasons,
     .try-again,
     .recovered,

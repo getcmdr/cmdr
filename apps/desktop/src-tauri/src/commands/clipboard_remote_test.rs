@@ -754,6 +754,41 @@ async fn a_remote_rest_that_isnt_surely_there_isnt_spoken_of() {
     }
 }
 
+/// Both cut items are still in their place whole, a folder that arrived in part among them: that's a rest too, and
+/// ❗ not where the move brought nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_remote_cut_that_arrived_in_part_is_spoken_of_as_a_rest() {
+    let _turn = TURN.lock().await;
+    for (id, ending, told) in [
+        ("op-part-arrived", MoveEnding::SomeArrived, 1),
+        ("op-none-arrived", MoveEnding::LeftSome, 0),
+    ] {
+        let (_source, _dest, _) = volumes(InMemoryVolume::new("inbox"), "clip-dest-part").await;
+        press(ClipboardIntent::Cut, &["a.jpg", "b.jpg"]).await;
+        let read = paste_read(sftp(true)).await.expect("a read");
+        let sources: Vec<_> = read.paths.iter().map(|path| at(path)).collect();
+        let paste = OperationId::from_wire(id);
+        assert!(clipboard::cut_paste::claim_for_operation(&paste, &sources));
+        clipboard::cut_paste::settle_for_operation(&paste, ending);
+        crate::test_support::wait_until_async(SETTLE_BUDGET, "the source answered", || {
+            let held = store::read_held().expect("the cut stays on the clipboard");
+            let mark = EntryMark::of(&held.bytes);
+            let is_known = clipboard::doubt_about_entry(Some((&mark, held.write_count))).is_none();
+            is_known && times_told(&paste) == told
+        })
+        .await;
+
+        let again = paste_read(sftp(true)).await.expect("a read");
+        assert_eq!(
+            (again.is_cut, again.paths),
+            (true, read.paths),
+            "{id}: all of it stays cut"
+        );
+        assert_eq!(doubt(&paste_read(sftp(true)).await.expect("a read")), None, "{id}");
+        assert_eq!(times_told(&paste), told, "❗ {id}");
+    }
+}
+
 /// A newer copy took the clipboard while the move ran: there's no rest on it to speak of.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_newer_copy_leaves_no_remote_rest_to_tell_of() {
