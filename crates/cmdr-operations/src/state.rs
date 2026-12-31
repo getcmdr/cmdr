@@ -673,7 +673,7 @@ impl WriteOperationState {
     /// Chained before wrapping the state in an `Arc`, so the per-leaf record points
     /// in the volume copy/move bodies journal under the REAL volume ids.
     pub fn with_journal_volumes(mut self, source_volume_id: VolumeId, dest_volume_id: VolumeId) -> Self {
-        self.journal_volumes = Some((source_volume_id.clone(), dest_volume_id.clone()));
+        self.journal_volumes = Some((source_volume_id, dest_volume_id));
         self
     }
 

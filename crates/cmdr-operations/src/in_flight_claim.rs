@@ -95,7 +95,7 @@ impl Ledger {
             false => open_holding(&path, &contents),
         };
         match opened {
-            Ok(log) => match self.writer_on(log, path.clone()) {
+            Ok(log) => match self.writer_on(log, path) {
                 Ok(writer) => {
                     let mut store = self.store();
                     store.log = Some(writer);

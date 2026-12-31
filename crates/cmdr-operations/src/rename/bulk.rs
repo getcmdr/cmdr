@@ -256,7 +256,6 @@ impl crate::Operations {
         let state = Arc::new(self.new_operation_state(Duration::from_millis(200)));
         let events_for_task = Arc::clone(&events);
         let operation_id_for_task = operation_id.clone();
-        let rows_for_task = rows.clone();
         let volume_id_for_task = volume_id.clone();
         let state_for_task = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
@@ -275,7 +274,7 @@ impl crate::Operations {
                     initiator,
                     &volume_id_for_task,
                     Some(&volume_id_for_task),
-                    rows_for_task.len() as u64,
+                    rows.len() as u64,
                 );
 
                 let recorder = Arc::new(BulkRenameRecorder::new(
@@ -283,8 +282,8 @@ impl crate::Operations {
                     volume_id_for_task.clone(),
                 ));
                 // The folder's name rules, the same every other rename meets (`refused.rs`).
-                let refused = refused_rows(ops.host(), &volume_id_for_task, &rows_for_task).await;
-                let (kept, refused_rows) = split_refused(&rows_for_task, &refused);
+                let refused = refused_rows(ops.host(), &volume_id_for_task, &rows).await;
+                let (kept, refused_rows) = split_refused(&rows, &refused);
                 recorder.record_unmoved(&refused_rows, &vec![BulkRenameOutcome::REFUSED; refused_rows.len()]);
                 let run = if kept.is_empty() {
                     BulkRenameRun {
@@ -323,7 +322,7 @@ impl crate::Operations {
                 run.settle_into(endings);
 
                 if uses_local_paths {
-                    for (row, outcome) in rows_for_task.iter().zip(run.outcomes.iter()) {
+                    for (row, outcome) in rows.iter().zip(run.outcomes.iter()) {
                         if *outcome == BulkRenameOutcome::Done && row.source != row.destination {
                             super::notify_rename_in_listing(
                                 ops.host(),
@@ -340,7 +339,7 @@ impl crate::Operations {
                     events_for_task.as_ref(),
                     &state_for_task,
                     &operation_id_for_task,
-                    &rows_for_task,
+                    &rows,
                     &run.outcomes,
                 );
                 let cut_short = (run.skipped() > 0 && !run.cancelled)

@@ -206,7 +206,7 @@ pub(crate) async fn by_the_shares_name(
 /// The share `folder` sits on or is the top of, by its own name or through a link on this computer.
 pub(crate) async fn share_of(host: &EngineHost, volume_id: &VolumeId, folder: &AppPath) -> Option<VolumeId> {
     if let Some(share) = host.volumes().share_at(volume_id, folder) {
-        return Some(share.clone());
+        return Some(share);
     }
     let homes = homes_by_link(host, volume_id, vec![folder.to_owned()]).await;
     homes.into_iter().find_map(|home| home.share)
@@ -496,7 +496,7 @@ async fn one_share(
     }
     if let Some(share) = found.flatten() {
         return Ok(Some(OnShare {
-            share: share.clone(),
+            share,
             by_its_name: true,
             label: None,
         }));

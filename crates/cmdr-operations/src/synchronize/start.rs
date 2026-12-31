@@ -163,7 +163,7 @@ impl crate::Operations {
         self.manager().spawn_managed(descriptor, state, Box::new(deferred));
 
         Ok(SyncStarted {
-            operation_id: operation_id.clone(),
+            operation_id,
             part_operation_ids,
         })
     }

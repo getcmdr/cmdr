@@ -389,7 +389,7 @@ pub(in crate::transfer) fn copy_single_item(
                         LogPrivate::dir_path(&renamed_root),
                         LogPrivate::file_path(&blocking)
                     );
-                    dir_remap.insert(blocking.clone(), renamed_root.clone());
+                    dir_remap.insert(blocking, renamed_root);
                     // Redirect the current item and recompute its parent.
                     dest_path = super::apply_dir_remap(&dest_path, dir_remap);
                 }
@@ -748,9 +748,8 @@ pub(in crate::transfer) fn copy_single_item(
             deferred.insert(actual_dest.clone(), outcome.handed_back);
         }
         // Byte accounting uses `write_weight` below (matches the scan's
-        // `total_bytes` even when a clonefile reports 0 copied bytes), so the
-        // strategy's own byte count is intentionally unused here.
-        let _ = outcome.bytes;
+        // `total_bytes` even when a clonefile reports 0 copied bytes), ❌ never
+        // the strategy's own count (`outcome.bytes`).
 
         // If the strategy already flushed this file (chunked copy) or a flush
         // is moot (APFS clonefile / reflink), record it so the end-of-op flush
