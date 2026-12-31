@@ -7,11 +7,12 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{ConnectionState, Volume};
+use cmdr_fs::volume::Volume;
 use cmdr_operation_log::rollback::ItemResult;
 
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::{WindDown, WriteOperationState};
+use super::super::volume_outage::reads_live;
 use super::cleanup::prune_created_dir_if_empty;
 use super::held_file::{LinksOnTheWay, Unknown};
 
@@ -31,8 +32,7 @@ pub(super) async fn take_back_empty_folders(
     made: &[AppPathBuf],
     landed: &[WrittenFile<AppPathBuf>],
 ) -> HashSet<AppPathBuf> {
-    let is_live = |volume: &Arc<dyn Volume>| volume.connection_state().is_none_or(ConnectionState::is_live);
-    if unfinished.is_empty() || state.backend_abort.is_cancelled() || !is_live(volume) {
+    if unfinished.is_empty() || state.backend_abort.is_cancelled() || !reads_live(volume) {
         return HashSet::new();
     }
     let mut holds_a_file: HashSet<&AppPath> = HashSet::new();
@@ -58,7 +58,7 @@ pub(super) async fn take_back_empty_folders(
         let own = runtime.clone();
         async move {
             for dir in empty_perhaps.iter().rev() {
-                if abort.is_cancelled() || crate::rt::time::now() >= deadline || !is_live(&volume) {
+                if abort.is_cancelled() || crate::rt::time::now() >= deadline || !reads_live(&volume) {
                     return;
                 }
                 if links.unchanged(&*volume, Some(dir), Unknown::SaysNothing).await.is_ok()

@@ -514,7 +514,7 @@ impl FileRun<'_> {
         let outcome = tokio::select! {
             biased;
             () = state.backend_abort.cancelled() => WriteAttemptOutcome::HardAborted,
-            () = cancelled_or_never(stall_abort.as_ref()) => WriteAttemptOutcome::Finished(Err(
+            () = source_reads::fired(stall_abort.as_ref()) => WriteAttemptOutcome::Finished(Err(
                 WriteFailure::on_the_temp(VolumeError::ConnectionTimeout(cmdr_fs::error_detail::ErrorDetail::around(
                     "the write of ",
                     failed_path_text(dest_path),
@@ -739,18 +739,6 @@ impl FileRun<'_> {
         self.state.metadata_losses.note_file(lost);
         landed_flags::put_on(self.dest_volume, self.dest_app, after_landing, self.state).await;
         piped
-    }
-}
-
-/// The stall watchdog's abort for this attempt, or a future that never resolves
-/// when it isn't armed (a small file's one request).
-///
-/// One `select!` arm covers both the armed and the unarmed case without a token
-/// allocation, so an inert watchdog costs a poll of an already-live atomic.
-async fn cancelled_or_never(token: Option<&tokio_util::sync::CancellationToken>) {
-    match token {
-        Some(token) => token.cancelled().await,
-        None => std::future::pending().await,
     }
 }
 

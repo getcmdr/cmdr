@@ -27,6 +27,7 @@ use super::super::super::types::{
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
 use super::super::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::recovered_name::KeptNewData;
+use super::super::volume_outage::reads_live;
 use super::held_file::{HeldFile, LinksOnTheWay, Unknown};
 use super::listed_name::{ListedName, label_of, listed_path};
 use super::transfer_error::{PathRole, PathedVolumeError};
@@ -35,7 +36,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::rt::Runtime as Handle;
-use cmdr_fs::volume::{ConnectionState, EntryKind, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::rollback::{InUseWaits, ItemResult, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
 
@@ -323,7 +324,7 @@ async fn remove_what_a_live_destination_takes(
     );
     let deadline = crate::rt::time::now() + state.cleanup_policy.inline_budget;
     for temp in temps {
-        if !volume.connection_state().is_none_or(ConnectionState::is_live) {
+        if !reads_live(volume) {
             left.out.push(temp);
             continue;
         }

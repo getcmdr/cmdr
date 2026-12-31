@@ -130,10 +130,11 @@ struct WatchedStream {
     stop: Option<CancellationToken>,
 }
 
-/// Until `stop` fires: never, without one.
-async fn stopped(stop: Option<&CancellationToken>) {
-    match stop {
-        Some(stop) => stop.cancelled().await,
+/// Until `token` fires; never, without one. A `select!` arm on it covers both cases, so a
+/// watchdog that isn't armed (a small file's one request) costs one poll and no token.
+pub(super) async fn fired(token: Option<&CancellationToken>) {
+    match token {
+        Some(token) => token.cancelled().await,
         None => std::future::pending().await,
     }
 }
@@ -197,7 +198,7 @@ impl VolumeReadStream for WatchedStream {
         Box::pin(async move {
             let chunk = tokio::select! {
                 biased;
-                () = stopped(self.stop.as_ref()) => Some(Err(volume_outage::cancelled())),
+                () = fired(self.stop.as_ref()) => Some(Err(volume_outage::cancelled())),
                 chunk = self.inner.next_chunk() => self.held_to_length(chunk),
             };
             if matches!(chunk, Some(Err(_))) {

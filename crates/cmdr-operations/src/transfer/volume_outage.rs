@@ -106,6 +106,7 @@ use cmdr_fs::volume::{ConnectionState, LaneKey, Retirement, Volume, VolumeError}
 
 #[path = "volume_outage_item.rs"]
 mod item;
+pub(in crate::transfer) use item::reads_live;
 pub(crate) use item::{
     last_look, run_again, wait_after_failure, wait_after_failure_announced, wait_after_failure_of,
     wait_after_shortfall, wait_to_run_again,

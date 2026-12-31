@@ -89,7 +89,7 @@ pub(crate) async fn wait_to_run_again(
 
 /// Whether nothing is known to be wrong with `volume`'s connection: its session
 /// is up, or it has none.
-fn reads_live(volume: &Arc<dyn Volume>) -> bool {
+pub(in crate::transfer) fn reads_live(volume: &Arc<dyn Volume>) -> bool {
     volume.connection_state().is_none_or(ConnectionState::is_live)
 }
 
