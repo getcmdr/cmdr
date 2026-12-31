@@ -1846,6 +1846,9 @@ press that the originals go only after a comparison. The press closes both dialo
   the queue would light the corner chip for something the person chose, and the toast is gone in seconds.
 - A rest that's canceled in turn counts what it did itself, and says "more" (`rollback.goesOn`): "No files were copied"
   would hide what the first run brought.
+- A rest that's canceled from its own dialog while it still waits in the queue never began, and the backend sends no
+  event for it. So the dialog asks what the job before it still offers and brings the alert back with the button
+  (`transfer-progress-state.svelte.ts::closeDropped`, `rest-never-began.ts`).
 - R presses it, after `DECISION_KEYS_ARM_MS`. A refused start says why in the alert.
 - **A cancel from the queue window has none**: that window says nothing about what stayed, and the toast the dialog
   leaves when it's stopped from there has no button either. For a pasted cut it says that pasting again moves the rest.

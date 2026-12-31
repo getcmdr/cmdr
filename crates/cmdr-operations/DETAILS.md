@@ -274,6 +274,7 @@ The full top-level inventory is here:
   "An item the batch itself placed"), `both_places.rs` (which of those files a move finishes; how the comparison reports
   itself: `comparing_progress.rs`, § "Files in both places"), `one_file.rs` (whether two paths lead to one file, for an
   undo and for that), `manager/retry/stopped_moves.rs` (what the last stopped moves brought, § "Pasting a cut again"),
+  `manager/retry/never_began.rs` (a rest canceled while it waits, § "The rest after a Cancel or a missing right"),
   `brought_before.rs` (what the stopped job this one repeats had brought over, § "The rest of a stopped job"),
   `picked_items.rs` (what the person picked for the run, which no other item of it replaces: same section),
   `same_places.rs` (which folders a move runs between turned out to be one: `src/transfer/volume/DETAILS.md`),
@@ -2880,14 +2881,18 @@ whole start again with its `LandedBefore`, through `retry_failed_operation`.
   `TransferTally::goes_on` says so (the frontend's `gotAnywhere` reads it), and one that never knew its destination
   hands on what it was given (`StartAgain::goes_on_from`). A move's Cancel then says that copies are at the destination
   (`EndingSaid::over_move`), whichever engine and wherever it stopped. Its Cancel, a copy's too, carries
-  `CancelRollback::goes_on`, since its own count leaves out what came before it. A rest canceled from the queue while it
-  waits there ends without an event, so it leaves none, and the next paste asks.
+  `CancelRollback::goes_on`, since its own count leaves out what came before it.
+- **A rest that's canceled while it still waits in the queue never began** (`manager/retry/never_began.rs`): the row,
+  the canceled dialog's button, and the cut's next paste are as they were before the press or the paste that asked for
+  it. What that takes is kept on the waiting operation's record. Whoever asks by the rest's own id gets the job before
+  it (`StoppedMoves::stands_for`), which is how its dialog has the button back.
 - **An extract has none after a missing right either**, in the dialog and on its row: its Retry does the whole again.
 - **A press before the right is back** ends as the first stop did, once everything else is through: with the same
   reason, the row, and the button (`BothPlaces::may_not_go`, `first_refusal`). ❗ Only for an original that was
   compared, is the same as its copy, and that a missing right alone keeps. One that differs or is in doubt stays with no
   error, and so does one its side refuses for another reason.
-- Pinned by `manager/retry/rest_button_tests.rs` and `still_refused_tests.rs`, between disks and between servers.
+- Pinned by `manager/retry/rest_button_tests.rs`, `still_refused_tests.rs`, and `still_waiting_tests.rs`, between disks
+  and between servers.
 
 ### Files in both places
 

@@ -364,8 +364,7 @@ async fn read_remote_for_paste(
                 let left = clipboard::cut_paste::still_on(&mark, left.paths);
                 let count = left.len();
                 log::info!(target: "clipboard", "A move of cut items stopped early: {count} of {cut} stay cut");
-                // ❗ One that arrived in part takes the road below with all of it: only what ends there knows
-                // whether the clipboard still holds this cut.
+                // ❗ One that arrived in part goes on: only its end below knows whether the clipboard holds it still.
                 if count == cut && !some_arrived {
                     return;
                 }

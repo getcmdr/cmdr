@@ -650,3 +650,7 @@ mod rest_button;
 /// The same button, pressed before the right it lacked is back (#261).
 #[path = "still_refused_tests.rs"]
 mod still_refused;
+
+/// A rest that's canceled while it waits for its drives (#261).
+#[path = "still_waiting_tests.rs"]
+mod still_waiting;

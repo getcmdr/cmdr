@@ -31,6 +31,26 @@ impl Rig {
         run
     }
 
+    /// The file of the cut folder that's taken up last, so a question about it finds the others landed: by name, but
+    /// for a move between disks, which goes by the order its disk lists the staged folder in.
+    fn the_last_to_land(&self) -> String {
+        if self.between == Between::Servers || !self.is_move {
+            return "c.txt".to_owned();
+        }
+        let staged = self.native("staged-as-the-move-does");
+        std::fs::create_dir(&staged).expect("mkdir");
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(staged.join(name), "mine").expect("write");
+        }
+        let last = std::fs::read_dir(&staged)
+            .expect("it lists")
+            .last()
+            .expect("it has files");
+        let last = last.expect("an entry").file_name().into_string().expect("text");
+        std::fs::remove_dir_all(&staged).expect("it goes");
+        last
+    }
+
     fn kept(&self, run: &Pasted) -> Option<OperationSnapshot> {
         self.journaled.engine.kept_operation(&run.id)
     }
@@ -469,7 +489,13 @@ async fn a_rest_that_is_starting_stays_taken_once_its_row_is_dismissed() {
 /// Presses the button of `run`, and cancels the rest before it got to anything. Its id.
 async fn stopped_at_once(rig: &Rig, run: &Pasted, id: &OperationId, runs: usize) -> OperationId {
     let RetryOutcome::Started { operation_id } = rig.press(id).await else {
-        panic!("❗ {:?}: nothing started", rig.between);
+        panic!(
+            "❗ {:?}: nothing started, move: {}, folder: {}, asked: {:?}",
+            rig.between,
+            rig.is_move,
+            rig.whole_folder,
+            asked_about(&run.events)
+        );
     };
     let rest = OperationId::from_wire(operation_id);
     rig.journaled.engine.cancel_write_operation(&rest, false);
@@ -486,10 +512,13 @@ async fn a_rest_canceled_at_once_leaves_the_way_on_and_says_what_is_there() {
             let cell = format!("{between:?}, move: {is_move}, folder: {whole_folder}");
             let mut rig = Rig::as_the_app(between).await;
             (rig.is_move, rig.whole_folder) = (is_move, whole_folder);
-            let into = if whole_folder { "to/cut" } else { "to" };
-            rig.write(&format!("{into}/b.txt"), "theirs", BEFORE).await;
+            let (into, clash) = match whole_folder {
+                true => ("to/cut", rig.the_last_to_land()),
+                false => ("to", "b.txt".to_owned()),
+            };
+            rig.write(&format!("{into}/{clash}"), "theirs", BEFORE).await;
             let run = rig.paste_with("to", None, OnAsk::Cancels).await;
-            rig.remove(&format!("{into}/b.txt")).await;
+            rig.remove(&format!("{into}/{clash}")).await;
 
             let second = stopped_at_once(&rig, &run, &run.id, 2).await;
             let third = stopped_at_once(&rig, &run, &second, 3).await;
@@ -508,11 +537,7 @@ async fn a_rest_canceled_at_once_leaves_the_way_on_and_says_what_is_there() {
                 "{cell}"
             );
             rig.ends(&run, 4).await;
-            assert_eq!(
-                asked_about(&run.events),
-                ["b.txt"],
-                "❗ {cell}: only the first run asked"
-            );
+            assert_eq!(asked_about(&run.events), [clash], "❗ {cell}: only the first run asked");
             for name in ["a.txt", "b.txt", "c.txt"] {
                 let landed = rig.read(&format!("{into}/{name}")).await;
                 assert_eq!(landed.as_deref(), Some("mine"), "❗ {cell}: {name}");
@@ -529,14 +554,17 @@ async fn a_folders_rest_canceled_at_a_question_says_that_copies_are_there() {
     for between in BOTH {
         let mut rig = Rig::as_the_app(between).await;
         rig.whole_folder = true;
-        rig.write("to/cut/b.txt", "theirs", BEFORE).await;
+        let clash = rig.the_last_to_land();
+        let landed = if clash == "a.txt" { "b.txt" } else { "a.txt" };
+        rig.write(&format!("to/cut/{clash}"), "theirs", BEFORE).await;
         let run = rig.paste_with("to", None, OnAsk::Cancels).await;
-        rig.remove("to/cut/b.txt").await;
-        rig.write("to/cut/c.txt", "theirs", BEFORE).await;
+        rig.remove(&format!("to/cut/{clash}")).await;
+        // Somebody saved over the one that landed, so the rest asks about it.
+        rig.write(&format!("to/cut/{landed}"), "theirs", BEFORE).await;
         let RetryOutcome::Started { operation_id } = rig.press(&run.id).await else {
             panic!("it starts");
         };
-        wait_until_async(BUDGET, "it asks about c", || asked_about(&run.events).len() == 2).await;
+        wait_until_async(BUDGET, "it asks again", || asked_about(&run.events).len() == 2).await;
         let rest = OperationId::from_wire(operation_id);
         rig.journaled.engine.cancel_write_operation(&rest, false);
         rig.ends(&run, 2).await;

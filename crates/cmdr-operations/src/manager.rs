@@ -146,6 +146,8 @@ struct OpRecord {
     retry: Option<Arc<dyn StartAgain>>,
     /// The job this one is a Retry of, for its kept row.
     retry_of: Option<super::types::RetryOf>,
+    /// While it waits as the rest of a stopped job: what that job was before.
+    before_the_rest: Option<retry::never_began::BeforeTheRest>,
 }
 
 struct ManagerInner {
@@ -348,6 +350,7 @@ impl OperationManager {
                     in_scan_wait,
                     retry: None,
                     retry_of: None,
+                    before_the_rest: None,
                 },
             );
             inner.order.push(operation_id.clone());
@@ -447,6 +450,7 @@ impl OperationManager {
                     in_scan_wait: false,
                     retry: None,
                     retry_of: None,
+                    before_the_rest: None,
                 },
             );
             inner.order.push(operation_id.clone());
@@ -567,6 +571,7 @@ impl OperationManager {
             }
             self.registry.forget(operation_id);
             self.departures.notify_waiters();
+            self.rest_never_began(operation_id, rec.before_the_rest);
             log::info!(target: "op_manager", "cancel queued op={operation_id}");
             self.emit_changed();
         }

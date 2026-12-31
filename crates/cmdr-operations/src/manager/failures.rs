@@ -6,7 +6,8 @@ use super::super::types::{
 };
 use super::retry::{RetainedFailure, starts_again};
 use super::{
-    OperationDescriptor, OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport, StoppedMove,
+    ManagerInner, OperationDescriptor, OperationManager, OperationSnapshot, OperationSummaryText, RollbackSupport,
+    StoppedMove,
 };
 use crate::brought_before::{is_a_missing_right, landed_whole};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -58,6 +59,16 @@ fn settled_row(
         items: summary.items,
         conflict_policy: None,
         started_at: None,
+    }
+}
+
+impl ManagerInner {
+    /// The newest one, in the oldest one's room where there's no other.
+    pub(super) fn keep_failure(&mut self, failure: RetainedFailure) {
+        if self.failures.len() == FAILURE_CAPACITY {
+            self.failures.pop_front();
+        }
+        self.failures.push_back(failure);
     }
 }
 
@@ -250,10 +261,7 @@ impl OperationManager {
                 Some(start) => starts(stayed.as_ref(), start),
                 None => retry,
             };
-            if inner.failures.len() == FAILURE_CAPACITY {
-                inner.failures.pop_front();
-            }
-            inner.failures.push_back(RetainedFailure::new(row, stayed, retry));
+            inner.keep_failure(RetainedFailure::new(row, stayed, retry));
             record_gone
         };
         log::info!(target: "op_manager", "retain ended op={operation_id} failed={}", error.is_some());

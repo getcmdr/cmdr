@@ -73,7 +73,7 @@ pub(crate) struct StoppedMove {
 }
 
 /// What's known of one that stopped.
-enum Known {
+pub(super) enum Known {
     Brought {
         stopped: StoppedMove,
         /// The way on that its canceled dialog offers, as a kept row has one. ❌ Never in the queue: a cancel is
@@ -85,6 +85,15 @@ enum Known {
     },
     /// Its rest started as this operation, which hands on what both brought.
     WentOnAs(OperationId),
+    /// A rest that was canceled while it waited in the queue: all there is to know is this one's still.
+    NeverBegan(OperationId),
+}
+
+impl Known {
+    /// Whether a canceled one's dialog offers its rest.
+    pub(super) fn has_a_button(&self) -> bool {
+        matches!(self, Self::Brought { canceled: Some(canceled), .. } if canceled.retry.is_some())
+    }
 }
 
 /// The last few, the newest last.
@@ -99,14 +108,18 @@ impl StoppedMoves {
         stopped: StoppedMove,
         canceled: Option<RetainedFailure>,
     ) {
-        if self.0.len() == REMEMBERED {
-            self.0.pop_front();
-        }
         let known = Known::Brought {
             stopped,
             canceled: canceled.map(Box::new),
             claimed: false,
         };
+        self.keep(operation_id, known);
+    }
+
+    fn keep(&mut self, operation_id: &OperationId, known: Known) {
+        if self.0.len() == REMEMBERED {
+            self.0.pop_front();
+        }
         self.0.push_back((operation_id.clone(), known));
     }
 
@@ -124,17 +137,30 @@ impl StoppedMoves {
         for _ in 0..=REMEMBERED {
             match self.known(at)? {
                 Known::Brought { stopped, .. } => return Some((at.clone(), stopped.clone())),
-                Known::WentOnAs(next) => at = next,
+                Known::WentOnAs(next) | Known::NeverBegan(next) => at = next,
             }
         }
         None
+    }
+
+    /// Whose button `operation_id`'s is: its own, but for a rest that never began.
+    pub(crate) fn stands_for(&self, operation_id: &OperationId) -> OperationId {
+        let mut at = operation_id;
+        // As in `of`.
+        for _ in 0..REMEMBERED {
+            match self.known(at) {
+                Some(Known::NeverBegan(earlier)) => at = earlier,
+                _ => break,
+            }
+        }
+        at.clone()
     }
 
     /// The way on from the canceled `operation_id`.
     pub(crate) fn canceled(&self, operation_id: &OperationId) -> Option<&RetainedFailure> {
         match self.known(operation_id)? {
             Known::Brought { canceled, .. } => canceled.as_deref(),
-            Known::WentOnAs(_) => None,
+            Known::WentOnAs(_) | Known::NeverBegan(_) => None,
         }
     }
 
@@ -152,7 +178,7 @@ impl StoppedMoves {
         let mut known = self.0.iter_mut().rev();
         match known.find(|(id, _)| id == operation_id)? {
             (_, Known::Brought { claimed, .. }) => Some(!std::mem::replace(claimed, true)),
-            (_, Known::WentOnAs(_)) => Some(false),
+            (_, Known::WentOnAs(_) | Known::NeverBegan(_)) => Some(false),
         }
     }
 
@@ -165,11 +191,28 @@ impl StoppedMoves {
         }
     }
 
-    /// The rest of `operation_id` started as `rest`, so neither its button nor the clipboard starts it again.
-    pub(crate) fn went_on_as(&mut self, operation_id: &OperationId, rest: &OperationId) {
-        for (_, known) in self.0.iter_mut().filter(|(id, _)| id == operation_id) {
-            *known = Known::WentOnAs(rest.clone());
+    /// The rest of `operation_id` started as `rest`, so neither its button nor the clipboard starts it again. What
+    /// was known of it, for [`Self::stands_again`].
+    pub(super) fn went_on_as(&mut self, operation_id: &OperationId, rest: &OperationId) -> Option<Known> {
+        let mut known = self.0.iter_mut().rev();
+        let (_, known) = known.find(|(id, _)| id == operation_id)?;
+        Some(std::mem::replace(known, Known::WentOnAs(rest.clone())))
+    }
+
+    /// `rest` never began, so `earlier` is as it was `before`, and whoever goes by `rest` goes by that one.
+    pub(super) fn stands_again(&mut self, earlier: &OperationId, rest: &OperationId, before: Option<Known>) {
+        if let Some(mut before) = before {
+            if let Known::Brought { canceled, claimed, .. } = &mut before {
+                *claimed = false;
+                if let Some(canceled) = canceled {
+                    canceled.retrying = false;
+                }
+            }
+            // The newest again, or the room `rest` takes could be this one's.
+            self.0.retain(|(id, _)| id != earlier);
+            self.keep(earlier, before);
         }
+        self.keep(rest, Known::NeverBegan(earlier.clone()));
     }
 }
 

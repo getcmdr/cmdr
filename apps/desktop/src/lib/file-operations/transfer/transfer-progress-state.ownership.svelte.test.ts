@@ -32,7 +32,13 @@ vi.mock('../progress-readout', async (importOriginal) =>
 vi.mock('#lib/logging/logger.js', async () => (await import('./test-transfer-progress-harness.svelte')).loggerMock())
 
 import { createTransferProgressState } from './transfer-progress-state.svelte'
-import { copyBetweenVolumes, cancelOperation, cancelWriteOperation, listOperations } from '#lib/tauri-commands/index.js'
+import {
+  copyBetweenVolumes,
+  cancelOperation,
+  cancelWriteOperation,
+  getKeptOperation,
+  listOperations,
+} from '#lib/tauri-commands/index.js'
 import { openQueueWindow } from '#lib/file-operations/queue/queue-window.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { createEtaSmoother } from '../progress-readout'
@@ -352,6 +358,59 @@ describe('createTransferProgressState: adopting a running operation', () => {
 
     listeners.opsChanged({ operations: [snapshot(ADOPTED, 'running')] })
     expect(state.rollbackSupport).toBe('supported')
+  })
+})
+
+describe('createTransferProgressState: a rest canceled while it still waits', () => {
+  /** The dialog of "Move the rest", which waits for its drives, canceled there. */
+  async function canceledWhileItWaits(kept: OperationSnapshot | null) {
+    const waiting = snapshot('op-rest', 'queued', 'move')
+    vi.mocked(listOperations).mockResolvedValue([waiting])
+    vi.mocked(getKeptOperation).mockClear().mockResolvedValue(kept)
+    const config = makeConfig({ adoptOperationId: 'op-rest', operationType: 'move' })
+    const state = makeState(config)
+    state.start()
+    await settle()
+    if (!listeners.opsChanged) throw new Error('operations-changed subscriber never registered')
+    listeners.opsChanged({ operations: [waiting] })
+    flushSync()
+    void state.handleCancel(false)
+    await settle()
+    listeners.opsChanged({ operations: [] })
+    flushSync()
+    await settle()
+    return { state, config }
+  }
+  const canceledFirst = { ...snapshot('op-first', 'cancelled', 'move'), canRetry: true }
+
+  it('gives the alert with its button back, as it was before the press', async () => {
+    const { state, config } = await canceledWhileItWaits(canceledFirst)
+    expect(getKeptOperation).toHaveBeenCalledExactlyOnceWith('op-rest')
+    // ❗ It took nothing and moved nothing, but files are in both places since the first run.
+    expect(state.cancelAcknowledgement).toMatchObject({
+      operationType: 'move',
+      filesProcessed: 0,
+      goesOn: true,
+      originalsStillInPlace: { files: null },
+    })
+    vi.advanceTimersByTime(120_000)
+    flushSync()
+    expect(state.cancelAcknowledgement, 'it stays until the person answers').not.toBeNull()
+    expect(config.onCancelled).not.toHaveBeenCalled()
+    state.acknowledgeCancel()
+    expect(config.onCancelled).toHaveBeenCalledExactlyOnceWith(0)
+    expect(addToast).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['nothing is left of it', null],
+    ['the job before it has its row in the queue again', { ...canceledFirst, status: 'failed' as const }],
+    ['a drive came back as another', { ...canceledFirst, canRetry: false }],
+  ])('just closes when %s', async (_, kept) => {
+    const { state, config } = await canceledWhileItWaits(kept)
+    vi.advanceTimersByTime(450)
+    expect(state.cancelAcknowledgement).toBeNull()
+    expect(config.onCancelled).toHaveBeenCalledExactlyOnceWith(0)
   })
 })
 

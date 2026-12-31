@@ -90,7 +90,9 @@ impl OperationManager {
     }
 
     /// `operation_id` once it's over, off the queue's kept rows, or a canceled one the person can go on with.
-    pub(crate) fn kept_operation(&self, operation_id: &OperationId) -> Option<OperationSnapshot> {
+    /// A rest that was canceled while it waited never began, so that's the job before it.
+    pub(crate) fn kept_operation(&self, asked: &OperationId) -> Option<OperationSnapshot> {
+        let operation_id = &self.inner.lock_ignore_poison().stopped_moves.stands_for(asked);
         let mut rows = self.list().into_iter();
         let in_the_queue = rows.find(|row| row.operation_id == operation_id.as_str());
         if in_the_queue.is_some() {

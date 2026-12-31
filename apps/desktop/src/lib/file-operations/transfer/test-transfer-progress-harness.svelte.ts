@@ -122,6 +122,7 @@ export function tauriCommandsMock() {
     cancelScanPreview: vi.fn(() => Promise.resolve()),
     pauseOperation: vi.fn(() => Promise.resolve()),
     resumeOperation: vi.fn(() => Promise.resolve()),
+    getKeptOperation: vi.fn(() => Promise.resolve<OperationSnapshot | null>(null)),
     listOperations: vi.fn(() => Promise.resolve<OperationSnapshot[]>([])),
     releaseTransferTree: vi.fn(() => Promise.resolve()),
     DEFAULT_VOLUME_ID: 'root',

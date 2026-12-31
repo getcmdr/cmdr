@@ -16,6 +16,7 @@ use crate::brought_before::is_a_missing_right;
 use crate::host::EngineHost;
 use crate::stayed::WhatStayed;
 
+pub(super) mod never_began;
 pub(super) mod stopped_moves;
 use stopped_moves::StoppedMove;
 
@@ -92,6 +93,7 @@ pub(super) fn starts_again(
 
 /// One retained failure: the row the queue window shows, and how to start the
 /// operation again when the person asks.
+#[derive(Clone)]
 pub(crate) struct RetainedFailure {
     pub(super) snapshot: OperationSnapshot,
     /// What it left behind and what it landed, while its start hasn't said how it starts again.
@@ -221,19 +223,20 @@ impl OperationManager {
 
     /// What was claimed started as `started`, so nothing offers it any more, or was refused, and is there again.
     pub(crate) fn rest_was_claimed(&self, operation_id: &OperationId, started: Option<&OperationId>) {
-        let was_offered = {
+        let changed = {
             let mut inner = self.inner.lock_ignore_poison();
-            let was_offered = inner.kept_mut(operation_id).is_some_and(|kept| {
-                kept.retrying = false;
-                started.is_some() && kept.retry.take().is_some()
-            });
             match started {
-                Some(started) => inner.stopped_moves.went_on_as(operation_id, started),
-                None => inner.stopped_moves.give_back(operation_id),
+                Some(started) => inner.rest_started(operation_id, started, false),
+                None => {
+                    inner.stopped_moves.give_back(operation_id);
+                    if let Some(kept) = inner.kept_mut(operation_id) {
+                        kept.retrying = false;
+                    }
+                    false
+                }
             }
-            was_offered
         };
-        if was_offered {
+        if changed {
             self.emit_changed();
         }
     }
@@ -244,8 +247,10 @@ impl OperationManager {
     pub(super) async fn retry_failure(
         &self,
         engine: &Operations,
-        operation_id: &OperationId,
+        asked: &OperationId,
     ) -> Result<RetryOutcome, WriteOperationError> {
+        // A rest that never began has its button from the job before it.
+        let operation_id = &self.inner.lock_ignore_poison().stopped_moves.stands_for(asked);
         let (retry, first, tied) = {
             let mut inner = self.inner.lock_ignore_poison();
             let Some(failure) = inner.kept_mut(operation_id) else {
@@ -281,11 +286,10 @@ impl OperationManager {
                     writer.note_retried(operation_id, &OperationId::from_wire(result.operation_id.as_str()));
                 }
                 let rest = OperationId::from_wire(result.operation_id.as_str());
-                self.inner
-                    .lock_ignore_poison()
-                    .stopped_moves
-                    .went_on_as(operation_id, &rest);
-                self.dismiss_failure(operation_id);
+                let changed = self.inner.lock_ignore_poison().rest_started(operation_id, &rest, true);
+                if changed {
+                    self.emit_changed();
+                }
                 Ok(RetryOutcome::Started {
                     operation_id: result.operation_id,
                 })

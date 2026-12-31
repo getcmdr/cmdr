@@ -53,11 +53,13 @@
 
 import { isReversalPhase } from '../progress-readout'
 import {
+  getKeptOperation,
   getOperationLogDetail,
   releaseTransferTree,
   type TransferActivity,
   type WriteCancelledEvent,
 } from '#lib/tauri-commands/index.js'
+import { neverBeganEvent } from './rest-never-began'
 import { showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import {
   beginForegroundClaim,
@@ -314,6 +316,13 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
   const reversalLeftRegistry = (): boolean => {
     const op = bound.current
     return op !== null && op.leftRegistry && op.snapshot?.reverses != null
+  }
+
+  /** A Cancel dropped the operation while it still waited: nothing else is coming from it. */
+  const droppedWhileQueued = (): boolean => {
+    const op = bound.current
+    if (op === null || op.outcome !== null || !op.cancelling) return false
+    return op.leftRegistry && op.snapshot?.status === 'queued'
   }
 
   /** Whether handing this operation to the queue window still makes sense: it
@@ -612,14 +621,36 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
   // only because the last row said `queued`: an op that never ran has no
   // `write-cancelled` that the removal could have overtaken.
   $effect(() => {
-    const op = bound.current
-    if (op === null || op.outcome !== null || !op.cancelling) return
-    if (!op.leftRegistry || op.snapshot?.status !== 'queued') return
-    log.info('The cancel dropped op={operationId} before it started; closing', { operationId })
-    close(() => {
-      config.onCancelled(0)
-    })
+    if (droppedWhileQueued()) closeDropped()
   })
+
+  let droppedHandled = false
+  /** ❗ The rest of a canceled job gets its alert back with the button, as before the press: the backend says so. Only
+   *  an operation this view was opened on can be one, and only a Cancel pressed here waits for the answer. */
+  function closeDropped(): void {
+    const type = bound.current?.snapshot?.operationType ?? null
+    if (droppedHandled) return
+    droppedHandled = true
+    const closeNow = () => {
+      log.info('The cancel dropped op={operationId} before it started; closing', { operationId })
+      close(() => {
+        config.onCancelled(0)
+      })
+    }
+    if (adoptedOperationId === null || !cancelPressedHere || (type !== 'move' && type !== 'copy')) {
+      closeNow()
+      return
+    }
+    getKeptOperation(adoptedOperationId)
+      .then((kept) => {
+        if (kept?.status !== 'cancelled' || !kept.canRetry) closeNow()
+        else if (!closed) pendingCancelAck = { event: neverBeganEvent(adoptedOperationId, type) }
+      })
+      .catch((error: unknown) => {
+        log.warn('Could not ask what op={operationId} goes back to: {error}', { operationId, error })
+        closeNow()
+      })
+  }
 
   // Sends the Cancel pressed before there was a session to send it through.
   // From here on it is the ordinary Cancel: `cancelPressedHere` is set, so it
@@ -643,7 +674,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
     // backend refused lets go of `cancelling`, and a timer left running would
     // close the dialog on a transfer that is still going.
     const windingDown = op.cancelling || op.outcome?.kind === 'cancelled'
-    if (windingDown && !op.settleEventReceived && !reversalLeftRegistry()) armWindDownTimers()
+    if (windingDown && !op.settleEventReceived && !reversalLeftRegistry() && !droppedWhileQueued()) armWindDownTimers()
     else clearWindDownTimers()
   })
 
