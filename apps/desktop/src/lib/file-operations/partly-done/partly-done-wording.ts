@@ -271,6 +271,20 @@ function notReachedKey(isMove: boolean): MessageKey {
   return isMove ? 'fileOperations.partlyDone.tallyNotReachedMoved' : 'fileOperations.partlyDone.tallyNotReachedCopied'
 }
 
+/** Whether a stopped job had got anywhere: "Copy the rest" would otherwise be the whole. */
+export function gotAnywhere(tally: TransferTally | null | undefined): tally is TransferTally {
+  return tally !== null && tally !== undefined && tally.notReached < tally.total
+}
+
+/**
+ * Whether a job that had got anywhere has a file left to do, as the backend's `TransferTally::stopped_midway` counts:
+ * for a move that's also one in both places, and ❌ never one that an answer or a rule left out.
+ */
+export function hasRest(tally: TransferTally | null | undefined, isMove: boolean): boolean {
+  if (!gotAnywhere(tally)) return false
+  return tally.done + tally.skipped + (isMove ? 0 : tally.broughtBefore) < tally.total
+}
+
 /**
  * What became of every file of a job that stopped, a line per outcome that has any. ❗ The numbers add
  * up to the whole job, as the backend's tally does. `null` when nothing had happened yet: then the job
@@ -282,7 +296,7 @@ export function tallyLines(
   names: { source: string; destination: string },
   { finishesBoth = false, list = null }: TallyDetails = {},
 ): TallyLine[] | null {
-  if (!tally || tally.notReached >= tally.total) return null
+  if (!gotAnywhere(tally)) return null
   const { source, destination } = names
   // A move brings a file before and leaves its original: were that gone too, the rest of it wouldn't
   // have found the file. So "already there" is only half of it, and both lines say one thing.

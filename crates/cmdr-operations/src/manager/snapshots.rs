@@ -58,11 +58,23 @@ impl OperationManager {
     /// [`Self::list`] with the snapshot's number: a higher one was read off
     /// the records later.
     fn numbered_list(&self) -> (u64, Vec<OperationSnapshot>) {
-        let (number, mut rows) = {
+        let (number, mut rows, need_their_drives) = {
             let mut inner = self.inner.lock_ignore_poison();
             inner.snapshots += 1;
-            (inner.snapshots, inner.snapshot())
+            let ways = inner.failures.iter().filter_map(|failure| {
+                let way = failure.needs_its_drives()?;
+                Some((failure.snapshot.operation_id.clone(), way))
+            });
+            let ways: Vec<_> = ways.collect();
+            (inner.snapshots, inner.snapshot(), ways)
         };
+        // Off the lock: it asks the host.
+        for (id, way) in need_their_drives {
+            if !way.is_served_as_before(&self.host) {
+                let of_it = rows.iter_mut().filter(|row| row.operation_id == id);
+                of_it.for_each(|row| row.can_retry = false);
+            }
+        }
         // The live policy is the operation's own state, and the start time is the
         // status cache's admission stamp, both joined here after the records lock
         // is released. A retained failure has neither left, so its row keeps
@@ -75,6 +87,22 @@ impl OperationManager {
             row.started_at = self.status.snapshot(&operation_id, None).map(|s| s.started_at);
         }
         (number, rows)
+    }
+
+    /// `operation_id` once it's over, off the queue's kept rows, or a canceled one the person can go on with.
+    pub(crate) fn kept_operation(&self, operation_id: &OperationId) -> Option<OperationSnapshot> {
+        let mut rows = self.list().into_iter();
+        let in_the_queue = rows.find(|row| row.operation_id == operation_id.as_str());
+        if in_the_queue.is_some() {
+            return in_the_queue.filter(|row| !row.status.is_live());
+        }
+        let (mut row, way) = {
+            let inner = self.inner.lock_ignore_poison();
+            let canceled = inner.stopped_moves.canceled(operation_id)?;
+            (canceled.row(), canceled.needs_its_drives())
+        };
+        row.can_retry &= way.is_some_and(|way| way.is_served_as_before(&self.host));
+        Some(row)
     }
 
     /// Re-broadcasts `operations-changed` for a change the records don't hold:

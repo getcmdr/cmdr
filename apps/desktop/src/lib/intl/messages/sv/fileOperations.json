@@ -810,6 +810,10 @@
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "fa42075"
   },
+  "fileOperations.transferProgress.canceledMoveRest": "”{button}” fortsätter härifrån. Om en fil finns på båda ställena jämför Cmdr de två och tar bort originalet bara om de är likadana.",
+  "@fileOperations.transferProgress.canceledMoveRest": {
+    "sourceHash": "b5af6ae"
+  },
   "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {Du har avbrutit den här flytten. Ingenting flyttades.} one {Du har avbrutit den här flytten. {countText} objekt är redan på sin nya plats och resten ligger kvar där de var.} other {Du har avbrutit den här flytten. {countText} objekt är redan på sin nya plats och resten ligger kvar där de var.}}",
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
@@ -2543,6 +2547,10 @@
   "fileOperations.partlyDone.moveRest": "Flytta resten",
   "@fileOperations.partlyDone.moveRest": {
     "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.restOnceAllowed": "När du har åtkomst fortsätter ”{button}” härifrån.",
+  "@fileOperations.partlyDone.restOnceAllowed": {
+    "sourceHash": "821731e"
   },
   "fileOperations.partlyDone.showFiles": "Visa filerna",
   "@fileOperations.partlyDone.showFiles": {

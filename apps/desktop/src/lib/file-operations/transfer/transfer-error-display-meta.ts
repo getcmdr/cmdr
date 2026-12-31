@@ -265,3 +265,20 @@ export function finishesBothPlaces(error: WriteOperationError): boolean {
 export function isCuredOutside(error: WriteOperationError): boolean {
   return error.type === 'destination_not_found' || error.type === 'destination_not_a_folder'
 }
+
+/**
+ * Whether a copy or move stopped because a right was missing, as the backend's `brought_before.rs::is_a_missing_right`
+ * decides it: ❗ also where only the original wouldn't go, so the file is in both places. The person can change that,
+ * so its rest is worth offering. ❌ Not a plain Retry: before anything went, the same request meets the same refusal.
+ */
+export function isMissingRight(error: WriteOperationError): boolean {
+  switch (error.type) {
+    case 'permission_denied':
+      return true
+    case 'source_not_removed':
+    case 'new_files_kept':
+      return isMissingRight(error.cause)
+    default:
+      return false
+  }
+}

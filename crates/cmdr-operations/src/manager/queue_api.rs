@@ -16,6 +16,13 @@ impl Operations {
         self.manager().list()
     }
 
+    /// One operation that's over, with everything it left behind: a row the queue keeps, or a canceled copy or
+    /// move whose rest the person can still start (`can_retry`), which the queue doesn't show. `None` once it's
+    /// dismissed, or went on.
+    pub fn kept_operation(&self, operation_id: &OperationId) -> Option<OperationSnapshot> {
+        self.manager().kept_operation(operation_id)
+    }
+
     /// Resolves once the engine has let go of `operation_id`. An operation's end is
     /// journaled and announced a moment before it leaves the list, and until then it
     /// may still hold its place in the queue, so whoever acts on the ending waits

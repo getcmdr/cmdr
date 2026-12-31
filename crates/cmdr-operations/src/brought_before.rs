@@ -76,6 +76,18 @@ pub(crate) fn landed_whole(error: &WriteOperationError) -> bool {
     }
 }
 
+/// Whether a job stopped because it had no right to do something: read or write an item, or take an original
+/// away. Its rest is worth a press once the person changed that, which needs no other error's cure.
+pub(crate) fn is_a_missing_right(error: &WriteOperationError) -> bool {
+    match error {
+        WriteOperationError::PermissionDenied { .. } => true,
+        WriteOperationError::SourceNotRemoved { cause, .. } | WriteOperationError::NewFilesKept { cause, .. } => {
+            is_a_missing_right(cause)
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 #[path = "brought_before_tests.rs"]
 mod tests;

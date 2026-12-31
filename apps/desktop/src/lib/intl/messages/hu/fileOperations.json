@@ -809,6 +809,10 @@
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "fa42075"
   },
+  "fileOperations.transferProgress.canceledMoveRest": "„{button}”: a Cmdr innen folytatja. Ha egy fájl mindkét helyen megvan, a Cmdr összehasonlítja a kettőt, és csak akkor távolítja el az eredetit, ha egyeznek.",
+  "@fileOperations.transferProgress.canceledMoveRest": {
+    "sourceHash": "b5af6ae"
+  },
   "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {Megszakítottad ezt az áthelyezést. Semmi sem került át.} one {Megszakítottad ezt az áthelyezést. {countText} elem már az új helyén van, a többi ott maradt, ahol volt.} other {Megszakítottad ezt az áthelyezést. {countText} elem már az új helyén van, a többi ott maradt, ahol volt.}}",
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
@@ -2541,6 +2545,10 @@
   "fileOperations.partlyDone.moveRest": "A többi áthelyezése",
   "@fileOperations.partlyDone.moveRest": {
     "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.restOnceAllowed": "Amint van hozzáférésed, „{button}”: innen folytatódik a művelet.",
+  "@fileOperations.partlyDone.restOnceAllowed": {
+    "sourceHash": "821731e"
   },
   "fileOperations.partlyDone.showFiles": "A fájlok megjelenítése",
   "@fileOperations.partlyDone.showFiles": {

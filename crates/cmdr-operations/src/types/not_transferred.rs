@@ -92,6 +92,15 @@ pub struct TransferTally {
     pub elapsed_ms: Option<u64>,
 }
 
+impl TransferTally {
+    /// Whether it got somewhere and has something left to do: ❗ a file in both places is, for a move. What an
+    /// answer or a rule left out isn't.
+    pub(crate) fn stopped_midway(&self, is_move: bool) -> bool {
+        let brought_before = if is_move { 0 } else { self.brought_before };
+        self.not_reached < self.total && self.done + self.skipped + brought_before < self.total
+    }
+}
+
 /// The job a Retry took the rest of, so that its ending can speak of the whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

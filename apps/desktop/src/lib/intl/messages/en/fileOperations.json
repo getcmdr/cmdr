@@ -1267,6 +1267,13 @@
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
+  "fileOperations.transferProgress.canceledMoveRest": "“{button}” goes on from here. If a file is in both places, Cmdr compares the two and removes the original only if they’re the same.",
+  "@fileOperations.transferProgress.canceledMoveRest": {
+    "description": "Second paragraph of the alert after the user canceled a move between two drives, shown when the alert has a button that does the rest. The paragraph before it (fileOperations.cancelRollback.moveStopped) says how many files moved and how many are still in their old place. This one says what a press does before the press, since it deletes originals: Cmdr reads both files whole, and takes the original away only when they’re identical. Otherwise both stay. “Original” means the file in the folder the move started from.",
+    "placeholders": {
+      "button": "the button’s own label (fileOperations.partlyDone.moveRest)"
+    }
+  },
   "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {You’ve canceled this move. Nothing was moved.} one {You’ve canceled this move. {countText} item is already in its new place, and the rest are where they were.} other {You’ve canceled this move. {countText} items are already in their new place, and the rest are where they were.}}",
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "description": "Body of the alert that appears over the progress dialog once a move the user canceled has fully stopped. Says how many items (files or folders) it had moved by then, since those stay in their new place. 'The rest' are the items it hadn't reached. fileOperations.transferProgress.canceledDeleteMessage says the same for a permanent delete.",
@@ -4016,6 +4023,13 @@
   "fileOperations.partlyDone.moveRest": "Move the rest",
   "@fileOperations.partlyDone.moveRest": {
     "description": "Button after a move that had to stop: moves what’s missing. Short."
+  },
+  "fileOperations.partlyDone.restOnceAllowed": "Once you have access, “{button}” goes on from here.",
+  "@fileOperations.partlyDone.restOnceAllowed": {
+    "description": "Last sentence of the advice in the dialog, and in the operation queue, after a copy or move that stopped because the person had no permission for something: a folder they may only read, for example. The sentences before it say what to check or change. This one says that the button takes it from there afterwards: it does what’s left, without starting over. Don’t suggest that the button changes any permission.",
+    "placeholders": {
+      "button": "the button’s own label (fileOperations.partlyDone.moveRest or fileOperations.partlyDone.copyRest)"
+    }
   },
   "fileOperations.partlyDone.showFiles": "Show the files",
   "@fileOperations.partlyDone.showFiles": {

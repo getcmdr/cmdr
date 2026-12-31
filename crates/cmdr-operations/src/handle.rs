@@ -334,8 +334,8 @@ impl Operations {
 
     /// Keeps the row of an operation that didn't do all it was asked readable after its record settles: what
     /// the app's terminal side effects call with a `write-error`'s `error` and list, and with a
-    /// `write-complete`'s list. One with neither was canceled and has no row; ❗ call it so only when nothing was
-    /// taken back. Nor is every error a failure; see [`OperationManager::retain_failure`] and
+    /// `write-complete`'s list. One with neither was canceled, and has no row in the queue
+    /// ([`Self::kept_operation`]); ❗ call it so only when nothing was taken back. Nor is every error a failure; see [`OperationManager::retain_failure`] and
     /// [`OperationManager::retain_partly_done`]. What a stopped or canceled move brought is remembered too, for
     /// the same one asked for again ([`LandedBefore::go_on_from`]).
     ///
@@ -350,11 +350,11 @@ impl Operations {
         let manager = self.manager();
         match (error, not_transferred) {
             (Some(error), list) => {
-                manager.remember_stopped_move(operation_id, operation_type, Some(error));
+                manager.remember_stopped(operation_id, operation_type, Some(error));
                 manager.retain_failure(operation_id, operation_type, error, list);
             }
             (None, Some(list)) => manager.retain_partly_done(operation_id, operation_type, list),
-            (None, None) => manager.remember_stopped_move(operation_id, operation_type, None),
+            (None, None) => manager.remember_stopped(operation_id, operation_type, None),
         }
     }
 

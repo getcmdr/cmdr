@@ -264,13 +264,15 @@ the durable surface for them: it survives a dismissed toast, a closed window, an
 - **Retry starts it again, from this window.** Shown when the snapshot says the backend kept a way to start the
   operation again (`canRetry`: every cross-volume copy and move) AND the failure is one the error dialog would offer
   Retry for too (`offersRetry` in `../transfer/transfer-error-display-meta.ts`), or its folder is missing, which the
-  person can put back while the row waits (`settled-row.ts`). It says "Starting…" until the new row is here, and a
-  second press does nothing. A stopped copy or move that had got anywhere says "Copy the rest" or "Move the rest". The
-  click calls `retry_failed_operation(id)`: the backend starts a NEW operation through the routing the original took,
-  resetting what the foreground's `retryPropsFrom` resets, and dismisses this row, so the new one takes its place (in
-  the background: this window is no birth context). It sits in the row's ← / → walk like every row button
-  (`tabindex={-1}`, § Keyboard). A refused start (the volume is still gone) leaves the row, with why under it. Why the
-  recipe lives in the backend: `crates/cmdr-operations/DETAILS.md` § "Retained failures".
+  person can put back while the row waits (`settled-row.ts`), or a copy or move with a rest stopped for a missing right,
+  which they can get meanwhile. It says "Starting…" until the new row is here, and a second press does nothing. A
+  stopped copy or move that had got anywhere, files in both places included, says "Copy the rest" or "Move the rest". A
+  canceled one leaves no row (`../transfer/DETAILS.md` § "The rest of a canceled job"). The click calls
+  `retry_failed_operation(id)`: the backend starts a NEW operation through the routing the original took, resetting what
+  the foreground's `retryPropsFrom` resets, and dismisses this row, so the new one takes its place (in the background:
+  this window is no birth context). It sits in the row's ← / → walk like every row button (`tabindex={-1}`, § Keyboard).
+  A refused start (the volume is still gone) leaves the row, with why under it. Why the recipe lives in the backend:
+  `crates/cmdr-operations/DETAILS.md` § "Retained failures".
 - **A job that left files behind has a row like this too** (`partly_done`), in amber: "Copied 696 of 700 files", how
   many stayed and why (`QueueRowLeftBehind.svelte`), Show, Retry, and Dismiss. Show opens the summary in the main
   window, which asks for the list (`getKeptOperation`): the row has only numbers.

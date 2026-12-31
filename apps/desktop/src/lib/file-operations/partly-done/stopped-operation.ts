@@ -108,3 +108,10 @@ export function keptWithoutRetry(operationId: string | null): boolean {
   const row = rowOf(operationId)
   return row?.status === 'failed' && !row.canRetry
 }
+
+/** Whether the queue kept the stopped operation's row and says it can start again. */
+export function canStartAgain(operationId: string | null): boolean {
+  if (operationId === null) return false
+  const row = rowOf(operationId)
+  return row?.status === 'failed' && row.canRetry
+}

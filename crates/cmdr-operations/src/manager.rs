@@ -112,8 +112,7 @@ pub use wire::{PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutco
 // How a retained failure starts again (the queue window's Retry): the
 // `StartAgain` a routing entry attaches, and the failure row that carries it.
 mod retry;
-use retry::RetainedFailure;
-pub(crate) use retry::StartAgain;
+pub(crate) use retry::{RetainedFailure, StartAgain};
 
 // What the queue window asks an engine: list, cancel, pause, resume, reorder,
 // dismiss.
@@ -166,7 +165,8 @@ struct ManagerInner {
     /// removal-on-terminal discipline is untouched. DETAILS § "Retained
     /// failures".
     failures: VecDeque<RetainedFailure>,
-    /// What the last stopped moves brought, for the same job asked for again. Out-of-band like `failures`.
+    /// What the last stopped moves brought, for the same job asked for again, and how the last canceled ones go
+    /// on. Out-of-band like `failures`.
     stopped_moves: StoppedMoves,
     /// Snapshots taken, ever: each one's number, which is how `emit_changed`
     /// tells an older snapshot from a newer one.

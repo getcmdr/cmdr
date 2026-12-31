@@ -1812,16 +1812,16 @@ dialog opens with focus on Pause, so Space pauses and resumes with no binding of
 dialog's `aria-describedby`, so a screen reader hears what's running beside the title before it hears "Pause".
 
 **A cancel pressed here is acknowledged.** Once a plain Cancel from this view (button, Escape, or the clash prompt's
-Cancel) has fully landed (`write-cancelled` AND `write-settled`), the dialog stays up with its last numbers and an
-`AlertDialog` stacks on it: "Copy canceled / You've canceled this copy…" with OK (Enter and Escape press it too). OK
-runs `acknowledgeCancel()`, which raises the "what stayed" toast (`cancel-rollback-toast.ts`) and closes with no
-anti-flicker floor. Why the dialog stays behind: the person sees how far it got before it goes. Only a cancel THIS view
-asked for (`cancelPressedHere`) waits: one from the queue window or an MCP agent closes as before, a Rollback says what
-it undid in its own toast, and the fallback closes (`dismiss()`, the last-resort timer, a settle with no terminal event)
-skip it, since each is already a way out. The copy says what happened to the files handled so far, per operation type
-(`transfer-done-summary.ts::canceledMessage`): a copy, a move, a trash, and a delete each say how many items they had
-done, the number the operation log has, and any other goes without one (`canceledAlertMessage`). A move that stopped
-while clearing its originals has items in both places, so the alert says how many originals are left
+Cancel) has fully landed (`write-cancelled` AND `write-settled`), the dialog stays up with its last numbers and an alert
+(`TransferCanceledAlert.svelte`) stacks on it: "Copy canceled / You've canceled this copy…" with OK (Enter and Escape
+press it too). OK runs `acknowledgeCancel()`, which raises the "what stayed" toast (`cancel-rollback-toast.ts`) and
+closes with no anti-flicker floor. Why the dialog stays behind: the person sees how far it got before it goes. Only a
+cancel THIS view asked for (`cancelPressedHere`) waits: one from the queue window or an MCP agent closes as before, a
+Rollback says what it undid in its own toast, and the fallback closes (`dismiss()`, the last-resort timer, a settle with
+no terminal event) skip it, since each is already a way out. The copy says what happened to the files handled so far,
+per operation type (`transfer-done-summary.ts::canceledMessage`): a copy, a move, a trash, and a delete each say how
+many items they had done, the number the operation log has, and any other goes without one (`canceledAlertMessage`). A
+move that stopped while clearing its originals has items in both places, so the alert says how many originals are left
 (`originalsStillInPlace`), and the toast after OK leaves that line out. A delete with files the server never answered
 for (`deletesUnanswered`) can't say what's still there, so it takes the text without a count too. A move that FAILED
 partway says it at the end of its error dialog (`transfer-error-so-far.ts`). Pinned by
@@ -1830,6 +1830,23 @@ Cancel through `cancelTransferFromDialog`.
 
 A pasted cut that stopped partway, canceled or on a problem, adds "Paste again to move the rest." here and in the error
 dialog, only while the clipboard holds it (`cut-rest.svelte.ts`).
+
+### The rest of a canceled job
+
+The alert offers "Move the rest" or "Copy the rest" beside OK (`TransferCanceledAlert.svelte`, #261), through the
+queue's own Retry (`createStayedRetry`). A canceled job is in no list, so the alert asks for it by id
+(`getKeptOperation`): the backend says whether there's a rest and whether it can still start
+(`crates/cmdr-operations/DETAILS.md` § "The rest after a Cancel or a missing right"). For a move it says before the
+press that the originals go only after a comparison. The press closes both dialogs and shows the new operation.
+
+- **Decision/Why here**: the alert already says what the Cancel left behind, and it's up until the person answers it, so
+  the button is still there a minute later. Cancel asks nothing new: OK, Return, and Escape do what they did. A row in
+  the queue would light the corner chip for something the person chose, and the toast is gone in seconds.
+- R presses it, after `DECISION_KEYS_ARM_MS`. A refused start says why in the alert.
+- **A cancel from the queue window has none**: that window says nothing about what stayed, and neither does the toast
+  the dialog leaves when it's stopped from there.
+
+### Closing, and a Cancel before the id
 
 **Teardown stops nothing.** A close is a detach: `ModalDialog`'s `onclose` (× and MCP close) goes to `detach()`, which
 hands a still-running operation to the queue window (exactly as the Queue button does) and otherwise just stops

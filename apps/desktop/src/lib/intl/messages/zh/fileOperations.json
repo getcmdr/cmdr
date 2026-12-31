@@ -807,6 +807,10 @@
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "fa42075"
   },
+  "fileOperations.transferProgress.canceledMoveRest": "“{button}”会从这里继续。如果某个文件两处都有，Cmdr 会比较两者，只有相同时才移除原件。",
+  "@fileOperations.transferProgress.canceledMoveRest": {
+    "sourceHash": "b5af6ae"
+  },
   "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {你已取消这次移动。没有移动任何项目。} other {你已取消这次移动。{countText} 个项目已经在新位置，其余项目仍在原处。}}",
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "bbb0a3d"
@@ -2537,6 +2541,10 @@
   "fileOperations.partlyDone.moveRest": "移动其余文件",
   "@fileOperations.partlyDone.moveRest": {
     "sourceHash": "b460b0a"
+  },
+  "fileOperations.partlyDone.restOnceAllowed": "获得访问权限后，“{button}”会从这里继续。",
+  "@fileOperations.partlyDone.restOnceAllowed": {
+    "sourceHash": "821731e"
   },
   "fileOperations.partlyDone.showFiles": "显示文件",
   "@fileOperations.partlyDone.showFiles": {

@@ -12,10 +12,12 @@ use std::sync::Arc;
 
 use super::super::Operations;
 use super::super::types::{LifecycleStatus, RetryOf, RetryOutcome, WriteOperationError, WriteOperationStartResult};
+use crate::brought_before::is_a_missing_right;
+use crate::host::EngineHost;
 use crate::stayed::WhatStayed;
 use crate::stopped_moves::StoppedMove;
 
-use super::{OperationManager, OperationSnapshot};
+use super::{ManagerInner, OperationManager, OperationSnapshot};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
@@ -42,6 +44,17 @@ pub(crate) trait StartAgain: Send + Sync {
     fn stopped_with(&self, _stayed: &WhatStayed) -> Option<StoppedMove> {
         None
     }
+
+    /// Whether an agent started the job this one goes back to, however often a person retried it.
+    fn is_an_agents(&self) -> bool {
+        false
+    }
+
+    /// Whether the volumes that served it still do. ❗ A drive that was pulled out and came back may have lost
+    /// what it had only in its cache. It asks the host, so ❌ not under the manager's lock.
+    fn is_served_as_before(&self, _host: &EngineHost) -> bool {
+        true
+    }
 }
 
 /// How an operation that ended as `status` starts again, from its own start. ❗ A partly done one takes only
@@ -49,12 +62,17 @@ pub(crate) trait StartAgain: Send + Sync {
 ///
 /// It goes through everything the operation landed, so ask it off the manager's lock, all but for a start
 /// attached in the moment between two looks.
+///
+/// `lacked_a_right`: a missing right stopped it. ❗ An agent's job offers nobody its rest then, since what's off
+/// limits is for the person to decide.
 pub(super) fn starts_again(
     status: LifecycleStatus,
+    lacked_a_right: bool,
     stayed: Option<&WhatStayed>,
     start: Arc<dyn StartAgain>,
 ) -> Option<Arc<dyn StartAgain>> {
     match status {
+        _ if lacked_a_right && start.is_an_agents() => None,
         LifecycleStatus::PartlyDone => stayed.and_then(|stayed| start.of_what_stayed(stayed)),
         _ => Some(
             stayed
@@ -66,7 +84,7 @@ pub(super) fn starts_again(
 
 /// One retained failure: the row the queue window shows, and how to start the
 /// operation again when the person asks.
-pub(super) struct RetainedFailure {
+pub(crate) struct RetainedFailure {
     pub(super) snapshot: OperationSnapshot,
     /// What it left behind and what it landed, while its start hasn't said how it starts again.
     stayed: Option<WhatStayed>,
@@ -74,6 +92,8 @@ pub(super) struct RetainedFailure {
     /// A Retry for this row is starting right now. A second click in that
     /// window must not start a second copy of the same transfer.
     retrying: bool,
+    /// Its Retry is there only while the volumes that served it are: after a Cancel, and after a missing right.
+    tied_to_its_drives: bool,
 }
 
 impl RetainedFailure {
@@ -83,11 +103,25 @@ impl RetainedFailure {
         retry: Option<Arc<dyn StartAgain>>,
     ) -> Self {
         Self {
-            snapshot,
             stayed: stayed.filter(|_| retry.is_none()),
+            tied_to_its_drives: snapshot.error.as_ref().is_some_and(is_a_missing_right),
+            snapshot,
             retry,
             retrying: false,
         }
+    }
+
+    /// A canceled operation's, whose `rest` its dialog offers. ❌ Not one of the queue's rows.
+    pub(super) fn canceled(snapshot: OperationSnapshot, rest: Arc<dyn StartAgain>) -> Self {
+        Self {
+            tied_to_its_drives: true,
+            ..Self::new(snapshot, None, Some(rest))
+        }
+    }
+
+    /// How it starts again, where that counts only while its volumes are the same: for a look off the lock.
+    pub(super) fn needs_its_drives(&self) -> Option<Arc<dyn StartAgain>> {
+        self.retry.clone().filter(|_| self.tied_to_its_drives)
     }
 
     /// The row as the snapshot carries it.
@@ -116,6 +150,17 @@ fn first_job_of(row: &OperationSnapshot) -> Option<RetryOf> {
     })
 }
 
+impl ManagerInner {
+    /// The kept row of `operation_id`, or what its Cancel keeps out of the queue.
+    fn kept_mut(&mut self, operation_id: &OperationId) -> Option<&mut RetainedFailure> {
+        let is_it = |failure: &RetainedFailure| failure.snapshot.operation_id == operation_id.as_str();
+        match self.failures.iter().position(is_it) {
+            Some(at) => self.failures.get_mut(at),
+            None => self.stopped_moves.canceled_mut(operation_id),
+        }
+    }
+}
+
 impl OperationManager {
     /// Gives `operation_id` a way to start again if it fails. Called by the
     /// routing that started it, right after the start returned the id.
@@ -125,17 +170,21 @@ impl OperationManager {
     /// recipe too, and the queue re-broadcasts so its row grows the Retry.
     pub(crate) fn attach_retry(&self, operation_id: &OperationId, retry: Arc<dyn StartAgain>) {
         let is_it = |failure: &RetainedFailure| failure.snapshot.operation_id == operation_id.as_str();
-        let (status, stayed) = {
+        let (status, lacked_a_right, stayed) = {
             let mut inner = self.inner.lock_ignore_poison();
             if let Some(record) = inner.records.get_mut(operation_id) {
                 record.retry = Some(Arc::clone(&retry));
             }
             match inner.failures.iter_mut().find(|failure| is_it(failure)) {
-                Some(failure) if failure.retry.is_none() => (failure.snapshot.status, failure.stayed.take()),
+                Some(failure) if failure.retry.is_none() => (
+                    failure.snapshot.status,
+                    failure.snapshot.error.as_ref().is_some_and(is_a_missing_right),
+                    failure.stayed.take(),
+                ),
                 _ => return,
             }
         };
-        let Some(retry) = starts_again(status, stayed.as_ref(), retry) else {
+        let Some(retry) = starts_again(status, lacked_a_right, stayed.as_ref(), retry) else {
             return;
         };
         let failure_changed = {
@@ -148,7 +197,36 @@ impl OperationManager {
         }
     }
 
-    /// Starts a retained failure again. On a start, the failed row is gone (the
+    /// Takes the rest of the stopped `operation_id` for a start that isn't its button's. `false` when the button
+    /// has it already: ❗ one job, started once.
+    pub(crate) fn claims_the_rest(&self, operation_id: &OperationId) -> bool {
+        let mut inner = self.inner.lock_ignore_poison();
+        match inner.kept_mut(operation_id) {
+            Some(kept) => !std::mem::replace(&mut kept.retrying, true),
+            // Nothing offers it but the clipboard.
+            None => true,
+        }
+    }
+
+    /// What was claimed started as `started`, so nothing offers it any more, or was refused, and is there again.
+    pub(crate) fn rest_was_claimed(&self, operation_id: &OperationId, started: Option<&OperationId>) {
+        let was_offered = {
+            let mut inner = self.inner.lock_ignore_poison();
+            let was_offered = inner.kept_mut(operation_id).is_some_and(|kept| {
+                kept.retrying = false;
+                started.is_some() && kept.retry.take().is_some()
+            });
+            if let Some(started) = started {
+                inner.stopped_moves.went_on_as(operation_id, started);
+            }
+            was_offered
+        };
+        if was_offered {
+            self.emit_changed();
+        }
+    }
+
+    /// Starts a retained failure again, or the rest of a canceled operation. On a start, the failed row is gone (the
     /// new operation's row replaces it); on a refusal, it stays, with its Retry,
     /// and the refusal goes back to the caller.
     pub(super) async fn retry_failure(
@@ -156,24 +234,27 @@ impl OperationManager {
         engine: &Operations,
         operation_id: &OperationId,
     ) -> Result<RetryOutcome, WriteOperationError> {
-        let (retry, first) = {
+        let (retry, first, tied) = {
             let mut inner = self.inner.lock_ignore_poison();
-            let Some(failure) = inner
-                .failures
-                .iter_mut()
-                .find(|failure| failure.snapshot.operation_id == operation_id.as_str())
-            else {
+            let Some(failure) = inner.kept_mut(operation_id) else {
                 return Ok(RetryOutcome::NothingToRetry);
             };
             match (&failure.retry, failure.retrying) {
                 (Some(retry), false) => {
                     let retry = Arc::clone(retry);
                     failure.retrying = true;
-                    (retry, first_job_of(&failure.snapshot))
+                    (retry, first_job_of(&failure.snapshot), failure.tied_to_its_drives)
                 }
                 _ => return Ok(RetryOutcome::NothingToRetry),
             }
         };
+        if tied && !retry.is_served_as_before(&self.host) {
+            log::info!(target: "op_manager", "no retry of op={operation_id}: a volume it used went away since");
+            self.rest_was_claimed(operation_id, None);
+            // Its row says so now.
+            self.emit_changed();
+            return Ok(RetryOutcome::NothingToRetry);
+        }
         log::info!(target: "op_manager", "retry failed op={operation_id}");
         let started = retry.start_again(engine).await;
         match started {
@@ -184,21 +265,18 @@ impl OperationManager {
                 if let Some(writer) = engine.operation_log().writer() {
                     writer.note_retried(operation_id, &OperationId::from_wire(result.operation_id.as_str()));
                 }
+                let rest = OperationId::from_wire(result.operation_id.as_str());
+                self.inner
+                    .lock_ignore_poison()
+                    .stopped_moves
+                    .went_on_as(operation_id, &rest);
                 self.dismiss_failure(operation_id);
                 Ok(RetryOutcome::Started {
                     operation_id: result.operation_id,
                 })
             }
             Err(error) => {
-                if let Some(failure) = self
-                    .inner
-                    .lock_ignore_poison()
-                    .failures
-                    .iter_mut()
-                    .find(|failure| failure.snapshot.operation_id == operation_id.as_str())
-                {
-                    failure.retrying = false;
-                }
+                self.rest_was_claimed(operation_id, None);
                 Err(error)
             }
         }
@@ -208,6 +286,8 @@ impl OperationManager {
 impl Operations {
     /// Starts a failed operation again from its queue row. Backs the
     /// `retry_failed_operation` IPC command.
+    ///
+    /// Also the rest of a canceled copy or move, which has no row ([`Self::kept_operation`]).
     ///
     /// [`RetryOutcome::NothingToRetry`] for an id with no retained failure, one
     /// with no way to start again, or one already starting; a refused start (a

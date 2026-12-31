@@ -151,6 +151,10 @@
   "@fileOperations.transferProgress.canceledDeleteMessage": {
     "sourceHash": "b62aabc"
   },
+  "fileOperations.transferProgress.canceledMoveRest": "“{button}” continúa desde aquí. Si un archivo está en ambos lugares, Cmdr compara los dos y elimina el original solo si son iguales.",
+  "@fileOperations.transferProgress.canceledMoveRest": {
+    "sourceHash": "036e91a"
+  },
   "fileOperations.transferProgress.canceledMoveMessage": "{count, plural, =0 {Cancelaste este movimiento. No se movió nada.} one {Cancelaste este movimiento. {countText} elemento ya está en su nuevo lugar y el resto sigue donde estaba.} many {Cancelaste este movimiento. {countText} elementos ya están en su nuevo lugar y el resto sigue donde estaba.} other {Cancelaste este movimiento. {countText} elementos ya están en su nuevo lugar y el resto sigue donde estaba.}}",
   "@fileOperations.transferProgress.canceledMoveMessage": {
     "sourceHash": "aa61713"
