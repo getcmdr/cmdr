@@ -17,8 +17,8 @@ Must-knows and the map: `CLAUDE.md`. The design is David's, in getcmdr/cmdr#261 
   that copied without removing) have lines of their own. The latter says what "Move the rest" does to them (it compares
   each pair and removes the original if they're the same), but only where that button is there and the backend compares:
   `finishesBothPlaces` in `../transfer/transfer-error-display-meta.ts` mirrors its `landed_whole`. Else it says which
-  side to trust. Retry reads "Copy the rest" or "Move the rest". A job that stopped before it did anything has no
-  numbers and keeps the plain Retry.
+  side to trust. Retry reads "Copy the rest" or "Move the rest", but stays "Retry" for an extract, which starts over in
+  a new folder. A job that stopped before it did anything has no numbers and keeps the plain Retry.
 - **In the background**: the notice, and the queue row, whose Show opens the summary. After "Copy the rest" the notice
   also says how many were already there, since its title counts only what this run copied.
 

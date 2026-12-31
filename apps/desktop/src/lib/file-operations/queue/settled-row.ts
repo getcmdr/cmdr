@@ -44,8 +44,9 @@ export function settledTitle(snapshot: OperationSnapshot): string | null {
 
 /** What the row's Retry says: "Copy the rest" on a stopped copy or move that had got anywhere, as its
  *  dialog does, since it covers files the job never got to. ❗ Also where every file so far is in both places, which
- *  moved none. */
+ *  moved none. ❌ Never on an extract, which starts over in a new folder. */
 export function rowRetryKey(snapshot: OperationSnapshot): MessageKey {
+  if (snapshot.items?.extracts === true) return 'queue.row.retry'
   if (snapshot.status !== 'failed' || !gotAnywhere(snapshot.notTransferred?.tally)) return 'queue.row.retry'
   return snapshot.operationType === 'move' ? 'fileOperations.partlyDone.moveRest' : 'fileOperations.partlyDone.copyRest'
 }

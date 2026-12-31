@@ -36,6 +36,18 @@ function row(error: WriteOperationError, numbers: TransferTally | null, over: Pa
   })
 }
 
+describe('an extract that a full disk stopped', () => {
+  it('says "Retry", since it starts over in a new folder', () => {
+    const full: WriteOperationError = { type: 'destination_full', path: '/disk/backup' }
+    const numbers = tally({ total: 60, done: 30, notReached: 30, notTransferred: 0 })
+    const copy = row(full, numbers, { operationType: 'copy' })
+    expect(rowRetryKey(copy)).toBe('fileOperations.partlyDone.copyRest')
+    const extract = { ...copy, items: { extracts: true } as OperationSnapshot['items'] }
+    expect(offersRowRetry(extract)).toBe(true)
+    expect(rowRetryKey(extract)).toBe('queue.row.retry')
+  })
+})
+
 describe('a move that a missing right stopped', () => {
   it.each([
     ['the right itself', denied],

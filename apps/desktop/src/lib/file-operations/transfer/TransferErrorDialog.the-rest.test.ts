@@ -49,6 +49,7 @@ async function render(
   numbers: TransferTally | null,
   operationType: 'copy' | 'move' = 'copy',
   error: WriteOperationError = full,
+  extracts = false,
 ): Promise<void> {
   target = document.createElement('div')
   document.body.appendChild(target)
@@ -76,7 +77,7 @@ async function render(
         destinationPath: '/disk/backup',
         sourceName: 'photos',
         destinationName: 'backup',
-        extracts: operationType === 'copy',
+        extracts,
       },
       onClose,
       onRetry,
@@ -164,11 +165,19 @@ describe('a copy that had to stop', () => {
     expect(onRetry).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(hooks.show).toHaveBeenCalledWith('op-2')
-    // The rest of an extract extracts too, so its dialog and its queue row say one word.
-    expect(takeStartedRetry('op-2')).toMatchObject({
-      names: { source: 'photos', destination: 'backup' },
-      extracts: true,
-    })
+    expect(takeStartedRetry('op-2')).toMatchObject({ names: { source: 'photos', destination: 'backup' } })
+  })
+
+  it('says "Retry" for an extract, which starts over in a new folder', async () => {
+    await render(stopped, 'copy', full, true)
+    expect(lines()).toEqual(['1,204', '4', '2,192'])
+    expect(button('Copy the rest')).toBeUndefined()
+    button('Retry')?.click()
+    await settle()
+    expect(hooks.retry).toHaveBeenCalledTimes(1)
+    expect(onRetry).not.toHaveBeenCalled()
+    // It extracts too, so its dialog and its queue row say one word.
+    expect(takeStartedRetry('op-2')).toMatchObject({ extracts: true })
   })
 
   it('answers R with the rest and Return with Close', async () => {
@@ -343,8 +352,9 @@ describe('a move that a missing right stopped', () => {
   })
 
   it('offers nothing for an extract, whose second start does the whole again', async () => {
-    await render(tally({ total: 60, done: 30, notTransferred: 0, notReached: 30 }), 'copy', denied)
+    await render(tally({ total: 60, done: 30, notTransferred: 0, notReached: 30 }), 'copy', denied, true)
     expect(button('Copy the rest')).toBeUndefined()
+    expect(button('Retry')).toBeUndefined()
   })
 
   it('offers nothing with nothing left to do', async () => {

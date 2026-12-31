@@ -129,7 +129,9 @@
     )
     const retryLabel = $derived.by(() => {
         if (rest.starting) return tString('fileOperations.transferProgress.titleStarting')
-        return tally === null ? tString('fileOperations.errorDialog.retry') : restLabel
+        // An extract starts over in a new folder, so there's no rest of it.
+        const startsOver = tally === null || stopped?.extracts === true
+        return startsOver ? tString('fileOperations.errorDialog.retry') : restLabel
     })
 
     /** The failed move was a pasted cut, and the clipboard holds what it didn't move. ❗ Not beside "Move the rest",
