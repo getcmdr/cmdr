@@ -1316,9 +1316,12 @@ available move is to stop WAITING for the thread, which is what the quit deadlin
 it costs nothing because every local write stages, so a wedged worker is only ever filling a `.cmdr-tmp-*` nobody will
 rename.
 
-**Special files skipped.** Sockets, FIFOs, and device files are filtered out during scan. A copy or move that walks for
-itself counts and lists each one (`SkipCause::SpecialFile`, `scan.rs::leave_out_special`), so `cmdr copy a b && rm -r a`
-stops. ❗ One that starts from a scan preview, as the window's do, still leaves them out uncounted.
+**Special files skipped.** Sockets, FIFOs, and device files are filtered out during scan. The walk names each one
+(`ScanResult::special_left_out`), the preview of a dialog as well as an operation's own, and a copy or a staged move
+counts and lists them (`SkipCause::SpecialFile`, `SkipReason::NoContent`), as it does a link back up its own path
+(`copy/settle.rs::leave_out_unwalked`, `move_op/cross_fs_endings.rs::left_out_by_the_scan`). So the window's completion
+says what stayed, and `cmdr copy a b && rm -r a` stops. ❗ The sweep after a move takes none for a newcomer
+(`ScanResult::unwalked`). A move that renames takes a pipe along.
 
 ## Comparing a clash's files
 
@@ -2122,9 +2125,11 @@ M8a.
   one entry that says how many files it holds (`SkippedItem::files_inside`), since it stays with all of them.
   `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for a copy, a move, and a fresh compress, with how
   many items a copy or move didn't do, whyever (`SkippedItems::not_done` from `Endings::not_done`: a stopped one's list
-  names what it chose to leave, ❌ never what it didn't reach). Neither addition crosses the wire; every other
-  operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A person's copy records too: the field is
-  additive (`null` on the wire when `None`; specta's unified mode can't express `skip_serializing_if`).
+  names what it chose to leave, ❌ never what it didn't reach), and what it was never given: an archive's links and a
+  batch rename's swaps, which its caller left out (`VolumeCopyConfig::archive_links_left_out`, `swaps_left_out`). None
+  of these crosses the wire; every other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A
+  person's copy records too: the field is additive (`null` on the wire when `None`; specta's unified mode can't express
+  `skip_serializing_if`).
 - **The leave-out hook**: `host::ProtectedEntries`, the app's sensitive rules (`host_wiring::operations::install` takes
   it from `lib.rs`, answered by `cmdr_tools::hosted::content_gate`), two questions per entry, each answering the kinds
   of ground (`host::Grounds`: private, autostart, Cmdr's data): `sits_in` (where it sits) and `lands_in` (where it would

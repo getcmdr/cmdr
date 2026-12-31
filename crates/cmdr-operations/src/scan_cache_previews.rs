@@ -714,6 +714,7 @@ impl ScanPreviews {
             leaves_out: LeftOutFiles::default(),
             left_out_by_filter: super::LeftOutByFilter::default(),
             loops_left_out: Vec::new(),
+            special_left_out: Vec::new(),
             native_tops: Vec::new(),
             found_stream: crate::stream_losses::FoundStream::default(),
         };

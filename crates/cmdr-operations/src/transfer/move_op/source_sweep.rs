@@ -98,9 +98,9 @@ pub(super) struct SourceSweep {
     /// paths inside a directory merge, each with why. Never in `landed_files` either, so this
     /// only decides what the sweep SAYS about a source, not what it removes.
     skipped: HashMap<PathBuf, NotLanded>,
-    /// What the scan left out itself, links back up their own path (`ScanResult::loops_left_out`) and
-    /// folders it couldn't open (`ScanResult::unreadable`): no newcomer, and never looked into.
-    loops: HashSet<PathBuf>,
+    /// What the scan left out itself (`ScanResult::unwalked`), and the folders it couldn't
+    /// open (`ScanResult::unreadable`): no newcomer, and never looked into.
+    left_by_the_scan: HashSet<PathBuf>,
     /// Where the move landed, when nobody was warned about extra data streams its
     /// drive can't store: an original that would lose some stays.
     streams_unwarned_at: Option<PathBuf>,
@@ -171,7 +171,8 @@ impl SourceSweep {
             per_source,
             scanned_paths,
             skipped,
-            loops: (scan_result.loops_left_out.iter())
+            left_by_the_scan: scan_result
+                .unwalked()
                 .chain(scan_result.unreadable.iter().map(|folder| &folder.path))
                 .cloned()
                 .collect(),
@@ -501,7 +502,7 @@ pub(super) fn delete_sources_after_move(
                 let appeared = count_unscanned_entries(
                     source,
                     &sweep.scanned_paths,
-                    &sweep.loops,
+                    &sweep.left_by_the_scan,
                     &SidecarRule::new(),
                     state.os_junk,
                 );
@@ -891,8 +892,8 @@ fn holds_only_junk(dir: &Path, os_junk: OsJunkFiles) -> bool {
 /// recognize in the pane. Anything the scan DID see isn't news — a Skip the user
 /// asked for is not a surprise — so it isn't counted. Nor is the AppleDouble
 /// sidecar of an item that stayed: the scan left it out on purpose, and it's
-/// that item's xattrs (`cmdr_fs::apple_double`). Nor is one of `loops`, a link
-/// the scan met and left where it is.
+/// that item's xattrs (`cmdr_fs::apple_double`). Nor is anything in
+/// `left_by_the_scan`, which the scan met and left where it is.
 ///
 /// The scanned folders still to look in wait on a `Vec`, ❌ never a call per
 /// level (#1541, `transfer/volume/DETAILS.md` § "The walk keeps its depth on
@@ -901,7 +902,7 @@ fn holds_only_junk(dir: &Path, os_junk: OsJunkFiles) -> bool {
 fn count_unscanned_entries(
     dir: &Path,
     scanned_paths: &HashSet<PathBuf>,
-    loops: &HashSet<PathBuf>,
+    left_by_the_scan: &HashSet<PathBuf>,
     sidecars: &SidecarRule,
     os_junk: OsJunkFiles,
 ) -> u32 {
@@ -914,7 +915,7 @@ fn count_unscanned_entries(
         let device = device_of(&dir_meta);
         for entry in entries.flatten() {
             let path = entry.path();
-            if loops.contains(&path) {
+            if left_by_the_scan.contains(&path) {
                 continue;
             }
             if !scanned_paths.contains(&path) {

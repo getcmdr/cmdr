@@ -372,28 +372,33 @@ pub(super) fn settle_landed_leaf(
     );
 }
 
-/// Leaves out each link back up its own path the scan met: a counted skip, and a verdict of its own
-/// for one the person picked, since nothing walks it.
-pub(super) fn leave_loops_out(
+/// Leaves out what the scan met and didn't list: each link back up its own path, and each pipe, socket, and
+/// device. A counted skip, and a verdict of its own for one the person picked, since nothing walks it.
+pub(super) fn leave_out_unwalked(
     events: &dyn OperationEventSink,
     operation_id: &OperationId,
     state: &WriteOperationState,
     sources: &[PathBuf],
     scan: &ScanResult,
 ) {
-    let loops = scan.note_loops_left_out(&state.skips);
-    state.settle(NotLanded::because(SkipReason::LinkLoop).ending(0), loops);
+    scan.note_left_out(&state.skips);
     let picked: HashSet<&PathBuf> = sources.iter().collect();
-    for link in scan.loops_left_out.iter().filter(|link| picked.contains(link)) {
+    for (left_out, reason, looks_like_a_folder) in [
         // The mount calls it a folder, and so did the selection.
-        state.endings.source_left_out(true);
-        events.emit_source_item_done(WriteSourceItemDoneEvent {
-            operation_id: operation_id.to_string(),
-            source_path: crate::wire_paths::engine_text(link),
-            source_removed: false,
-            outcome: SourceItemOutcome::Skipped,
-            skip_reason: Some(SkipReason::LinkLoop),
-        });
+        (&scan.loops_left_out, SkipReason::LinkLoop, true),
+        (&scan.special_left_out, SkipReason::NoContent, false),
+    ] {
+        state.settle(NotLanded::because(reason).ending(0), left_out.len());
+        for path in left_out.iter().filter(|path| picked.contains(path)) {
+            state.endings.source_left_out(looks_like_a_folder);
+            events.emit_source_item_done(WriteSourceItemDoneEvent {
+                operation_id: operation_id.to_string(),
+                source_path: crate::wire_paths::engine_text(path),
+                source_removed: false,
+                outcome: SourceItemOutcome::Skipped,
+                skip_reason: Some(reason),
+            });
+        }
     }
 }
 
