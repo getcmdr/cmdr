@@ -39,8 +39,8 @@ pub(crate) trait TerminalEffects {
     fn warn_failure(&self, event: &WriteErrorEvent);
     /// The manager's out-of-band failure list.
     fn retain_failure(&self, event: &WriteErrorEvent);
-    /// What a canceled move brought, which has no row: pasting the same cut again goes on from there. ❌ Not
-    /// once a rollback took anything back.
+    /// What a canceled move or copy brought, which has no row: its dialog's button, and pasting the same cut again,
+    /// go on from there. ❌ Not once a rollback took anything back.
     fn retain_canceled(&self, event: &WriteCancelledEvent);
     /// The same list, for an operation that went through and left files behind.
     fn retain_partly_done(&self, event: &WriteCompleteEvent);
