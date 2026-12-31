@@ -101,15 +101,16 @@ impl RenameValidityCheck {
 
 impl RenameByMove {
     /// The verdict for what a bounded count found: anything past
-    /// [`SMALL_RENAME_FILES`], a count that couldn't finish, or a cost that
-    /// doesn't round to zero (`costs_something`) asks first.
-    pub(crate) fn from_tally(tally: Option<SubtreeTally>, costs_something: bool) -> Self {
+    /// [`SMALL_RENAME_FILES`], or a count that couldn't finish, asks first. A cost
+    /// that doesn't round to zero does too, once the host has priced it
+    /// ([`RenameValidityCheck::priced`]).
+    fn from_tally(tally: Option<SubtreeTally>) -> Self {
         match tally {
             Some(tally) => Self {
                 files: tally.files,
                 bytes: tally.bytes,
                 counted_all: tally.complete,
-                confirm_first: !tally.complete || tally.files > SMALL_RENAME_FILES || costs_something,
+                confirm_first: !tally.complete || tally.files > SMALL_RENAME_FILES,
             },
             None => Self {
                 files: 0,
@@ -302,7 +303,7 @@ async fn rename_by_move(
                 vec![tally.bytes]
             },
         });
-    Some((RenameByMove::from_tally(tally, false), move_to_price))
+    Some((RenameByMove::from_tally(tally), move_to_price))
 }
 
 /// Checks if a file with `new_path` exists and whether it's the same inode as `old_path`

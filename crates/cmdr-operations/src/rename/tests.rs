@@ -503,7 +503,7 @@ async fn the_validity_check_reports_the_move_a_copying_rename_runs_as() {
 }
 
 /// The check hands the host what a fully counted copying rename carries, and
-/// a move the host prices as costing money asks first. An unfinished count is
+/// a move the host prices as costing money (young objects on Wasabi) asks first. An unfinished count is
 /// never priced: it asks first anyway.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_host_prices_what_a_counted_copying_rename_carries() {
@@ -536,21 +536,6 @@ async fn the_host_prices_what_a_counted_copying_rename_carries() {
         .await
         .priced(|_| panic!("an unfinished count isn't priced"));
     assert!(big.by_move.expect("a copying rename reports its move").confirm_first);
-}
-
-/// A few files that cost something to move (young objects on Wasabi) ask
-/// first too: only a free, small, fully counted rename starts unasked.
-#[test]
-fn a_small_rename_that_costs_money_asks_first() {
-    let small = cmdr_fs::volume::SubtreeTally {
-        files: 3,
-        bytes: 6,
-        folders: 1,
-        per_file: Vec::new(),
-        complete: true,
-    };
-    assert!(!RenameByMove::from_tally(Some(small.clone()), false).confirm_first);
-    assert!(RenameByMove::from_tally(Some(small), true).confirm_first);
 }
 
 /// A reviewed batch where a rename copies runs as ONE move with the new
