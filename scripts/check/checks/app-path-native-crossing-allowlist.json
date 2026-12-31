@@ -89,7 +89,6 @@
     "crates/cmdr-operations/src/rename/preflight.rs": 1,
     "crates/cmdr-operations/src/scan_walker.rs": 2,
     "crates/cmdr-operations/src/source_binding.rs": 1,
-    "crates/cmdr-operations/src/summary.rs": 2,
     "crates/cmdr-operations/src/transfer/windows_copy.rs": 2,
     "crates/cmdr-operations/src/types/errors/accessors.rs": 1,
     "crates/cmdr-operations/src/types/transfer_leaves.rs": 1,

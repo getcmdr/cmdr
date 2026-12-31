@@ -349,16 +349,14 @@ pub async fn execute_rollback(
 /// and pausable like any op), and a run that stops keeps what it reversed and
 /// leaves the rest untouched for a retry.
 ///
-/// This is the awaitable core the managed rollback entry point spawns; it takes only
-/// the volumes, the `writer` (which yields the read connection via its
-/// db path), and the runner, so it's driven directly in tests without a live
-/// manager/runtime.
+/// This is the awaitable core the managed rollback entry point spawns. The `writer`
+/// yields the read connection via its db path, so tests drive it without a manager.
 ///
 /// Only the rows `selection` takes are reversed (`None` takes every row). The engine
 /// normalizes the selection again here (❌ never trusts what it was handed) and decides
 /// each RAW row before resolving its paths, so a row left out costs one cached lookup and
-/// is never verified, acted on, or recorded. Every row it takes goes through the same guards as an unfiltered
-/// run's. Left-out rows keep the op `partially_rolled_back`.
+/// is never verified, acted on, or recorded. Every row it takes goes through the same
+/// guards as an unfiltered run's. Left-out rows keep the op `partially_rolled_back`.
 ///
 /// A selection the run can't resolve (the summary went missing, a read failed)
 /// reverses nothing and leaves the op as it found it.
