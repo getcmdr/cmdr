@@ -230,12 +230,6 @@ pub(crate) fn typed_child(
     named_child(dir, &name)
 }
 
-/// The name `name`, already typed, inside `dir`, joined the app path's way.
-///
-/// # Errors
-///
-/// `DisallowedCharacter("\\")`: a `\` under a drive or UNC folder, the one name a canonical
-/// folder's join refuses.
 /// `path` as the OS spells a path it reports (`AppPath::to_native_plain`: on Windows `D:\x`, ❌ never the
 /// verbatim `\\?\D:\x` that `to_native` opens), for a native KEY compared against what a walk, a watcher, or
 /// the mount table reports: a Locked plan, an announced write, a reservation, a preview's file list. `None`
@@ -301,6 +295,12 @@ pub(crate) fn os_root_key(root: &AppPath) -> Option<PathBuf> {
     os_key(&root.to_canonical().ok()?)
 }
 
+/// The name `name`, already typed, inside `dir`, joined the app path's way.
+///
+/// # Errors
+///
+/// `DisallowedCharacter("\\")`: a `\` under a drive or UNC folder, the one name a canonical
+/// folder's join refuses.
 pub(crate) fn named_child(
     dir: &AppPath,
     name: &cmdr_fs::app_path::AppName,
