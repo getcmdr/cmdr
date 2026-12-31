@@ -845,6 +845,10 @@
     },
     "screenshot": "tool-ask-pathWriteTrash.png"
   },
+  "ui.toolAsk.pathWrite.newFolder": "The destination folder doesn’t exist yet. Cmdr will create it.",
+  "@ui.toolAsk.pathWrite.newFolder": {
+    "description": "A smaller line in the question before an AI agent’s or a script’s copy or move (ui.toolAsk.pathWrite.copy.title, ui.toolAsk.pathWrite.move.title), right under the list of items. The sentence above names the destination folder, and nothing is at that path yet, so the folder will be new. It’s there so that a person notices a mistyped folder name. Information, not a warning: a new folder is often just what they want. Same words as fileOperations.transferDialog.targetWillBeCreatedCopy, but name the folder as the destination, since the list above names other folders too."
+  },
   "ui.toolAsk.pathWrite.resolvesTo": "That folder is really {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "description": "A smaller line in a file-operation question. The destination the assistant named is a shortcut (a symbolic link) or another spelling of a different place, so this says where it really is.",

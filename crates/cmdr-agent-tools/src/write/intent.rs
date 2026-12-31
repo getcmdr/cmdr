@@ -48,6 +48,7 @@ pub(super) async fn plan(
         policy,
         reversibility,
         destination_identity: None,
+        destination_is_new: false,
         expected_sources: None,
         cautions: Vec::new(),
         carried: Vec::new(),

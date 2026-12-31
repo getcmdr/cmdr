@@ -529,6 +529,10 @@
   "@ui.toolAsk.pathWrite.moreItems": {
     "sourceHash": "3189599"
   },
+  "ui.toolAsk.pathWrite.newFolder": "Den Zielordner gibt es noch nicht. Cmdr erstellt ihn.",
+  "@ui.toolAsk.pathWrite.newFolder": {
+    "sourceHash": "76a7d10"
+  },
   "ui.toolAsk.pathWrite.resolvesTo": "Dieser Ordner ist in Wirklichkeit {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "sourceHash": "addc919"

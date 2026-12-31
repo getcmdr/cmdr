@@ -8214,6 +8214,7 @@ export type MessageKey =
   | 'ui.toolAsk.pathWrite.moreItems'
   | 'ui.toolAsk.pathWrite.move.body'
   | 'ui.toolAsk.pathWrite.move.title'
+  | 'ui.toolAsk.pathWrite.newFolder'
   | 'ui.toolAsk.pathWrite.onVolume'
   | 'ui.toolAsk.pathWrite.rename.body'
   | 'ui.toolAsk.pathWrite.rename.title'

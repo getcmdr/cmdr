@@ -528,6 +528,10 @@
   "@ui.toolAsk.pathWrite.moreItems": {
     "sourceHash": "3189599"
   },
+  "ui.toolAsk.pathWrite.newFolder": "Målmappen finns inte än. Cmdr skapar den.",
+  "@ui.toolAsk.pathWrite.newFolder": {
+    "sourceHash": "76a7d10"
+  },
   "ui.toolAsk.pathWrite.resolvesTo": "Den mappen är egentligen {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "sourceHash": "addc919"

@@ -528,6 +528,10 @@
   "@ui.toolAsk.pathWrite.moreItems": {
     "sourceHash": "3189599"
   },
+  "ui.toolAsk.pathWrite.newFolder": "Папки призначення ще не існує. Cmdr створить її.",
+  "@ui.toolAsk.pathWrite.newFolder": {
+    "sourceHash": "76a7d10"
+  },
   "ui.toolAsk.pathWrite.resolvesTo": "Справжнє розташування цієї папки: {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "sourceHash": "addc919"

@@ -153,6 +153,7 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
     itemCount,
     items,
     shownDestination,
+    destinationIsNew,
     resolvedDestination,
     destinationVolume,
     onClash,
@@ -176,8 +177,12 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
   if (itemCount > items.length) {
     list.push(tString('ui.toolAsk.pathWrite.moreItems', { restText: formatInteger(itemCount - items.length) }))
   }
-  // Each caution names the item it's about; the facts list those items first.
-  const notes: string[] = cautions.map(cautionNote)
+  // Each caution names the item it's about; the facts list those items first. Ahead of them, what the sentence
+  // above can't say: a mistyped destination reads like any other.
+  const notes: string[] = [
+    ...(destinationIsNew ? [tString('ui.toolAsk.pathWrite.newFolder')] : []),
+    ...cautions.map(cautionNote),
+  ]
   if (leavesBehind !== null) notes.push(leavesBehindNote(leavesBehind))
   if (resolvedDestination !== null) {
     notes.push(tString('ui.toolAsk.pathWrite.resolvesTo', { path: pathParam(resolvedDestination) }))

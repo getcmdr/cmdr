@@ -540,6 +540,7 @@ pub(super) fn path_write_facts(intent: &WriteIntent, destination_volume: Option<
         })
         .collect(),
         shown_destination: shown_destination.as_deref().map(fact_text),
+        destination_is_new: intent.destination_is_new,
         resolved_destination,
         destination_volume,
         on_clash: match intent.policy {

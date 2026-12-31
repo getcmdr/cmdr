@@ -104,6 +104,7 @@ describe('askSentence', () => {
         itemCount: 1,
         items: [{ name: 'report.pdf', folder: '/Users/me/Downloads', newName: null }],
         shownDestination: '/Users/me/Backup',
+        destinationIsNew: false,
         resolvedDestination: null,
         destinationVolume: 'Macintosh HD',
         onClash: 'skip',
@@ -265,6 +266,11 @@ describe('askSentence', () => {
       expect(notes).toContain(
         'You can undo this afterward, but not what a synced or shared folder already sent somewhere else, or anything that already ran.',
       )
+    })
+
+    it('a destination that isn’t there yet says so first', () => {
+      const notes = askSentence(pathWrite({ destinationIsNew: true })).notes
+      expect(notes?.[0]).toBe('The destination folder doesn’t exist yet. Cmdr will create it.')
     })
 
     it('a destination that is really somewhere else says where', () => {

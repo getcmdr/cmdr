@@ -17,13 +17,14 @@ The backend half, and why the whole thing is shaped this way: `crates/cmdr-tools
 - **A path write's question is words over typed facts** (`AskFacts::PathWrite`, `tool-ask-sentence.ts`): a title and
   body per action (copy, move, trash, compress, rename), a list of the first three items each with its folder (the
   backend lists the items a caution is about first) and the count of the rest, the destination, and smaller `notes`
-  under it: cautions first, one per kind of ground (code that runs before private data), each naming its item and, where
-  the engine's walk found them, the first entry inside and how many more; what a move that copies leaves where it is
-  (`leavesBehind`: the first entry, how many more, and "may" when Cmdr couldn't look everywhere); where the destination
-  really is when it differs; its volume; what a clash gets (a copy and a move only; folders merge where `foldersMerge`
-  says so, and otherwise a taken folder stays where it is, as an agent's move does on most routes); and whether undo can
-  reverse all of it (with a caution showing, that undo can't take back what a synced or shared folder already sent, or
-  code that ran). Every path goes through `pathParam`, so Windows shows its own spelling.
+  under it: that the destination folder is new (`destinationIsNew`: a mistyped name reads like any other, and the write
+  would make it), then cautions, one per kind of ground (code that runs before private data), each naming its item and,
+  where the engine's walk found them, the first entry inside and how many more; what a move that copies leaves where it
+  is (`leavesBehind`: the first entry, how many more, and "may" when Cmdr couldn't look everywhere); where the
+  destination really is when it differs; its volume; what a clash gets (a copy and a move only; folders merge where
+  `foldersMerge` says so, and otherwise a taken folder stays where it is, as an agent's move does on most routes); and
+  whether undo can reverse all of it (with a caution showing, that undo can't take back what a synced or shared folder
+  already sent, or code that ran). Every path goes through `pathParam`, so Windows shows its own spelling.
 - **A create or a tag by an agent working under a grant** (`AskFacts::LightWrite`) says the name and folder as the agent
   wrote them. `leadsTo` adds where the folder really is when links lead elsewhere. `undo: null` means the place is
   outside what the agent was allowed: Cmdr hasn't looked there, so the line says it checks after a yes, and nothing

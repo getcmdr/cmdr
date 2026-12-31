@@ -282,6 +282,8 @@ pub(super) async fn plan_up_to(
     }
 
     let expected = fingerprint(engine, &volume_id, &source_paths, &sources).await?;
+    // `is_taken` counts a place that can't be read as taken, so this never says "new" by guess.
+    let destination_is_new = !is_taken(engine, &destination.volume_id, &destination.path).await;
 
     let policy = request.on_conflict.map_or(ConflictResolution::Skip, OnConflict::policy);
     let moving = (kind == TransferKind::Move).then(|| source_paths.clone());
@@ -296,6 +298,7 @@ pub(super) async fn plan_up_to(
     )
     .await;
     intent.destination_identity = Some(identity);
+    intent.destination_is_new = destination_is_new;
     intent.expected_sources = Some(expected);
     intent.cautions = cautions;
     intent.carried = carried;
