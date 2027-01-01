@@ -33,9 +33,11 @@ use cmdr_fs::path_hash::{PrehashedState, hash_path};
 use rayon::prelude::*;
 
 use super::arena::{SearchIndex, hash_path_from_index};
+use super::matcher::{asks_words, case_insensitive_for};
 use super::name_rules::NameRules;
 use super::query::to_index_relative;
 use super::types::{PatternType, SearchQuery, SearchResultEntry, SearchSort};
+use super::words::{Words, parse_words};
 
 /// How well a result's name matches the user's search pattern, as a coarse band.
 ///
@@ -47,10 +49,15 @@ use super::types::{PatternType, SearchQuery, SearchResultEntry, SearchSort};
 /// Ordered worst-to-best so the derived `Ord` ranks a higher band as greater.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum MatchQuality {
+    /// A words query, and some of its words are only in the folders above.
+    SomeWordsAbove,
+    /// A words query, and every word is in the name, though not as the phrase typed.
+    WordsInName,
     /// The pattern matched somewhere in the name, but not as a prefix or the whole
     /// name (a mid-string substring), or the pattern carries wildcards/regex so no
     /// meaningful name-quality gradient applies. This is the neutral band that
-    /// preserves today's recency ordering.
+    /// preserves today's recency ordering. For a words query: the exact phrase is in
+    /// the name.
     Other,
     /// The name starts with the query stem (a prefix match).
     Prefix,
@@ -81,14 +88,29 @@ const RANK_MIN_SPLIT: usize = 8_192;
 /// whole result set stays in one match-quality band (ranked by recency alone). The
 /// stem takes the same forms the matcher's pattern does ([`NameRules::pattern_forms`]),
 /// so on a Mac a name stored in either normal form lands in the same band.
-pub(crate) fn stem_for(query: &SearchQuery, rules: &NameRules) -> Stem {
+///
+/// A words query's stem is the whole text as one phrase, with the words beside it for the
+/// bands below it.
+pub(crate) fn stem_for(query: &SearchQuery, rules: &NameRules, home_dir: Option<&str>) -> Stem {
     match (&query.pattern_type, &query.name_pattern) {
         (PatternType::Glob, Some(p)) if !p.is_empty() && !p.contains('*') && !p.contains('?') => {
-            let forms = rules.pattern_forms(p);
-            Stem {
-                primary: forms.primary.into_owned(),
-                other_form: forms.other,
-            }
+            Stem::of(p, rules, None)
+        }
+        (PatternType::Words, Some(p)) if asks_words(query) => {
+            let parsed = parse_words(p, rules, home_dir);
+            let case_insensitive = case_insensitive_for(query, rules);
+            // The matcher compiled these same words already, so they do compile.
+            let compile = |words: &[String]| Words::compile(words, case_insensitive, rules).ok().flatten();
+            // One word alone IS the phrase, and every match holds it.
+            let bands = (parsed.words.len() > 1)
+                .then(|| {
+                    Some(WordBands {
+                        phrase: compile(std::slice::from_ref(&parsed.phrase))?,
+                        words: compile(&parsed.words)?,
+                    })
+                })
+                .flatten();
+            Stem::of(&parsed.phrase, rules, bands)
         }
         _ => Stem::default(),
     }
@@ -96,19 +118,43 @@ pub(crate) fn stem_for(query: &SearchQuery, rules: &NameRules) -> Stem {
 
 /// The query stem in every normal form a matched name may hold (see [`stem_for`]).
 /// Empty when the pattern has no quality gradient.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+///
+/// Each ranking task takes a clone, so the regexes in `bands` have a cache of their own
+/// there (`engine.rs` says why the scan does the same).
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Stem {
     primary: String,
     other_form: Option<String>,
+    /// What tells the bands below a prefix apart, for a query of several words.
+    bands: Option<WordBands>,
+}
+
+/// See [`Stem::classify`].
+#[derive(Debug, Clone)]
+struct WordBands {
+    /// The whole text, as the one thing to look for.
+    phrase: Words,
+    words: Words,
 }
 
 impl Stem {
+    /// The stem `text`, in the forms a name may be stored in.
+    fn of(text: &str, rules: &NameRules, bands: Option<WordBands>) -> Self {
+        let forms = rules.pattern_forms(text);
+        Self {
+            primary: forms.primary.into_owned(),
+            other_form: forms.other,
+            bands,
+        }
+    }
+
     /// A stem in one form, as typed.
     #[cfg(test)]
     pub(crate) fn plain(stem: &str) -> Self {
         Self {
             primary: stem.to_string(),
             other_form: None,
+            bands: None,
         }
     }
 
@@ -117,9 +163,27 @@ impl Stem {
     /// form does against the primary.
     pub(crate) fn classify(&self, name: &str, case_insensitive: bool) -> MatchQuality {
         let primary = classify_match(name, &self.primary, case_insensitive);
-        match &self.other_form {
+        let best = match &self.other_form {
             Some(other) if primary != MatchQuality::Exact => primary.max(classify_match(name, other, case_insensitive)),
             _ => primary,
+        };
+        match &self.bands {
+            Some(bands) if best == MatchQuality::Other => bands.classify(name),
+            _ => best,
+        }
+    }
+}
+
+impl WordBands {
+    /// The band of a matched name that neither is nor starts with the phrase. A word its
+    /// name doesn't hold is in a folder above, or the entry wouldn't have matched.
+    fn classify(&self, name: &str) -> MatchQuality {
+        if self.words.in_name(name) != self.words.all() {
+            MatchQuality::SomeWordsAbove
+        } else if self.phrase.in_name(name).is_empty() {
+            MatchQuality::WordsInName
+        } else {
+            MatchQuality::Other
         }
     }
 }
@@ -335,9 +399,10 @@ pub(crate) fn merge_ranked(
     path_prefix: &str,
     rules: &NameRules,
     weights: &ImportanceWeights,
+    home_dir: Option<&str>,
 ) -> Vec<SearchResultEntry> {
-    let stem = stem_for(query, rules);
-    let case_insensitive = query.case_sensitive.map_or(rules.case_insensitive_by_default, |on| !on);
+    let stem = stem_for(query, rules, home_dir);
+    let case_insensitive = case_insensitive_for(query, rules);
     let weight_of = |entry: &SearchResultEntry| {
         if weights.is_empty() {
             return 0.0;
@@ -444,7 +509,7 @@ pub(crate) fn rank_indices(
     keep: usize,
 ) -> Vec<usize> {
     let no_weights = weights.is_empty();
-    let key_for = |memo: &mut std::collections::HashMap<i64, f64>, idx: usize| {
+    let key_for = |stem: &Stem, memo: &mut std::collections::HashMap<i64, f64>, idx: usize| {
         let band = stem.classify(index.name(idx), case_insensitive);
         let recency = index.modified_at(idx).unwrap_or(0);
         let boosted_recency = if no_weights {
@@ -475,7 +540,7 @@ pub(crate) fn rank_indices(
         // No weight lookups ⇒ no memo to keep warm and a cheap body; the sequential
         // pass avoids rayon's split overhead.
         let mut memo = std::collections::HashMap::new();
-        matching.iter().map(|&idx| key_for(&mut memo, idx)).collect()
+        matching.iter().map(|&idx| key_for(stem, &mut memo, idx)).collect()
     } else {
         // `map_init` builds a fresh memo per rayon split, and each one grows from empty,
         // so a floor on the split length keeps the memos few and warm: unbounded, a
@@ -483,7 +548,10 @@ pub(crate) fn rank_indices(
         matching
             .par_iter()
             .with_min_len(RANK_MIN_SPLIT)
-            .map_init(std::collections::HashMap::new, |memo, &idx| key_for(memo, idx))
+            .map_init(
+                || (stem.clone(), std::collections::HashMap::new()),
+                |(stem, memo), &idx| key_for(stem, memo, idx),
+            )
             .collect()
     };
 

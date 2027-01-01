@@ -222,9 +222,10 @@ announces nothing, the same reason `CoverageNote` never unmounts.
 (`../file-explorer/pane/type-to-jump/tag-filter-grammar.ts`), in every mode: `buildRunQuery` sends the tags as
 `query.tags` and the rest as the pattern. The bar, the chips, and recent searches keep the text as typed. A `tag:`
 nobody finished, with no name beside it, stays plain text, since an empty name would ask for every file. Where files
-have no Finder tags (`colorTags`), `tag:` is always plain text. The AI's tags come back as a `tag:` word in front of its
-pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would
-look for inside images are the `tag:` syntax itself.
+have no Finder tags (`colorTags`), `tag:` is always plain text. In Filename mode a quoted phrase stays whole beside a
+`tag:` word, and a `tag:` inside one is text. The AI's tags come back as a `tag:` word in front of its pattern
+(`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would look for
+inside images are the `tag:` syntax itself.
 
 The empty dialog's last example (`tagExamples`, handed over as `emptyState.moreExamples`) is what says the syntax
 exists: a search for the red tag, where files have Finder tags. A tag matches by the name on the file, and Finder writes
@@ -325,6 +326,10 @@ uncovered copy and the per-drive indexing offer belong to auto-applied runs, and
 Cmdr will look through it now" so the gap it reports costs one key to close. The run button says the same thing standing
 still (`runTitleOverride`).
 
+**A finished run is put in the index's own order** (`live-ranking.ts`): the bands of
+`crates/cmdr-search/src/ranking.rs`, words included, then recency. `words.ts` splits the text for it, and both languages
+are held to `crates/cmdr-search/src/words_cases.json`. ❌ It never decides what matches.
+
 **The coverage note gained a `live` half** (`coverageNoteFromRun`): how the walk ended, folders nothing will read, and
 ground another walk already holds. Three notes on the copy:
 
@@ -402,15 +407,16 @@ let lastAiPrompt = $state<string | null>(null) // The natural-language prompt be
 let lastAiCaveat = $state<string | null>(null) // The AI translator's caveat (or null)
 ```
 
-`buildSearchQuery()` reads `query` + `mode`: `mode === 'regex'` produces `patternType: 'regex'`, anything else produces
-`patternType: 'glob'`. AI mode is only ever invoked via `executeAiSearch()`, which (1) captures the user's prompt into
-`lastAiPrompt`, (2) calls `translateSearchQuery`, (3) overwrites `query` + `mode` with the AI's result so the user can
-see and iterate on the translated pattern, and (4) sets `lastAiCaveat` from the result. The `AiPromptStrip` is visible
-whenever `lastAiPrompt` is non-null; it clears on `⌘N` (via `clearSearchState`) and on any successful non-AI search
+`buildSearchQuery()` reads `query` + `mode`: Regex sends `patternType: 'regex'`, Filename sends `'words'` (what its text
+means: `crates/cmdr-search/DETAILS.md` § Words), and AI sends `'glob'`, the one piece of text its model was told about.
+AI mode is only ever invoked via `executeAiSearch()`, which (1) captures the user's prompt into `lastAiPrompt`, (2)
+calls `translateSearchQuery`, (3) overwrites `query` + `mode` with the AI's result so the user can see and iterate on
+the translated pattern, and (4) sets `lastAiCaveat` from the result. The `AiPromptStrip` is visible whenever
+`lastAiPrompt` is non-null; it clears on `⌘N` (via `clearSearchState`) and on any successful non-AI search
 (`executeSearch(fromAiTranslation = false)`).
 
 There is **no `aiPrompt` state and no `namePattern` state**. Read `query` instead. Anywhere `patternType` is needed,
-derive from `mode` (`regex => regex`, everything else => glob).
+derive from `mode` the same way.
 
 ### Where the state actually lives
 
@@ -682,10 +688,11 @@ adds no search machinery of its own:
 
 1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes what was typed in the pane, the quick
    filter's pattern or the jump buffer (`ExplorerAPI.takeTypedPattern()`, see `file-explorer/pane/DETAILS.md`), and
-   passes it to `applySearchPrefill` as a filename query with an EMPTY scope, so the scope ladder resolves the focused
-   pane's current folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears
-   a stale type/size/date chip from an earlier session. Nothing typed is the same flow: `hasRunnableQuery` is false, so
-   the dialog rests on its empty state with nothing typed yet.
+   passes it to `applySearchPrefill` as a filename query, in quotation marks (`asPhrase` in `words.ts`) so a name with a
+   space is found whole and not as two words. A pattern with `*` or `?` goes as typed. The scope is EMPTY, so the scope
+   ladder resolves the focused pane's current folder per run and no machine-specific path reaches a saved recent search.
+   `isDirectory: null` clears a stale type/size/date chip from an earlier session. Nothing typed is the same flow:
+   `hasRunnableQuery` is false, so the dialog rests on its empty state with nothing typed yet.
 2. With something typed, `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens
    and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
 3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on

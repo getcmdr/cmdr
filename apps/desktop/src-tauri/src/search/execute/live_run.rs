@@ -221,7 +221,8 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
         });
         return;
     };
-    let compiled = match CompiledQuery::compile(&query, Evaluator::LiveWalk, &NameRules::host()) {
+    let home_dir = crate::search::host_home_dir();
+    let compiled = match CompiledQuery::compile(&query, Evaluator::LiveWalk, &NameRules::host(), home_dir.as_deref()) {
         Ok(compiled) => compiled,
         Err(e) => {
             stream.fail(SearchRunError::Query, e.to_string());
@@ -235,7 +236,6 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
             return;
         }
     };
-    let home_dir = crate::search::host_home_dir();
     let passed_over = Folders::of(&plan.passed_over);
     let asked_tags = AskedTags::of(&query);
     let read_tags = |path: &str| {
@@ -434,7 +434,8 @@ fn plan_for(
     if frontier.is_empty() {
         return Ok(Plan::default());
     }
-    match CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host()) {
+    // Whether it narrows, and nothing else, so home has no say.
+    match CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host(), None) {
         Ok(_) => Ok(ground::with_reads(volume_id, mount_root, frontier, is_known)),
         Err(e) => {
             let plan = ground::from_memory(volume_id, frontier);

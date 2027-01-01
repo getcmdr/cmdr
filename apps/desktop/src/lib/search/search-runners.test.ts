@@ -128,7 +128,7 @@ describe('a search by tag', () => {
 
   it('asks for the tags beside what is left of the name', async () => {
     setQuery('tag:red,"To do" *.pdf')
-    expect(await sent()).toMatchObject({ tags: ['red', 'To do'], namePattern: '*.pdf', patternType: 'glob' })
+    expect(await sent()).toMatchObject({ tags: ['red', 'To do'], namePattern: '*.pdf', patternType: 'words' })
   })
 
   it('asks by tag alone, with no name at all', async () => {
@@ -146,7 +146,7 @@ describe('a search by tag', () => {
     setMode('ai')
     setQuery('what is tag:blue')
     recordAiTranslation({ pattern: 'tag:red *.pdf', kind: 'glob', label: null })
-    expect(await sent()).toMatchObject({ tags: ['red'], namePattern: '*.pdf' })
+    expect(await sent()).toMatchObject({ tags: ['red'], namePattern: '*.pdf', patternType: 'glob' })
   })
 
   it('says nothing of tags when the search names none', async () => {

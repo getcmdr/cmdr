@@ -20,12 +20,18 @@ use crate::search::matcher::{Candidate, CompiledQuery};
 /// hardlink to one file is sizeless there: a size bound keeps it in a live result
 /// and drops it from an indexed one. Bounded, and the live answer is the truthful
 /// one, so it stays.
-pub(crate) fn matches_walked(compiled: &CompiledQuery, entry: &CoveredEntry) -> bool {
-    compiled.matches(&Candidate {
+///
+/// `home_dir` is the one the row's parent path is written with, so a words query reads the
+/// folders above the entry as the row shows them.
+pub(crate) fn matches_walked(compiled: &CompiledQuery, entry: &CoveredEntry, home_dir: Option<&str>) -> bool {
+    let candidate = Candidate {
         name: &covered_name(&entry.path),
         is_directory: entry.is_directory,
         size: entry.logical_size,
         modified_at: entry.modified_at,
+    };
+    compiled.matches(&candidate, |words| {
+        words.above_path(&entry.path.to_string_lossy(), home_dir)
     })
 }
 

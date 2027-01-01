@@ -13,6 +13,8 @@ mod reconstruction;
 mod scope;
 mod scope_bench;
 mod scope_equivalence;
+mod words;
+mod words_bench;
 
 // ── Helper: build a small in-memory index ────────────────────────
 

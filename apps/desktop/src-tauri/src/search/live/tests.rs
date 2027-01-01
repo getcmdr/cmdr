@@ -148,6 +148,7 @@ impl Judged {
             query,
             crate::search::matcher::Evaluator::LiveWalk,
             &crate::search::NameRules::host(),
+            None,
         )
         .expect("the test queries all narrow something");
         let excludes = ExcludeRules::from_query(

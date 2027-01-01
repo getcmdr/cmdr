@@ -1095,14 +1095,20 @@ var surfaceGuardedCrates = []struct {
 		// answer, which goes over the wire; `AskedTags` with `of` and `pass`, the one
 		// tag rule all three of the host's evaluators ask; and `ResultStream::takes_rows`,
 		// so a walk past the row cap doesn't read tags nobody will see.
+		//
+		// Raised 2027-01-01, `RootPromises` 40 -> 41 and `SubsystemItems` 141 -> 142
+		// (#2674), for search by words: `RowMatcher`, the matcher over an arena's rows, which
+		// reads the folders above each one, so the host's tag reads and a grant's row filter
+		// don't climb parents their own way; and `CompiledQuery::matches_name_alone`, for the
+		// callers whose queries are never words.
 		Name: "cmdr-search",
 		// Raised on 2026-12-26 (#2051): what a translation answers (`TranslateResult`, `AiTranslateError`,
 		// its kind, and the policy's refusal) sits beside the translated query it carries. The app
 		// calls the model; the dialog's commands and the agent tools' crate read the answer.
 		Ceilings: surfaceCeilings{
-			RootPromises:   40,
+			RootPromises:   41,
 			PublicModules:  12,
-			SubsystemItems: 141,
+			SubsystemItems: 142,
 		},
 	},
 	{

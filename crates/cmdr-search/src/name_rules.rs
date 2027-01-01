@@ -30,6 +30,8 @@ pub struct NameRules {
     pub either_normal_form: bool,
     /// How a name is folded into a comparison key.
     pub fold: NameFold,
+    /// Whether a typed `\` separates folders: where it does, no name can hold one.
+    pub backslash_separates: bool,
 }
 
 impl NameRules {
@@ -39,6 +41,7 @@ impl NameRules {
         case_insensitive_by_default: true,
         either_normal_form: true,
         fold: NameFold::NfdLowercase,
+        backslash_separates: false,
     };
 
     /// Linux: case-sensitive by default, patterns as typed, no fold.
@@ -46,6 +49,7 @@ impl NameRules {
         case_insensitive_by_default: false,
         either_normal_form: false,
         fold: NameFold::Exact,
+        backslash_separates: false,
     };
 
     /// Windows: case-insensitive by default, and a pattern in either normal form (NTFS
@@ -55,6 +59,7 @@ impl NameRules {
         case_insensitive_by_default: true,
         either_normal_form: true,
         fold: NameFold::Lowercase,
+        backslash_separates: true,
     };
 
     /// The rules of the machine this build targets, decided once in its platform arm.

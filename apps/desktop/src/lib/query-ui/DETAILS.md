@@ -17,6 +17,7 @@ the regex slash-wrap are typography, not copy, and stay literal. Parity net: `qu
 **Consumer-supplied copy overrides the `queryUi.*` default, and the fallback lives at the call site.** A few strings
 belong to the DIALOG rather than to the shared primitive, because the two consumers name the same control with different
 verbs: `config.runHintCopy` (Search "Press Enter to search" / Selection "Press Enter to filter") and
+`config.filenamePlaceholder` (Search's words; Selection keeps the shared pattern text),
 `config.recentItems.triggerAriaLabel` / `.triggerTooltip` / `.filterPlaceholder` / `.emptyMessage` / `.popoverAriaLabel`
 / `.listboxAriaLabel` (recent searches vs recent selections). Each is optional and resolved as
 `config.X ?? tString('queryUi.…')` where it's passed down, so a new consumer gets a sensible shared default and an

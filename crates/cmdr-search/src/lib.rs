@@ -20,10 +20,12 @@ mod memory;
 mod name_rules;
 pub mod query;
 pub mod ranking;
+mod row_matcher;
 pub mod run;
 pub mod seam;
 pub mod translate;
 pub mod types;
+mod words;
 
 #[cfg(test)]
 mod test_alloc;
@@ -35,6 +37,7 @@ pub use context::SearchContext;
 pub use engine::ResolvedScope;
 pub use memory::{MemoryRow, MemorySource, MemorySourceError};
 pub use name_rules::{NameFold, NameRules};
+pub use row_matcher::RowMatcher;
 pub use seam::{
     CoveredHalf, DirSizeSource, ScopeResolution, SearchError, SearchRows, SourceError, SourceRead, search_covered,
 };
