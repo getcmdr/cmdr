@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Mots du nom ou des dossiers parents, ou un motif avec * et ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "Appuyez sur Entrée pour rechercher",
   "@search.runHint": {
     "sourceHash": "406d32e"

@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Wörter aus Datei- und Ordnernamen oder ein Muster mit * und ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "Zum Suchen Enter drücken",
   "@search.runHint": {
     "sourceHash": "406d32e"

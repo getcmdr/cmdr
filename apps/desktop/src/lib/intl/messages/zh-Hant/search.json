@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "檔名或所在資料夾名稱中的字詞，或含 * 和 ? 的樣式",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "按 Enter 鍵搜尋",
   "@search.runHint": {
     "sourceHash": "406d32e"

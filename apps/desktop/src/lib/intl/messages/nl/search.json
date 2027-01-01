@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Woorden uit bestands- en mapnamen, of een patroon met * en ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "Druk op Enter om te zoeken",
   "@search.runHint": {
     "sourceHash": "406d32e"
