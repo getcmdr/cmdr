@@ -66,7 +66,7 @@ vi.mock('@tauri-apps/api/app', () => ({
   getVersion: vi.fn(() => Promise.resolve('1.0.0')),
 }))
 
-// The real file is ~119 KB of generated JSON; a couple of representative rows
+// The real file is ~172 KB of generated JSON; a couple of representative rows
 // exercise the same markup, including the URL-less case.
 vi.mock('./load-third-party-packages', () => ({
   loadThirdPartyPackages: vi.fn(() =>

@@ -680,3 +680,86 @@ func TestParsePnpmLicensesFailsWithoutJSON(t *testing.T) {
 		t.Fatal("want an error for output with no JSON object")
 	}
 }
+
+func TestRenderAboutConfigCoversTheVettedTargetsPlusLinux(t *testing.T) {
+	// `cargo deny` leaves Linux out on purpose, but a Linux build still has to
+	// credit what it compiles in, mimalloc for one.
+	deny := "[graph]\ntargets = [\"aarch64-apple-darwin\", \"x86_64-pc-windows-msvc\"]\n[licenses]\nallow = [\n  \"MIT\",\n]\n"
+	config, err := renderAboutConfig(deny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `targets = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]`
+	if !strings.Contains(config, want) {
+		t.Errorf("config misses %s:\n%s", want, config)
+	}
+}
+
+func TestNoticesTargetsNamesATargetOnceWhenDenyVetsLinuxToo(t *testing.T) {
+	got := noticesTargets([]string{"x86_64-unknown-linux-gnu"})
+	if want := []string{"x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestShareLicenseTextsCreditsTheWrapperWithItsSiblingsText(t *testing.T) {
+	// `mimalloc` packages no license file, so cargo-about hands it the blank
+	// template, which names no copyright holder.
+	got, err := shareLicenseTexts([]licenseText{
+		{ID: "MIT", Text: "Copyright (c) <year> <copyright holders>", UsedBy: []string{"block2 0.6.2", "mimalloc 3.7.3"}},
+		{ID: "MIT", Text: "Copyright (c) Microsoft", SourcePath: "mimalloc/LICENSE", UsedBy: []string{"libmimalloc-sys 3.7.3"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"block2 0.6.2"}; !slices.Equal(got[0].UsedBy, want) {
+		t.Errorf("the template covers %v, want %v", got[0].UsedBy, want)
+	}
+	if want := []string{"libmimalloc-sys 3.7.3", "mimalloc 3.7.3"}; !slices.Equal(got[1].UsedBy, want) {
+		t.Errorf("the sibling's text covers %v, want %v", got[1].UsedBy, want)
+	}
+}
+
+func TestShareLicenseTextsDropsATemplateNobodyUsesAnymore(t *testing.T) {
+	got, err := shareLicenseTexts([]licenseText{
+		{ID: "MIT", Text: "template", UsedBy: []string{"mimalloc 3.7.3"}},
+		{ID: "MIT", Text: "real", SourcePath: "mimalloc/LICENSE", UsedBy: []string{"libmimalloc-sys 3.7.3"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Text != "real" {
+		t.Errorf("got %+v, want only the real text", got)
+	}
+}
+
+func TestShareLicenseTextsSkipsACrateThatDoesNotShip(t *testing.T) {
+	texts := []licenseText{{ID: "MIT", Text: "x", UsedBy: []string{"block2 0.6.2"}}}
+	got, err := shareLicenseTexts(texts)
+	if err != nil || len(got) != 1 {
+		t.Errorf("got %+v, %v; want the texts unchanged", got, err)
+	}
+}
+
+func TestShareLicenseTextsFailsWhenTheSharingNoLongerHolds(t *testing.T) {
+	cases := map[string][]licenseText{
+		"the sibling's text is gone": {
+			{ID: "MIT", Text: "template", UsedBy: []string{"libmimalloc-sys 3.8.0", "mimalloc 3.8.0"}},
+		},
+		"the sibling is another version": {
+			{ID: "MIT", Text: "template", UsedBy: []string{"mimalloc 3.8.0"}},
+			{ID: "MIT", Text: "real", SourcePath: "mimalloc/LICENSE", UsedBy: []string{"libmimalloc-sys 3.7.3"}},
+		},
+		"the crate ships its own file now": {
+			{ID: "MIT", Text: "own", SourcePath: "LICENSE", UsedBy: []string{"mimalloc 3.8.0"}},
+			{ID: "MIT", Text: "real", SourcePath: "mimalloc/LICENSE", UsedBy: []string{"libmimalloc-sys 3.8.0"}},
+		},
+	}
+	for name, texts := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := shareLicenseTexts(texts); err == nil {
+				t.Error("expected a failure, got none")
+			}
+		})
+	}
+}

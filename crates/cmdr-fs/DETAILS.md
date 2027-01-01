@@ -2940,8 +2940,8 @@ directly and run only in a `--features mimalloc` test build.
 
 **What keeps the unused path alive**: the `clippy-mimalloc` check lane (pre-release, macOS: before every release tag and
 nightly in CI) clippies the workspace with `cmdr/mimalloc` in its own target dir, and `rustdoc`'s `--all-features`
-documents it. `THIRD-PARTY-NOTICES.md` covers the default macOS build, so it doesn't credit mimalloc: shipping macOS on
-mimalloc again means making it that build's default (the rule in `build.rs`), which brings the credit back with it.
+documents it. `THIRD-PARTY-NOTICES.md` credits mimalloc because Linux builds ship it, and that one file covers every
+platform, so flipping macOS back needs no new credit.
 
 ### The readers
 

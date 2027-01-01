@@ -1,7 +1,7 @@
 package checks
 
-// The two lists the notices take from `deny.toml`, so they cover exactly the
-// licenses and the targets `cargo deny` vets.
+// The two lists the notices take from `deny.toml`: the licenses `cargo deny`
+// allows, and the targets it vets (`noticesTargets` adds Linux).
 
 import "strings"
 

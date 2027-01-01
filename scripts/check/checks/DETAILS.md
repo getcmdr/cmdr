@@ -3083,8 +3083,8 @@ below it. A tracker that only knew the literal form would read six test doubles 
   `variables:` declares and its body uses; a call in any other shape fails closed), third-party-notices
   (regenerate-and-diff `THIRD-PARTY-NOTICES.md` from `Cargo.lock` + `pnpm-lock.yaml` via cargo-about and
   `pnpm licenses list`, plus the hand-kept vendored credits of § "Vendored credits"; the accepted-license list is
-  derived from `deny.toml` rather than duplicated, the output is pinned to be identical on macOS and Linux, and the
-  runner's input fingerprint is what keeps it off unrelated runs)
+  derived from `deny.toml` rather than duplicated, one list covers macOS, Windows, and Linux builds, the output is
+  pinned to be identical on macOS and Linux, and the runner's input fingerprint is what keeps it off unrelated runs)
 - **Website / Astro**: astro-sync, eslint, typecheck, build, html-validate, dead-links (every internal `href`/`src` in
   the built `dist/` resolves to a file, and every `#fragment` to an `id` on its page; external URLs skipped),
   bundle-size (warn-only), e2e (every spec but the full browser demo suite), demo-e2e (CI-only: that suite, once as a
@@ -3271,18 +3271,33 @@ alike stay in walk order. So for each unpinned shipped crate, `findLicenseAmbigu
 whitespace, and copyright lines set aside, standing in for askalono's preprocessing. Two or more matches fail the run
 with a paste-ready `licenseClarifications` entry plus computed checksums: one file per distinct copyright holder
 (root-level first), and every other credited text too, since a clarification replaces the crate's scan. Different
-licenses never match, so a dual-licensed `LICENSE-MIT` + `LICENSE-APACHE` passes. Against the 821-crate graph it adds
-about two seconds, flags nothing pinned, and with the pins ignored it reproduces exactly the `miniz_oxide` and `rfd`
-pins (and `lz4rip`'s, against that crate's sources). A duplicate it can't see (a file name outside its globs, or a
-copyright line askalono strips and this doesn't) still reaches CI as a `Text from:` first difference, and
-`findLicenseSourceMismatch` turns that into the same diagnosis and pin, naming whichever covered crate holds the two
-files, instead of the dead-end "regenerate" advice.
+licenses never match, so a dual-licensed `LICENSE-MIT` + `LICENSE-APACHE` passes. It adds about two seconds, flags
+nothing pinned, and with the pins ignored it reproduces exactly the `miniz_oxide` and `rfd` pins (and `lz4rip`'s,
+against that crate's sources). A duplicate it can't see (a file name outside its globs, or a copyright line askalono
+strips and this doesn't) still reaches CI as a `Text from:` first difference, and `findLicenseSourceMismatch` turns that
+into the same diagnosis and pin, naming whichever covered crate holds the two files, instead of the dead-end
+"regenerate" advice.
 
 **Gotcha**: a clarification REPLACES the crate's declared license expression, so `crateClarification.license` repeats
 that expression verbatim (`miniz_oxide` is `MIT OR Zlib OR Apache-2.0`, not the single `MIT` whose text is pinned).
 Shortening it to the pinned license silently narrows what the in-app Acknowledgements dialog reports. Pinning several
 files for one crate is normal and sometimes required: `rfd` ships its own MIT plus the vendored XDG portal module's MIT,
 and both copyright holders have to be credited, which letting the filesystem pick never did.
+
+**Decision**: one notices file and one Acknowledgements list cover the macOS, Windows, and Linux builds together.
+cargo-about gets `deny.toml`'s targets plus `linuxNoticesTargets`. **Why**: every build then credits all it ships from
+one committed file, with nothing per platform to generate, bundle, or pick at runtime. The cost is that a build's list
+also names other platforms' crates, which no license minds; the notices header says so. Linux can't come from
+`deny.toml`, whose `[graph]` comment says why advisories skip it. cargo-about follows the union of targets, so a handful
+of crates no build compiles slip in (`schannel` under a Linux-only parent, for one). A Linux-only crate under a license
+`deny.toml` doesn't allow fails this check, and allowing it there trips `unused-allowed-license`: that day, give the
+notices their own extra-license list beside the targets.
+
+**Decision**: `sharedLicenseTexts` (`desktop-third-party-notices-shared.go`) credits `mimalloc` with `libmimalloc-sys`'s
+license file. **Why**: cargo-about gives a crate that packages no license file the blank SPDX template, which names no
+copyright holder. Microsoft publishes both crates from one repo since 3.7 and packages its `LICENSE` only in the `-sys`
+one. That one text covers the Rust wrapper and the C sources, since 3.7 rewrote the 0.1 wrapper (Octavian Oncescu's,
+with its own MIT file). The check fails when the sibling stops carrying the text or `mimalloc` starts packaging its own.
 
 **Decision**: `cargo-about` installs from its checksum-pinned prebuilt release tarball, falling back to `cargo install`
 only on a host with no published asset. **Why**: the source build runs ~3 min and dominated this check on any machine

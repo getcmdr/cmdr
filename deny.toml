@@ -7,7 +7,9 @@
 # buried the findings that do reach users. Add a triple here the moment we build a
 # release for it: Windows is in since its release build exists (task 53a of the Windows
 # port), so its tree is vetted before the first Windows release ships. The third-party
-# notices read this same list (`scripts/check/checks/desktop-third-party-notices.go`).
+# notices cover these targets plus Linux, since a build owes its crates their credit
+# whatever we do about advisories (`linuxNoticesTargets` in
+# `scripts/check/checks/desktop-third-party-notices.go`).
 [graph]
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc"]
 
