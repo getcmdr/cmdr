@@ -1553,9 +1553,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Las búsquedas empiezan 1 segundo después de que dejes de escribir. Las búsquedas con IA esperan a que pulses Intro, porque cuestan dinero. Cuando está desactivado, pulsa Intro o selecciona el botón de ejecutar.} other {Las búsquedas empiezan 1 segundo después de que dejes de escribir. Las búsquedas con IA esperan a que pulses Intro, porque cuestan dinero. Cuando está desactivado, pulsa Intro o haz clic en el botón de ejecutar.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Las búsquedas empiezan un momento después de que dejes de escribir. Las búsquedas con IA esperan a que pulses Intro, porque cuestan dinero. Cuando está desactivado, pulsa Intro o selecciona el botón de ejecutar.} other {Las búsquedas empiezan un momento después de que dejes de escribir. Las búsquedas con IA esperan a que pulses Intro, porque cuestan dinero. Cuando está desactivado, pulsa Intro o haz clic en el botón de ejecutar.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Ejecuta las búsquedas por nombre y por regex mientras escribes. Las búsquedas con IA esperan a que pulses Intro.",
   "@settings.search.autoApply.summary": {

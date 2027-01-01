@@ -62,6 +62,7 @@
     import { createSearchRunners } from './search-runners'
     import { readSearchText, tagExamples } from './search-tags'
     import { parseWords } from './words'
+    import { searchAutoApplyDelayMs } from './auto-apply-delay'
     import { createCoverageCta } from './coverage-cta.svelte'
     import { createIndexLoadHint } from './index-load-hint.svelte'
     import { persistRecentSearch, promoteResultsToPane, takeAutoPromote } from './snapshot-promotion'
@@ -374,6 +375,7 @@
         showPathColumn: true,
 
         filenamePlaceholder: tString('search.placeholder.filename'),
+        autoApplyDelayMs: searchAutoApplyDelayMs,
         runHintCopy: tString('search.runHint'),
         // The run button voices what Enter does that the debounce won't: reach past the
         // index into folders that aren't indexed yet (Decision 7).

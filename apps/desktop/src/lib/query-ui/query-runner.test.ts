@@ -213,6 +213,23 @@ describe('the nothing-to-run guard', () => {
     expect(calls.runQuery).toBe(1)
   })
 
+  it('waits as long as the dialog asks for what the bar holds', async () => {
+    vi.useFakeTimers()
+    const { runner, config, calls } = makeRunner({
+      overrides: { autoApplyDelayMs: (query) => (query === 'report' ? 200 : 700) },
+    })
+    runner.scheduleSearch()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(calls.runQuery).toBe(1)
+
+    config.state.setQuery('r')
+    runner.scheduleSearch()
+    await vi.advanceTimersByTimeAsync(699)
+    expect(calls.runQuery).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(calls.runQuery).toBe(2)
+  })
+
   it('gates auto-apply even in AI mode, where the mode gate would otherwise return first', () => {
     const { runner, config } = makeRunner({ runQueryResult: { entries: sampleEntries(2), totalCount: 2 } })
     config.state.setResults(sampleEntries(2))

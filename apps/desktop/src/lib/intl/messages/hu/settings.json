@@ -1552,9 +1552,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {A keresések 1 másodperccel azután indulnak, hogy abbahagytad a gépelést. Az AI-keresések az Enterre várnak, mert pénzbe kerülnek. Ha ez ki van kapcsolva, nyomd meg az Entert, vagy válaszd a futtatás gombot.} other {A keresések 1 másodperccel azután indulnak, hogy abbahagytad a gépelést. Az AI-keresések az Enterre várnak, mert pénzbe kerülnek. Ha ez ki van kapcsolva, nyomd meg az Entert, vagy kattints a futtatás gombra.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {A keresések egy pillanattal azután indulnak, hogy abbahagytad a gépelést. Az AI-keresések az Enterre várnak, mert pénzbe kerülnek. Ha ez ki van kapcsolva, nyomd meg az Entert, vagy válaszd a futtatás gombot.} other {A keresések egy pillanattal azután indulnak, hogy abbahagytad a gépelést. Az AI-keresések az Enterre várnak, mert pénzbe kerülnek. Ha ez ki van kapcsolva, nyomd meg az Entert, vagy kattints a futtatás gombra.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Gépelés közben lefuttatja a név- és regex-kereséseket. Az AI-keresések az Enterre várnak.",
   "@settings.search.autoApply.summary": {

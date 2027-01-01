@@ -552,7 +552,7 @@ User presses ⌘F
   -> +page.svelte sets showSearchDialog = true
   -> SearchDialog mounts, calls prepareSearchIndex() IPC
   -> Backend pre-loads root's arena (2-3s) and says whether one is coming; emits "search-index-ready {volumeId}" when it lands
-  -> User types in the bar -> 1s debounce -> searchFiles(query) IPC (filename/regex modes only)
+  -> User types in the bar -> 200 ms debounce (1 s for one letter) -> searchFiles(query) IPC (filename/regex modes only)
   -> User presses Enter in AI mode -> translateSearchQuery -> populates filters -> searchFiles
   -> Results displayed, keyboard nav with ↑/↓, Enter navigates to file
   -> Dialog close -> releaseSearchIndex() IPC -> 5 min idle timer -> index dropped
@@ -1055,9 +1055,10 @@ dies with the snapshot, since the store is module state.
 **Decision**: Recent-search entries are added only when the person acts on a result: "Show all in main window", "Go to
 file" (⏎ or a click on a row), and opening a picture from the image results. ❌ Not on a run, an auto-apply, or a close.
 **Why**: David's explicit design call. The 1,000-entry budget stays signal-rich (results worth acting on) instead of
-polluted with every keystroke-debounced auto-apply. Auto-apply fires on a 1 s debounce — adding every fire would turn
-the history into a high-frequency log of false starts. The Rust IPC accepts any entry; the gate is the frontend's single
-`addRecentSearch` call site in `snapshot-promotion.ts::persistRecentSearch`, reached only from the three actions above.
+polluted with every keystroke-debounced auto-apply. Auto-apply fires 200 ms after typing rests — adding every fire would
+turn the history into a high-frequency log of false starts. The Rust IPC accepts any entry; the gate is the frontend's
+single `addRecentSearch` call site in `snapshot-promotion.ts::persistRecentSearch`, reached only from the three actions
+above.
 
 **Decision**: "Open in pane" promotes to the `search-results` virtual volume, not a special FilePane mode. **Why**: We
 already had the precedent: the `network` browser is a `volumeId` the FilePane special- cases, not a forked pane

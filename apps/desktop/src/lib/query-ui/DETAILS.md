@@ -708,9 +708,10 @@ makes that possible; see § Chrome.
 **Hover moves the cursor**: hovering a row writes `cursorIndex` via `onHover` (`ColumnList`'s `hoverMovesCursor`), so
 mouse + keyboard share one accent-colored cursor.
 
-**Live search with debounce**: 1 s debounce on filename/regex modes only, gated by the `search.autoApply` setting
-(default on). AI mode never auto-applies regardless: AI calls cost money and the user must explicitly opt in via Enter
-or the `⏎` run button. Constant `SEARCH_AUTO_APPLY_DEBOUNCE_MS = 1000` lives in `query-filter-state.svelte.ts`.
+**Live search with debounce**: on filename/regex modes only, gated by the `search.autoApply` setting (default on). AI
+mode never auto-applies regardless: AI calls cost money and the user must explicitly opt in via Enter or the `⏎` run
+button. The wait is `SEARCH_AUTO_APPLY_DEBOUNCE_MS` (1 s, `query-filter-state.svelte.ts`) unless the dialog sets
+`config.autoApplyDelayMs`: Search answers 200 ms from two letters on (`search/auto-apply-delay.ts`).
 
 **Auto-apply gates**: `scheduleSearch()` returns early in four cases:
 
@@ -786,7 +787,7 @@ text-editing meaning (for example `⌘↑` / `⌘↓`, Finder's enclosing/open k
 **Decision**: AI mode never auto-applies; only Enter / the ⏎ button / example-chip clicks fire it (a recent-items pick
 loads without running). **Why**: AI calls cost money (cloud) or RAM + latency (local). Even a fast model has a per-call
 cost the user should opt into. Filename and regex modes auto-apply behind the `search.autoApply` setting (default on,
-1,000 ms debounce). The split lives in `scheduleSearch()`'s early-return chain (mode, setting, IME composition).
+debounced). The split lives in `scheduleSearch()`'s early-return chain (mode, setting, IME composition).
 
 Filter-chip-specific decisions (popovers vs inline controls, the always-rendered Pattern chip) live in
 `filter-chips/CLAUDE.md`.

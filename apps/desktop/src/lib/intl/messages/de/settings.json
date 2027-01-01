@@ -1554,9 +1554,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Suchen starten 1 Sekunde, nachdem du mit dem Tippen aufhörst. KI-Suchen warten auf die Eingabetaste, weil sie Geld kosten. Wenn das ausgeschaltet ist, drücke die Eingabetaste oder wähle die Schaltfläche zum Ausführen aus.} other {Suchen starten 1 Sekunde, nachdem du mit dem Tippen aufhörst. KI-Suchen warten auf die Eingabetaste, weil sie Geld kosten. Wenn das ausgeschaltet ist, drücke die Eingabetaste oder klicke auf die Taste zum Ausführen.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Suchen starten, kurz nachdem du mit dem Tippen aufhörst. KI-Suchen warten auf die Eingabetaste, weil sie Geld kosten. Wenn das ausgeschaltet ist, drücke die Eingabetaste oder wähle die Schaltfläche zum Ausführen aus.} other {Suchen starten, kurz nachdem du mit dem Tippen aufhörst. KI-Suchen warten auf die Eingabetaste, weil sie Geld kosten. Wenn das ausgeschaltet ist, drücke die Eingabetaste oder klicke auf die Taste zum Ausführen.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Führt Namens- und Regex-Suchen beim Tippen aus. KI-Suchen warten auf die Eingabetaste.",
   "@settings.search.autoApply.summary": {

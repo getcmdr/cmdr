@@ -278,6 +278,11 @@ export interface QueryDialogConfig<E = unknown> {
    */
   filenamePlaceholder?: string
   /**
+   * How long typing has to rest before the query runs by itself, for what the bar holds. Omit it to
+   * take the shared `SEARCH_AUTO_APPLY_DEBOUNCE_MS`.
+   */
+  autoApplyDelayMs?: (query: string) => number
+  /**
    * Overrides the run button's tooltip and accessible name (filename / regex modes; AI
    * mode keeps its own). Search sets it so the button VOICES what Enter does that
    * auto-apply won't: look through folders that aren't indexed yet (Decision 7).
