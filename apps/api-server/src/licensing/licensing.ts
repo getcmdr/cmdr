@@ -23,11 +23,12 @@ import {
   getCustomerDetails,
   getTransactionBusinessName,
   PaddleApiError,
+  PaddleTransactionRefusedError,
   type ValidationResponse,
   type PriceIdMapping,
 } from './paddle-api'
 import { pruneStaleDevices, shouldAlert, type DeviceSet } from './device-tracking'
-import { parseAdjustment, processAdjustment } from './refunds'
+import { hasRevokingAdjustment, parseAdjustment, processAdjustment } from './refunds'
 import {
   claimIssuance,
   classifyIssuance,
@@ -209,10 +210,12 @@ async function trackDevice(params: {
   await params.kv.put(kvKey, JSON.stringify(deviceSet))
 }
 
-/** Fetch subscription status, returning an error response on failure. */
+/** Fetch subscription status, returning the answer to give on failure. */
 async function fetchSubscriptionResult(
   baseTransactionId: string,
   paddleConfig: { apiKey: string; environment: 'sandbox' | 'live' },
+  ledger: PaddleLicenseFacts,
+  db: D1Database,
 ): Promise<
   | { ok: true; result: NonNullable<Awaited<ReturnType<typeof getSubscriptionStatus>>> }
   | { ok: false; body: ValidationResponse | { error: string }; status: 200 | 502 }
@@ -223,6 +226,9 @@ async function fetchSubscriptionResult(
   } catch (error) {
     if (error instanceof PaddleApiError) {
       console.error('Paddle API error during validation:', error.message)
+      if (error instanceof PaddleTransactionRefusedError) {
+        return { ok: false, ...(await answerForRefusedLookup(baseTransactionId, ledger, db)) }
+      }
       return { ok: false, body: { error: 'upstream_error' }, status: 502 }
     }
     throw error
@@ -233,6 +239,38 @@ async function fetchSubscriptionResult(
   }
 
   return { ok: true, result }
+}
+
+/**
+ * The answer where Paddle refuses the lookup (403). A one-time purchase we fulfilled and never revoked
+ * is `active`: it has no state only Paddle knows, since it never ends and its refunds reach our ledger.
+ * Everything else keeps the 502, so the app keeps what it had. ❌ Never `invalid`: Paddle also answers
+ * 403 to a key it doesn't accept, and then that would revoke every license. DETAILS.md § Refused lookups.
+ */
+async function answerForRefusedLookup(
+  baseTransactionId: string,
+  ledger: PaddleLicenseFacts,
+  db: D1Database,
+): Promise<{ body: ValidationResponse | { error: string }; status: 200 | 502 }> {
+  const unanswered = { body: { error: 'upstream_error' }, status: 502 } as const
+  if (ledger.revoked || !ledger.isOneTimePurchase) return unanswered
+  try {
+    if (await hasRevokingAdjustment(db, baseTransactionId)) return unanswered
+  } catch (error) {
+    console.error('Ledger read failed during validation:', error instanceof Error ? error.message : String(error))
+    return unanswered
+  }
+  console.log('Paddle refused the lookup, answered a one-time purchase from the ledger')
+  return {
+    body: {
+      status: 'active',
+      type: 'commercial_perpetual',
+      organizationName: ledger.organizationName,
+      expiresAt: null,
+      updatesUntil: ledger.updatesUntil,
+    },
+    status: 200,
+  }
 }
 
 /** Core validation logic, extracted to keep route handler complexity low. */
@@ -255,8 +293,8 @@ async function handleValidation(
 
   const baseTransactionId = transactionId.replace(/-\d+$/, '')
 
-  // A refund leaves the transaction `completed` in Paddle, so only our ledger knows about it. The
-  // ledger can take a Paddle license away, never grant one: anything else still comes from Paddle.
+  // A refund leaves the transaction `completed` in Paddle, so only our ledger knows about it. Anything
+  // else comes from Paddle, except where it refuses the lookup (`answerForRefusedLookup`).
   const ledger = await readPaddleLedger(baseTransactionId, env.TELEMETRY_DB)
   if (ledger === 'unreadable') {
     return { response: { body: { error: 'upstream_error' }, status: 502 }, trackingPromise: null }
@@ -269,7 +307,7 @@ async function handleValidation(
     return { response: { body: { error: 'upstream_error' }, status: 502 }, trackingPromise: null }
   }
 
-  const fetchResult = await fetchSubscriptionResult(baseTransactionId, paddleConfig)
+  const fetchResult = await fetchSubscriptionResult(baseTransactionId, paddleConfig, ledger, env.TELEMETRY_DB)
   if (!fetchResult.ok) {
     return { response: { body: fetchResult.body, status: fetchResult.status }, trackingPromise: null }
   }

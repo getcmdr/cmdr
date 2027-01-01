@@ -40,9 +40,41 @@ export class PaddleApiError extends Error {
 }
 
 /**
+ * Paddle answered 403 to a transaction lookup: it refused to say, which is neither "no such
+ * purchase" (404) nor an outage. A 403 can mean our own key isn't accepted, or that Paddle
+ * won't serve the lookup for reasons unrelated to the purchase. ❌ So never read it as `invalid`. Only the
+ * transaction lookup throws it: a refused SUBSCRIPTION lookup stays a plain `PaddleApiError`, because
+ * only Paddle knows whether a subscription still runs.
+ */
+export class PaddleTransactionRefusedError extends PaddleApiError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PaddleTransactionRefusedError'
+  }
+}
+
+/**
+ * Why Paddle turned a lookup down, for the log: its error code, or that the body wasn't its JSON (a
+ * block page from the proxy in front of it). ❌ Never log `error.detail`: it quotes the transaction id.
+ */
+async function paddleReason(response: Response): Promise<string> {
+  let json: unknown
+  try {
+    json = JSON.parse(await response.text())
+  } catch {
+    return 'not JSON'
+  }
+  const error = json && typeof json === 'object' ? (json as { error?: unknown }).error : null
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : null
+  // Paddle's codes are snake_case words. Nothing with a digit gets through, so no id can.
+  return typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'no error code'
+}
+
+/**
  * Get subscription status from Paddle API.
  * Returns null if transaction not found (Paddle 404).
- * Throws PaddleApiError if the Paddle API is unreachable or returns a server error.
+ * Throws PaddleTransactionRefusedError if Paddle refuses the transaction lookup (403), and
+ * PaddleApiError if the Paddle API is unreachable or answers anything else.
  */
 export async function getSubscriptionStatus(
   transactionId: string,
@@ -80,7 +112,8 @@ export async function getSubscriptionStatus(
 
 /**
  * Fetch transaction from Paddle API.
- * Returns null for 404 (transaction not found). Throws PaddleApiError on other failures.
+ * Returns null for 404 (transaction not found). Throws PaddleTransactionRefusedError on a 403 and
+ * PaddleApiError on other failures.
  */
 async function fetchTransaction(
   baseUrl: string,
@@ -104,7 +137,8 @@ async function fetchTransaction(
     return null
   }
   if (!response.ok) {
-    throw new PaddleApiError(`Paddle API returned HTTP ${String(response.status)} for transaction`)
+    const message = `Paddle API returned HTTP ${String(response.status)} for transaction (${await paddleReason(response)})`
+    throw response.status === 403 ? new PaddleTransactionRefusedError(message) : new PaddleApiError(message)
   }
 
   const json: unknown = await response.json()
@@ -133,7 +167,9 @@ async function fetchSubscription(
     return null
   }
   if (!response.ok) {
-    throw new PaddleApiError(`Paddle API returned HTTP ${String(response.status)} for subscription`)
+    throw new PaddleApiError(
+      `Paddle API returned HTTP ${String(response.status)} for subscription (${await paddleReason(response)})`,
+    )
   }
 
   const json: unknown = await response.json()

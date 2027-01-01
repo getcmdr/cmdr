@@ -7,8 +7,8 @@
  * before any side effect, the minted codes are stored before the email goes out, and the row is
  * marked delivered only after SMTP2Go accepts it. A redelivery therefore re-sends the SAME codes
  * instead of minting a second set. Rows never expire: "this purchase was fulfilled" has no useful
- * end date. A full refund or a chargeback sets `revoked_at` (`refunds.ts`), the one fact about a
- * purchase `/validate` reads from here rather than from Paddle.
+ * end date. A full refund or a chargeback sets `revoked_at` (`refunds.ts`), which only this table
+ * knows. Where Paddle refuses the lookup, `/validate` also answers a one-time purchase from here.
  *
  * **Manual rows are the license itself.** There is no Paddle transaction to resolve against, so the
  * row is what `/validate` answers from: its type, organization, expiry, and revocation. See the
@@ -270,6 +270,8 @@ export async function revokePaddleLicense(
 
 export interface PaddleLicenseFacts {
   revoked: boolean
+  /** We fulfilled this purchase as a one-time license. False for a subscription, an unfinished row, and no row. */
+  isOneTimePurchase: boolean
   organizationName: string | null
   /** The last day of updates (`YYYY-MM-DD`), null for forever, undefined when unknown. */
   updatesUntil: string | null | undefined
@@ -277,9 +279,9 @@ export interface PaddleLicenseFacts {
 
 /**
  * What `/validate` reads about a purchase from our own record: whether it was refunded or charged
- * back, and the organization name signed into its keys. The ledger can only take a Paddle license
- * AWAY: whether one is active, expired, or which type it is still comes from Paddle. The name is
- * display only, and null on a row fulfilled before the ledger kept it (or with no name signed).
+ * back, and the organization name signed into its keys. Whether one is active, expired, or which type
+ * it is comes from Paddle, with one exception: where Paddle refuses the lookup, an unrevoked one-time
+ * purchase answers from here (`answerForRefusedLookup` in `licensing.ts`). The name is display only, and null on a row fulfilled before the ledger kept it (or with no name signed).
  * `updatesUntil` is `resolveUpdatesUntil`'s answer, undefined when there's no row to ask.
  */
 export async function loadPaddleLicenseFacts(db: D1Database, transactionId: string): Promise<PaddleLicenseFacts> {
@@ -290,15 +292,17 @@ export async function loadPaddleLicenseFacts(db: D1Database, transactionId: stri
     )
     .bind(transactionId)
     .first<{
+      license_type: string | null
       revoked_at: string | null
       organization_name: string | null
       issued_at: string | null
       expires_at: string | null
       updates_until?: string | null
     }>()
-  if (!row) return { revoked: false, organizationName: null, updatesUntil: undefined }
+  if (!row) return { revoked: false, isOneTimePurchase: false, organizationName: null, updatesUntil: undefined }
   return {
     revoked: Boolean(row.revoked_at),
+    isOneTimePurchase: row.license_type === 'commercial_perpetual' && row.expires_at === null,
     organizationName: row.organization_name,
     updatesUntil: resolveUpdatesUntil(row.updates_until, row.issued_at, row.expires_at),
   }

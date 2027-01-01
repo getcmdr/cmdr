@@ -38,10 +38,10 @@ hand-issued licenses behind `/admin/generate` and `/admin/revoke`. `licensing.ts
   validation over device count. DETAILS § Device tracking.
 - **Paddle preserves `custom_data` key casing**, so it's `organizationName`, ❌ never `organization_name`.
 - **A license we hand out lives in our ledger, not in Paddle.** `/validate` dispatches on the id namespace: `txn_` asks
-  Paddle, anything else resolves from `license_issuance` where `source = 'manual'`. For a `txn_` id the table only takes
-  the license AWAY (`revoked_at`, DETAILS § Refunds); ❌ never let it grant one. It only supplies the update window and
-  the display name, the one signed into the key (DETAILS § Organization name). Minting needs a `note`. DETAILS § Manual
-  licenses.
+  Paddle, anything else resolves from `license_issuance` where `source = 'manual'`. For a `txn_` id the table takes the
+  license AWAY (`revoked_at`) and supplies the update window and display name. ❌ It grants one only where Paddle
+  refuses a one-time purchase's lookup (403), so a missed refund webhook signs `active`. DETAILS § Refused lookups.
+  Minting needs a `note`. DETAILS § Manual licenses.
 - **Only a NULL `updates_until` means updates forever**, ❌ never `'unset'` or a missing column. DETAILS § Update
   window.
 - **`/admin/licenses` reports OUR records, ❌ never Paddle's truth.** `active` on a `paddle` row means we fulfilled the

@@ -192,6 +192,21 @@ interface AdjustmentRow {
   received_at: string
 }
 
+/**
+ * Whether we recorded an adjustment that takes this purchase's license away. `revoked_at` normally
+ * says so already; this also catches a delivery that recorded the refund and died before revoking.
+ */
+export async function hasRevokingAdjustment(db: D1Database, transactionId: string): Promise<boolean> {
+  const { results } = await db
+    .prepare(`SELECT action, scope, status FROM license_adjustments WHERE transaction_id = ?`)
+    .bind(transactionId)
+    .all<Pick<AdjustmentRow, 'action' | 'scope' | 'status'>>()
+  return results.some(
+    ({ action, scope, status }) =>
+      classifyAdjustment({ action, type: scope === 'full' ? 'full' : 'partial', status }) === 'revoke',
+  )
+}
+
 /** Every recorded adjustment, newest first. A few per year, so no cap. */
 export async function listAdjustments(db: D1Database): Promise<AdjustmentEntry[]> {
   const { results } = await db
