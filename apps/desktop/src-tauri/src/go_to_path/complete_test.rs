@@ -45,7 +45,7 @@ fn listed(answer: PathCompletion) -> (Vec<String>, u32) {
 }
 
 /// Any path is on `volume`, within `budget`.
-fn on(volume: Arc<dyn Volume>, budget: Duration) -> AppHost {
+fn host_on(volume: Arc<dyn Volume>, budget: Duration) -> AppHost {
     over(move |_| Some(Arc::clone(&volume)), budget)
 }
 
@@ -97,7 +97,7 @@ async fn a_folder_on_a_server_completes_from_its_pane() {
         let path = AppPathBuf::from_wire(&format!("sftp://testnas.local:22/{folder}")).expect("a path");
         server.create_directory(&path).await.expect("a folder");
     }
-    let host = on(Arc::new(server), Duration::from_secs(10));
+    let host = host_on(Arc::new(server), Duration::from_secs(10));
     let base = "sftp://testnas.local:22/srv";
     assert_eq!(tab("./mu", base, &host).await, filled("./music/"));
     let (paths, total) = listed(tab("./me", base, &host).await);
@@ -118,7 +118,7 @@ async fn a_server_that_isnt_connected_has_nothing_to_offer() {
 /// ❗ "No answer" is not "nothing": the dialog moves on from the second, and says the first.
 #[tokio::test]
 async fn a_hung_drive_answers_in_time_that_it_didnt() {
-    let host = on(Arc::new(WedgedVolume::new("Hung share")), Duration::from_millis(50));
+    let host = host_on(Arc::new(WedgedVolume::new("Hung share")), Duration::from_millis(50));
     let started = Instant::now();
     assert_eq!(tab("/x/a", "/", &host).await, PathCompletion::NoAnswer);
     assert!(
@@ -131,7 +131,7 @@ async fn a_hung_drive_answers_in_time_that_it_didnt() {
 /// Typing on, closing the dialog, and a newer Tab each end the read before its deadline.
 #[tokio::test]
 async fn a_read_nobody_waits_for_ends_at_once() {
-    let hung = || on(Arc::new(WedgedVolume::new("Hung share")), Duration::from_mins(1));
+    let hung = || host_on(Arc::new(WedgedVolume::new("Hung share")), Duration::from_mins(1));
     let completions = Completions::default();
     let started = Instant::now();
     let (first, second, ()) = tokio::join!(
