@@ -1,7 +1,7 @@
 <!--
   Product § Usage: daily active installs (new and returning stacked, update-check reach as a dotted context
-  line) and app hours per active install, each a daily chart plus the 90/30/7 stats grid. Today is faded and
-  in no stat. WAU and MAU live in the headline tiles, so they get no chart here.
+  line) and app hours per active install, each a daily chart plus the 90/30/7 stats grid. Complete days only,
+  through the last one the nightly rollup counted. WAU and MAU live in the headline tiles, so they get no chart here.
 -->
 <script lang="ts">
     import type { SourceResult, DashboardSelection } from '#lib/server/types.js'
@@ -19,6 +19,7 @@
     import TrendRow from '../TrendRow.svelte'
     import InfoPopover from '../InfoPopover.svelte'
     import ErrorState from '../ErrorState.svelte'
+    import RollupFreshness from '../RollupFreshness.svelte'
 
     interface Props {
         activeInstalls: SourceResult<ActiveInstallsData | null>
@@ -26,6 +27,7 @@
         cloudflare: SourceResult<CloudflareData>
         window: ViewWindow
         selection: DashboardSelection
+        /** The day after the last one counted (`rollupToday`): exclusive, so the charts end the day before. */
         todayIso: string
     }
 
@@ -61,7 +63,7 @@
         <InfoPopover topic="usage">
             <p>How many installs run Cmdr each day, and for how long.</p>
             <ul>
-                <li>Every day is a UTC day. Today is still going, so it's faded and left out of every stat.</li>
+                <li>Every day is a UTC day. The numbers are counted once a night, so the charts end on the last complete day.</li>
                 <li>The stats cover the last 90, 30, and 7 complete days; "vs. previous" compares with the window before.</li>
                 <li>Counts installs with usage stats on. An install that opts out sends nothing at all, so these undercount by an unknown amount.</li>
             </ul>
@@ -70,8 +72,11 @@
     </h2>
 
     {#if activeInstalls.ok}
-        {@const unavailable = activeInstalls.data === null ? "Not available yet: the live api-server sends this once its update lands." : null}
+        {@const unavailable = activeInstalls.data === null ? "Not available yet: the first nightly count hasn't finished." : null}
 
+        {#if activeInstalls.data}
+            <RollupFreshness rollup={activeInstalls.data.rollup} />
+        {/if}
         <TrendRow title="Daily active installs" {unavailable}>
             {#snippet info()}
                 <p>Distinct installs that sent a heartbeat that day.</p>

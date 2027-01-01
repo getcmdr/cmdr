@@ -1,11 +1,12 @@
 /**
- * Client-safe types and views for per-feature usage, from the api-server's `/admin/feature-usage`.
+ * Client-safe types and views for per-feature usage, from the api-server's nightly rollup.
  * The feature → event mapping is NOT here: it lives in one place, beside the SQL that reads it
  * (`apps/api-server/src/admin/feature-usage.ts`, `featureUsageDefinitions`). The dashboard only renders
  * what comes back, so a new mapped event needs no change on this side.
  */
 
 import { formatPercent } from './format.js'
+import type { Rollup } from './rollup.js'
 
 /** One slice of a feature's events: an event name, or a property value like an Ask Cmdr `outcome`. */
 export interface FeatureUsagePart {
@@ -26,10 +27,10 @@ export interface FeatureUsage {
   /** Whether any of the feature's events has ever been stored; `false` reads "no data yet". */
   everSeen: boolean
   /**
-   * On a bounded (`?end=`) window only: the earliest stored event of the feature, RFC 3339, or null when none
-   * was ever stored. A lower bound for a prop-filtered match.
+   * The earliest stored event of the feature, RFC 3339, or null when none was ever stored. A lower bound for
+   * a prop-filtered match.
    */
-  firstSeenAt?: string | null
+  firstSeenAt: string | null
   parts: FeatureUsagePart[]
 }
 
@@ -38,11 +39,8 @@ export interface FeatureUsageData {
   range: string
   /** The window start, RFC 3339 UTC. */
   since: string
-  /**
-   * The EXCLUSIVE window end (midnight after the last day), RFC 3339 UTC, on a bounded window. Absent from
-   * a Worker that predates `?end=`, whose window rolls up to now, today's partial hours included.
-   */
-  until?: string
+  /** The EXCLUSIVE window end (midnight after the last day), RFC 3339 UTC. */
+  until: string
   /** Installs that beat in the window: every share's denominator. */
   activeInstalls: number
   features: FeatureUsage[]
@@ -86,14 +84,12 @@ export function formatParts(parts: FeatureUsagePart[]): string {
     .join(', ')
 }
 
-/**
- * The page's two windows: the N complete days ending yesterday, and the N before. `previous` is null on a
- * Worker that predates `?end=` (then `current` is the legacy rolling window, today included: its window
- * line must say so, never "ending yesterday").
- */
+/** The page's two windows: the N complete days through the last day counted, and the N before. */
 export interface FeatureUsagePeriods {
   current: FeatureUsageData
-  previous: FeatureUsageData | null
+  previous: FeatureUsageData
+  /** Which day the numbers end on, and whether they're behind. */
+  rollup: Rollup
 }
 
 /** The feature's installs as a share of the window's active installs; null for "no data yet" or nobody active. */
@@ -109,14 +105,16 @@ export function shareBarWidth(feature: FeatureUsage, activeInstalls: number): nu
 
 /**
  * The share's change against the previous window, in percentage points (0.01 = +1 pp), or null when there's
- * no honest comparison: no previous window, the feature missing from it, no share on either side, or the
+ * no honest comparison: the feature missing from the previous window, no share on either side, or the
  * feature's first stored event falling after the previous window began (its zero there means "not stored
  * yet", not "nobody used it").
  */
-export function shareChange(feature: FeatureUsage, periods: FeatureUsagePeriods): number | null {
+export function shareChange(
+  feature: FeatureUsage,
+  periods: Pick<FeatureUsagePeriods, 'current' | 'previous'>,
+): number | null {
   const { current, previous } = periods
-  if (previous === null) return null
-  if (feature.firstSeenAt === undefined || feature.firstSeenAt === null) return null
+  if (feature.firstSeenAt === null) return null
   if (Date.parse(feature.firstSeenAt) > Date.parse(previous.since)) return null
   const before = previous.features.find((f) => f.id === feature.id)
   if (before === undefined) return null

@@ -73,12 +73,12 @@ layout can import them without crossing the boundary gotcha below.
    with its env-var guard (`guardedFetch`) and the 20s `withTimeout` cap. One place per source.
 2. **Per-page composers**: `fetchAcquisitionData` runs funnel + Umami + Cloudflare + GitHub + GitHub-stars + PostHog in
    parallel; `fetchProductData` runs active installs, Cloudflare (the reach line), the funnel (all countries, for
-   D7/D28), GitHub (the latest release), Paddle, license, feedback-and-errors, settings-adoption, and feature-usage
-   (both windows). Each page's `+page.server.ts` re-resolves the selection from the URL and calls its composer, so a
-   page fetches only what it renders.
+   D7/D28), GitHub (the latest release), Paddle, license, feedback-and-errors, settings-adoption, and feature-usage (the
+   last two from the nightly rollup). Each page's `+page.server.ts` re-resolves the selection from the URL and calls its
+   composer, so a page fetches only what it renders.
 3. **`fetchDashboardData`**: all twelve sources, used by the report endpoint (`api/report/+server.ts`) which dumps every
-   section at once. It loads the Product sources exactly as `fetchProductData` does (same funnel length, both feature
-   windows), so the report and `/product` read the same numbers. `fetch-all.subset.test.ts` pins all three key sets.
+   section at once. It loads the Product sources exactly as `fetchProductData` does (same funnel length, same rollups),
+   so the report and `/product` read the same numbers. `fetch-all.subset.test.ts` pins all three key sets.
 
 The funnel is the last 181 UTC days (180 complete plus today), or 400 when a stepped-back window and its rolling line
 reach further (`funnelDaysFor`), each length cached on its own (a non-top `?country=` adds that country's slices).
@@ -106,8 +106,8 @@ Two cache rules, both because the dashboard and the Worker deploy in parallel an
 - **Bump a source's cache key (`github-v2`, `paddle-v3`, …) whenever its cached shape changes.** An entry from an older
   build that lacks a new field reads as its default: a Paddle entry without `origin` would read as zero paid licenses,
   one without settings `kind` would leak state flags into preferences.
-- **❌ Never cache a degraded answer from an older Worker** (a 404 read as null, a feature-usage response without
-  `until`), or "Not available yet" outlives the Worker deploy.
+- **❌ Never cache a degraded answer from an older Worker** (a 404 read as null), or "Not available yet" outlives the
+  Worker deploy.
 - **❌ Never cache a partial answer from a multi-side source** either: `funnel.ts` caches only when the worker, Umami
   (per-country half included), and Paddle all answered, `funnel-countries.ts` only when Umami and the worker did, or a
   brief outage of one side shows as "couldn't load" for the whole TTL.
@@ -119,6 +119,25 @@ dotted line over `/product`'s daily actives) in one fetch. Both pages call `fetc
 not duplication: the source is cached per selection in `cache.ts`, so the two page loads share one cache entry rather
 than re-fetching. Don't split the worker endpoints apart to "load less" — it would fragment the cache key and the
 401/timeout degradation, for no gain.
+
+### Nightly numbers
+
+Active installs and feature usage come from the api-server's nightly rollup (`apps/api-server/src/admin/DETAILS.md` §
+"Usage rollup"), since computing them per page load got D1 to refuse queries, the app's own included (2027-01-01).
+
+- **Every section showing them prints how fresh they are** (`RollupFreshness.svelte`, `#lib/rollup.ts`): the last day
+  counted and when. When the Worker says `stale`, that line turns into a warning, on the page and in the report. Money
+  and errors per 100 installs show only the warning, since one small part of each is a rollup number.
+- **Their stats end on the last day counted, ❌ never on the real yesterday** (`rollupToday`): between midnight and
+  03:45 UTC, and after a failed night, yesterday has no row, and the tiles would all read a dash.
+- **They aren't cached here**: the Worker reads one row, and a cached answer would hide a new night or a stale flag.
+
+### What empties the cache
+
+The Cache API is per data center, and a whole-zone purge (`purge_everything` on getcmdr.com) empties it, since this
+Worker lives on that zone. That's why `/api/report` once refetched everything a page had cached a second earlier: a
+website deploy purged the zone in between (2027-01-01 17:39:15 UTC, its deploy log against both Workers' logs). The
+website deploy now purges its own hostname only (`infra/deploy-webhook/README.md`).
 
 ## Link codes CRUD
 
@@ -250,8 +269,8 @@ runtime values live in the `#lib/*.ts` modules outside `server/` (`#lib/funnel.t
   `format-report.ts` (the funnel and acquisition stages, and `formatReport`), `product-report.ts` (the Product page's
   story in its order, from the same pure helpers the page renders with, never its own math), and `report-writer.ts` (the
   line collector both share). `format-report.test.ts` pins the whole output as golden strings across four fixtures
-  (`report-fixtures.ts`: everything loaded, everything down, everything empty, and a mixed one on an api-server without
-  `/admin/active-installs`), so any wording, ordering, or spacing change is a deliberate act.
+  (`report-fixtures.ts`: everything loaded, everything down, everything empty, and a mixed one before the first nightly
+  count), so any wording, ordering, or spacing change is a deliberate act.
 - `src/lib/server/fetch-all.ts`: per-source loaders, per-page composers (`fetchAcquisitionData`, `fetchProductData`),
   and the all-sources `fetchDashboardData`.
 - `src/lib/server/types.ts`: `TimeRange`, `DashboardSelection`, `SourceResult`, time window + selection helpers.
@@ -299,13 +318,12 @@ Each source under `src/lib/server/sources/` exports a typed fetch returning `Sou
 - `cloudflare.ts` (Bearer via `LICENSE_SERVER_ADMIN_TOKEN`): downloads (by version/OS/arch/country/source, raw +
   same-day-deduped; a row from a Worker older than the `os` field reads as `macos`, the only OS it served) and per-day
   update-check activity by version, from `/admin/downloads` and `/admin/update-activity`.
-- `active-installs.ts` (Bearer via `LICENSE_SERVER_ADMIN_TOKEN`): `/admin/active-installs?days=181`, the heartbeat
-  population per UTC day (`dau`, `newInstalls`, `appHours`, `wau`, `mau`, `byVersion`, and `byOs`, which the daily
-  actives tooltip lists and an older Worker omits) plus per-version windows of 7, 30, and 90 complete days (the
+- `active-installs.ts` (Bearer via `LICENSE_SERVER_ADMIN_TOKEN`): the nightly `active-installs` rollup, the heartbeat
+  population per complete UTC day (`dau`, `newInstalls`, `appHours`, `wau`, `mau`, `byVersion`, and `byOs`, which the
+  daily actives tooltip lists and an older Worker omits) plus per-version windows of 7, 30, and 90 complete days (the
   errors-per-100 denominator). The Worker owns the definitions (`apps/api-server/src/admin/DETAILS.md` § "Active
-  installs"). Cached an hour as `active-installs-v1`, since each fetch reads about 208 days of heartbeat rows. A 404 (an
-  api-server without the endpoint) is `data: null`, "Not available yet", and is never cached, so it can't outlive the
-  Worker deploy.
+  installs"). § "Nightly numbers".
+- `rollup-endpoint.ts` (shared helper): `fetchRollup(env, name)`, for the two rollup-backed sources.
 - `paddle.ts` (Bearer): every completed transaction, all time, in one fetch cached once for every range (`paddle-v3`);
   `#lib/money.ts` windows it, so revenue, purchases, and paid licenses read one list. It parses `origin` (first purchase
   or not) and `details.payout_totals` (the payout currency). Pagination follows Paddle's `next`, a full URL, and refuses
@@ -340,8 +358,8 @@ Each source under `src/lib/server/sources/` exports a typed fetch returning `Sou
   matched the per-country `metrics?type=event&country=XX` there.
 - `settings-adoption.ts` (Bearer via `LICENSE_SERVER_ADMIN_TOKEN`): per-setting adoption from `/admin/config-shape`,
   resolved against the per-version defaults manifest before it leaves the server (§ Settings adoption).
-- `feature-usage.ts` (Bearer via `LICENSE_SERVER_ADMIN_TOKEN`): per-feature installs and events from
-  `/admin/feature-usage`, two bounded windows per load (§ Feature usage). Types and views in client-safe
+- `feature-usage.ts` (Bearer via `LICENSE_SERVER_ADMIN_TOKEN`): per-feature installs and events from the nightly
+  `feature-usage-<range>` rollup, which holds both windows (§ Feature usage). Types and views in client-safe
   `#lib/feature-usage.ts`.
 - `worker-endpoint.ts` (shared helper): `fetchWorkerEndpoint(token, path)`, used by the worker-backed sources.
 
@@ -400,7 +418,7 @@ resolved here instead, joined on the `app_version` every heartbeat already carri
 
 ## Feature usage
 
-The Product page's full-width table and the report's "Feature usage" section render `/admin/feature-usage`: per
+The Product page's full-width table and the report's "Feature usage" section render the nightly feature usage: per
 `feature-status.json` feature, distinct installs, their share of the range's active installs (heartbeat population),
 event count, and a breakdown.
 
@@ -411,14 +429,11 @@ event count, and a breakdown.
   anything about adoption. A shipped event nobody fired is a real 0%.
 - Rows sort most-used first, never-seen last (`sortFeatureUsage`); the report then lists what each row counts
   (`sources`), and the table shows the same on hover.
-- **Two windows of complete days** (`fetchFeatureUsagePeriods`): the range ending yesterday (`?end=yesterday`) and the
-  same length before it, for the share's change in percentage points (`shareChange`). Both cache as `feature-usage-v2`
-  only when the answer carries `until`, the proof the Worker honored `end`.
-- **The change is a dash when the comparison isn't honest**: no previous window, or the feature's `firstSeenAt` falls
-  after the previous window began (its zero there means "not stored yet", not "nobody used it"). `firstSeenAt` is a
-  lower bound for a prop-filtered match, which is acceptable.
-- **An older Worker ignores `end`**: no `until`, so `previous` is null and `current` is its rolling window, today
-  included. The window line then says exactly that, ❌ never "ending yesterday".
+- **Two windows of complete days** (`fetchFeatureUsagePeriods`): the range through the last day counted and the same
+  length before it, for the share's change in percentage points (`shareChange`).
+- **The change is a dash when the comparison isn't honest**: the feature's `firstSeenAt` falls after the previous window
+  began (its zero there means "not stored yet", not "nobody used it"). `firstSeenAt` is a lower bound for a
+  prop-filtered match, which is acceptable.
 - **"vs. previous" is a dash for every feature until the previous window starts after the first stored feature event
   (2026-09-24)**, so the 30d column fills in from 2026-11-24 and 90d later. That's the `firstSeenAt` rule above working
   as designed, not a bug.
@@ -429,9 +444,11 @@ event count, and a breakdown.
 "Product page layout"). The same rules as § "Acquisition trends" hold everywhere on it, and the report's Product half
 (`product-report.ts`) calls the same helpers, so the two can't disagree.
 
-- **Complete days only.** Today (UTC) is partial: faded on every chart, in no tile, stat, or headline. Every stat takes
-  an exclusive `end` day; every rate is a ratio of sums.
-- **The tiles read yesterday** (`#lib/product-stats.ts`), each against the picker's N (7/30/90):
+- **Complete days only.** Today (UTC) is partial: in no tile, stat, or headline, faded on the funnel's charts, and
+  absent from the heartbeat's (§ "Nightly numbers"). Every stat takes an exclusive `end` day; every rate is a ratio of
+  sums.
+- **The tiles read the last complete day** (`#lib/product-stats.ts`; for the heartbeat's, the last one counted), each
+  against the picker's N (7/30/90):
   - WAU / MAU: distinct installs with a beat in the 7 / 28 days ending that day (28 is four whole weeks, so the weekday
     mix never shifts it), against the value N days earlier.
   - Stickiness (Σ DAU ÷ Σ MAU), hours per active day (Σ app hours ÷ Σ DAU), and D7: the last N complete days (or final
@@ -445,15 +462,15 @@ event count, and a breakdown.
     updated mid-day and checked from two versions counts more than once (pushes it down), and auto-check off is
     negligible (about 3 of 541, 2026-11). Read it as roughly ±10 pp. The Cloudflare source keeps two ranges of update
     activity for the previous window (`updateActivitySince`; 7d asks the Worker for `30d`, the rest for `all`).
-- **Null is unknown.** An api-server without `/admin/active-installs` (the dashboard and the Worker deploy in parallel)
-  reads "Not available yet", never zeros.
-- **Release rollout** (`#lib/rollout.ts`): "X% of active installs ran vLatest yesterday, N days after its release", from
-  heartbeat `byVersion` ÷ DAU. Latest = the newest GitHub release that's neither a draft nor a prerelease, its tag's `v`
-  stripped; without one, the newest version any install ran, with no day count. When that fallback is because the GitHub
-  source didn't load (an expired `GITHUB_TOKEN` 401s), the headline says "GitHub couldn't load, so its release date is
-  unknown" (`why: 'githubUnavailable'`), so an outage never reads as "no release". Published today: "came out today; its
-  first full day is tomorrow" (no share, never "−1 days"); published yesterday: "its release day". The chart stacks
-  every version in view (oldest at the bottom), § Color coding.
+- **Null is unknown.** Before the first nightly count (or on an api-server without it: the two deploy in parallel) a
+  section reads "Not available yet", never zeros.
+- **Release rollout** (`#lib/rollout.ts`): "X% of active installs ran vLatest on 2026-08-01, N days after its release",
+  from heartbeat `byVersion` ÷ DAU. Latest = the newest GitHub release that's neither a draft nor a prerelease, its
+  tag's `v` stripped; without one, the newest version any install ran, with no day count. When that fallback is because
+  the GitHub source didn't load (an expired `GITHUB_TOKEN` 401s), the headline says "GitHub couldn't load, so its
+  release date is unknown" (`why: 'githubUnavailable'`), so an outage never reads as "no release". Published after the
+  last day counted: "came out after 2026-08-01, the last day counted" (no share, never "−1 days"); published on it: "its
+  release day". The chart stacks every version in view (oldest at the bottom), § Color coding.
 - **Money** (`#lib/money.ts`): revenue over the N complete days per currency, ❌ never summed across currencies (payout
   currency when Paddle reports one), gross of refunds, its change a dash when the previous window took nothing in that
   currency. First purchase = Paddle `origin` `web` or `api`, an allowlist: renewals, card updates (often zero-value),
@@ -921,7 +938,7 @@ have a happy-path test carrying the real `type: 'app'` stamp, so the discriminat
   `Methodology` notes; on `/product` and in the trend rows they're (i) popovers (a gist, bullets, then `Source:`), so
   the page reads as numbers first. They state real caveats (Umami under/double-counts; clicks vs server downloads
   differ; the heartbeat misses opt-outs; D7 needs old cohorts; Paddle has minor webhook lag; all days UTC).
-- **The Product page's actives come from the heartbeat, read on complete days** (`/admin/active-installs`,
+- **The Product page's actives come from the heartbeat, read on complete days** (the nightly rollup,
   `COUNT(DISTINCT anal_id)` per day plus rolling WAU/MAU), never from summed update checks, which multiplied a ~10/day
   figure into a wildly inflated total. The reach is context, never the number (David's call 2026-11-17, § "Active
   installs: real numbers, reach as context"). Same call: D7/D28 moved to `/product`, the rollout chart reads the

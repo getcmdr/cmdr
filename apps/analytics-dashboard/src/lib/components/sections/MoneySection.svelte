@@ -14,6 +14,7 @@
     import { flagReach, upgradeNudgeFlag } from '#lib/onboarding-funnel.js'
     import { changeTone, changeToneClass, formatCurrency, formatNumber, formatPercent, formatRelativeChange, formatUtcDateTime } from '#lib/format.js'
     import InfoPopover from '../InfoPopover.svelte'
+    import RollupFreshness from '../RollupFreshness.svelte'
     import ErrorState from '../ErrorState.svelte'
     import ExternalLinks from '../ExternalLinks.svelte'
 
@@ -25,9 +26,11 @@
         n: number
         selection: DashboardSelection
         todayIso: string
+        /** The day after the last one the rollup counted: the paying share's exclusive end. */
+        activesToday: string
     }
 
-    const { paddle, license, activeInstalls, settingsAdoption, n, selection, todayIso }: Props = $props()
+    const { paddle, license, activeInstalls, settingsAdoption, n, selection, todayIso, activesToday }: Props = $props()
 
     /** The list is for reading names off, not a ledger: past this many, say how many more. */
     const purchasesShown = 20
@@ -60,7 +63,7 @@
         {@const period = revenueInPeriod(txns, n, todayIso)}
         {@const allTime = allTimeRevenue(txns, todayIso)}
         {@const paidLicenses = paidLicensesThrough(txns, todayIso)}
-        {@const paying = days ? payingShareTile(txns, days, n, todayIso) : null}
+        {@const paying = days ? payingShareTile(txns, days, n, activesToday) : null}
         {@const purchases = recentPurchases(txns, n, todayIso)}
 
         <div class="grid grid-cols-2 gap-x-6 gap-y-4 @xl:grid-cols-3 @5xl:grid-cols-5">
@@ -90,6 +93,9 @@
                 <p class="text-xs text-text-tertiary">
                     {paying?.value == null ? '–' : formatPercent(paying.value)} of monthly active
                 </p>
+                {#if activeInstalls.ok && activeInstalls.data}
+                    <RollupFreshness rollup={activeInstalls.data.rollup} onlyWhenStale />
+                {/if}
             </div>
             <div>
                 <div class="flex items-center gap-1.5 text-xs text-text-tertiary">

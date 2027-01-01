@@ -131,7 +131,8 @@ GitHub releases (all-time):
 
 ## Active use: how many run the app?
 
-Yesterday, 2026-08-01 (UTC), the last complete day. Today is partial and in no number here.
+Complete UTC days only: today is partial and in no number here.
+- Through 2026-08-01 (UTC), counted 2026-08-02 03:45 UTC
 - Weekly active: 70 (+75% vs. 90 days earlier)
 - Monthly active: 90 (+80% vs. 90 days earlier)
 - Stickiness: – (– vs. previous 90 days)
@@ -140,7 +141,7 @@ Yesterday, 2026-08-01 (UTC), the last complete day. Today is partial and in no n
 - D7 retention: – (– vs. previous 90 cohorts)
 
 Counts installs with usage stats on; an install that opted out sends nothing. Weekly and monthly
-active count installs with a beat in the 7 and 28 days ending yesterday, against the same count 90 days
+active count installs with a beat in the 7 and 28 days ending on the last day counted, against 90 days
 earlier. Stickiness is daily active over monthly active, and hours per active day is all app hours over
 all daily actives, each pooled over the last 90 complete days against the 90 before. A beat from a build
 too old to report its runtime counts as an hour. D7 pools the newest 90 cohorts old enough to have one.
@@ -153,16 +154,15 @@ counts more than once, and anyone with automatic update checks off never appears
 pushes it down, and auto-check off is negligible: read it as a rough share, about ±10 points.
 
 Daily active installs (newest first):
-  2026-08-02 (today, partial): 12 active, 1 new, 30 app hours, no update-check data
   2026-08-01: 55 active, 9 new, 500 app hours, 62 checked for updates
   2026-07-31: 40 active, 5 new, 320 app hours, 30 checked for updates
 
 ## Release rollout: how far does the newest release spread?
 
-- 82% of active installs ran v1.10.0 yesterday, its release day
+- Through 2026-08-01 (UTC), counted 2026-08-02 03:45 UTC
+- 82% of active installs ran v1.10.0 on 2026-08-01, its release day
 
 Installs by version per day (each install at the highest version it ran that day; newest first):
-  2026-08-02 (today, partial): 12 total (v1.10.0: 12)
   2026-08-01: 55 total (v1.10.0: 45, v1.2.0: 10)
   2026-07-31: 40 total (v1.2.0: 40)
 
@@ -206,6 +206,7 @@ also counts installs that could never see it. Full Disk Access counts Mac instal
 
 ## Feature usage: which features do people use?
 
+- Through 2026-08-01 (UTC), counted 2026-08-02 03:45 UTC
 - Window: 2026-05-04 – 2026-08-01, complete days
 - Active installs (beat at least once in the window): 40
 
@@ -290,7 +291,7 @@ Couldn't load: Cloudflare: timed out after 20s; GitHub: offline
 
 ## Active use: how many run the app?
 
-Yesterday, 2026-08-01 (UTC), the last complete day. Today is partial and in no number here.
+Complete UTC days only: today is partial and in no number here.
 - Couldn't load the heartbeat: Active installs: timed out after 20s
 - D7 retention: couldn't load (Funnel: timed out after 20s)
 
@@ -353,7 +354,9 @@ GitHub stars: 0 total
 
 ## Active use: how many run the app?
 
-Yesterday, 2026-08-01 (UTC), the last complete day. Today is partial and in no number here.
+Complete UTC days only: today is partial and in no number here.
+- Through 2026-07-30 (UTC), counted 2026-07-31 03:45 UTC
+- ⚠️ These numbers are behind: they stop at 2026-07-30 because the nightly count hasn't finished since.
 - Weekly active: – (– vs. 30 days earlier)
 - Monthly active: – (– vs. 30 days earlier)
 - Stickiness: – (– vs. previous 30 days)
@@ -362,7 +365,7 @@ Yesterday, 2026-08-01 (UTC), the last complete day. Today is partial and in no n
 - D7 retention: – (– vs. previous 30 cohorts)
 
 Counts installs with usage stats on; an install that opted out sends nothing. Weekly and monthly
-active count installs with a beat in the 7 and 28 days ending yesterday, against the same count 30 days
+active count installs with a beat in the 7 and 28 days ending on the last day counted, against 30 days
 earlier. Stickiness is daily active over monthly active, and hours per active day is all app hours over
 all daily actives, each pooled over the last 30 complete days against the 30 before. A beat from a build
 too old to report its runtime counts as an hour. D7 pools the newest 30 cohorts old enough to have one.
@@ -376,6 +379,8 @@ pushes it down, and auto-check off is negligible: read it as a rough share, abou
 
 ## Release rollout: how far does the newest release spread?
 
+- Through 2026-07-30 (UTC), counted 2026-07-31 03:45 UTC
+- ⚠️ These numbers are behind: they stop at 2026-07-30 because the nightly count hasn't finished since.
 - No release to track yet.
 
 ## Money: who pays?
@@ -407,7 +412,9 @@ also counts installs that could never see it. Full Disk Access counts Mac instal
 
 ## Feature usage: which features do people use?
 
-- Window: since 2026-07-03, today included (the api-server predates complete-day windows)
+- Through 2026-07-30 (UTC), counted 2026-07-31 03:45 UTC
+- ⚠️ These numbers are behind: they stop at 2026-07-30 because the nightly count hasn't finished since.
+- Window: 2026-07-01 – 2026-07-30, complete days
 - Active installs (beat at least once in the window): 0
 
 An install counts toward a feature once it fired any of that feature's events in the window; the share is of active installs. "No data yet" means no release has sent the event yet, so it isn't a zero. The change is in percentage points against the window before, and a dash when there is no honest comparison (the feature's events weren't stored yet then).
@@ -458,13 +465,13 @@ GitHub releases (all-time):
 
 ## Active use: how many run the app?
 
-Yesterday, 2026-08-01 (UTC), the last complete day. Today is partial and in no number here.
-- Not available yet: the api-server doesn't answer /admin/active-installs yet.
+Complete UTC days only: today is partial and in no number here.
+- Not available yet: the first nightly count hasn't finished.
 - D7 retention: couldn't load (Funnel: offline)
 
 ## Release rollout: how far does the newest release spread?
 
-- Not available yet: the api-server doesn't answer /admin/active-installs yet.
+- Not available yet: the first nightly count hasn't finished.
 
 ## Money: who pays?
 

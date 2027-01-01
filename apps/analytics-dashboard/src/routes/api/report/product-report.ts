@@ -85,6 +85,7 @@ import {
   type ChangeFormat,
 } from '../../../lib/format.js'
 import { rangeDays, shiftDay } from '../../../lib/time-range.js'
+import { freshnessText, rollupToday, staleText, type Rollup } from '../../../lib/rollup.js'
 import { ReportWriter, writeList } from './report-writer.js'
 
 // ── Shared inputs ────────────────────────────────────────────────────────────────────────────────
@@ -95,27 +96,39 @@ interface ProductContext {
   today: string
   /** The picker's range in days: every "vs." comparison and every window. */
   n: number
-  /** The heartbeat's per-day actives, or null when the source failed or the Worker lacks the endpoint. */
+  /** The heartbeat's per-day actives, or null when the source failed or no nightly count has finished. */
   days: ActiveInstallsDay[] | null
+  /** The day after the last one the nightly rollup counted: the heartbeat stats' exclusive end. */
+  activesToday: string
   /** The release the rollout and "since vX" lines track, as `/product` picks it. */
   release: LatestRelease | null
 }
 
 function productContext(data: DashboardData): ProductContext {
-  const days = data.activeInstalls.ok ? (data.activeInstalls.data?.days ?? null) : null
+  const actives = data.activeInstalls.ok ? data.activeInstalls.data : null
+  const days = actives?.days ?? null
+  const today = data.updatedAt.slice(0, 10)
   return {
-    today: data.updatedAt.slice(0, 10),
+    today,
+    activesToday: actives ? rollupToday(actives.rollup) : today,
     n: rangeDays[data.selection.range],
     days,
     release: latestRelease(data.github.ok ? data.github.data.releases : null, days ?? []),
   }
 }
 
-const notAvailableYet = "Not available yet: the api-server doesn't answer /admin/active-installs yet."
+const notAvailableYet = "Not available yet: the first nightly count hasn't finished."
 
-/** The days a range shows: its N complete days plus today, newest first. */
+/** Which day the nightly numbers end on, and a warning when they're behind. */
+function writeFreshness(w: ReportWriter, rollup: Rollup): void {
+  w.line(`- ${freshnessText(rollup)}`)
+  const warning = staleText(rollup)
+  if (warning !== null) w.line(`- ⚠️ ${warning}`)
+}
+
+/** The range's N complete days, newest first. */
 function windowNewestFirst(days: ActiveInstallsDay[], ctx: ProductContext): ActiveInstallsDay[] {
-  const start = shiftDay(ctx.today, -ctx.n)
+  const start = shiftDay(ctx.activesToday, -ctx.n)
   return days.filter((d) => d.date >= start).reverse()
 }
 
@@ -155,7 +168,7 @@ function analyticsOnLine(
   ctx: ProductContext,
 ): string {
   if (!cloudflare.ok) return `- Analytics on: couldn't load the update checks (${cloudflare.error})`
-  const tile = analyticsOnTile(days, cloudflare.data.updateActivity, ctx.n, ctx.today)
+  const tile = analyticsOnTile(days, cloudflare.data.updateActivity, ctx.n, ctx.activesToday)
   return tileLine('Analytics on', tile, formatPercent, formatPointChange, `vs. previous ${String(ctx.n)} days`)
 }
 
@@ -167,13 +180,15 @@ function writeActiveUseTiles(
 ): void {
   const earlier = `vs. ${String(ctx.n)} days earlier`
   const previous = `vs. previous ${String(ctx.n)} days`
-  w.line(tileLine('Weekly active', wauTile(days, ctx.n, ctx.today), num, formatRelativeChange, earlier))
-  w.line(tileLine('Monthly active', mauTile(days, ctx.n, ctx.today), num, formatRelativeChange, earlier))
-  w.line(tileLine('Stickiness', stickinessTile(days, ctx.n, ctx.today), formatPercent, formatPointChange, previous))
+  w.line(tileLine('Weekly active', wauTile(days, ctx.n, ctx.activesToday), num, formatRelativeChange, earlier))
+  w.line(tileLine('Monthly active', mauTile(days, ctx.n, ctx.activesToday), num, formatRelativeChange, earlier))
+  w.line(
+    tileLine('Stickiness', stickinessTile(days, ctx.n, ctx.activesToday), formatPercent, formatPointChange, previous),
+  )
   w.line(
     tileLine(
       'Hours per active day',
-      hoursPerActiveDayTile(days, ctx.n, ctx.today),
+      hoursPerActiveDayTile(days, ctx.n, ctx.activesToday),
       (v) => `${formatAverage(v)} h`,
       formatRelativeChange,
       previous,
@@ -199,7 +214,7 @@ function writeDailyActives(
   const lines = shown.map((d, i) => {
     const r = reach?.[i] ?? null
     const checked = r === null ? 'no update-check data' : `${num(r)} checked for updates`
-    return `  ${dayLabel(d.date, ctx)}: ${num(d.dau)} active, ${num(d.newInstalls)} new, ${num(Math.round(d.appHours))} app hours, ${checked}`
+    return `  ${d.date}: ${num(d.dau)} active, ${num(d.newInstalls)} new, ${num(Math.round(d.appHours))} app hours, ${checked}`
   })
   writeList(w, 'Daily active installs (newest first):', lines, lines.length, (line) => line)
 }
@@ -215,22 +230,25 @@ function d7Line(funnel: SourceResult<FunnelData>, ctx: ProductContext): string {
 }
 
 /**
- * The heartbeat's real numbers, read on yesterday, with the update-check reach as context beside each
+ * The heartbeat's real numbers, read on the last day counted, with the update-check reach as context beside each
  * day (David's call 2026-11-17: no more floor–reach range).
  */
 function writeActiveUseSection(w: ReportWriter, data: DashboardData, ctx: ProductContext): void {
   w.section('Active use: how many run the app?')
   const n = String(ctx.n)
-  w.line(`Yesterday, ${shiftDay(ctx.today, -1)} (UTC), the last complete day. Today is partial and in no number here.`)
+  w.line('Complete UTC days only: today is partial and in no number here.')
   if (!data.activeInstalls.ok) w.line(`- Couldn't load the heartbeat: ${data.activeInstalls.error}`)
-  else if (ctx.days === null) w.line(`- ${notAvailableYet}`)
-  else writeActiveUseTiles(w, ctx.days, data.cloudflare, ctx)
+  else if (data.activeInstalls.data === null) w.line(`- ${notAvailableYet}`)
+  else {
+    writeFreshness(w, data.activeInstalls.data.rollup)
+    writeActiveUseTiles(w, data.activeInstalls.data.days, data.cloudflare, ctx)
+  }
   w.line(d7Line(data.funnel, ctx))
   if (ctx.days === null) return
 
   w.blank()
   w.line('Counts installs with usage stats on; an install that opted out sends nothing. Weekly and monthly')
-  w.line(`active count installs with a beat in the 7 and 28 days ending yesterday, against the same count ${n} days`)
+  w.line(`active count installs with a beat in the 7 and 28 days ending on the last day counted, against ${n} days`)
   w.line('earlier. Stickiness is daily active over monthly active, and hours per active day is all app hours over')
   w.line(`all daily actives, each pooled over the last ${n} complete days against the ${n} before. A beat from a build`)
   w.line(`too old to report its runtime counts as an hour. D7 pools the newest ${n} cohorts old enough to have one.`)
@@ -253,7 +271,7 @@ function writeVersionsByDay(w: ReportWriter, days: ActiveInstallsDay[], ctx: Pro
       .filter(([, count]) => count > 0)
       .sort(([a], [b]) => compareVersions(b, a))
       .map(([version, count]) => `v${version}: ${num(count)}`)
-    return `  ${dayLabel(d.date, ctx)}: ${num(d.dau)} total${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`
+    return `  ${d.date}: ${num(d.dau)} total${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`
   })
   writeList(
     w,
@@ -270,14 +288,15 @@ function writeRolloutSection(w: ReportWriter, data: DashboardData, ctx: ProductC
     w.line(`Couldn't load: ${data.activeInstalls.error}`)
     return
   }
-  if (ctx.days === null) {
+  if (data.activeInstalls.data === null || ctx.days === null) {
     w.line(`- ${notAvailableYet}`)
     return
   }
+  writeFreshness(w, data.activeInstalls.data.rollup)
   w.line(
     ctx.release === null
       ? '- No release to track yet.'
-      : `- ${rolloutSentence(rolloutHeadline(ctx.release, ctx.days, ctx.today))}`,
+      : `- ${rolloutSentence(rolloutHeadline(ctx.release, ctx.days, ctx.activesToday))}`,
   )
   writeVersionsByDay(w, ctx.days, ctx)
 }
@@ -296,7 +315,7 @@ function writeMoneyFigures(w: ReportWriter, data: DashboardData, paddle: PaddleD
   w.line(`- Revenue, last ${String(ctx.n)} complete days: ${period || '0'}`)
   w.line(`- All-time revenue: ${formatAmounts(allTimeRevenue(txns, ctx.today))}`)
   w.line(`- Paid licenses (first purchases through yesterday): ${num(paidLicensesThrough(txns, ctx.today))}`)
-  const paying = ctx.days ? payingShareTile(txns, ctx.days, ctx.n, ctx.today) : { value: null, change: null }
+  const paying = ctx.days ? payingShareTile(txns, ctx.days, ctx.n, ctx.activesToday) : { value: null, change: null }
   w.line(
     tileLine(
       'Paying share of monthly active',
@@ -397,11 +416,9 @@ function writeFeatureUsageRow(w: ReportWriter, feature: FeatureUsage, periods: F
   w.line(feature.parts.length > 0 ? `${head}; ${formatParts(feature.parts)}` : head)
 }
 
-/** The window line: complete days ending yesterday, or an older Worker's rolling window (today included). */
+/** The window line: the range's complete days through the last one counted. */
 function featureWindowLine(periods: FeatureUsagePeriods): string {
   const { since, until } = periods.current
-  if (until === undefined)
-    return `- Window: since ${since.slice(0, 10)}, today included (the api-server predates complete-day windows)`
   return `- Window: ${since.slice(0, 10)} – ${shiftDay(until.slice(0, 10), -1)}, complete days`
 }
 
@@ -412,7 +429,7 @@ function featureWindowLine(periods: FeatureUsagePeriods): string {
  */
 function writeFeatureUsageSection(
   w: ReportWriter,
-  featureUsage: SourceResult<FeatureUsagePeriods>,
+  featureUsage: SourceResult<FeatureUsagePeriods | null>,
   ctx: ProductContext,
 ): void {
   w.section('Feature usage: which features do people use?')
@@ -421,7 +438,12 @@ function writeFeatureUsageSection(
     return
   }
   const periods = featureUsage.data
+  if (periods === null) {
+    w.line(`- ${notAvailableYet}`)
+    return
+  }
   const current = periods.current
+  writeFreshness(w, periods.rollup)
   w.line(featureWindowLine(periods))
   w.line(`- Active installs (beat at least once in the window): ${num(current.activeInstalls)}`)
   w.blank()
@@ -524,12 +546,14 @@ function writeErrorsByVersion(
     writeList(w, 'Error reports by version:', byVersion, byVersion.length, (v) => `  ${v.key}: ${num(v.count)}`)
     return
   }
+  const warning = data.activeInstalls.ok && data.activeInstalls.data ? staleText(data.activeInstalls.data.rollup) : null
   const rates = errorsPer100(fe.allErrorReports, window).filter((r) => r.reports > 0)
   w.blank()
   w.line(
     `Error reports per 100 installs, by version (${window.since} – ${window.until}, complete days; an install ` +
       `that upgraded counts under both; under ${String(minInstallsForRate)} installs, no rate):`,
   )
+  if (warning !== null) w.line(`  ⚠️ ${warning}`)
   if (rates.length === 0) w.line('  No error reports on complete days in this range.')
   for (const r of rates) {
     const rate = r.per100 === null ? 'too few installs for a rate' : `${formatAverage(r.per100)} per 100`

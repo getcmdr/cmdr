@@ -1,7 +1,8 @@
 <!--
-  Product § headline: seven tiles read on yesterday (today is partial), each against the picker's N days.
+  Product § headline: seven tiles, each against the picker's N days. The heartbeat ones read the last day the
+  nightly rollup counted, D7 the newest final cohorts.
   Every number comes from `#lib/product-stats.ts`; this only picks inputs and formats. A source that failed
-  reads "Couldn't load", an older Worker without the data reads "Not available yet".
+  reads "Couldn't load", one the rollup hasn't filled yet reads "Not available yet".
 -->
 <script lang="ts">
     import type { SourceResult } from '#lib/server/types.js'
@@ -19,9 +20,9 @@
         wauTile,
         type Tile,
     } from '#lib/product-stats.js'
-    import { shiftDay } from '#lib/time-range.js'
     import type { ChangeFormat } from '#lib/format.js'
     import { changeTone, formatAverage, formatNumber, formatPercent, formatPointChange, formatRelativeChange } from '#lib/format.js'
+    import RollupFreshness from '../RollupFreshness.svelte'
     import StatTile from '../StatTile.svelte'
 
     interface Props {
@@ -33,9 +34,11 @@
         /** The picker's range in days: every tile's comparison. */
         n: number
         todayIso: string
+        /** The day after the last one the rollup counted: the heartbeat tiles' exclusive end. */
+        activesToday: string
     }
 
-    const { activeInstalls, funnel, paddle, cloudflare, n, todayIso }: Props = $props()
+    const { activeInstalls, funnel, paddle, cloudflare, n, todayIso, activesToday }: Props = $props()
 
     const couldntLoad = "Couldn't load"
     const notYet = 'Not available yet'
@@ -46,13 +49,13 @@
     const funnelRows = $derived(funnel.ok && funnel.data.workerStatus !== 'unavailable' ? funnel.data.rows : null)
 
     const tiles = $derived({
-        wau: days ? wauTile(days, n, todayIso) : null,
-        mau: days ? mauTile(days, n, todayIso) : null,
-        stickiness: days ? stickinessTile(days, n, todayIso) : null,
-        hours: days ? hoursPerActiveDayTile(days, n, todayIso) : null,
+        wau: days ? wauTile(days, n, activesToday) : null,
+        mau: days ? mauTile(days, n, activesToday) : null,
+        stickiness: days ? stickinessTile(days, n, activesToday) : null,
+        hours: days ? hoursPerActiveDayTile(days, n, activesToday) : null,
         d7: d7Tile(funnelRows, n, todayIso),
-        paying: days && paddle.ok ? payingShareTile(paddle.data.allTransactions, days, n, todayIso) : null,
-        analyticsOn: days && cloudflare.ok ? analyticsOnTile(days, cloudflare.data.updateActivity, n, todayIso) : null,
+        paying: days && paddle.ok ? payingShareTile(paddle.data.allTransactions, days, n, activesToday) : null,
+        analyticsOn: days && cloudflare.ok ? analyticsOnTile(days, cloudflare.data.updateActivity, n, activesToday) : null,
     })
 
     function show(tile: Tile | null, format: (v: number) => string, formatChange: ChangeFormat) {
@@ -68,11 +71,13 @@
 </script>
 
 <section class="rounded-xl border border-border bg-surface p-4 sm:p-6">
-    <p class="mb-3 text-xs text-text-tertiary">Yesterday, {shiftDay(todayIso, -1)} (UTC), the last complete day</p>
+    {#if activeInstalls.ok && activeInstalls.data}
+        <RollupFreshness rollup={activeInstalls.data.rollup} />
+    {/if}
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <StatTile label="Weekly active" {...show(tiles.wau, formatNumber, formatRelativeChange)} comparison={earlier} unavailable={activesReason}>
             {#snippet info()}
-                <p>Installs that sent a heartbeat in the seven days ending yesterday.</p>
+                <p>Installs that sent a heartbeat in the seven days ending on the last day counted.</p>
                 <ul>
                     <li>Compared with the same count {n} days earlier.</li>
                     <li>Counts installs with usage stats on; an install that opted out sends nothing.</li>
@@ -83,7 +88,7 @@
         </StatTile>
         <StatTile label="Monthly active" {...show(tiles.mau, formatNumber, formatRelativeChange)} comparison={earlier} unavailable={activesReason}>
             {#snippet info()}
-                <p>Installs that sent a heartbeat in the 28 days ending yesterday.</p>
+                <p>Installs that sent a heartbeat in the 28 days ending on the last day counted.</p>
                 <ul>
                     <li>28 days is four whole weeks, so the weekday mix never shifts it.</li>
                     <li>Compared with the same count {n} days earlier.</li>
@@ -138,9 +143,9 @@
             unavailable={!paddle.ok ? couldntLoad : activesReason}
         >
             {#snippet info()}
-                <p>Paid licenses ÷ monthly active installs, on yesterday.</p>
+                <p>Paid licenses ÷ monthly active installs, on the last day counted.</p>
                 <ul>
-                    <li>Paid licenses are every first purchase through yesterday; renewals and card updates don't count.</li>
+                    <li>Paid licenses are every first purchase through that day; renewals and card updates don't count.</li>
                     <li>A trend signal, not a conversion rate: refunded purchases still count, one license can cover several Macs, and a licensed install with analytics off is paid but not in monthly active.</li>
                     <li>Compared with {n} days earlier, in percentage points.</li>
                 </ul>

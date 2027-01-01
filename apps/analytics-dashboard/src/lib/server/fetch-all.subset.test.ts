@@ -144,14 +144,18 @@ describe('per-page data-loading split', () => {
     ])
   })
 
-  it('the report reads the Product sources as `/product` does: the funnel length and both feature windows', async () => {
+  it('the report reads the Product sources as `/product` does: the funnel length and the nightly rollups', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
     vi.stubGlobal('fetch', fetchMock)
     await fetchDashboardData({ ...emptyEnv, LICENSE_SERVER_ADMIN_TOKEN: 'token' }, '90d')
     const urls = fetchMock.mock.calls.map((call: unknown[]) => String(call[0]))
     expect(urls.find((u) => u.includes('/admin/funnel'))).toBe('https://api.getcmdr.com/admin/funnel?days=400')
-    expect(urls.filter((u) => u.includes('/admin/feature-usage')).every((u) => u.includes('&end='))).toBe(true)
-    expect(urls.some((u) => u.includes('/admin/active-installs'))).toBe(true)
+    expect(urls.filter((u) => u.includes('/admin/usage-rollup/')).sort()).toEqual([
+      'https://api.getcmdr.com/admin/usage-rollup/active-installs',
+      'https://api.getcmdr.com/admin/usage-rollup/feature-usage-90d',
+    ])
+    // The live versions of both are the heaviest queries the api-server has: no load may ask for them.
+    expect(urls.filter((u) => /\/admin\/(feature-usage|active-installs)/.test(u))).toEqual([])
   })
 
   it('every source on a page degrades to a result object (never throws) when unconfigured', async () => {

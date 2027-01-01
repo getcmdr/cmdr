@@ -1,8 +1,7 @@
 <!--
   Product § Feature usage: per feature (the `feature-status.json` ids), the share of the window's active
   installs that used it, as a bar, with its change against the window before in percentage points. The
-  window is the picker's complete days ending yesterday; an older Worker only answers a rolling window that
-  includes today, and the window line says so. The mapping lives in the api-server
+  window is the picker's complete days through the last one the nightly rollup counted. The mapping lives in the api-server
   (`featureUsageDefinitions`); this only renders what comes back.
 -->
 <script lang="ts">
@@ -14,12 +13,13 @@
     import { COLOR_GOLD } from '#lib/colors.js'
     import InfoPopover from '../InfoPopover.svelte'
     import ErrorState from '../ErrorState.svelte'
+    import RollupFreshness from '../RollupFreshness.svelte'
 
     const {
         featureUsage,
         selection,
     }: {
-        featureUsage: SourceResult<FeatureUsagePeriods>
+        featureUsage: SourceResult<FeatureUsagePeriods | null>
         selection: DashboardSelection
     } = $props()
 
@@ -46,18 +46,19 @@
         </InfoPopover>
     </h2>
 
-    {#if featureUsage.ok}
+    {#if !featureUsage.ok}
+        <ErrorState error={featureUsage.error} {selection} />
+    {:else if featureUsage.data === null}
+        <p class="mt-3 text-sm text-text-tertiary">Not available yet: the first nightly count hasn't finished.</p>
+    {:else}
         {@const periods = featureUsage.data}
         {@const current = periods.current}
         {@const { seen, noData } = foldNoData(sortFeatureUsage(current.features))}
         <p class="mb-3 text-sm text-text-secondary">
             {formatNumber(current.activeInstalls)} active {current.activeInstalls === 1 ? 'install' : 'installs'},
-            {#if current.until}
-                {current.since.slice(0, 10)} – {shiftDay(current.until.slice(0, 10), -1)}
-            {:else}
-                since {current.since.slice(0, 10)}, up to now (today's partial hours included)
-            {/if}
+            {current.since.slice(0, 10)} – {shiftDay(current.until.slice(0, 10), -1)}
         </p>
+        <RollupFreshness rollup={periods.rollup} />
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead>
@@ -104,7 +105,5 @@
         {#if noData.length > 0}
             <p class="mt-3 text-xs text-text-tertiary">No data yet: {noData.map((f) => f.name).join(', ')}</p>
         {/if}
-    {:else}
-        <ErrorState error={featureUsage.error} {selection} />
     {/if}
 </section>

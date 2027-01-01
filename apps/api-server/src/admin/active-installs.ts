@@ -71,7 +71,10 @@ export interface ActiveInstallsResponse {
   windows: VersionWindow[]
 }
 
-/** One beat from `activeInstallBeatsSql`: its UTC day, install, version, OS, and the runtime it accounts for. */
+/**
+ * One beat from `activeInstallBeatsSql`: its UTC day, install, version, OS, and the runtime it accounts for.
+ * From `activeInstallDaysSql`, a day's beats that share all four, with their runtime summed.
+ */
 export interface BeatRow {
   date: string
   installId: string
@@ -262,6 +265,20 @@ export const activeInstallBeatsSql = `SELECT date(created_at) AS date, anal_id A
        os, os_version AS osVersion, ${beatSecondsSql} AS seconds
   FROM heartbeat
  WHERE created_at >= ?1`
+
+/**
+ * The same rows for the nightly rollup, one per (day, install, version, OS) over [`?1`, `?2`), which
+ * `assembleActiveInstalls` folds into the same numbers. Here the grouping pays: D1 bills about twice the
+ * rows, once a night, and the Worker parses several times fewer, which is what its CPU limit cares about
+ * (up to 465 ms of the 1,000 for one load of the per-beat shape, production, 2027-01-01). The order keeps
+ * an install's latest beat last, since the fold takes a day's OS from the last row it sees.
+ */
+export const activeInstallDaysSql = `SELECT date(created_at) AS date, anal_id AS installId, app_version AS version,
+       os, os_version AS osVersion, SUM(${beatSecondsSql}) AS seconds
+  FROM heartbeat
+ WHERE created_at >= ?1 AND created_at < ?2
+ GROUP BY 1, 2, 3, 4, 5
+ ORDER BY MAX(created_at), MAX(id)`
 
 /** New installs per first-beat day, from `install_summary` (one row per install, `first_beat_at` indexed). */
 export const newInstallsSql = `SELECT date(first_beat_at) AS date, COUNT(*) AS count

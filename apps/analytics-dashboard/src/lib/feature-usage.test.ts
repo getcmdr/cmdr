@@ -12,7 +12,7 @@ import {
 } from './feature-usage.js'
 
 function feature(id: string, installs: number, events: number, everSeen = true): FeatureUsage {
-  return { id, name: id, sources: [], installs, events, everSeen, parts: [] }
+  return { id, name: id, sources: [], installs, events, everSeen, firstSeenAt: null, parts: [] }
 }
 
 describe('formatFeatureShare', () => {
@@ -82,10 +82,6 @@ describe('shareChange', () => {
     const current = window('2026-08-03T00:00:00.000Z', 100, [young])
     const previous = window(previousSince, 50, [{ ...young, installs: 0 }])
     expect(shareChange(young, { current, previous })).toBeNull()
-  })
-
-  it('has no change without a previous window (an older Worker)', () => {
-    expect(shareChange(seen(30), { current: window('2026-08-03T00:00:00.000Z', 100, []), previous: null })).toBeNull()
   })
 
   it('has no change for a feature that has never sent an event', () => {

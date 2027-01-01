@@ -290,7 +290,7 @@ function eventValueProps(definitions: readonly FeatureUsageDefinition[]): Map<st
  * group takes the FIRST match, so one stored event counts toward one feature at most;
  * `feature-usage.test.ts` pins that no two matches overlap.
  */
-function toUsageRows(definitions: readonly FeatureUsageDefinition[], rows: readonly EventRow[]): UsageRow[] {
+export function toUsageRows(definitions: readonly FeatureUsageDefinition[], rows: readonly EventRow[]): UsageRow[] {
   return rows.flatMap(({ event, value, installId, events }) => {
     const def = definitions.find((d) =>
       d.matches.some(
@@ -379,7 +379,7 @@ export interface FeatureUsageResponse {
 }
 
 /** One (event, value, install) group of `featureUsageSql`. */
-interface EventRow {
+export interface EventRow {
   event: string
   value: string | null
   installId: string
@@ -427,7 +427,9 @@ export function assembleFeatureUsage(
     const byPart = new Map<string, UsageRow[]>()
     for (const row of own) {
       if (row.part === null) continue
-      byPart.set(row.part, [...(byPart.get(row.part) ?? []), row])
+      const partRows = byPart.get(row.part)
+      if (partRows) partRows.push(row)
+      else byPart.set(row.part, [row])
     }
     const parts = [...byPart.entries()]
       .map(([key, partRows]) => ({ key, ...tally(partRows) }))

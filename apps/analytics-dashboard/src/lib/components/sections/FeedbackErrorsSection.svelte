@@ -12,6 +12,7 @@
     import type { VersionWindow } from '#lib/server/sources/active-installs.js'
     import { errorReportsByDay, errorsPer100, inboxFeedback, tallyErrorReportsByField } from '#lib/feedback-and-errors.js'
     import { formatAverage, formatNumber } from '#lib/format.js'
+    import type { Rollup } from '#lib/rollup.js'
     import { COLOR_GOLD } from '#lib/colors.js'
     import Chart from '#lib/components/Chart.svelte'
     import ErrorState from '#lib/components/ErrorState.svelte'
@@ -20,10 +21,12 @@
     import MetricTable from '#lib/components/MetricTable.svelte'
     import EmptyState from '#lib/components/EmptyState.svelte'
     import ExternalLinks from '#lib/components/ExternalLinks.svelte'
+    import RollupFreshness from '#lib/components/RollupFreshness.svelte'
 
     const {
         feedbackAndErrors,
         versionWindow,
+        rollup,
         selection,
     }: {
         feedbackAndErrors: SourceResult<FeedbackAndErrorsData>
@@ -32,6 +35,8 @@
          * the Worker doesn't send it yet (then the table counts reports only).
          */
         versionWindow: VersionWindow | null
+        /** The nightly count `versionWindow` comes from, for its warning once it's behind. */
+        rollup: Rollup | null
         selection: DashboardSelection
     } = $props()
 
@@ -114,6 +119,9 @@
                                 <p><span class="info-label">Source:</span> error bundles and the app's heartbeat.</p>
                             </InfoPopover>
                         </h3>
+                        {#if rollup}
+                            <RollupFreshness {rollup} onlyWhenStale />
+                        {/if}
                         {#if rates.length > 0}
                             <table class="w-full text-left text-sm">
                                 <thead>

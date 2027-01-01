@@ -84,8 +84,12 @@ const richFeatureUsage: FeatureUsageData = {
   ],
 }
 
+/** The nightly count that ran on `updatedAt`'s day. */
+const rollup = { through: '2026-08-01', computedAt: '2026-08-02T03:45:00.000Z', stale: false }
+
 /** The 90 days before: archives went from half to three quarters of active installs. */
 const richFeatureUsagePeriods: FeatureUsagePeriods = {
+  rollup,
   current: richFeatureUsage,
   previous: {
     ...richFeatureUsage,
@@ -97,11 +101,12 @@ const richFeatureUsagePeriods: FeatureUsagePeriods = {
 }
 
 /**
- * The heartbeat: a day 90 days before yesterday (the point tiles' comparison), the last two complete
- * days around the v1.10.0 release, and today. The 90-day window has a version with too few installs
+ * The heartbeat: a day 90 days before yesterday (the point tiles' comparison) and the last two complete
+ * days, around the v1.10.0 release. The 90-day window has a version with too few installs
  * for an error rate.
  */
 const richActiveInstalls: ActiveInstallsData = {
+  rollup,
   days: [
     { date: '2026-05-03', dau: 20, newInstalls: 2, appHours: 100, wau: 40, mau: 50, byVersion: { '1.2.0': 20 } },
     { date: '2026-07-31', dau: 40, newInstalls: 5, appHours: 320.4, wau: 60, mau: 80, byVersion: { '1.2.0': 40 } },
@@ -114,7 +119,6 @@ const richActiveInstalls: ActiveInstallsData = {
       mau: 90,
       byVersion: { '1.10.0': 45, '1.2.0': 10 },
     },
-    { date: '2026-08-02', dau: 12, newInstalls: 1, appHours: 30, wau: 72, mau: 91, byVersion: { '1.10.0': 12 } },
   ],
   windows: [
     {
@@ -670,6 +674,15 @@ export const allFailedData: DashboardData = {
   featureUsage: { ok: false, error: 'Feature usage: timed out after 20s' },
 }
 
+/** A count that should have been replaced by now. */
+const staleRollup = { through: '2026-07-30', computedAt: '2026-07-31T03:45:00.000Z', stale: true }
+
+/** An empty 30-day window ending before `until`. */
+function emptyFeatureUsage(since: string, until: string): FeatureUsageData {
+  const search = { id: 'search', name: 'Search', sources: ['search_used'], installs: 0, events: 0, everSeen: true }
+  return { range: '30d', since, until, activeInstalls: 0, features: [{ ...search, firstSeenAt: null, parts: [] }] }
+}
+
 /** Every source loaded, every collection empty: the "present but nothing in it" shape. */
 export const emptyData: DashboardData = {
   selection: { range: '30d', end: null },
@@ -698,7 +711,8 @@ export const emptyData: DashboardData = {
     },
   },
   cloudflare: { ok: true, data: { downloads: [], updateActivity: [] } },
-  activeInstalls: { ok: true, data: { days: [], windows: [] } },
+  // The nightly count stopped two days ago: every number from it says so.
+  activeInstalls: { ok: true, data: { days: [], windows: [], rollup: staleRollup } },
   paddle: { ok: true, data: { allTransactions: [] } },
   github: { ok: true, data: { totalDownloads: 0, releases: [] } },
   githubStars: { ok: true, data: { totalStars: 0, repos: [], combinedDaily: [] } },
@@ -706,26 +720,19 @@ export const emptyData: DashboardData = {
   license: { ok: true, data: { totalActivations: 0, activeDevices: null } },
   feedbackAndErrors: { ok: true, data: { feedback: [], errorReports: [], awaitingReply: [], allErrorReports: [] } },
   settingsAdoption: { ok: true, data: { settings: [], totalInstalls: 0, unresolvedInstalls: 0, fullDiskAccess: null } },
-  // An api-server that predates complete-day windows: no `until`, no previous window.
   featureUsage: {
     ok: true,
     data: {
-      current: {
-        range: '30d',
-        since: '2026-07-03T03:04:05.000Z',
-        activeInstalls: 0,
-        features: [
-          { id: 'search', name: 'Search', sources: ['search_used'], installs: 0, events: 0, everSeen: true, parts: [] },
-        ],
-      },
-      previous: null,
+      rollup: staleRollup,
+      current: emptyFeatureUsage('2026-07-01T00:00:00.000Z', '2026-07-31T00:00:00.000Z'),
+      previous: emptyFeatureUsage('2026-06-01T00:00:00.000Z', '2026-07-01T00:00:00.000Z'),
     },
   },
 }
 
 /**
- * Half the sources down: the sections that read two sources have to degrade one at a time. The api-server
- * predates `/admin/active-installs` (`data: null`), so the heartbeat lines read "Not available yet".
+ * Half the sources down: the sections that read two sources have to degrade one at a time. No nightly
+ * count has finished (`data: null`), so the heartbeat lines read "Not available yet".
  */
 export const mixedData: DashboardData = {
   selection: { range: '7d', end: null },

@@ -8,6 +8,9 @@
  *   days ending that day (28 is four whole weeks, so the weekday mix never shifts it).
  * - Stickiness: Σ DAU ÷ Σ MAU over a window. Hours per active day: Σ app hours ÷ Σ DAU.
  *
+ * `today` is exclusive everywhere. For the heartbeat's tiles it's the day after the last one the nightly rollup
+ * counted (`rollupToday`), so "yesterday" below means that last counted day.
+ *
  * Every tile reads yesterday and compares against the picker's N days:
  * - Point metrics (WAU, MAU, paying share) against their value N days earlier.
  * - Pooled metrics (stickiness, hours, D7) over the last N complete days (or final cohorts) against the N

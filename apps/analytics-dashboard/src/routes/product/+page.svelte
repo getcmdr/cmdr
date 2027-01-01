@@ -8,6 +8,7 @@
     import type { PageProps } from './$types'
     import { rangeDays, viewWindow } from '#lib/time-range.js'
     import { latestRelease } from '#lib/rollout.js'
+    import { rollupToday } from '#lib/rollup.js'
     import NeedsYouStrip from '#lib/components/sections/NeedsYouStrip.svelte'
     import ProductHeadline from '#lib/components/sections/ProductHeadline.svelte'
     import UsageTrendsSection from '#lib/components/sections/UsageTrendsSection.svelte'
@@ -30,6 +31,9 @@
     const shown = $derived(viewWindow(data.selection.range, null, todayIso))
 
     const actives = $derived(data.activeInstalls.ok ? data.activeInstalls.data : null)
+    /** The heartbeat's own exclusive end: its numbers come from the nightly rollup, which can trail today. */
+    const activesToday = $derived(actives ? rollupToday(actives.rollup) : todayIso)
+    const activesShown = $derived(viewWindow(data.selection.range, null, activesToday))
     const release = $derived(latestRelease(data.github.ok ? data.github.data.releases : null, actives?.days ?? []))
     const versionWindow = $derived(actives?.windows.find((w) => w.days === n) ?? null)
 </script>
@@ -43,6 +47,7 @@
         cloudflare={data.cloudflare}
         {n}
         {todayIso}
+        {activesToday}
     />
     <!--
       One column, two from 1280px (`xl`), three from 1920px (`3xl`). The order and spans fill every row in
@@ -53,9 +58,9 @@
             <UsageTrendsSection
                 activeInstalls={data.activeInstalls}
                 cloudflare={data.cloudflare}
-                window={shown}
+                window={activesShown}
                 selection={data.selection}
-                {todayIso}
+                todayIso={activesToday}
             />
         </div>
         <div>
@@ -70,13 +75,14 @@
                 {n}
                 selection={data.selection}
                 {todayIso}
+                {activesToday}
             />
         </div>
         <div>
             <OnboardingFunnelSection settingsAdoption={data.settingsAdoption} selection={data.selection} />
         </div>
         <div class="xl:col-span-2">
-            <ReleaseRolloutSection activeInstalls={data.activeInstalls} {release} window={shown} selection={data.selection} {todayIso} />
+            <ReleaseRolloutSection activeInstalls={data.activeInstalls} {release} window={activesShown} selection={data.selection} todayIso={activesToday} />
         </div>
         <div class="xl:col-span-2">
             <FeatureUsageSection featureUsage={data.featureUsage} selection={data.selection} />
@@ -85,6 +91,7 @@
             <FeedbackErrorsSection
                 feedbackAndErrors={data.feedbackAndErrors}
                 {versionWindow}
+                rollup={actives?.rollup ?? null}
                 selection={data.selection}
             />
         </div>

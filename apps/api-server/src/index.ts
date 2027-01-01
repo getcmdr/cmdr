@@ -8,6 +8,7 @@ import { funnel } from './admin/funnel'
 import { funnelCountries } from './admin/funnel-countries'
 import { featureUsage } from './admin/feature-usage'
 import { activeInstalls } from './admin/active-installs'
+import { ROLLUP_CRON, checkUsageRollupFreshness, handleUsageRollup, usageRollup } from './admin/usage-rollup'
 import { telemetry } from './telemetry/telemetry'
 import { download } from './telemetry/download'
 import { heartbeat } from './telemetry/heartbeat'
@@ -57,6 +58,7 @@ app.route('/', funnel)
 app.route('/', funnelCountries)
 app.route('/', featureUsage)
 app.route('/', activeInstalls)
+app.route('/', usageRollup)
 app.route('/', telemetry)
 app.route('/', download)
 app.route('/', heartbeat)
@@ -153,6 +155,14 @@ export default {
       return
     }
 
+    // The usage rollup has its own trigger too, so its work never shares an invocation's CPU limit with the
+    // jobs below. Also failure-only on the healthcheck.
+    if (event.cron === ROLLUP_CRON) {
+      await run('Usage rollup', () => handleUsageRollup(env, new Date(event.scheduledTime)))
+      if (env.HEALTHCHECKS_PING_URL && failedJobs.length) await pingCronHealth(env.HEALTHCHECKS_PING_URL, failedJobs)
+      return
+    }
+
     // Cards first, so the emails below can link them. Amendments last: they comment on the cards
     // the report jobs just filed.
     await runEveryTick('Crash cards', () => fileCrashCards(env))
@@ -167,6 +177,10 @@ export default {
     await runEveryTick('CI health', () => handleCiHealth(env))
     // Before the digest too, which mails a PR the tick it gets stuck.
     await runEveryTick('Stuck Renovate PRs', () => handleStuckRenovatePrs(env))
+    // Once a day, after the rollup's last retry: says so when last night's numbers never arrived.
+    if (new Date(event.scheduledTime).getUTCHours() === 12) {
+      await run('Usage rollup freshness', () => checkUsageRollupFreshness(env, new Date(event.scheduledTime)))
+    }
     await runEveryTick('Report digest', () => handleReportDigest(env, new Date(event.scheduledTime)))
 
     // Daily jobs: only run on the 00:00 UTC invocation

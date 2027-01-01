@@ -1,9 +1,9 @@
 <!--
-  Product § Release rollout: how far the latest release has spread (yesterday's share of active installs),
+  Product § Release rollout: how far the latest release has spread (its share of the last counted day's active installs),
   over a daily stack of active installs by the version each ran. Every version in view draws its own layer,
   oldest at the bottom, with no "Older" bucket and no folding of thin layers: the eight newest wear strong
   colors and older ones a fading ramp (`versionColors`). The legend and tooltip list newest first, older
-  versions' legend labels muted. Today is faded and not in the headline.
+  versions' legend labels muted. Complete days only, through the last one the nightly rollup counted.
 -->
 <script lang="ts">
     import type { SourceResult, DashboardSelection } from '#lib/server/types.js'
@@ -19,6 +19,7 @@
     import DailyChart from '../DailyChart.svelte'
     import InfoPopover from '../InfoPopover.svelte'
     import ErrorState from '../ErrorState.svelte'
+    import RollupFreshness from '../RollupFreshness.svelte'
 
     interface Props {
         activeInstalls: SourceResult<ActiveInstallsData | null>
@@ -26,6 +27,7 @@
         release: LatestRelease | null
         window: ViewWindow
         selection: DashboardSelection
+        /** The day after the last one counted (`rollupToday`): exclusive, so the chart ends the day before. */
         todayIso: string
     }
 
@@ -47,7 +49,7 @@
             <p>Which version each active install ran, day by day, and how far the latest release has spread.</p>
             <ul>
                 <li>Each install counts once a day, under the highest version it ran that day, so a day's layers add up to its active installs.</li>
-                <li>The headline is yesterday's share on the newest stable GitHub release; today is still going, so it's faded and left out.</li>
+                <li>The headline is the newest stable GitHub release's share on the last day counted. The count runs once a night.</li>
                 <li>The eight newest versions get strong colors; older ones fade with age. No version folds into an "Older" bucket.</li>
                 <li>Counts installs with usage stats on, like the usage charts above.</li>
             </ul>
@@ -57,8 +59,9 @@
 
     {#if activeInstalls.ok}
         {#if activeInstalls.data === null}
-            <p class="mt-3 text-sm text-text-tertiary">Not available yet: the live api-server sends this once its update lands.</p>
+            <p class="mt-3 text-sm text-text-tertiary">Not available yet: the first nightly count hasn't finished.</p>
         {:else}
+            <RollupFreshness rollup={activeInstalls.data.rollup} />
             {#if release}
                 <p class="mt-2 mb-4 text-base text-text-primary">{rolloutSentence(rolloutHeadline(release, all, todayIso))}</p>
             {/if}

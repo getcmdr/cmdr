@@ -24,6 +24,7 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   those helpers.
 - **`feature-usage.ts`**: `/admin/feature-usage` and `featureUsageDefinitions`, the feature → event mapping (§ Feature
   usage). Tested by `feature-usage.test.ts` (real SQLite, the mapping's invariants, the route).
+- **`usage-rollup.ts`**: the nightly rollup of the next-door two, its routes, and its cron jobs (§ Usage rollup).
 - **`active-installs.ts`**: `/admin/active-installs`, its two queries, `compareVersions`, and the pure
   `assembleActiveInstalls` (§ Active installs). Tested by `active-installs.test.ts` (the pure rules, the SQL on real
   SQLite against a plain per-day `GROUP BY` and `/admin/funnel`, the route).
@@ -336,6 +337,45 @@ Measured with `wrangler d1 execute --remote` on production, 2026-11-17, window f
 select reads 66,063 (each beat once) in 199 ms and returns 66,063 rows. The same split showed locally under
 `wrangler dev` (wrangler 4.151.0) on a 160,009-beat seed: 320,018 grouped vs 160,009 raw. The new-installs query reads
 `install_summary` (2,110 rows read on production for 1,055 installs in the window), not `heartbeat`.
+
+## Usage rollup
+
+`usage-rollup.ts` computes what the dashboard shows of § Feature usage and § Active installs once a night, into
+`usage_rollup` (migration `0039`), because those were the two heavy reads of a cold page load. Four rows, each one
+answer as JSON, replaced whole: `active-installs` (the 181-day answer without today's partial day) and
+`feature-usage-7d`, `-30d`, `-90d` (`{ current, previous }`, each a `?range=&end=` answer).
+
+- **Serving**: `GET /admin/usage-rollup/:name` answers `{ through, computedAt, stale, data }`, one row read. `through`
+  is the last complete UTC day counted. 404 means no run has finished yet. The live endpoints stay, for other windows
+  and for checking the rollup against; ❌ no page may load them.
+- **When**: its own trigger, 03:45 UTC (`ROLLUP_CRON`), with 06:45 and 09:45 as retries that do nothing once the night
+  is in. Its own invocation, so it never shares the 1,000 ms CPU limit with the daily jobs. 03:45 is after the daily
+  sweeps and gives the evening's three-hour heartbeats time to bring the day's last events.
+- **By hand**: `POST /admin/usage-rollup/run` recomputes now, whatever is stored (about a minute). For the first fill,
+  or after fixing what broke a night. Off-peak, and ❌ not in a loop. One before 03:45 UTC doesn't stand in for the
+  night's own run, since the evening's last events are still on their way.
+- **Paced**: one query at a time (at most 10 days of events or 15 of beats), a second's pause after each, stopping at
+  the first error or past 5 million rows read. D1 refuses everybody's queries once a 10-second window costs too much.
+- **A new mapped feature, or a changed shape, shows after the next run.**
+
+**Decision: recompute everything every night, ❌ no incremental daily rows.** Distinct installs over 7, 30, or 90 days
+can't be added up from daily counts, and keeping ids per day to do it would copy the install ids into a second table.
+Recomputing also makes the hard cases disappear:
+
+- **Late events** (a laptop offline for a week sends its `occurred_at` days later) are in the next night's numbers,
+  however old, so a day's count can still grow for a while. The same held for the live query.
+- **Missed nights** need no catch-up: one run fills everything.
+- **Swept installs** (§ Synthetic heartbeats) and expired rows leave the numbers with the next run.
+
+**When it fails**, the old rows stay and say which day they end on. The job alerts at once like any daily job
+(`../../DETAILS.md` § Cron alarms). "Usage rollup freshness", on the 12:00 UTC tick, alerts when last night's numbers
+still aren't there, which catches what the job can't report: a trigger that never fired, or a run stopped at the CPU
+limit. From 04:00 UTC on, `stale` is true for numbers that don't reach yesterday, and the dashboard shows a warning.
+
+**How it stays equal to the live answers**: the same fold (`assembleActiveInstalls`, `assembleFeatureUsage`), fed in
+spans whose edges are every window's edges. `usage-rollup.test.ts` compares every field against the live queries on
+seeded random histories. Beats come grouped per day, install, version, and OS (`activeInstallDaysSql`), which bills
+about twice the rows of the raw read but parses several times fewer, so the run stays far under the CPU limit.
 
 ## Rollup-versus-live union
 

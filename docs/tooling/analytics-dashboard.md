@@ -39,11 +39,12 @@ The report includes:
   purchases), plus channels, referrers, and User-Agent families
 - The rest follows the `/product` page, from the same helpers, so the two never disagree. Every Product number reads
   complete days: today (UTC) is partial, in no stat, and shows only as a line marked "today, partial".
-- **Active use**: yesterday's weekly and monthly active, stickiness, hours per active day, and D7, each with its change
-  against the range's N days; then one line per day with active and new installs, app hours, and how many addresses
-  checked for updates (context for what the heartbeat misses, never a ceiling)
-- **Release rollout**: the share of yesterday's active installs on the newest release and how many days after its
-  release; installs by version per day
+- **Active use** (counted once a night, like the rollout and feature usage: each prints the last day counted, and a
+  warning when the count is behind): that day's weekly and monthly active, stickiness, hours per active day, and D7,
+  each with its change against the range's N days; then one line per day with active and new installs, app hours, and
+  how many addresses checked for updates (context for what the heartbeat misses, never a ceiling)
+- **Release rollout**: the share of the last counted day's active installs on the newest release and how many days after
+  its release; installs by version per day
 - **Money**: revenue over the range's complete days per currency (never added across currencies) with its change,
   all-time revenue, paid licenses (first purchases), paying share of monthly active, license activations, who saw the
   upgrade nudge, and the range's purchases

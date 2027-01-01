@@ -141,6 +141,8 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
 | GET     | `/admin/funnel`                     | Bearer token  | Per-UTC-day acquisition funnel for the last N days (downloads, installs, DAU, D7, signups)         |
 | GET     | `/admin/funnel/countries`           | Bearer token  | The funnel window summed per country (downloads, installs, D7 cohort and retained)                 |
 | GET     | `/admin/feature-usage`              | Bearer token  | Per-feature installs + events over 7d/30d/90d vs active installs (`src/admin/` § Feature usage)    |
+| GET     | `/admin/usage-rollup/:name`         | Bearer token  | Last night's active installs or feature usage, for the dashboard (`src/admin/` § Usage rollup)     |
+| POST    | `/admin/usage-rollup/run`           | Bearer token  | Recompute those now (about a minute)                                                               |
 | GET     | `/admin/feedback`                   | Bearer token  | In-app feedback rows from D1 (full text, reply-to email, `answeredAt`), newest first               |
 | GET     | `/admin/error-reports`              | Bearer token  | Per-bundle error-report metadata from the R2 prod prefix (`list` + custom metadata), newest first  |
 | GET     | `/download/:version/:arch`          | none          | Log to D1 (bots skipped, source + `ref`), 302 → EU mirror (GitHub below 0.59.0); takes `latest`    |
@@ -341,20 +343,21 @@ back to the OAuth login).
 
 **D1 for telemetry and fulfillment:** crash reports, downloads, update checks, heartbeats, relayed feature events,
 feedback, and the `license_issuance` record all live in D1 (binding `TELEMETRY_DB`, database `cmdr-telemetry-eu`, in the
-`eu` jurisdiction). Migrations live in `migrations/` (`0033_client_os.sql`, the OS of a download (`downloads.os` /
-`kind`, and `os` in the `downloads_daily_unique` key) and of a beat, feedback, crash, or error report
-(`src/telemetry/DETAILS.md` § The OS field); `0032_install_summary_first_beat_country.sql`, the install's first-beat
-country; `0031_install_country_channel_summary.sql`, the heartbeat's `country` / `install_channel` and the
-`install_summary` table, both `src/admin/DETAILS.md` § Install summary; `0026_feedback_error_report_id.sql`, the logs a
-feedback message came with, § The reports repo; `0025_feedback_answered_at.sql`, when a feedback message stopped owing a
-reply, § Feedback replies; `0023_card_ratings.sql`, the triage comments the rating job has applied or flagged, § Card
-ratings; `0034_error_report_log_watch.sql`, `error_reports.log_watch` (`log-watch.ts`);
-`0037_license_updates_until.sql`, `license_issuance.updates_until` (`src/licensing/DETAILS.md` § Update window);
-`0038_error_signatures.sql`, the signature registry, the daily allowance, and `error_reports.signatures`
-(`error-signatures.ts`); `0036_pane_navigated_volume_kind_index.sql`, the partial index `/admin/feature-usage` reads
-`pane_navigated` through (`src/admin/DETAILS.md` § Feature usage); `0022_report_outbox.sql`, the report outbox:
-`error_reports`, `error_report_amendments`, `ops_events`, and `issue_number` on crashes and feedback, § The reports
-repo; `0021_license_adjustments.sql` is the refund and chargeback record `/webhook/paddle` keeps beside the ledger
+`eu` jurisdiction). Migrations live in `migrations/` (`0039_usage_rollup.sql`, the dashboard's nightly numbers
+(`src/admin/DETAILS.md` § Usage rollup); `0033_client_os.sql`, the OS of a download (`downloads.os` / `kind`, and `os`
+in the `downloads_daily_unique` key) and of a beat, feedback, crash, or error report (`src/telemetry/DETAILS.md` § The
+OS field); `0032_install_summary_first_beat_country.sql`, the install's first-beat country;
+`0031_install_country_channel_summary.sql`, the heartbeat's `country` / `install_channel` and the `install_summary`
+table, both `src/admin/DETAILS.md` § Install summary; `0026_feedback_error_report_id.sql`, the logs a feedback message
+came with, § The reports repo; `0025_feedback_answered_at.sql`, when a feedback message stopped owing a reply, §
+Feedback replies; `0023_card_ratings.sql`, the triage comments the rating job has applied or flagged, § Card ratings;
+`0034_error_report_log_watch.sql`, `error_reports.log_watch` (`log-watch.ts`); `0037_license_updates_until.sql`,
+`license_issuance.updates_until` (`src/licensing/DETAILS.md` § Update window); `0038_error_signatures.sql`, the
+signature registry, the daily allowance, and `error_reports.signatures` (`error-signatures.ts`);
+`0036_pane_navigated_volume_kind_index.sql`, the partial index `/admin/feature-usage` reads `pane_navigated` through
+(`src/admin/DETAILS.md` § Feature usage); `0022_report_outbox.sql`, the report outbox: `error_reports`,
+`error_report_amendments`, `ops_events`, and `issue_number` on crashes and feedback, § The reports repo;
+`0021_license_adjustments.sql` is the refund and chargeback record `/webhook/paddle` keeps beside the ledger
 (`src/licensing/DETAILS.md` § Refunds); `0020_heartbeat_uptime_and_events.sql` is `heartbeat.uptime_seconds` and the
 `analytics_event` table `/heartbeat` relays feature events into; `0017_manual_licenses.sql` is the `source` /
 `organization_name` / `expires_at` / `revoked_at` / `note` columns that turn `license_issuance` into the ledger for
@@ -409,9 +412,9 @@ Rerun `pnpm --filter @cmdr/api-server types:gen` after editing bindings or vars 
 
 ## Cron handler
 
-A single `scheduled` handler serves two triggers: every 3 hours (`0 */3 * * *`, jobs 1–9) and the morning one
-(`30 4,5 * * *`, job 10 only, dispatched on `event.cron`). Every job goes through `runCronJob`, which isolates one job's
-failure from the rest and raises the alarm for it (§ Cron alarms):
+A single `scheduled` handler serves three triggers, told apart by `event.cron`: every 3 hours (`0 */3 * * *`, jobs 1–9),
+the morning one (`30 4,5 * * *`, job 10 only), and the usage rollup's (`45 3,6,9 * * *`, job 11 only). Every job goes
+through `runCronJob`, which isolates one job's failure from the rest and raises the alarm for it (§ Cron alarms):
 
 1. **The board** (every invocation, first): `fileCrashCards`, `fileErrorReportCards`, `fileFeedbackCards`, then
    `postAmendmentsToBoard` file every pending report as a card. § The reports repo. Then `applyCardRatings` sets the
@@ -510,6 +513,9 @@ failure from the rest and raises the alarm for it (§ Cron alarms):
       health.
     - Its healthcheck report is failure-only: the check's period is the three-hour tick, and a success ping from the
       morning trigger would only blur it.
+11. **Usage rollup** (its own trigger, failure-only on the healthcheck too): `handleUsageRollup` computes the
+    dashboard's heavy usage numbers. Its watchdog, `checkUsageRollupFreshness`, runs on the 12:00 UTC three-hour tick.
+    `src/admin/DETAILS.md` § Usage rollup.
 
 The default export uses the object form (`{ fetch, scheduled }`) required for cron support. The Hono `app` is also
 exported as a named export so tests can use `app.request()`.
@@ -619,6 +625,9 @@ triage value live in the other columns, and there's no privacy reason to lose th
 - **`stuck_renovate_prs`** (migration `0035`): a row lives while its Renovate PR is stuck; the next tick that sees it
   closed or unstuck deletes it. A PR number, title, and link, check names, a CI state, and times; no personal data. §
   Stuck Renovate PRs.
+- **`usage_rollup`** (migration `0039`): four rows of counts, replaced every night from `heartbeat`, `install_summary`,
+  and `analytics_event`. No install ids, so there's nothing in it to find or delete for a privacy request, and what a
+  sweep or a deletion takes from the source tables leaves these counts with the next run.
 - **`cron_job_streaks`**: a row lives only while a cron job keeps throwing; its next clean run deletes it. A job label
   and a tick time, no personal data. § Cron alarms.
 - **`license_adjustments`**: never swept, for the same audit reason; it's how we know a license was revoked by a refund.
@@ -1161,8 +1170,8 @@ Rollback, in order of reach:
 
 Deployed to `api.getcmdr.com` via a Cloudflare custom domain (declared in `wrangler.toml` `[[routes]]`).
 `license.getcmdr.com` is a permanent alias for existing app versions. Fallback URL:
-`cmdr-license-server.veszelovszki.workers.dev`. The cron trigger (`0 */3 * * *`) is declared in `wrangler.toml` under
-`[triggers]` and deploys automatically with `wrangler deploy`.
+`cmdr-license-server.veszelovszki.workers.dev`. The cron triggers (§ Cron handler) are declared in `wrangler.toml` under
+`[triggers]` and deploy automatically with `wrangler deploy`.
 
 **CPU cap.** `[limits] cpu_ms = 1000` in `wrangler.toml` is a cost guard: Workers Paid bills CPU by the millisecond and
 defaults to 30 s per invocation, so a runaway loop under load could run up the bill. The slowest invocation in 30 days

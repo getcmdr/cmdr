@@ -47,24 +47,27 @@ describe('rolloutHeadline', () => {
   it("reads yesterday's share, days after the release", () => {
     expect(rolloutHeadline({ version: '0.61.0', publishedAt: '2026-08-01T10:00:00Z' }, days, today)).toEqual({
       kind: 'daysAfter',
+      day: '2026-08-09',
       version: '0.61.0',
       daysAfter: 8,
       share: 0.75,
     })
   })
 
-  it('says "on release day" for a release published yesterday', () => {
+  it('says "on release day" for a release published on the last counted day', () => {
     expect(rolloutHeadline({ version: '0.61.0', publishedAt: '2026-08-09T10:00:00Z' }, days, today)).toEqual({
       kind: 'onReleaseDay',
+      day: '2026-08-09',
       version: '0.61.0',
       share: 0.75,
     })
   })
 
-  it('has no share for a release published today: no complete day exists on it yet', () => {
+  it('has no share for a release newer than the last counted day', () => {
     expect(rolloutHeadline({ version: '0.62.0', publishedAt: '2026-08-10T08:00:00Z' }, days, today)).toEqual({
-      kind: 'releasedToday',
+      kind: 'notCountedYet',
       version: '0.62.0',
+      day: '2026-08-09',
     })
   })
 
@@ -72,6 +75,7 @@ describe('rolloutHeadline', () => {
     const fallback = { version: '0.61.0', publishedAt: null, why: 'githubUnavailable' } as const
     expect(rolloutHeadline(fallback, days, today)).toEqual({
       kind: 'noReleaseDate',
+      day: '2026-08-09',
       version: '0.61.0',
       share: 0.75,
       why: 'githubUnavailable',
@@ -87,38 +91,40 @@ describe('rolloutHeadline', () => {
 })
 
 describe('rolloutSentence', () => {
+  const day = '2026-08-09'
+
   it('names the share, the version, and the days since release', () => {
-    expect(rolloutSentence({ kind: 'daysAfter', version: '0.61.0', daysAfter: 8, share: 0.75 })).toBe(
-      '75% of active installs ran v0.61.0 yesterday, 8 days after its release',
+    expect(rolloutSentence({ kind: 'daysAfter', day, version: '0.61.0', daysAfter: 8, share: 0.75 })).toBe(
+      '75% of active installs ran v0.61.0 on 2026-08-09, 8 days after its release',
     )
-    expect(rolloutSentence({ kind: 'daysAfter', version: '0.61.0', daysAfter: 1, share: 0.4 })).toBe(
-      '40% of active installs ran v0.61.0 yesterday, 1 day after its release',
+    expect(rolloutSentence({ kind: 'daysAfter', day, version: '0.61.0', daysAfter: 1, share: 0.4 })).toBe(
+      '40% of active installs ran v0.61.0 on 2026-08-09, 1 day after its release',
     )
   })
 
   it('never prints a share or "−1 days" for a release published today', () => {
-    expect(rolloutSentence({ kind: 'releasedToday', version: '0.62.0' })).toBe(
-      'v0.62.0 came out today; its first full day is tomorrow',
+    expect(rolloutSentence({ kind: 'notCountedYet', version: '0.62.0', day })).toBe(
+      'v0.62.0 came out after 2026-08-09, the last day counted',
     )
   })
 
-  it('reads "on release day" for a release published yesterday', () => {
-    expect(rolloutSentence({ kind: 'onReleaseDay', version: '0.62.0', share: 0.12 })).toBe(
-      '12% of active installs ran v0.62.0 yesterday, its release day',
+  it('reads "on release day" for a release published on the last counted day', () => {
+    expect(rolloutSentence({ kind: 'onReleaseDay', day, version: '0.62.0', share: 0.12 })).toBe(
+      '12% of active installs ran v0.62.0 on 2026-08-09, its release day',
     )
   })
 
   it('drops the day count for a version with no stable release, and dashes an unknown share', () => {
-    expect(rolloutSentence({ kind: 'noReleaseDate', version: '0.61.0', share: null, why: 'noStableRelease' })).toBe(
-      '– of active installs ran v0.61.0 yesterday',
-    )
+    expect(
+      rolloutSentence({ kind: 'noReleaseDate', day, version: '0.61.0', share: null, why: 'noStableRelease' }),
+    ).toBe('– of active installs ran v0.61.0 on 2026-08-09')
   })
 
   // Regression: a 401 from GitHub on prod (2026-11-17) read as a plain "no release date" headline.
   it('says GitHub could not load when that is why the release date is missing', () => {
-    expect(rolloutSentence({ kind: 'noReleaseDate', version: '0.61.0', share: 0.64, why: 'githubUnavailable' })).toBe(
-      "64% of active installs ran v0.61.0 yesterday; GitHub couldn't load, so its release date is unknown",
-    )
+    expect(
+      rolloutSentence({ kind: 'noReleaseDate', day, version: '0.61.0', share: 0.64, why: 'githubUnavailable' }),
+    ).toBe("64% of active installs ran v0.61.0 on 2026-08-09; GitHub couldn't load, so its release date is unknown")
   })
 })
 

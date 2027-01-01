@@ -55,7 +55,11 @@ export function createSqliteD1(options: { before?: string; sizeAfter?: number } 
 
   const statement = (sql: string, args: SQLInputValue[] = []) => ({
     bind: (...bound: unknown[]) => statement(sql, bound as SQLInputValue[]),
-    all: () => Promise.resolve({ results: sqlite.prepare(sql).all(...args), success: true }),
+    all: () => {
+      const results = sqlite.prepare(sql).all(...args)
+      // D1 bills every row a statement READS; SQLite doesn't say, so the rows it returned stand in.
+      return Promise.resolve({ results, success: true, meta: { rows_read: results.length, duration: 0 } })
+    },
     first: () => Promise.resolve(sqlite.prepare(sql).get(...args) ?? null),
     run: () => {
       const result = sqlite.prepare(sql).run(...args)

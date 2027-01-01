@@ -8,7 +8,8 @@ endpoints (`/admin/stats`, `/admin/downloads`, `/admin/active-users`, `/admin/up
 and `funnel-countries.ts` its per-country totals, `/admin/funnel/countries`. `feature-usage.ts` holds
 `/admin/feature-usage` and `featureUsageDefinitions`, the one feature → event mapping (a new event is one line there).
 `active-installs.ts` holds `/admin/active-installs`: per-day DAU, WAU, MAU, app hours, and versions, plus installs per
-version over the last 7, 30, and 90 complete days.
+version over the last 7, 30, and 90 complete days. `usage-rollup.ts` computes those last two nightly for the dashboard
+(`/admin/usage-rollup/:name`).
 
 ## Must-knows
 
@@ -18,10 +19,10 @@ version over the last 7, 30, and 90 complete days.
   dashboard's Licenses page reads the last of those: `../licensing/DETAILS.md` § The licenses listing.
 - **In every response, `null` means "unknown" and `0` means a real zero.** The dashboard renders `null` as a dash, so
   collapsing the two invents data: an unreachable Listmonk, or a D7 cohort younger than eight days, is NOT zero.
-- **An aggregate wins over the live query, and both are unioned.** `/admin/downloads` prefers the
-  `downloads_daily_unique` rollup and falls back to counting live rows for days still inside the retention window (same
-  pattern `/admin/update-activity` uses over `daily_active_users`). Query only the live table and every pre-sweep unique
-  count reads as zero.
+- **An aggregate wins over the live query; both are unioned.** `/admin/downloads` prefers the `downloads_daily_unique`
+  rollup and falls back to counting live rows for days still inside the retention window (same pattern
+  `/admin/update-activity` uses over `daily_active_users`). Query only the live table and every pre-sweep count reads
+  zero.
 - **`/admin/config-shape` counts each install's LATEST heartbeat only, and keeps `app_version` on every row.** The
   config shape is sparse, so an absent key means "on the default" OR "the setting didn't exist in that build"; only the
   dashboard's per-version defaults manifest separates those, and it needs the version to do it. ❌ Never sum the
@@ -36,8 +37,10 @@ version over the last 7, 30, and 90 complete days.
 - **`FunnelDay.byCountry` must sum to the day**: `assembleFunnel` builds the day from its slices, and every query groups
   by country rather than running once per country. DETAILS § Per-day funnel.
 - **An install's version on a day is its highest by `compareVersions`, ❌ never SQL `MAX(app_version)`**: string order
-  puts `0.9.0` above `0.10.0`. `/admin/active-installs` reads raw beats and folds in TypeScript, since a `GROUP BY` over
-  the beat window doubled its D1 reads. DETAILS § Active installs.
+  puts `0.9.0` above `0.10.0`. DETAILS § Active installs.
+- **The dashboard reads the nightly rollup, ❌ never the live `/admin/feature-usage` or `/admin/active-installs`**: a
+  few at once got D1 to refuse queries, app traffic's too. The rollup stores counts, ❌ no install ids. DETAILS § Usage
+  rollup.
 - **A query over `analytics_event` must read each event row once.** D1 bills rows read, temp tables included: a
   `VALUES`-map join behind `/admin/feature-usage` read 970,000 rows for 120,000 events. DETAILS § Feature usage.
 - **UA-family aggregation reads `resolveUaFamily` (`../user-agent.ts`)**, ❌ never a fresh classification of the raw UA:

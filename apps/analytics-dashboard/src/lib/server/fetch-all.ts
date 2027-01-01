@@ -72,7 +72,7 @@ export interface AcquisitionData extends SelectionEnvelope {
  * feature usage, and feedback & errors.
  */
 export interface ProductData extends SelectionEnvelope {
-  /** The heartbeat population per day and per version window; `data: null` on a Worker without the endpoint. */
+  /** The heartbeat population per day and per version window; `data: null` until the nightly rollup has run. */
   activeInstalls: SourceResult<ActiveInstallsData | null>
   /** Update-check reach, the DAU chart's dotted context line. */
   cloudflare: SourceResult<CloudflareData>
@@ -87,7 +87,7 @@ export interface ProductData extends SelectionEnvelope {
   license: SourceResult<LicenseData>
   feedbackAndErrors: SourceResult<FeedbackAndErrorsData>
   settingsAdoption: SourceResult<SettingsAdoption>
-  featureUsage: SourceResult<FeatureUsagePeriods>
+  featureUsage: SourceResult<FeatureUsagePeriods | null>
 }
 
 /**
@@ -107,7 +107,7 @@ export interface DashboardData extends SelectionEnvelope {
   license: SourceResult<LicenseData>
   feedbackAndErrors: SourceResult<FeedbackAndErrorsData>
   settingsAdoption: SourceResult<SettingsAdoption>
-  featureUsage: SourceResult<FeatureUsagePeriods>
+  featureUsage: SourceResult<FeatureUsagePeriods | null>
 }
 
 const sourceTimeoutMs = 20_000
@@ -295,11 +295,11 @@ export function fetchSettingsAdoptionSource(
   )
 }
 
-/** The Product page's feature usage: complete days ending yesterday, plus the window before for the change. */
+/** The Product page's feature usage from the nightly rollup, plus the window before for the change. */
 export function fetchFeatureUsagePeriodsSource(
   env: DashboardEnv,
   selection: DashboardSelection,
-): Promise<SourceResult<FeatureUsagePeriods>> {
+): Promise<SourceResult<FeatureUsagePeriods | null>> {
   return guardedFetch(env.LICENSE_SERVER_ADMIN_TOKEN, 'Feature usage', () =>
     fetchFeatureUsagePeriods(
       { LICENSE_SERVER_ADMIN_TOKEN: env.LICENSE_SERVER_ADMIN_TOKEN, WORKER_BASE_URL: env.WORKER_BASE_URL },
