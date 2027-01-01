@@ -117,3 +117,21 @@ fn ranking_against_importance_weights_does_not_allocate_per_folder() {
         "{cost} allocations ranking {matches} matches (budget {BUDGET})" // allowed-pluralize-noun: a measurement message whose counts are thousands, never one
     );
 }
+
+#[test]
+fn a_words_query_does_not_allocate_per_folder() {
+    // Nearly every match leaves a word to its folders, and the synthetic tree deals files
+    // round-robin, so the climbs pass thousands of them. Ranked too: several words have
+    // bands of their own.
+    let query = SearchQuery {
+        pattern_type: PatternType::Words,
+        count_only: false,
+        ..count_only("e report")
+    };
+    let (cost, matches) = per_arena_cost(&query, true);
+    assert!(matches > 5_000, "the fixture should match plenty, got {matches}");
+    assert!(
+        cost < 2 * BUDGET,
+        "{cost} allocations for {matches} matches (budget twice {BUDGET}: a regex per word)" // allowed-pluralize-noun: a measurement message whose counts are thousands, never one
+    );
+}

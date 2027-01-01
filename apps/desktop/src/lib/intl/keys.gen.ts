@@ -6101,6 +6101,7 @@ export type MessageKey =
   | 'search.imageResults.similarTo'
   | 'search.imageResults.title'
   | 'search.notAFolderToast'
+  | 'search.placeholder.filename'
   | 'search.recent.runAria'
   | 'search.runHint'
   | 'search.runTitle'

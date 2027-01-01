@@ -7,7 +7,7 @@ beforeEach(() => withCapabilities('colorTags'))
 
 describe('readSearchText', () => {
   it('reads colors, quoted names, and several tags beside other words', () => {
-    expect(readSearchText('tag:red,"To do" report *.pdf')).toEqual({
+    expect(readSearchText('tag:red,"To do" report *.pdf', 'filename')).toEqual({
       tags: ['red', 'To do'],
       name: 'report *.pdf',
       hasTagWord: true,
@@ -15,18 +15,26 @@ describe('readSearchText', () => {
   })
 
   it('leaves a search without a tag word as it was typed', () => {
-    expect(readSearchText('two  spaces')).toEqual({ tags: [], name: 'two  spaces', hasTagWord: false })
+    expect(readSearchText('two  spaces', 'filename')).toEqual({ tags: [], name: 'two  spaces', hasTagWord: false })
   })
 
   it('keeps a tag word nobody finished as text, so it never asks for every file', () => {
     for (const text of ['tag:', 'tag:"To d']) {
-      expect(readSearchText(text)).toEqual({ tags: [], name: text, hasTagWord: true })
+      expect(readSearchText(text, 'filename')).toEqual({ tags: [], name: text, hasTagWord: true })
     }
+  })
+
+  it('keeps a quoted phrase whole, a `tag:` inside it included', () => {
+    expect(readSearchText('tag:red "two  spaces" x', 'filename').name).toBe('"two  spaces" x')
+    expect(readSearchText('app/"two  spaces" tag:red', 'filename').name).toBe('app/"two  spaces"')
+    expect(readSearchText('"a tag:red"', 'filename')).toEqual({ tags: [], name: '"a tag:red"', hasTagWord: false })
+    // A regular expression has no phrases, and neither has what the AI wrote.
+    expect(readSearchText('"a tag:red', 'regex')).toEqual({ tags: ['red'], name: '"a', hasTagWord: true })
   })
 
   it('takes a tag word as plain text where files have no tags', () => {
     onTestFinished(withCapabilities())
-    expect(readSearchText('tag:red')).toEqual({ tags: [], name: 'tag:red', hasTagWord: false })
+    expect(readSearchText('tag:red', 'filename')).toEqual({ tags: [], name: 'tag:red', hasTagWord: false })
   })
 })
 
@@ -47,7 +55,7 @@ describe('tagExamples', () => {
     macCallsRed('Màu đỏ')
     const [example] = tagExamples()
     expect(example.query).toBe('tag:"màu đỏ"')
-    expect(readSearchText(example.query)).toEqual({ tags: ['màu đỏ'], name: '', hasTagWord: true })
+    expect(readSearchText(example.query, 'filename')).toEqual({ tags: ['màu đỏ'], name: '', hasTagWord: true })
   })
 
   it("offers nothing while the system's name isn't known", () => {

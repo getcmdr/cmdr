@@ -71,7 +71,7 @@ fn a_mac_stem_ranks_a_name_in_either_form_alike() {
     // APFS keeps whichever form the writer used, so the same name in either form
     // must land in the same band, whichever form the stem was typed in (#955).
     for typed in ["caf\u{e9}", "cafe\u{301}"] {
-        let stem = stem_for(&plain_query(typed), &NameRules::MACOS);
+        let stem = stem_for(&plain_query(typed), &NameRules::MACOS, None);
         for (nfc, nfd, band) in [
             ("caf\u{e9}", "cafe\u{301}", MatchQuality::Exact),
             ("Caf\u{e9}-terrace.jpg", "Cafe\u{301}-terrace.jpg", MatchQuality::Prefix),
@@ -85,7 +85,7 @@ fn a_mac_stem_ranks_a_name_in_either_form_alike() {
 
 #[test]
 fn a_linux_stem_ranks_only_the_form_typed() {
-    let stem = stem_for(&plain_query("caf\u{e9}"), &NameRules::LINUX);
+    let stem = stem_for(&plain_query("caf\u{e9}"), &NameRules::LINUX, None);
     assert_eq!(stem.classify("caf\u{e9}", false), MatchQuality::Exact);
     assert_eq!(stem.classify("cafe\u{301}", false), MatchQuality::Other);
 }
@@ -463,4 +463,45 @@ fn is_empty_tracks_whether_any_weight_was_recorded() {
     weights.insert("/Users/me", 0.1);
     assert!(!weights.is_empty(), "one weight makes it non-empty");
     assert_eq!(weights.len(), 1);
+}
+
+#[derive(serde::Deserialize)]
+struct Cases {
+    bands: Vec<BandCase>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BandCase {
+    text: String,
+    exact: Vec<String>,
+    prefix: Vec<String>,
+    phrase: Vec<String>,
+    all_words: Vec<String>,
+    some_words: Vec<String>,
+}
+
+/// The cases the dialog's re-rank of a live run (`lib/search/live-ranking.ts`) is held to
+/// as well, so a drive with no index doesn't order the same rows differently.
+#[test]
+fn the_shared_cases_land_in_the_bands_the_dialog_gives_them() {
+    let cases: Cases = serde_json::from_str(include_str!("../words_cases.json")).expect("the shared cases parse");
+    for case in cases.bands {
+        let query = SearchQuery {
+            pattern_type: PatternType::Words,
+            ..plain_query(&case.text)
+        };
+        let stem = stem_for(&query, &NameRules::MACOS, None);
+        for (names, band) in [
+            (&case.exact, MatchQuality::Exact),
+            (&case.prefix, MatchQuality::Prefix),
+            (&case.phrase, MatchQuality::Other),
+            (&case.all_words, MatchQuality::WordsInName),
+            (&case.some_words, MatchQuality::SomeWordsAbove),
+        ] {
+            for name in names {
+                assert_eq!(stem.classify(name, true), band, "{:?} on {name:?}", case.text);
+            }
+        }
+    }
 }

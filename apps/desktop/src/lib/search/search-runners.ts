@@ -56,7 +56,7 @@ export async function buildRunQuery(defaultScopePath: string): Promise<SearchQue
     query.namePattern = aiPattern && aiPattern.trim() ? aiPattern : null
     query.patternType = aiKind === 'regex' ? 'regex' : 'glob'
   }
-  const text = readSearchText(query.namePattern ?? '')
+  const text = readSearchText(query.namePattern ?? '', getMode())
   query.namePattern = text.name || null
   if (text.tags.length > 0) query.tags = text.tags
   const scopeStr = getScope().trim()
@@ -160,7 +160,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     },
     rank: (entries) =>
       rankLiveResults(entries, {
-        query: readSearchText(getMode() === 'ai' ? (getLastAiPattern() ?? getQuery()) : getQuery()).name,
+        query: readSearchText(getMode() === 'ai' ? (getLastAiPattern() ?? getQuery()) : getQuery(), getMode()).name,
         mode: getMode(),
         caseSensitive: getCaseSensitive(),
       }),

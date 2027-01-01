@@ -8,6 +8,8 @@ import { hasCapability } from '#lib/platform/index.js'
 import { namedTags, parseFilter, writeTags } from '#lib/file-explorer/pane/type-to-jump/tag-filter-grammar.js'
 import { currentRedTagName } from '#lib/file-explorer/selection/system-color-tags.svelte.js'
 import type { QueryDialogEmptyExample } from '#lib/query-ui/query-dialog-config.js'
+import type { SearchMode } from '#lib/query-ui/query-filter-state.svelte.js'
+import { phraseEnd } from './words'
 
 export interface SearchText {
   /** The tags it names; a match carries any of them. */
@@ -18,10 +20,23 @@ export interface SearchText {
   hasTagWord: boolean
 }
 
-/** Splits the text. Where files have no Finder tags, `tag:` is plain text, as in the pane filter. */
-export function readSearchText(text: string): SearchText {
+/** The end of the word at `start`, whose quoted phrases (`"holiday photos"`) keep their spaces. */
+function wordWithPhrasesEnd(text: string, start: number): number {
+  let at = start
+  while (at < text.length && text[at] !== ' ') {
+    const opensPhrase = text[at] === '"' && (at === start || text[at - 1] === '/')
+    at = opensPhrase ? phraseEnd(text, at) : at + 1
+  }
+  return at
+}
+
+/**
+ * Splits the text. Where files have no Finder tags, `tag:` is plain text, as in the pane filter. Only
+ * Filename mode has quoted phrases: in a regular expression, a quotation mark is one more letter.
+ */
+export function readSearchText(text: string, mode: SearchMode): SearchText {
   if (!hasCapability('colorTags')) return { tags: [], name: text, hasTagWord: false }
-  const parsed = parseFilter(text)
+  const parsed = mode === 'filename' ? parseFilter(text, wordWithPhrasesEnd) : parseFilter(text)
   const tags = namedTags(parsed)
   // `tag:` alone, still being typed. Its empty name would ask for every file there is.
   if (tags.length === 0 && parsed.name === '') return { tags, name: text, hasTagWord: parsed.hasTagWord }

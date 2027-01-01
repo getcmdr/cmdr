@@ -426,8 +426,15 @@ fn bench_query_allocations() {
         ("word", "report"),
         ("extension", "*.pdf"),
         ("one letter", "e"),
+        ("words: none", "zqxj wvut"),
+        ("words: two", "report pdf"),
+        ("words: rare", "cargo.lock src"),
+        ("words: letter", "e report"),
     ] {
-        let full = as_the_app_asks(pattern);
+        let mut full = as_the_app_asks(pattern);
+        if label.starts_with("words") {
+            full.pattern_type = PatternType::Words;
+        }
         let scan = SearchQuery {
             count_only: true,
             skip_index: false,

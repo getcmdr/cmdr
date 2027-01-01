@@ -17,8 +17,9 @@ use std::time::Duration;
 
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::path_hash::hash_path;
+use cmdr_search::RowMatcher;
 use cmdr_search::arena::reconstruct_path_from_index;
-use cmdr_search::matcher::{AskedTags, Candidate, CompiledQuery, Evaluator};
+use cmdr_search::matcher::{AskedTags, CompiledQuery, Evaluator};
 use cmdr_search::{ARENA_ROOT_ID, RowSet};
 
 use super::Ground;
@@ -320,19 +321,15 @@ impl SearchRows for GroundSource<'_> {
             return Ok(HashSet::new());
         };
         // A query that won't compile says why in the search itself, which compiles it again.
-        let Ok(compiled) = CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host()) else {
+        let home_dir = crate::search::host_home_dir();
+        let Ok(compiled) = CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host(), home_dir.as_deref())
+        else {
             return Ok(HashSet::new());
         };
+        let mut matcher = RowMatcher::new(&compiled, arena, self.prefix, home_dir.as_deref());
         let matching: Vec<i64> = (0..arena.len())
             .filter(|&row| !self.left_out.contains(row))
-            .filter(|&row| {
-                compiled.matches(&Candidate {
-                    name: arena.name(row),
-                    is_directory: arena.is_directory(row),
-                    size: arena.size(row),
-                    modified_at: arena.modified_at(row),
-                })
-            })
+            .filter(|&row| matcher.matches(row))
             .map(|row| arena.id(row))
             .collect();
         let tags = self.tags_of(&matching)?;

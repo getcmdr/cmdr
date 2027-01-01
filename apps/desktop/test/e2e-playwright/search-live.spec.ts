@@ -18,9 +18,12 @@
  * dialog.
  */
 
+import fs from 'fs'
+import path from 'path'
+
 import { waitBudget } from './wait-budget.js'
 import { test, expect } from './fixtures.js'
-import { ensureAppReady, pollUntil } from './helpers.js'
+import { dismissAllToasts, dispatchMenuCommand, ensureAppReady, pollUntil } from './helpers.js'
 import { ensureMcpClient, mcpNavToPath } from '../e2e-shared/mcp-client.js'
 import {
   SEARCH_OVERLAY,
@@ -145,5 +148,71 @@ test.describe('Search dialog: a live search over unindexed ground', () => {
     expect(await textOf(tauriPage, LIVE_REGION)).toContain('results')
 
     await closeSearchDialog(tauriPage)
+  })
+
+  test('finds words in any order, the folders above included', async ({ tauriPage }) => {
+    fs.mkdirSync(path.join(walkGroundPath(), 'app1'))
+    fs.mkdirSync(path.join(walkGroundPath(), 'app2'))
+    fs.writeFileSync(path.join(walkGroundPath(), 'app1', 'package.json'), '{}\n')
+    fs.writeFileSync(path.join(walkGroundPath(), 'app1', 'readme.md'), 'walk ground\n')
+    fs.writeFileSync(path.join(walkGroundPath(), 'app2', 'package.json'), '{}\n')
+    await mcpNavToPath('left', walkGroundPath())
+    await makeLocalVolumeUnindexed()
+    await openSearchDialog(tauriPage)
+    await resetSearchDialog(tauriPage)
+
+    await setSearchInputValue(tauriPage, 'package app1')
+    await tauriPage.evaluate(`(function(){
+        var overlay = document.querySelector(${JSON.stringify(SEARCH_OVERLAY)});
+        if (overlay) overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    })()`)
+
+    expect(await pollUntil(tauriPage, async () => (await tauriPage.count(RESULT_ROWS)) > 0, waitBudget(30000))).toBe(
+      true,
+    )
+    expect(await pollUntil(tauriPage, async () => (await tauriPage.count(STOP_BUTTON)) === 0, waitBudget(60000))).toBe(
+      true,
+    )
+    expect(await tauriPage.count(RESULT_ROWS)).toBe(1)
+    const row = await textOf(tauriPage, RESULT_ROWS)
+    expect(row).toContain('package.json')
+    expect(row).toContain('app1')
+
+    await closeSearchDialog(tauriPage)
+  })
+
+  test('quick find keeps a name with a space in one piece', async ({ tauriPage }) => {
+    fs.writeFileSync(path.join(walkGroundPath(), 'holiday photos.txt'), 'walk ground\n')
+    fs.writeFileSync(path.join(walkGroundPath(), 'photos of a holiday.txt'), 'walk ground\n')
+    await mcpNavToPath('left', walkGroundPath())
+    await makeLocalVolumeUnindexed()
+
+    // The jump buffer, in one go: what's typed in the pane is another spec's business.
+    await tauriPage.evaluate(`(function(){
+        for (const key of 'holiday photos') {
+            var el = document.activeElement || document.body;
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true }));
+        }
+    })()`)
+    await dispatchMenuCommand(tauriPage, 'search.quickFind')
+
+    const row = (name: string) => `.file-pane.is-focused .file-entry[data-filename$="/walk-ground/${name}"]`
+    expect(
+      await pollUntil(
+        tauriPage,
+        async () => (await tauriPage.count(row('holiday photos.txt'))) === 1,
+        waitBudget(30000),
+      ),
+    ).toBe(true)
+    // The pane opened on the first row, so the walk goes on, and the toast it ends with is the one to close.
+    await expect
+      .poll(
+        async () =>
+          tauriPage.evaluate<string>(`[...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' ')`),
+        { timeout: waitBudget(60000) },
+      )
+      .toContain('Found 1 match')
+    expect(await tauriPage.count(row('photos of a holiday.txt'))).toBe(0)
+    await dismissAllToasts(tauriPage)
   })
 })

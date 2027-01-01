@@ -88,7 +88,7 @@ impl OpSelector {
         };
         // `Arena { entries: 0 }` never refuses a broad selector: the scope is one subtree the
         // agent named, and "everything in this folder" is a legitimate proposal.
-        CompiledQuery::compile(&query, Evaluator::Arena { entries: 0 }, &NameRules::host())
+        CompiledQuery::compile(&query, Evaluator::Arena { entries: 0 }, &NameRules::host(), None)
             .map_err(|e| SelectorRefusal::BadPattern { reason: e.to_string() })
     }
 
@@ -100,7 +100,7 @@ impl OpSelector {
         size: Option<u64>,
         modified_at: Option<u64>,
     ) -> bool {
-        compiled.matches(&Candidate {
+        compiled.matches_name_alone(&Candidate {
             name,
             is_directory: false,
             size,

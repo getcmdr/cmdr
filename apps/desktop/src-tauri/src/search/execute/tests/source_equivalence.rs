@@ -80,6 +80,39 @@ fn respelled_scope_cases() -> Vec<(&'static str, SearchQuery)> {
     ]
 }
 
+/// Searches by words, with the home folder (if any) each runs under. They're here and not
+/// among the goldens because the goldens pin what search answered before it had words.
+fn word_cases() -> Vec<(&'static str, Volume, Option<&'static str>, SearchQuery)> {
+    let words = |text: &str| SearchQuery {
+        pattern_type: PatternType::Words,
+        ..named(text)
+    };
+    const HOME: Option<&str> = Some("/cmdr-golden/Docs");
+    vec![
+        ("words_one", Volume::Root, None, words("report")),
+        ("words_name_and_folder", Volume::Root, None, words("report archive")),
+        ("words_any_order", Volume::Root, None, words("pdf report")),
+        ("words_phrase", Volume::Root, None, words("\"old-report\" cmdr")),
+        ("words_accented", Volume::Root, None, words("caf\u{e9} terrace")),
+        ("words_folders_only", Volume::Root, None, words("golden archive docs")),
+        ("words_home", Volume::Root, HOME, words("~ report")),
+        ("words_above_home", Volume::Root, HOME, words("golden report")),
+        (
+            "words_pasted_path",
+            Volume::Root,
+            HOME,
+            words("/cmdr-golden/Docs/report"),
+        ),
+        ("words_share", Volume::Share, None, words("share report")),
+        (
+            "words_share_scoped",
+            Volume::Share,
+            None,
+            scoped(words("invoices pdf"), &["/Volumes/cmdr-golden-share/documents"]),
+        ),
+    ]
+}
+
 /// Every case's answer from both sources, under `rules`.
 fn both_answers(rules: NameRules) -> (BTreeMap<String, Value>, BTreeMap<String, Value>) {
     let dir = tempfile::tempdir().expect("a temp dir for the golden indexes");
@@ -95,6 +128,9 @@ fn both_answers(rules: NameRules) -> (BTreeMap<String, Value>, BTreeMap<String, 
     }
     for (name, home, query) in home_cases() {
         queries.push((name.to_string(), Volume::Root, Some(home), query));
+    }
+    for (name, volume, home, query) in word_cases() {
+        queries.push((name.to_string(), volume, home, query));
     }
     if rules == NameRules::host() {
         for (name, query) in respelled_scope_cases() {
@@ -157,4 +193,35 @@ fn memory_answers_every_golden_query_as_the_index_does_under_the_mac_rules() {
 fn memory_answers_every_golden_query_as_the_index_does_under_the_linux_rules() {
     let (from_index, from_memory) = both_answers(NameRules::LINUX);
     assert_same(&from_index, &from_memory);
+}
+
+#[test]
+fn words_find_what_they_name_through_the_index() {
+    let (from_index, _) = both_answers(NameRules::MACOS);
+    let paths = |case: &str| -> Vec<String> {
+        let entries = from_index[case]["entries"]
+            .as_array()
+            .expect("the case answers with rows");
+        entries
+            .iter()
+            .map(|entry| entry["path"].as_str().expect("a row has a path").to_string())
+            .collect()
+    };
+    assert_eq!(paths("words_name_and_folder"), ["/cmdr-golden/Archive/old-report.zip"]);
+    assert_eq!(
+        paths("words_any_order"),
+        [
+            "/cmdr-golden/Docs/Report.PDF",
+            "/cmdr-golden/Projects/report-2026.pdf",
+            "/cmdr-golden/Projects/report.pdf"
+        ]
+    );
+    assert_eq!(paths("words_home"), ["/cmdr-golden/Docs/Report.PDF"]);
+    assert_eq!(paths("words_pasted_path"), paths("words_home"));
+    assert!(!paths("words_above_home").contains(&"/cmdr-golden/Docs/Report.PDF".to_string()));
+    assert_eq!(paths("words_folders_only"), Vec::<String>::new());
+    assert_eq!(
+        paths("words_share"),
+        ["/Volumes/cmdr-golden-share/documents/report.txt"]
+    );
 }

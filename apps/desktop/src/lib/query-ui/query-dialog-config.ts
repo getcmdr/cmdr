@@ -273,6 +273,11 @@ export interface QueryDialogConfig<E = unknown> {
    */
   runHintCopy?: string
   /**
+   * What the empty bar says in Filename mode, for a dialog whose text means more than one pattern
+   * (Search's words). Omit it to take the shared `queryUi.bar.placeholder.filename`.
+   */
+  filenamePlaceholder?: string
+  /**
    * Overrides the run button's tooltip and accessible name (filename / regex modes; AI
    * mode keeps its own). Search sets it so the button VOICES what Enter does that
    * auto-apply won't: look through folders that aren't indexed yet (Decision 7).

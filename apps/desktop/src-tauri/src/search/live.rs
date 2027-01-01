@@ -138,7 +138,7 @@ impl WalkJudge<'_> {
         }
         let own = batch.roots.iter().filter_map(|root| root.entry.as_ref());
         for entry in own.chain(batch.entries.iter().map(|found| &found.entry)) {
-            if !walked::matches_walked(self.compiled, entry) {
+            if !walked::matches_walked(self.compiled, entry, self.home_dir) {
                 continue;
             }
             let path = entry.path.to_string_lossy();

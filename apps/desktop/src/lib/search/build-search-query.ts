@@ -16,12 +16,13 @@ import { MAX_LISTED_RESULTS } from '#lib/query-ui/result-paging.js'
 /**
  * Builds a `SearchQuery` from the current Search state. AI mode goes through
  * `translateSearchQuery` first and then populates state before this is called.
- * The backend `patternType` is derived from `mode`: filename maps to glob, regex
- * to regex. AI mode (which only reaches here after AI translation flipped the
- * mode) maps to glob as a safe default.
+ * The backend `patternType` is derived from `mode`: filename maps to words, regex
+ * to regex. AI mode maps to glob, whose text is one piece of one name: what the
+ * model is told a pattern means (`search-runners.ts` puts its pattern in).
  */
 export function buildSearchQuery(core: QueryFilterState, extras: SearchExtrasState): SearchQuery {
   const q = core.buildBaseSearchQuery()
+  if (core.getMode() === 'filename') q.patternType = 'words'
   if (!extras.getExcludeSystemDirs()) {
     q.excludeSystemDirs = false
   }

@@ -101,6 +101,7 @@ pub fn summarize_query_for_diagnostics(query: &SearchQuery) -> String {
             let mode = match query.pattern_type {
                 PatternType::Glob => "glob",
                 PatternType::Regex => "regex",
+                PatternType::Words => "words",
             };
             let chars = pattern.chars().count();
             if chars == pattern.len() {
@@ -379,6 +380,18 @@ pub fn to_index_relative(path: &str, index_root: Option<&str>) -> Option<String>
     let path_buf = AppPathBuf::parse(path, flavor).ok()?;
     let rest = path_buf.strip_volume_prefix(&root)?;
     Some(format!("/{}", rest.wire()))
+}
+
+/// `folder` with the home folder written as `~`, the way a result row shows it. Only whole
+/// folder names count: home `/Users/test_user` is no ancestor of `/Users/test_userid`.
+pub(crate) fn home_relative(folder: &str, home_dir: Option<&str>) -> String {
+    match home_dir
+        .and_then(|home| folder.strip_prefix(home))
+        .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+    {
+        Some(rest) => format!("~{rest}"),
+        None => folder.to_string(),
+    }
 }
 
 /// `root` as an app path, with the grammar its shape names: POSIX for a `/…` root,

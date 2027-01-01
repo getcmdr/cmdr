@@ -671,6 +671,7 @@
                 aiHighlight={runner.highlightedFields.has('query')}
                 {showRunHint}
                 runHintCopy={config.runHintCopy ?? tString('queryUi.bar.runHint')}
+                filenamePlaceholder={config.filenamePlaceholder}
                 runTitleOverride={config.runTitleOverride}
                 showEnterHint={enterAction === 'run-search'}
                 recentOpen={recent.isOpen}
