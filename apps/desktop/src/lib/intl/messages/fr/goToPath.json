@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Recherche dans ce dossier…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Ce dossier n’a pas répondu à temps. Appuyez de nouveau sur la touche Tab pour quitter ce champ.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} dossier sur {countText}. Continuez la saisie pour affiner la liste.} many {{shown} dossiers sur {countText}. Continuez la saisie pour affiner la liste.} other {{shown} dossiers sur {countText}. Continuez la saisie pour affiner la liste.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "Chemin complété : {path}",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# dossier correspond} many {# dossiers correspondent} other {# dossiers correspondent}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Annuler",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

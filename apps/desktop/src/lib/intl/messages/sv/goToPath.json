@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Söker i den här mappen…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Den här mappen svarade inte i tid. Tryck på tabbtangenten igen för att lämna fältet.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} av {countText} mapp. Fortsätt skriva för att begränsa listan.} other {{shown} av {countText} mappar. Fortsätt skriva för att begränsa listan.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "Fyllde i {path}",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# mapp matchar} other {# mappar matchar}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Avbryt",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

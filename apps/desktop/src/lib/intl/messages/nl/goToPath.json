@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Zoeken in deze map…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Deze map reageerde niet op tijd. Druk nog eens op de Tab-toets om dit veld te verlaten.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} van {countText} map. Typ verder om de lijst korter te maken.} other {{shown} van {countText} mappen. Typ verder om de lijst korter te maken.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "{path} ingevuld",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# map komt overeen} other {# mappen komen overeen}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Annuleer",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

@@ -4375,7 +4375,7 @@
     "distinct": ["tag"],
     "en": "tab",
     "match": ["tab", "tabs"],
-    "notMatch": ["tabs or line break*", "cpu tab"],
+    "notMatch": ["press tab", "tab key", "tabs or line break*", "cpu tab"],
     "sense": "A tab in a pane (several folders per pane)."
   },
   "tag": {
@@ -5214,5 +5214,11 @@
     "sense": "Starting an operation that waits in the queue right away, beside the one it waited for. Distinct from resuming a paused one.",
     "distinct": ["waiting", "operation-queue"],
     "notMatch": ["you can start now"]
+  },
+  "tab-key": {
+    "distinct": ["tab"],
+    "en": "Tab key",
+    "match": ["tab key", "press tab"],
+    "sense": "The Tab key on the keyboard, which completes a typed path in the \"Go to folder\" dialog or moves the focus on. Never a pane's tab."
   }
 }

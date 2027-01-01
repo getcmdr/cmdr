@@ -233,3 +233,6 @@ record the outcome in `terms.json` or `decisions.md`).
   naturally with «редагування» left out.
 - **Place after a filename** (`main.quit.editPlace`): «місце: «{server}»» stands for "on “{server}”", since the name can
   be a server or a phone; confirm it reads naturally in the list.
+- **Tab completion in Go to folder** (`goToPath.dialog.filledIn`, `goToPath.dialog.folderNoAnswer`), settled without the
+  pile: does «Шлях доповнено: {path}» sound natural from a screen reader, and does «вийти з цього поля» read as moving
+  on to the dialog's buttons, not as closing the dialog?

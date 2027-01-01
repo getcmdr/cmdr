@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Пошук у цій папці…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Ця папка не відповіла вчасно. Натисніть Tab ще раз, щоб вийти з цього поля.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} з {countText} папки. Продовжуйте вводити, щоб звузити список.} few {{shown} з {countText} папок. Продовжуйте вводити, щоб звузити список.} many {{shown} з {countText} папок. Продовжуйте вводити, щоб звузити список.} other {{shown} з {countText} папки. Продовжуйте вводити, щоб звузити список.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "Шлях доповнено: {path}",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# папка підходить} few {# папки підходять} many {# папок підходять} other {# папки підходять}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Скасувати",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

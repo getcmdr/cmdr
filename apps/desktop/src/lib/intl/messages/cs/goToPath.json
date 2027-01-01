@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Hledá se v této složce…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Tato složka neodpověděla včas. Dalším stisknutím klávesy Tab toto pole opustíte.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} z {countText} složky. Pište dál a seznam se zúží.} few {{shown} z {countText} složek. Pište dál a seznam se zúží.} many {{shown} z {countText} složky. Pište dál a seznam se zúží.} other {{shown} z {countText} složek. Pište dál a seznam se zúží.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "Doplněno: {path}",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# složka odpovídá zadání} few {# složky odpovídají zadání} many {# složky odpovídá zadání} other {# složek odpovídá zadání}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Zrušit",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

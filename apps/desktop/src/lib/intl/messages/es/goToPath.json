@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Buscando en esta carpeta…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Esta carpeta no ha respondido a tiempo. Pulsa de nuevo la tecla Tabulador para salir de este campo.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} de {countText} carpeta. Sigue escribiendo para acotar la lista.} many {{shown} de {countText} carpetas. Sigue escribiendo para acotar la lista.} other {{shown} de {countText} carpetas. Sigue escribiendo para acotar la lista.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "Ruta completada: {path}",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# carpeta coincide} many {# carpetas coinciden} other {# carpetas coinciden}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Cancelar",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

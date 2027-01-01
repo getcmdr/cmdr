@@ -4941,5 +4941,17 @@
     "sources": "no source names it; the everyday word, and the licensing.* catalog already says it",
     "confidence": "tentative",
     "accept": ["IT-afdeling"]
+  },
+  "tab-key": {
+    "chosen": "Tab-toets",
+    "confidence": "tentative",
+    "forms": "prose → de Tab-toets (Druk nog eens op de Tab-toets om …)",
+    "avoid": [
+      {
+        "form": "tabblad",
+        "why": "a tab in a pane, not the key"
+      }
+    ],
+    "sources": "goToPath.dialog.folderNoAnswer; parallels de Escape-toets in the catalog (reference pile absent, so no OS string cited)"
   }
 }

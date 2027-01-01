@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "Buscando nesta pasta…",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Esta pasta não respondeu a tempo. Pressione Tab de novo para sair deste campo.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} de {countText} pasta. Continue digitando para refinar a lista.} many {{shown} de {countText} pastas. Continue digitando para refinar a lista.} other {{shown} de {countText} pastas. Continue digitando para refinar a lista.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "Caminho preenchido: {path}",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# pasta corresponde} many {# pastas correspondem} other {# pastas correspondem}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Cancelar",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

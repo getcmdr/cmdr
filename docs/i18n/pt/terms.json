@@ -4539,5 +4539,11 @@
     "chosen": "equipe de TI",
     "sources": "no source names it; the everyday word, and the licensing.* catalog already says it",
     "confidence": "tentative"
+  },
+  "tab-key": {
+    "chosen": "Tab",
+    "forms": "Pressione Tab para …; a tecla Tab",
+    "confidence": "tentative",
+    "sources": "The name Brazilian PC keyboards print, by analogy with the shipped Pressione Enter para …; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

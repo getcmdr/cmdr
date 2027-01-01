@@ -158,3 +158,6 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
 - **A folder's own sort** (`menu.sort.pinFolder`, `menu.sort.unpinFolder`, `menu.sort.always*`), settled without the
   pile: do `Всегда так сортировать эту папку` and `Сортировать эту папку как все остальные` read as a way in and its way
   back?
+- **Tab completion in Go to folder** (`goToPath.dialog.filledIn`, `goToPath.dialog.folderNoAnswer`), settled without the
+  pile: does `Путь дополнен: {path}` sound natural from a screen reader, and does `выйти из этого поля` read as moving
+  on to the dialog's buttons, not as closing the dialog?

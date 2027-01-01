@@ -4754,5 +4754,11 @@
     "accept": ["renov", "renuev"],
     "sources": "MS TBX \"renew\" (extending a membership): renovar; the licensing.* catalog already says it",
     "confidence": "high"
+  },
+  "tab-key": {
+    "chosen": "Tabulador",
+    "forms": "la tecla Tabulador; Pulsa de nuevo la tecla Tabulador para … (es-419: Presiona)",
+    "confidence": "tentative",
+    "sources": "Spanish name of the key, by analogy with the shipped la tecla Esc / la tecla Suprimir; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

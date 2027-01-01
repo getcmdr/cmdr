@@ -4458,5 +4458,11 @@
     "accept": ["Gia hạn"],
     "sources": "MS TBX \"renew\" (extending a membership): gia hạn; the licensing.* catalog already says it",
     "confidence": "high"
+  },
+  "tab-key": {
+    "chosen": "Tab",
+    "forms": "phím Tab (Nhấn phím Tab lần nữa để …); the word phím sets the key apart from a tab in a pane, also tab",
+    "confidence": "tentative",
+    "sources": "parallels the enter-key ruling (nhấn Enter) and phím Escape; catalog goToPath.dialog.folderNoAnswer; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

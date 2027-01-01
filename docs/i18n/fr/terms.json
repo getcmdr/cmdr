@@ -4882,5 +4882,11 @@
     "accept": ["renouvel"],
     "sources": "MS TBX \"renew\" (extending a membership): renouveler; the licensing.* catalog already says it",
     "confidence": "high"
+  },
+  "tab-key": {
+    "chosen": "Tab",
+    "forms": "la touche Tab; Appuyez sur la touche Tab pour …",
+    "confidence": "tentative",
+    "sources": "The name French PC keyboards print, by analogy with the shipped la touche Échap / la touche Entrée; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

@@ -721,3 +721,9 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   pile isn't on that machine, so wording rests on the termbase and shipped neighbors. `term-consistency` and `termbase`
   sweep the whole locale, so older drift keeps every language red and hides a batch's own finding; scope them to
   `--keys-file` as `stale` is. The values file was written by a script, for 13 `values.json` files at once. (all)
+- Tab completes a path batch (`goToPath.dialog.folderNoAnswer` and four more, #2673, cloud container): the key names
+  rest on shipped strings, since the reference pile isn't in a cloud container; es "Tabulador" and fr "Tab" are the ones
+  most worth a look in macOS. (all)
+  - Process: `i18n:check-locale` takes minutes per language when translators run side by side, and a way to run its
+    termbase step alone would help; `i18n:term` taking several words, and `i18n:values` searching by value, would
+    replace the small lookups each translator wrote. (all)

@@ -63,6 +63,26 @@
   "@goToPath.dialog.resultCountMore": {
     "sourceHash": "7923e43"
   },
+  "goToPath.dialog.lookingInFolder": "In diesem Ordner wird gesucht …",
+  "@goToPath.dialog.lookingInFolder": {
+    "sourceHash": "1fa9913"
+  },
+  "goToPath.dialog.folderNoAnswer": "Dieser Ordner hat nicht rechtzeitig geantwortet. Drücke die Tabulatortaste noch einmal, um dieses Feld zu verlassen.",
+  "@goToPath.dialog.folderNoAnswer": {
+    "sourceHash": "a780522"
+  },
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} von {countText} Ordner. Tippe weiter, um die Liste einzugrenzen.} other {{shown} von {countText} Ordnern. Tippe weiter, um die Liste einzugrenzen.}}",
+  "@goToPath.dialog.firstFolders": {
+    "sourceHash": "1ee9fa5"
+  },
+  "goToPath.dialog.filledIn": "{path} eingetragen",
+  "@goToPath.dialog.filledIn": {
+    "sourceHash": "fe3f325"
+  },
+  "goToPath.dialog.folderCount": "{count, plural, one {# Ordner passt} other {# Ordner passen}}",
+  "@goToPath.dialog.folderCount": {
+    "sourceHash": "11b8fad"
+  },
   "goToPath.dialog.cancel": "Abbrechen",
   "@goToPath.dialog.cancel": {
     "sourceHash": "19766ed"

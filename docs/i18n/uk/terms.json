@@ -5425,5 +5425,18 @@
     "chosen": "Запустити зараз",
     "confidence": "tentative",
     "sources": "the catalog says Хто запустив for an operation"
+  },
+  "tab-key": {
+    "chosen": "Tab",
+    "accept": ["Tab"],
+    "forms": "stays Latin: Натисніть Tab ще раз, щоб …; with a noun for case → клавіша Tab",
+    "avoid": [
+      {
+        "form": "вкладка",
+        "why": "a tab in a pane, not the key"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "parallels the enter-key ruling (натисніть Enter, клавішу Enter); catalog goToPath.dialog.folderNoAnswer; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

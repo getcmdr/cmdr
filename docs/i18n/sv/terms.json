@@ -4650,5 +4650,18 @@
     "sources": "no source names it; the everyday word, and the licensing.* catalog already says it",
     "confidence": "tentative",
     "accept": ["IT-team"]
+  },
+  "tab-key": {
+    "chosen": "tabbtangenten",
+    "accept": ["Tabb"],
+    "confidence": "tentative",
+    "forms": "prose → tabbtangenten (Tryck på tabbtangenten igen för att …); a terse hint may use the bare key name Tabb",
+    "avoid": [
+      {
+        "form": "flik",
+        "why": "a tab in a pane, not the key"
+      }
+    ],
+    "sources": "goToPath.dialog.folderNoAnswer; parallels returtangent and mellanslagstangent in the catalog (reference pile absent, so no OS string cited)"
   }
 }

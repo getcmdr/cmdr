@@ -5125,5 +5125,17 @@
     "forms": "agrees with its noun: Vorheriger / Nächster Treffer, Vorherige / Nächste Datei (the file viewer's Go menu), zur nächsten Datei; the viewer's status-bar hint Nächste / Vorherige, with Datei left out; wizard Next → Weiter",
     "confidence": "tentative",
     "sources": "catalog, used throughout (viewer.search.previous, menu.tab.previousTab, commands.queueCursorUp.label, onboarding.wizard.next); not checked against the reference pile"
+  },
+  "tab-key": {
+    "chosen": "Tabulatortaste",
+    "confidence": "tentative",
+    "forms": "prose → die Tabulatortaste (Drücke die Tabulatortaste noch einmal, um …)",
+    "avoid": [
+      {
+        "form": "Tab alone",
+        "why": "in Cmdr a Tab is a tab in a pane, so the key needs its full name"
+      }
+    ],
+    "sources": "goToPath.dialog.folderNoAnswer; parallels Eingabetaste and Leertaste in the catalog (reference pile absent, so no OS string cited)"
   }
 }

@@ -4744,5 +4744,18 @@
     "chosen": "立即开始",
     "confidence": "tentative",
     "sources": "the catalog says 未开始 for not started"
+  },
+  "tab-key": {
+    "chosen": "Tab 键",
+    "accept": ["Tab"],
+    "avoid": [
+      {
+        "form": "标签页",
+        "why": "a tab in a pane, not the key"
+      }
+    ],
+    "forms": "按 Tab 键 + verb (再按一次 Tab 键会离开输入框)",
+    "confidence": "tentative",
+    "sources": "parallels the enter-key ruling (按 Enter 键); catalog goToPath.dialog.folderNoAnswer; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

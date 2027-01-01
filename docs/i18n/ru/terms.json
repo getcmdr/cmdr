@@ -6850,5 +6850,18 @@
     "chosen": "Запустить сейчас",
     "confidence": "tentative",
     "sources": "Nautilus Запустить; the catalog says Кто запустил for an operation"
+  },
+  "tab-key": {
+    "chosen": "Tab",
+    "accept": ["Tab"],
+    "forms": "stays Latin: Нажмите Tab еще раз, чтобы …; with a noun for case → клавиша Tab",
+    "avoid": [
+      {
+        "form": "вкладка",
+        "why": "a tab in a pane, not the key"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "parallels the enter-key ruling (Нажмите Enter …) and the tab ruling's note that the key reads «Tab»; catalog goToPath.dialog.folderNoAnswer; not yet checked against the reference pile (absent when ruled, 2027-01-01)"
   }
 }

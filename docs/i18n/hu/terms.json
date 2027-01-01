@@ -5105,5 +5105,17 @@
     "accept": ["megújít", "újítsd meg", "megújul", "meg nem újul", "újít"],
     "sources": "MS TBX \"renew\" (extending a membership): megújítás; the licensing.* catalog already says it",
     "confidence": "high"
+  },
+  "tab-key": {
+    "chosen": "Tab billentyű",
+    "confidence": "tentative",
+    "forms": "with a base word: a Tab billentyűt, a Tab billentyűvel (Nyomd meg újra a Tab billentyűt, ha …)",
+    "avoid": [
+      {
+        "form": "lap",
+        "why": "a tab in a pane, not the key"
+      }
+    ],
+    "sources": "goToPath.dialog.folderNoAnswer; parallels az Enter billentyű and az Escape billentyű in the catalog (reference pile absent, so no OS string cited)"
   }
 }

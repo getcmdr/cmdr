@@ -5174,5 +5174,12 @@
     "chosen": "Spustit hned",
     "confidence": "high",
     "sources": "Double Commander Start → Spustit"
+  },
+  "tab-key": {
+    "chosen": "Tab",
+    "accept": ["Tab", "tabulátor"],
+    "forms": "key name stays Tab: klávesa Tab, klávesou Tab",
+    "confidence": "high",
+    "sources": "macOS KeyboardSettings Tab, AppKit tabulátor in prose (both as recorded in the tab ruling's note)"
   }
 }
