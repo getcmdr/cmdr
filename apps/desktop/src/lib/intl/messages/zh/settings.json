@@ -1551,9 +1551,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {停止输入 1 秒后，搜索就会开始。AI 搜索会产生费用，所以会等你按 Enter 键。关闭这一项时，按 Enter 键或选择运行按钮。} other {停止输入 1 秒后，搜索就会开始。AI 搜索会产生费用，所以会等你按 Enter 键。关闭这一项时，按 Enter 键或点按运行按钮。}}",
+  "settings.search.autoApply.description": "{platform, select, windows {停止输入片刻后，搜索就会开始。AI 搜索会产生费用，所以会等你按 Enter 键。关闭这一项时，按 Enter 键或选择运行按钮。} other {停止输入片刻后，搜索就会开始。AI 搜索会产生费用，所以会等你按 Enter 键。关闭这一项时，按 Enter 键或点按运行按钮。}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "边输入边运行名称和正则搜索。AI 搜索会等你按 Enter 键。",
   "@settings.search.autoApply.summary": {

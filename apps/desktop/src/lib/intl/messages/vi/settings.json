@@ -1550,9 +1550,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Tìm kiếm bắt đầu 1 giây sau khi bạn ngừng gõ. Tìm kiếm AI chờ bạn nhấn Enter vì chúng tốn tiền. Khi tắt mục này, hãy nhấn Enter hoặc chọn nút chạy.} other {Tìm kiếm bắt đầu 1 giây sau khi bạn ngừng gõ. Tìm kiếm AI chờ bạn nhấn Enter vì chúng tốn tiền. Khi tắt mục này, hãy nhấn Enter hoặc bấm nút chạy.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Tìm kiếm bắt đầu giây lát sau khi bạn ngừng gõ. Tìm kiếm AI chờ bạn nhấn Enter vì chúng tốn tiền. Khi tắt mục này, hãy nhấn Enter hoặc chọn nút chạy.} other {Tìm kiếm bắt đầu giây lát sau khi bạn ngừng gõ. Tìm kiếm AI chờ bạn nhấn Enter vì chúng tốn tiền. Khi tắt mục này, hãy nhấn Enter hoặc bấm nút chạy.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Chạy tìm kiếm theo tên và biểu thức chính quy ngay khi bạn gõ. Tìm kiếm AI chờ bạn nhấn Enter.",
   "@settings.search.autoApply.summary": {

@@ -1555,9 +1555,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Les recherches démarrent 1 seconde après la fin de votre saisie. Les recherches par IA attendent la touche Entrée, car elles coûtent de l’argent. Quand cette option est désactivée, appuyez sur Entrée ou sélectionnez le bouton de lancement.} other {Les recherches démarrent 1 seconde après la fin de votre saisie. Les recherches par IA attendent la touche Entrée, car elles coûtent de l’argent. Quand cette option est désactivée, appuyez sur Entrée ou cliquez sur le bouton de lancement.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Les recherches démarrent un instant après la fin de votre saisie. Les recherches par IA attendent la touche Entrée, car elles coûtent de l’argent. Quand cette option est désactivée, appuyez sur Entrée ou sélectionnez le bouton de lancement.} other {Les recherches démarrent un instant après la fin de votre saisie. Les recherches par IA attendent la touche Entrée, car elles coûtent de l’argent. Quand cette option est désactivée, appuyez sur Entrée ou cliquez sur le bouton de lancement.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Lance les recherches par nom et par regex pendant la frappe. Les recherches par IA attendent la touche Entrée.",
   "@settings.search.autoApply.summary": {

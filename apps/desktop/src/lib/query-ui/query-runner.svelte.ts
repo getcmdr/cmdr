@@ -697,8 +697,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
    *      previous run's rows. Checked FIRST, before the mode / setting gates, so emptying
    *      the bar clears the list no matter how runs are triggered.
    *   1. AI mode never auto-applies (AI calls cost money; user must opt in).
-   *   2. `search.autoApply === false`, or "Don't use the index" is on: user runs every query
-   *      explicitly.
+   *   2. `search.autoApply === false`, or "Don't use the index" is on: only Enter runs a query.
    *   3. IME composition is in progress.
    */
   function scheduleSearch(): void {
@@ -707,7 +706,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       resetToEmptyState()
       return
     }
-    const { state, filterChipsExtras } = deps.getConfig()
+    const { state, filterChipsExtras, autoApplyDelayMs } = deps.getConfig()
     if (state.getMode() === 'ai') {
       // A standing filter keeps the state runnable, so gate 0 doesn't catch this one.
       if (state.getQuery().trim() === '') abandonTranslation()
@@ -715,9 +714,12 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     }
     if (!deps.isAutoApplyEnabled() || filterChipsExtras.skipIndex) return
     if (imeComposing) return
-    debounceTimer = setTimeout(() => {
-      void autoApply()
-    }, SEARCH_AUTO_APPLY_DEBOUNCE_MS)
+    debounceTimer = setTimeout(
+      () => {
+        void autoApply()
+      },
+      autoApplyDelayMs?.(state.getQuery()) ?? SEARCH_AUTO_APPLY_DEBOUNCE_MS,
+    )
   }
 
   function autoApply(): Promise<void> {

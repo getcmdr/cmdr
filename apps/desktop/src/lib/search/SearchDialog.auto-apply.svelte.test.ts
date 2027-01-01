@@ -170,9 +170,9 @@ describe('SearchDialog auto-apply', () => {
       expect(searchFilesMock).not.toHaveBeenCalled()
 
       // End composition: the parent resets the debounce and we should get exactly one fire after
-      // SEARCH_AUTO_APPLY_DEBOUNCE_MS.
+      // SEARCH_WORD_DELAY_MS.
       input.dispatchEvent(new CompositionEvent('compositionend'))
-      vi.advanceTimersByTime(999)
+      vi.advanceTimersByTime(199)
       expect(searchFilesMock).not.toHaveBeenCalled()
       vi.advanceTimersByTime(1)
       await Promise.resolve()

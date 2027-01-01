@@ -45,7 +45,7 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
 - **Every list PAGES** (30 rows, +200 as its end scrolls into view, `result-paging.ts`). `config.loadMore` re-asks the
   LAST RUN's question, ❌ never re-reads `state` (an unrun edit would splice another query's rows in); a page only
   appends unseen rows, by path. DETAILS § Paging.
-- **AI mode never auto-applies** (cost); filename/regex do, behind `search.autoApply` (1,000 ms, IME-gated). An AI
+- **AI mode never auto-applies** (cost); filename/regex do, behind `search.autoApply` (debounced, IME-gated). An AI
   translation overwrites `query` + `mode`, so `getLastAiPrompt()` holds what the user typed.
 - **Type-in-AI is leave-alone-if-null; size/date reset first. ❌ Don't "consistency-fix" this**: each AI run resets
   `sizeFilter` / `dateFilter` or a prior filter leaks, while `applyTypeFromAi` writes only on non-null `isDirectory`.

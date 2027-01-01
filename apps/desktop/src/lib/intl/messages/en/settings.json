@@ -1936,9 +1936,9 @@
     "description": "Label for the toggle that runs searches automatically as you type. In Settings > Behavior > Search.",
     "screenshot": "settings-behavior-search.png"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Searches start 1 second after you stop typing. AI searches wait for Enter because they cost money. When this is off, press Enter or select the run button.} other {Searches start 1 second after you stop typing. AI searches wait for Enter because they cost money. When this is off, press Enter or click the run button.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Searches start a moment after you stop typing. AI searches wait for Enter because they cost money. When this is off, press Enter or select the run button.} other {Searches start a moment after you stop typing. AI searches wait for Enter because they cost money. When this is off, press Enter or click the run button.}}",
   "@settings.search.autoApply.description": {
-    "description": "The longer text behind the ⓘ after the auto-apply-searches switch’s label. \"1 second\" is a literal delay. \"AI\" = artificial intelligence. \"Enter\" is the keyboard key name; use the locale’s key name. The Windows branch says “select” where the other says “click”, following each OS’s own wording.",
+    "description": "The longer text behind the ⓘ after the auto-apply-searches switch’s label. The moment is a fraction of a second, or a whole one after a single letter. \"AI\" = artificial intelligence. \"Enter\" is the keyboard key name; use the locale’s key name. The Windows branch says “select” where the other says “click”, following each OS’s own wording.",
     "screenshot": "settings-behavior-search.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
