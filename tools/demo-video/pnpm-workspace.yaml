@@ -19,7 +19,7 @@ overrides:
   # Dependabot alerts #207–#209 (2026-12-01): Remotion's bundler and CLI still resolve
   # `cross-spawn` 7.0.6, `ws` 8.21.0, and `terser` 5.51.2. All three fixes are in-major. Alert #213
   # (2026-12-05) raised the `cross-spawn` floor to 7.1.1 (GHSA-w3gc-668g-rf8f).
-  cross-spawn@7: ^7.1.1
+  cross-spawn@7: ^8.0.0
   terser@5: ^5.51.3
   ws@8: ^8.23.4
   # GHSA-2xrw-5p2q-h55j: a parse that can take all memory, fixed in 4.3.3. Only `cosmiconfig` uses it.
