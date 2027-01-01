@@ -9,7 +9,7 @@ import type {
 } from '../../funnel.js'
 import { unknownCountry } from '../../acquisition-countries.js'
 import { cacheGet, cacheSet } from '../cache.js'
-import { fetchWorkerEndpoint } from './worker-endpoint.js'
+import { fetchWorkerEndpoint, WorkerHttpError } from './worker-endpoint.js'
 import {
   authenticateUmami,
   fetchUmamiDailyEventSeries,
@@ -519,7 +519,7 @@ async function fetchExtraCountry(
 
 /**
  * Fetch the api-server funnel and index it by day. Asks for the full window first and falls back to the
- * older worker's 90-day cap if that's refused. Throws when both fail (caller catches).
+ * older worker's 90-day cap if that's refused (400). Throws on anything else (caller catches).
  */
 async function fetchWorkerFunnel(env: FunnelEnv, now: Date, fetchDays: number): Promise<WorkerFunnel> {
   const get = (days: number) =>
@@ -530,7 +530,9 @@ async function fetchWorkerFunnel(env: FunnelEnv, now: Date, fetchDays: number): 
     )
   try {
     return indexWorkerFunnel(await get(fetchDays), buildFunnelDateList(fetchDays, now)[0])
-  } catch {
+  } catch (e) {
+    // Only a refused window earns the retry: a failing worker may be out of database budget already.
+    if (!(e instanceof WorkerHttpError && e.status === 400)) throw e
     return indexWorkerFunnel(await get(legacyWorkerMaxDays), buildFunnelDateList(legacyWorkerMaxDays, now)[0])
   }
 }

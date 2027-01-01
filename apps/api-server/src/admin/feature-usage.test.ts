@@ -114,6 +114,13 @@ describe('the feature-usage queries against real SQLite', () => {
     })
   })
 
+  it('reads a split property an event does not carry as "(none)"', async () => {
+    const { d1, sqlite } = seeded()
+    event(sqlite, 'anal_b', 'ask_cmdr_turn', '2026-11-03T10:00:00.000Z')
+    const { features } = await queryFeatureUsage(d1, { since })
+    expect(byId(features, 'ask-cmdr').parts).toContainEqual({ key: '(none)', installs: 1, events: 1 })
+  })
+
   it('tells AI rename from AI file organization by verb, and counts a server group as neither', async () => {
     const { d1 } = seeded()
     const { features } = await queryFeatureUsage(d1, { since })
@@ -240,7 +247,7 @@ describe('the mapping', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('never lets one stored event match two features (the CASE takes the first arm)', () => {
+  it('never lets one stored event match two features (the first match wins)', () => {
     // One claim per (event, value); `null` is "every row of this event".
     const claims = featureUsageDefinitions.flatMap((def) =>
       def.matches.flatMap((m) => (m.values ?? [null]).map((value) => ({ id: def.id, event: m.event, value }))),
@@ -252,6 +259,16 @@ describe('the mapping', () => {
         .map((b) => `${a.event}: ${a.id} and ${b.id}`),
     )
     expect(clashes).toEqual([])
+  })
+
+  it('keeps the mapping out of the SQL, so no event is compared with every feature', () => {
+    const sql = featureUsageSql(featureUsageDefinitions, true)
+    for (const def of featureUsageDefinitions) expect(sql).not.toContain(`THEN '${def.id}'`)
+  })
+
+  it('refuses a mapping that reads two properties off one event', () => {
+    const two = [{ id: 'x', name: 'X', matches: [{ event: 'e', prop: 'verb', values: ['a'] }], split: 'mode' }]
+    expect(() => featureUsageSql(two)).toThrow(/needs both verb and mode/)
   })
 
   it('refuses a token that could break out of the SQL', () => {

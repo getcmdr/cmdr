@@ -79,3 +79,29 @@ describe('fetchFunnelData caching', () => {
     expect(fetchMock.mock.calls.some(([url]) => url.includes('country=SE'))).toBe(true)
   })
 })
+
+describe('the worker funnel’s 90-day fallback', () => {
+  /** The `/admin/funnel` paths asked for when the worker answers `status` to all of them. */
+  async function workerPaths(status: number): Promise<string[]> {
+    clearMemoryCache()
+    const healthy = stubUpstreams(new Set())
+    const answer = { ok: false, status, text: () => Promise.resolve('no') }
+    const fetchMock = vi.fn((url: string) => (url.includes('/admin/funnel') ? Promise.resolve(answer) : healthy(url)))
+    vi.stubGlobal('fetch', fetchMock)
+    await fetchFunnelData(env, null, 181)
+    return fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes('/admin/funnel'))
+  }
+
+  it('asks an older worker, which refuses the window with a 400, for 90 days', async () => {
+    expect(await workerPaths(400)).toEqual([
+      'https://worker.example.com/admin/funnel?days=181',
+      'https://worker.example.com/admin/funnel?days=90',
+    ])
+  })
+
+  // Regression anchor (2027-01-01): the worker's 500 meant its database was overloaded, and the fallback
+  // answered that with a second heavy query.
+  it('leaves a worker that is failing alone', async () => {
+    expect(await workerPaths(500)).toEqual(['https://worker.example.com/admin/funnel?days=181'])
+  })
+})

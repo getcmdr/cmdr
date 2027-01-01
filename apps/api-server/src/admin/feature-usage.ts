@@ -149,18 +149,6 @@ function propSql(prop: string): string {
   return `CAST(json_extract(e.properties_json, '$.${assertSafeToken(prop)}') AS TEXT)`
 }
 
-function matchSql(match: FeatureEventMatch): string {
-  const event = `e.event = ${quoted(match.event)}`
-  if (match.prop === undefined || match.values === undefined) return event
-  return `${event} AND ${propSql(match.prop)} IN (${match.values.map(quoted).join(', ')})`
-}
-
-function splitSql(split: string | undefined): string {
-  if (split === undefined) return 'NULL'
-  if (split === 'event') return 'e.event'
-  return `COALESCE(${propSql(split)}, '(none)')`
-}
-
 /** `pane_navigated`'s partial index on `(volume_kind, occurred_at)`, migration `0036`. */
 export const paneNavigatedVolumeKindIndex = 'idx_analytics_event_pane_navigated_volume_kind'
 
@@ -199,10 +187,11 @@ function indexedValues(definitions: readonly FeatureUsageDefinition[], propIndex
 }
 
 /**
- * One row per (feature, part, install) in the window, with that install's event count; the totals and
- * breakdowns fold in `assembleFeatureUsage`. `?1` is the window start as an RFC 3339 UTC string, the
- * shape `occurred_at` is stored in, so the window is a range on an `(…, occurred_at)` index. `bounded`
- * adds the exclusive end, `?2`, in the same shape.
+ * One row per (event, value, install) in the window, with that install's event count, where `value` is the
+ * one property the mapping reads off that event (`eventValueProps`); `toUsageRows` turns them into
+ * features. `?1` is the window start as an RFC 3339 UTC string, the shape `occurred_at` is stored in, so
+ * the window is a range on an `(…, occurred_at)` index. `bounded` adds the exclusive end, `?2`, in the
+ * same shape.
  *
  * It's a `UNION ALL` of index ranges, each grouped on its own (`branchSql`): the plain events through
  * `idx_analytics_event_event_occurred`, and each `propIndexes` event (`pane_navigated`) through its own
@@ -210,16 +199,11 @@ function indexedValues(definitions: readonly FeatureUsageDefinition[], propIndex
  * navigation again (~80% of the mapped rows; 264,000 rows per 30-day window on production, 2026-12-18,
  * which with the report's other reads tipped D1 into "DB is overloaded").
  *
- * The mapping is compiled into `CASE` arms, interpolated (every token passes `assertSafeToken`) rather
- * than bound: D1 caps a statement at 100 bound parameters. A row takes the FIRST arm it matches, so
- * one stored event counts toward one feature at most; `feature-usage.test.ts` pins that no two
- * matches overlap.
- *
- * ❌ Don't "simplify" this into a join against a `VALUES` map, or into SQL-side `COUNT(DISTINCT)` over a
- * shared CTE. D1 bills every row a statement reads, temp tables included, and on production (30d,
- * 2026-11-11) those shapes read 970,000 and 6,600,000 rows: the planner re-read `pane_navigated`, by far
- * the biggest event, once per volume kind, or scanned the whole map once per event. This shape reads
- * each wanted event in the window once. `DETAILS.md` § Feature usage.
+ * ❌ Keep the feature mapping out of the SQL. As `CASE` arms it compared every event in the window with
+ * every mapped name, twice, which was about half the query's CPU, and D1 refuses ALL queries, app traffic
+ * included, once a 10-second window costs too much. A join against a `VALUES` map is worse still (970,000
+ * rows read, production, 2026-11-11). This shape reads each wanted event in the window once.
+ * `DETAILS.md` § Feature usage.
  */
 export function featureUsageSql(definitions: readonly FeatureUsageDefinition[], bounded = false): string {
   const range = `e.occurred_at >= ?1${bounded ? ' AND e.occurred_at < ?2' : ''}`
@@ -254,11 +238,9 @@ export function featureUsageSql(definitions: readonly FeatureUsageDefinition[], 
 }
 
 /**
- * One branch: the `CASE` arms for its own events over one index range, grouped per (feature, part,
- * install). Each branch aggregates on its own because a `UNION ALL` under a shared `GROUP BY` runs as a
- * co-routine whose every row D1 bills a second time. Branches read disjoint events, so a (feature, part,
- * install) can only repeat across them when one feature maps events from both, and `assembleFeatureUsage`
- * sums and dedupes those.
+ * One branch: its own events over one index range, grouped per (event, value, install). Each branch
+ * aggregates on its own because a `UNION ALL` under a shared `GROUP BY` runs as a co-routine whose every
+ * row D1 bills a second time. Branches read disjoint events, so no group repeats across them.
  */
 function branchSql(
   definitions: readonly FeatureUsageDefinition[],
@@ -266,21 +248,63 @@ function branchSql(
   from: string,
   where: string,
 ): string {
-  const arms = definitions.flatMap((def) =>
-    def.matches.filter((match) => events.includes(match.event)).map((match) => ({ def, match })),
-  )
-  const featureCase = arms.map(({ def, match }) => `WHEN ${matchSql(match)} THEN ${quoted(def.id)}`)
-  const partCase = arms.map(({ def, match }) => `WHEN ${matchSql(match)} THEN ${splitSql(def.split)}`)
-  return `SELECT feature, part, anal_id AS installId, COUNT(*) AS events
-  FROM (
-    SELECT e.anal_id AS anal_id,
-           CASE ${featureCase.join('\n                ')} END AS feature,
-           CASE ${partCase.join('\n                ')} END AS part
-      FROM ${from}
-     WHERE ${where}
-  )
- WHERE feature IS NOT NULL
- GROUP BY feature, part, anal_id`
+  return `SELECT e.event AS event, ${valueSql(definitions, events)} AS value, e.anal_id AS installId, COUNT(*) AS events
+  FROM ${from}
+ WHERE ${where}
+ GROUP BY 1, 2, 3`
+}
+
+/** The `value` column: each event's one property, or NULL for an event whose mapping reads none. */
+function valueSql(definitions: readonly FeatureUsageDefinition[], events: readonly string[]): string {
+  const props = eventValueProps(definitions)
+  const arms = events.flatMap((event) => {
+    const prop = props.get(event)
+    return prop === undefined ? [] : [`WHEN ${quoted(event)} THEN ${propSql(prop)}`]
+  })
+  return arms.length === 0 ? 'NULL' : `CASE e.event ${arms.join(' ')} END`
+}
+
+/**
+ * The property the mapping reads off each event: the one its matches filter on, or the one its feature
+ * splits by. One per event, since the query has one `value` column; a mapping that needs two throws.
+ */
+function eventValueProps(definitions: readonly FeatureUsageDefinition[]): Map<string, string> {
+  const props = new Map<string, string>()
+  for (const def of definitions) {
+    for (const match of def.matches) {
+      for (const prop of [match.prop, def.split === 'event' ? undefined : def.split]) {
+        if (prop === undefined) continue
+        const known = props.get(match.event)
+        if (known !== undefined && known !== prop) {
+          throw new Error(`feature-usage: ${match.event} needs both ${known} and ${prop}, but the query reads one`)
+        }
+        props.set(match.event, prop)
+      }
+    }
+  }
+  return props
+}
+
+/**
+ * Names each (event, value, install) group by feature and part, dropping the groups no feature maps. A
+ * group takes the FIRST match, so one stored event counts toward one feature at most;
+ * `feature-usage.test.ts` pins that no two matches overlap.
+ */
+function toUsageRows(definitions: readonly FeatureUsageDefinition[], rows: readonly EventRow[]): UsageRow[] {
+  return rows.flatMap(({ event, value, installId, events }) => {
+    const def = definitions.find((d) =>
+      d.matches.some(
+        (m) => m.event === event && (m.values === undefined || (value !== null && m.values.includes(value))),
+      ),
+    )
+    if (def === undefined) return []
+    return [{ feature: def.id, part: partOf(def, event, value), installId, events }]
+  })
+}
+
+function partOf(def: FeatureUsageDefinition, event: string, value: string | null): string | null {
+  if (def.split === undefined) return null
+  return def.split === 'event' ? event : (value ?? '(none)')
 }
 
 /**
@@ -354,9 +378,17 @@ export interface FeatureUsageResponse {
   features: FeatureUsage[]
 }
 
+/** One (event, value, install) group of `featureUsageSql`. */
+interface EventRow {
+  event: string
+  value: string | null
+  installId: string
+  events: number
+}
+
 /**
- * One (feature, part, install) group from a `featureUsageSql` branch; the same triple can come once per
- * branch. `part` is NULL for an unsplit feature.
+ * One group named by feature (`toUsageRows`). The same (feature, part, install) can come more than once,
+ * from several events or values. `part` is null for an unsplit feature.
  */
 export interface UsageRow {
   feature: string
@@ -442,7 +474,7 @@ export async function queryFeatureUsage(
     db
       .prepare(featureUsageSql(definitions, bounded))
       .bind(...isoBounds)
-      .all<UsageRow>(),
+      .all<EventRow>(),
     db.prepare(seenEventsSql(definitions)).all<{ event: string; firstSeenAt: string }>(),
     db
       .prepare(activeInstallsSql(bounded))
@@ -452,7 +484,7 @@ export async function queryFeatureUsage(
   const firstSeen = new Map(seen.results.map((row) => [row.event, row.firstSeenAt]))
   return {
     activeInstalls: active?.installs ?? 0,
-    features: assembleFeatureUsage(definitions, usage.results, firstSeen, bounded),
+    features: assembleFeatureUsage(definitions, toUsageRows(definitions, usage.results), firstSeen, bounded),
   }
 }
 

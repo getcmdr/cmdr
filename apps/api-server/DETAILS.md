@@ -514,6 +514,17 @@ failure from the rest and raises the alarm for it (§ Cron alarms):
 The default export uses the object form (`{ fetch, scheduled }`) required for cron support. The Hono `app` is also
 exported as a named export so tests can use `app.request()`.
 
+## Unhandled route errors
+
+`app.onError` (`index.ts`) answers 500 and logs `<method> <route pattern> failed: <error>` beside the error itself. The
+message has to be spelled out: Workers logs print an `Error` as its `stack`, and D1's stack has no message in it
+(production logs, 2027-01-01), so a plain `console.error(e)` keeps the frames and drops the reason.
+
+Past 5xx answers: Workers logs reach back seven days (`POST /accounts/<id>/workers/observability/telemetry/query`,
+filter `$workers.event.response.status` >= 500). Further back, the zone's GraphQL `httpRequestsAdaptiveGroups` by
+`edgeResponseStatus` and `clientRequestPath` (sampled, about a month), with `d1AnalyticsAdaptiveGroups` and
+`d1QueriesAdaptiveGroups` for what the database was doing that minute.
+
 ## Cron alarms
 
 The cron jobs are the whole notification pipeline: the board, the report digest, retention, eviction. When one of them

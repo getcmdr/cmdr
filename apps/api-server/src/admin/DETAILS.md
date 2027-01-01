@@ -268,17 +268,24 @@ feature-status review reads it through the dashboard's `/api/report` (§ "Featur
   the heartbeat side compares `created_at` in SQLite's `YYYY-MM-DD HH:MM:SS`. Both bounds go in each side's own format:
   `occurred_at >= '<start>T00:00:00.000Z' AND occurred_at < '<end+1>T00:00:00.000Z'`, and
   `created_at >= '<start> 00:00:00' AND created_at < '<end+1> 00:00:00'`.
-- **Install ids never leave the Worker.** The query returns one row per (feature, part, install), and
-  `assembleFeatureUsage` folds those into counts before responding.
+- **Install ids never leave the Worker.** The query returns one row per (event, value, install); `toUsageRows` names
+  each by feature and part, and `assembleFeatureUsage` folds them into counts before responding.
 
-**Decision: `CASE` arms over a per-install `GROUP BY`, folded in TypeScript.** D1 bills every row a statement reads,
-temp tables included. Measured on production, 30d, 2026-11-11 (~120,000 mapped events in the window): a join against a
-`VALUES` map read 970,000 rows (the planner put the map outside and re-read `pane_navigated` once per mapped volume
-kind); forcing the event table outside with `CROSS JOIN` read 6.6 million (a full map scan per event row); the shipped
-shape reads 118,898, each event in the window once. The mapping is interpolated, not bound, because D1 caps a statement
-at 100 bound parameters; every token passes `assertSafeToken` first. `seenEventsSql` takes its names as a `json_each`
-list because D1 rejects a `UNION ALL` of 30 probes ("too many terms in compound SELECT", production, 2026-11-11), which
-plain SQLite accepts.
+**Decision: a per-install `GROUP BY` on the raw event and its one property, mapped to features in TypeScript.** D1 runs
+one query at a time and refuses every query, app traffic included, once a 10-second window costs too much, so this
+query's CPU matters as much as its rows. With the mapping as SQL `CASE` arms, each event in the window was compared with
+every mapped name twice: about 1,040 ms per 30-day window on production, the most expensive read of a dashboard load,
+and twice the plain branch's time for the shape here on a local 300,000-event seed (164 ms against 84 ms, `node:sqlite`,
+2027-01-01). On 2027-01-01 `/`, `/product`, and `/api/report` loaded within ten seconds on a cold cache, and D1 refused
+ten admin queries over two seconds (answers in about 10 ms, none of it app traffic).
+
+Each event has one `value`, the property its match filters on or its feature splits by; a mapping that needs two throws
+(`eventValueProps`). Rows read stay one per wanted event in the window. Shapes that read more, production, 30d,
+2026-11-11, ~120,000 mapped events: a join against a `VALUES` map 970,000 (the planner put the map outside and re-read
+`pane_navigated` once per mapped volume kind), the event table forced outside with `CROSS JOIN` 6.6 million. Event names
+are interpolated, not bound, because D1 caps a statement at 100 bound parameters; every token passes `assertSafeToken`
+first. `seenEventsSql` takes its names as a `json_each` list because D1 rejects a `UNION ALL` of 30 probes ("too many
+terms in compound SELECT", production, 2026-11-11), which plain SQLite accepts.
 
 **Decision: `pane_navigated` reads through its own partial index on `volume_kind`.** `pane_navigated` is ~80% of the
 mapped events and ~80% of it is `volume_kind=local`, which counts toward nothing. After usage roughly doubled in late

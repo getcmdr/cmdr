@@ -1,4 +1,6 @@
 import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import { routePath } from 'hono/route'
 import type { Bindings } from './types'
 import { licensing } from './licensing/licensing'
 import { admin } from './admin/admin'
@@ -69,6 +71,18 @@ app.route('/', linkCodes)
 app.route('/', cspReport)
 app.route('/', s3Prices)
 app.route('/', webhookGitHub)
+
+/**
+ * What a route lets through: a bare 500, as Hono answers by itself, with the error's message in the log.
+ * Workers logs print an `Error` as its `stack`, and D1's holds no message, so Hono's own
+ * `console.error(err)` kept the frames and lost the reason ("D1 DB is overloaded", say). The route
+ * pattern stands in for the path, which can carry a license code.
+ */
+app.onError((e, c) => {
+  if (e instanceof HTTPException) return e.getResponse()
+  console.error(`${c.req.method} ${routePath(c)} failed: ${String(e)}`, e)
+  return c.text('Internal Server Error', 500)
+})
 
 export { app }
 

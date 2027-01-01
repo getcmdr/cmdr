@@ -667,8 +667,9 @@ today.
   data, named in the legend in words so the meaning never rides on color alone. The bot meter has none on purpose.
 - **Compatible with an older worker.** Every new `FunnelDay` field is optional and maps to `null` when absent, so the
   section says "Not available yet" in place of zeros. An older worker refuses `?days=181` (400): the source retries at
-  90 days. Without `byCountry`, a country view's worker rows say "Not available yet for one country"
-  (`countries.worker: false`) rather than show global numbers as one country's.
+  90 days, on a 400 alone, since a 500 there usually means an overloaded D1. Without `byCountry`, a country view's
+  worker rows say "Not available yet for one country" (`countries.worker: false`) rather than show global numbers as one
+  country's.
 - **Country switching is client-side.** `funnel.ts` loads the totals plus a sparse per-country slice for the top 20
   countries by 90-day Umami visitors (worker installs when Umami is down) in one cached fetch: the worker's per-day
   `byCountry`, and per country one `/pageviews?country=` and one `/events/series?country=` (18 Umami calls with the
