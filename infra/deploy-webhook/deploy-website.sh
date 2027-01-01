@@ -55,6 +55,9 @@ fi
 # nginx.conf), so the new site only shows everywhere once the old copies are gone. The token can
 # only purge this zone's cache; systemd hands it over from `/etc/cmdr/deploy-webhook.env`
 # (README.md). The zone id isn't a secret.
+#
+# Only the website's hostname: a whole-zone purge also empties the analytics dashboard's cache (a
+# Worker on this zone), and its next load then asks the database for everything at once.
 echo "Purging Cloudflare's cache..."
 if [ -z "${CLOUDFLARE_PURGE_TOKEN:-}" ]; then
     echo "=== ERROR: CLOUDFLARE_PURGE_TOKEN isn't set, so visitors may see the old site for up to an hour ==="
@@ -65,7 +68,7 @@ if curl -fsS --max-time 30 --retry 3 --retry-all-errors -X POST \
     "https://api.cloudflare.com/client/v4/zones/$GETCMDR_ZONE_ID/purge_cache" \
     -H "Authorization: Bearer $CLOUDFLARE_PURGE_TOKEN" \
     -H "Content-Type: application/json" \
-    --data '{"purge_everything":true}' | grep -q '"success":true'; then
+    --data '{"hosts":["getcmdr.com"]}' | grep -q '"success":true'; then
     echo "=== Deployment succeeded ==="
 else
     echo "=== ERROR: Cache purge failed, so visitors may see the old site for up to an hour ==="

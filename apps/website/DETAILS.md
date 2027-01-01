@@ -192,7 +192,7 @@ was deleted.)
 - **Edge caching**: nginx sends `Cloudflare-CDN-Cache-Control` (edge-only, browsers ignore it) on pages and markdown (an
   hour) and on `.json` like `latest.json` (a minute); browsers still get `no-cache`. Cloudflare's cache rule for
   getcmdr.com caches only responses that declare a lifetime, so Caddy's other routes on the host (Listmonk, Umami,
-  PostHog, the deploy hook) and nginx's `/download/latest` redirects stay uncached. Every deploy purges the zone
+  PostHog, the deploy hook) and nginx's `/download/latest` redirects stay uncached. Every deploy purges that hostname
   (`infra/deploy-webhook/deploy-website.sh`). Link-preview bots (`TelegramBot`, `Twitterbot`, and so on) skip the edge
   cache, so they always reach nginx's access log; human page views served from the edge don't, and Umami counts them.
   nginx doesn't compress: Cloudflare only compresses with Brotli or zstd when the origin sends plain bytes (the demo's
