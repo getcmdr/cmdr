@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Slova z názvu nebo z nadřazených složek, nebo vzor s * a ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "Hledání spustíte klávesou Enter",
   "@search.runHint": {
     "sourceHash": "406d32e"

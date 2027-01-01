@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Szavak a fájl- és mappanevekből, vagy minta * és ? jelekkel",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "Nyomd meg az Entert a kereséshez",
   "@search.runHint": {
     "sourceHash": "406d32e"

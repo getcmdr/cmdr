@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Слова з назви файлу чи його папок або шаблон із * і ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f60677b"
+  },
   "search.runHint": "Натисніть Enter, щоб шукати",
   "@search.runHint": {
     "sourceHash": "406d32e"
