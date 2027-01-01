@@ -238,12 +238,6 @@
       "enabled": false
     },
     {
-      "description": "mimalloc stays on 0.1 until the heap census is reworked (`crates/cmdr-fs/src/process_memory/heap_census.rs`, in macOS builds with the `mimalloc` feature). In 3.7.3, `mi_heap_visit_blocks` no longer takes a null heap, and it collects each page's freed blocks as it walks, pages of running threads included, where 0.1.49 only read them. mimalloc now says that no other thread may allocate or free meanwhile, so a census in a running app could corrupt the heap (read in `src/arena/arena-heap.c`, 2027-01-01). Green CI proves nothing here: no CI lane runs the census's tests, and nothing can test that race.",
-      "matchPackageNames": ["mimalloc", "libmimalloc-sys"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
       "description": "The `typescript` package stays on 6, because the toolchain that loads it in-process can't take 7: 7.0 ships a `tsc` binary with no JS compiler API, and `typescript-eslint` (`<6.1.0`), `svelte-check` and `svelte2tsx` (`^5 || ^6`), and `@sveltejs/kit` (`^6`) all cap below it (checked 2026-11-10). TS 7 runs beside it as tsrs (the Rust port of TS 7.1): desktop and the dashboard carry `tsrs`, which `svelte-check --tsgo` reads in their svelte-check lanes, with TS 6 backstop lanes in CI (`scripts/check/checks/DETAILS.md` § svelte-check runs on TS 7 with a TS 6 backstop; adopted 2026-12-21), and the api-server typechecks on it. Lift this once those peer ranges cover 7.",
       "matchPackageNames": ["typescript"],
       "matchUpdateTypes": ["major"],

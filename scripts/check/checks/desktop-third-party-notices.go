@@ -258,23 +258,6 @@ type clarifiedFile struct {
 // stale checksum with a warning and a silent fall back to scanning.
 var licenseClarifications = []crateClarification{
 	{
-		crate:   "libmimalloc-sys",
-		license: "MIT",
-		// Ships the Rust wrapper's own MIT (`LICENSE.txt`, Octavian Oncescu) AND
-		// the vendored mimalloc C sources' MIT (Microsoft, Daan Leijen), and
-		// compiles the latter into the binary, so both copyright holders have to
-		// be credited. Naming both files also settles which one wins, since
-		// letting the filesystem decide credited only one of them, and which one
-		// depended on the machine. The v2 and v3 vendored trees carry a
-		// byte-identical text, so v2 stands for both. The default macOS build
-		// runs on the system allocator and doesn't ship it; a mimalloc one does
-		// (`crates/cmdr-fs/DETAILS.md` § "Which global allocator").
-		files: []clarifiedFile{
-			{"LICENSE.txt", "MIT"},
-			{"c_src/mimalloc/v2/LICENSE", "MIT"},
-		},
-	},
-	{
 		crate:   "lz4rip",
 		license: "MIT",
 		// Ships the same MIT text twice: `LICENSE` and `npm/LICENSE` (for its
@@ -313,11 +296,9 @@ var licenseClarifications = []crateClarification{
 //
 //	shasum -a 256 ~/.cargo/registry/src/*/<crate>-<version>/<path>
 var clarificationChecksums = map[string]string{
-	"libmimalloc-sys/LICENSE.txt":               "a08554fab028af3af047e8588d32d019662c1b1bf07959a195a2f75fe340726b",
-	"libmimalloc-sys/c_src/mimalloc/v2/LICENSE": "82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9",
-	"lz4rip/LICENSE":                            "40474cb45971b0e06fb6d38348f20b3bd6d99352470c8af51cd41636936e1cc1",
-	"miniz_oxide/LICENSE":                       "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
-	"rfd/LICENSE":                               "65fc947f4bac882a2cd104ef73c246b1b037059df9f2b3a58b7f77f0b9e56071",
+	"lz4rip/LICENSE":      "40474cb45971b0e06fb6d38348f20b3bd6d99352470c8af51cd41636936e1cc1",
+	"miniz_oxide/LICENSE": "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
+	"rfd/LICENSE":         "65fc947f4bac882a2cd104ef73c246b1b037059df9f2b3a58b7f77f0b9e56071",
 	"rfd/src/backend/xdg_desktop_portal/window_identifier/LICENSE": "ae26bc7b1bc91fb8648f6a298decbb1a77090a56c9d04e2c23b8365e5f54acb5",
 }
 

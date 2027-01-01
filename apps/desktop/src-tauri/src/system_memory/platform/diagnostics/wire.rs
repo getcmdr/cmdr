@@ -93,19 +93,20 @@ pub struct SqlitePageCache {
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 #[serde(tag = "allocator", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum RustHeapDiagnostics {
-    /// mimalloc: its own committed total, plus a census of its pages.
+    /// mimalloc: its own committed total, plus what's resident. It can't say how much of
+    /// that is live data (`cmdr_fs::process_memory::RustHeapSnapshot`).
     Mimalloc {
         /// What mimalloc has committed from the OS: live data plus its slack.
         committed_bytes: u64,
         /// The high-water mark of `committedBytes`.
         peak_committed_bytes: u64,
-        /// How much of the heap is live data, and how much is allocator slack. The one
-        /// field that can tell "the program holds this" from "mimalloc holds this".
-        census: RustHeapCensus,
+        /// The heap's resident size: dirty plus swapped bytes under mimalloc's VM tag
+        /// (`IOAccelerator`, tag 100). `0` when the VM walk failed.
+        resident_bytes: u64,
     },
     /// The system allocator: the default malloc zone, which the Rust heap shares with
-    /// Objective-C and C code. No page census exists for it: nothing in the zone tells a
-    /// Rust block from theirs, so the live/slack split below spans every zone.
+    /// Objective-C and C code. Nothing in the zone tells a Rust block from theirs, so the
+    /// live/slack split below spans every zone.
     System {
         /// Bytes in live blocks in the default zone: the Rust heap plus Objective-C and C.
         in_use_bytes: u64,
@@ -119,36 +120,6 @@ pub enum RustHeapDiagnostics {
         /// holds beyond live data, in every zone together.
         malloc_slack_bytes: u64,
     },
-}
-
-/// The mimalloc heap split into live data and allocator slack.
-///
-/// `liveBytes` is what the program holds; `residentBytes` is what the heap costs (its VM
-/// tag's dirty plus swapped bytes). The gap, `slackBytes`, is memory mimalloc keeps that
-/// no live allocation uses: free blocks inside pages (`blockSpaceBytes - liveBytes`) plus
-/// retained memory outside any page's blocks (`residentBytes - blockSpaceBytes`). What the
-/// census can't see, and why `liveBytes` leans high: `cmdr_fs::process_memory` §
-/// `heap_census`.
-#[derive(Debug, Clone, serde::Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct RustHeapCensus {
-    /// Bytes in allocated blocks across every mimalloc page.
-    pub live_bytes: u64,
-    /// Bytes of block space those pages have set up, live or free.
-    pub block_space_bytes: u64,
-    /// The heap's resident size: dirty plus swapped bytes under mimalloc's VM tag
-    /// (`IOAccelerator`, tag 100). `0` when the VM walk failed.
-    pub resident_bytes: u64,
-    /// `residentBytes - liveBytes`, floored at zero: what the allocator holds beyond the
-    /// program's data.
-    pub slack_bytes: u64,
-    /// How many pages the census visited.
-    pub page_count: u64,
-    /// The biggest live allocations of 1 MiB or more, biggest first. A repeated exact
-    /// size is a fingerprint (the SQLite page slab is one 64 MiB block).
-    pub largest_live_blocks: Vec<u64>,
-    /// False when the census stopped at its page ceiling, so the totals are a floor.
-    pub complete: bool,
 }
 
 /// One VM tag's share of the address space: the rows `vmmap -summary` prints.

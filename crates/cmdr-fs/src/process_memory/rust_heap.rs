@@ -3,11 +3,14 @@
 //! The two allocators answer different questions, so the readings are enums whose variant
 //! names the allocator, and a caller can't read one allocator's numbers as the other's:
 //!
-//! - **mimalloc** knows what it has COMMITTED, but has no cheap live-bytes total, so the
-//!   snapshot adds a page census (`heap_census.rs`) read against its arenas' VM tag.
+//! - **mimalloc** knows what it has COMMITTED, but not how much of that is live, and nothing
+//!   safe to call in a running app says: its heap walk (`mi_heap_visit_blocks`) also collects
+//!   each page's freed blocks, on pages other threads are using (mimalloc 3.7.3,
+//!   `src/arena/arena-heap.c`, read 2027-01-01), so ❌ never call it here. The snapshot adds
+//!   what's resident under its arenas' VM tag.
 //! - **The system allocator** keeps exact live bytes per zone. The Rust heap is the
 //!   default zone, which it shares with Objective-C and C code: `malloc` serves them all,
-//!   and nothing in the zone tells a Rust block from theirs. There's no census to take.
+//!   and nothing in the zone tells a Rust block from theirs.
 
 use super::GlobalAllocator;
 
@@ -73,18 +76,17 @@ pub fn query_rust_heap() -> RustHeap {
     }
 }
 
-/// The snapshot-grade reading: the cheap one plus how much of it is live data and how much
-/// the allocator keeps beyond that. Costs a heap walk under mimalloc, so snapshot-only.
+/// The snapshot-grade reading: the cheap one plus what the heap costs resident, and under
+/// the system allocator how much of that is live data. Reads a VM map the caller walked, so
+/// snapshot-only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RustHeapSnapshot {
-    /// mimalloc, with a page census.
+    /// mimalloc. It has no live-bytes total to give (see the module docs).
     Mimalloc {
         /// Bytes committed from the OS.
         committed: u64,
         /// The high-water mark of `committed`.
         peak_committed: u64,
-        /// What the heap's pages hold.
-        census: HeapCensus,
         /// The heap's resident size: dirty plus swapped bytes under mimalloc's VM tag
         /// ([`super::MIMALLOC_ARENA_TAG`]). `0` without a VM map.
         resident: u64,
@@ -123,7 +125,6 @@ pub fn query_rust_heap_snapshot(regions: Option<&super::VmRegionMap>) -> RustHea
         RustHeapSnapshot::Mimalloc {
             committed,
             peak_committed,
-            census: super::heap_census::query_heap_census(),
             resident: resident_under(&[super::MIMALLOC_ARENA_TAG]),
         }
     }
@@ -139,28 +140,6 @@ pub fn query_rust_heap_snapshot(regions: Option<&super::VmRegionMap>) -> RustHea
         }
     }
 }
-
-/// What mimalloc's pages hold: the census's result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HeapCensus {
-    /// Bytes in allocated blocks: the Rust program's live data (leaning high; see
-    /// `heap_census.rs`).
-    pub live_bytes: u64,
-    /// Bytes of block space the pages have set up, live or free. `block_space_bytes -
-    /// live_bytes` is free blocks inside pages that are in use; heap resident minus
-    /// `block_space_bytes` is slack outside any page's blocks.
-    pub block_space_bytes: u64,
-    /// How many pages the census visited.
-    pub page_count: u64,
-    /// The biggest single live allocations of at least 1 MiB, biggest first, zero-padded.
-    /// A repeated exact size is a fingerprint, like a VM region size.
-    pub largest_blocks: [u64; LARGEST_BLOCKS],
-    /// True when the walk saw every page; false when it stopped at its page ceiling.
-    pub complete: bool,
-}
-
-/// How many of the largest live blocks the census keeps.
-pub const LARGEST_BLOCKS: usize = 8;
 
 /// Ask mimalloc how much it has committed: `(current, peak)`.
 #[cfg(cmdr_mimalloc)]

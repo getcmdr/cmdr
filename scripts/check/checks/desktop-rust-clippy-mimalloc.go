@@ -11,7 +11,7 @@ import (
 // mimalloc (`crates/cmdr-fs/DETAILS.md` § "Which global allocator"). Nothing else
 // compiles that combination: the default clippy lane builds macOS without the
 // feature, and CI's Linux runners take mimalloc without the macOS-only readers
-// (the heap census, `mi_process_info`). This lane clippies it so the path we'd
+// (`mi_process_info`). This lane clippies it so the path we'd
 // flip back to can't rot.
 //
 // It runs in its OWN build directory, nested inside the shared one so

@@ -102,8 +102,8 @@ Rules canonical elsewhere are one line here plus the pointer; the rest are canon
   `memory_diagnostics` reports `VM_MEMORY_*` names. Match on the tag NUMBER (`docs/tooling/memory-debugging.md`).
 - **`vmmap`'s `SQLite Page Cache` row (32 KB) is not the page slab.** The slab is a leaked Rust allocation inside the
   heap; `memory_diagnostics` names it as `sqlitePageCache`.
-- **mimalloc's own stats (`MI_STAT`, `MIMALLOC_SHOW_STATS`) are unreliable for live bytes.** Use the census in
-  `rustHeap` (`docs/tooling/memory-debugging.md` § "Live bytes vs allocator slack").
+- **mimalloc's own stats (`MI_STAT`, `MIMALLOC_SHOW_STATS`) are unreliable for live bytes**, and nothing else in a
+  running mimalloc build says them (`docs/tooling/memory-debugging.md` § "Live bytes vs allocator slack").
 - **Swapped doesn't mean "built once and left"**: on a pressured machine, heap pages swap within 2–5 minutes
   (`rust-heap-attribution-2026-09-23.md`).
 - **Release builds only for memory work.** Debug builds allocate differently and their absolute numbers mean nothing off
@@ -269,6 +269,8 @@ Items that don't move the targets, each tracked in its own issue:
 
 Newest first.
 
+- `mimalloc-3-7-linux-2027-01-01.md`: mimalloc 3.3.2 against 3.7.3 in the real Linux app (index, search, listing, peak,
+  settle), why Cmdr overrides 3.7's huge-page purge default, and how to drive a Linux release build headless.
 - `zip-on-smb-extraction-bench.md`: one entry out of a zip on a direct-SMB share runs at ~10 MB/s as shipped (open,
   read, close per 256 KiB `read_range`), ~22 MB/s on one held handle, and ~36 MB/s, about the pipe's raw speed, with a 4
   MiB read-ahead window; the bench that measures it.

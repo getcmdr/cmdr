@@ -16,8 +16,8 @@ Where the Rust heap shows up depends on the build's global allocator, and the tw
 - **Linux builds run on mimalloc**, with no trap: mimalloc names every mapping it makes `mimalloc`
   (`prctl(PR_SET_VMA_ANON_NAME)`), so the heap is the `[anon:mimalloc]` lines of `/proc/<pid>/maps` and `smaps`. That
   needs a kernel with `CONFIG_ANON_VMA_NAME` (5.17+); on an older one the arenas are plain anonymous mappings. (Read
-  from mimalloc's `src/prim/unix/prim.c` in `libmimalloc-sys` 0.1.49, v2 and v3 alike, 2026-10-01; not yet observed on a
-  running Linux build.)
+  from mimalloc's `src/prim/unix/prim.c` in `libmimalloc-sys` 3.7.3, 2027-01-01; not yet observed on a running Linux
+  build.)
 
 `memory_diagnostics` says which one it read (`rustHeap.allocator`), and so does the watchdog's memory warning
 (`globalAllocator`). Why the split: `crates/cmdr-fs/DETAILS.md` § "Which global allocator". A macOS reading from 0.48.0
@@ -76,9 +76,9 @@ CMDR_DATA_DIR="$HOME/Library/Application Support/com.veszelovszki.cmdr" \
 
 Sort `tags` by `dirtyBytes` and start at the top. `rustHeap` is the Rust heap, tagged by `allocator`: under the system
 allocator it's the default zone's `inUseBytes` and `reservedBytes` plus a malloc-wide resident/slack split, and under
-mimalloc its `committedBytes` plus the page census (next section). `systemZonesInUseBytes` is every OTHER zone, never
-overlapping `rustHeap`, and `physFootprintBytes` is the honest total. Per-tag `sizes` is the fingerprint field (below).
-`sizesPerTag` clamps at 24.
+mimalloc its `committedBytes`, `peakCommittedBytes`, and `residentBytes`. `systemZonesInUseBytes` is every OTHER zone,
+never overlapping `rustHeap`, and `physFootprintBytes` is the honest total. Per-tag `sizes` is the fingerprint field
+(below). `sizesPerTag` clamps at 24.
 
 ⚠️ **The tool and `vmmap` spell the same tags differently.** Cmdr names them after the `VM_MEMORY_*` constants
 (`MALLOC_SMALL`, `MALLOC_LARGE`, and in a mimalloc build `IOAccelerator (= our Rust heap: mimalloc arenas)`), while
@@ -94,32 +94,21 @@ and gets the tool at its next update. Implementation: `crates/cmdr-tools/src/act
 
 ## Live bytes vs allocator slack
 
-**System allocator builds**: the zones count their live bytes exactly, so there's no census to take, and none is
-possible for the Rust heap alone (it shares the default zone). `rustHeap.inUseBytes` is the default zone's live bytes
-against `reservedBytes` held. `mallocResidentBytes` is every `MALLOC_*` VM tag's dirty plus swapped bytes, and
-`mallocSlackBytes` is that minus every zone's live bytes: what malloc holds beyond live data, in all zones together,
-since the VM tags can't say which zone a page belongs to. After a burst, macOS malloc returns freed memory on its own
-schedule, sometimes a minute or more later, and `malloc_zone_pressure_relief` doesn't hurry it
-(`docs/notes/performance/allocator-slack-release-2026-09-27.md`).
+**System allocator builds**: the zones count their live bytes exactly, but not for the Rust heap alone (it shares the
+default zone). `rustHeap.inUseBytes` is the default zone's live bytes against `reservedBytes` held.
+`mallocResidentBytes` is every `MALLOC_*` VM tag's dirty plus swapped bytes, and `mallocSlackBytes` is that minus every
+zone's live bytes: what malloc holds beyond live data, in all zones together, since the VM tags can't say which zone a
+page belongs to. After a burst, macOS malloc returns freed memory on its own schedule, sometimes a minute or more later,
+and `malloc_zone_pressure_relief` doesn't hurry it (`docs/notes/performance/allocator-slack-release-2026-09-27.md`).
 
-**mimalloc builds**: `rustHeap.committedBytes` and the `IOAccelerator` dirty bytes say what the Rust heap COSTS. Neither
-says how much of it the program is using, and at idle roughly half of it isn't (heap attribution, 2026-09-23: 124 MiB
-live in 226 MiB of heap). `rustHeap.census` answers that from inside a running app, release builds included:
-
-- `liveBytes`: the blocks in use across every mimalloc page, from a walk of the pages (`mi_heap_visit_blocks` over the
-  main heap, which in mimalloc v3 spans every thread).
-- `blockSpaceBytes`: the block space those pages have set up. `blockSpaceBytes - liveBytes` is free blocks inside pages
-  that are in use.
-- `residentBytes`: the heap's VM tag (100, `IOAccelerator`) dirty plus swapped. `residentBytes - blockSpaceBytes` is
-  memory mimalloc retains outside any page's blocks.
-- `slackBytes`: `residentBytes - liveBytes`, the whole gap in one number.
-- `largestLiveBlocks`: every live block of 1 MiB or more, biggest first. The SQLite page slab is the ~64 MiB one;
-  anything else in that range is worth naming.
-
-What the census can't see, all small or off in our build: mimalloc's own metadata, pages it took straight from the OS
-(only a 2 GiB+ allocation), and blocks another thread freed that the owner hasn't collected yet, which it counts as
-live, so `liveBytes` leans high. It runs only when the tool is called, walks without stopping the app, and is bounded to
-a million pages. Mechanism and safety argument: `crates/cmdr-fs/src/process_memory/heap_census.rs`.
+**mimalloc builds**: `rustHeap.committedBytes` is what mimalloc took from the OS, and `residentBytes` is its VM tag
+(100, `IOAccelerator`) dirty plus swapped: what the Rust heap COSTS. Neither says how much of it the program is using,
+and no reading does: the only walk that could (`mi_heap_visit_blocks`) can corrupt the heap of a running app from
+mimalloc 3.7 on (`crates/cmdr-fs/DETAILS.md` § "The readers"). To split live data from slack, build for the system
+allocator, or count requested bytes in the allocator itself, as the harness in
+`docs/notes/performance/allocator-comparison-2026-09-23.md` did. For a sense of scale: at idle roughly half the heap was
+slack (124 MiB live in 226 MiB, 2026-09-23). The dated notes that quote `rustHeapCensus` or `rustHeap.census` read a
+field that builds from 0.48.0 to 0.66.0 had.
 
 **Where mimalloc's post-burst slack sits** (verified on mimalloc v3.3.2, a page walk joined to
 `mach_vm_page_range_query`, 2026-09-29): inside the spans of pages that still exist, not in free arena slices. Empty

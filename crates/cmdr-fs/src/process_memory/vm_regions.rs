@@ -69,7 +69,7 @@ pub struct VmRegionMap {
 
 /// The VM tag mimalloc gives every arena it maps: `VM_MEMORY_IOACCELERATOR` in
 /// `<mach/vm_statistics.h>`. Under mimalloc its dirty plus swapped bytes are the Rust
-/// heap's resident size, so a heap census is read against this tag.
+/// heap's resident size.
 pub const MIMALLOC_ARENA_TAG: u32 = 100;
 
 /// Every VM tag the malloc zones map their memory under (`VM_MEMORY_MALLOC*` and

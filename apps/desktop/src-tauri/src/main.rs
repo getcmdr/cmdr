@@ -7,5 +7,6 @@
 static GLOBAL: cmdr_fs::process_memory::GlobalAlloc = cmdr_fs::process_memory::GLOBAL_ALLOC;
 
 fn main() {
+    cmdr_fs::process_memory::configure_global_allocator();
     cmdr_lib::run()
 }

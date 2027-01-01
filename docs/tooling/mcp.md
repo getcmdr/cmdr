@@ -370,9 +370,9 @@ decide.
 ## How much memory is this instance using?
 
 `memory_diagnostics` asks the running app about itself: the physical footprint, both allocators' own accounting, the
-Rust heap split into live data and allocator slack, SQLite's page-cache slab, and the kernel's VM map folded by tag.
-Read-only, macOS only (Linux and Windows don't list it), and it works against a shipped release, which is the only
-condition the interesting numbers appear under.
+Rust heap (live data against slack only where the system allocator runs), SQLite's page-cache slab, and the kernel's VM
+map folded by tag. Read-only, macOS only (Linux and Windows don't list it), and it works against a shipped release,
+which is the only condition the interesting numbers appear under.
 
 ```bash
 ./scripts/mcp-call.sh memory_diagnostics '{}'

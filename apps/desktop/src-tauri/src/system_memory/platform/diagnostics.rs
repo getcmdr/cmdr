@@ -28,14 +28,11 @@
 //! connections are pushing on it, so the answer to "what is Cmdr holding?" doesn't
 //! require knowing to go ask SQLite separately (`cmdr_fs::sqlite_util`).
 //!
-//! **And it splits the heap into data and slack.** Under mimalloc, the committed total
-//! can't say how much of it the program is using, and mimalloc's own stats can't either
-//! (they merge per-thread counts late, so they read hundreds of MiB "live" after a free):
-//! `rustHeap.census` walks every mimalloc page for the live bytes and reads the heap's
-//! resident size off the VM map (`cmdr_fs::process_memory`'s `heap_census.rs`). The
-//! system allocator counts live bytes exactly, but per zone, and the Rust heap's zone is
-//! shared: there's no Rust-only census, so its variant weighs every zone's live bytes
-//! against every malloc VM tag's resident bytes instead.
+//! **Under the system allocator, it splits malloc's memory into data and slack.** The zones
+//! count live bytes exactly, but the Rust heap's zone is shared, so the variant weighs every
+//! zone's live bytes against every malloc VM tag's resident bytes. mimalloc has no such
+//! split: it reports what it committed and what's resident, and nothing safe to call in a
+//! running app says how much of that is live (`cmdr_fs::process_memory`'s `rust_heap.rs`).
 //!
 //! **How to read the payload.** Sort by `dirtyBytes` and start at the top. Then look at
 //! each big tag's `sizes`: a repeated EXACT region size is a fingerprint, because macOS
@@ -66,9 +63,7 @@ use std::time::Duration;
 
 mod wire;
 
-pub use wire::{
-    MemoryDiagnostics, MemoryRegionSize, MemoryTag, RustHeapCensus, RustHeapDiagnostics, SqlitePageCache, SystemZone,
-};
+pub use wire::{MemoryDiagnostics, MemoryRegionSize, MemoryTag, RustHeapDiagnostics, SqlitePageCache, SystemZone};
 
 /// How long the walk gets before the reading gives up and reports what it has. A Mach
 /// syscall loop can't hang on a dead mount, so this is a backstop against a pathological
@@ -123,15 +118,7 @@ fn empty_rust_heap() -> RustHeapDiagnostics {
         GlobalAllocator::Mimalloc => RustHeapDiagnostics::Mimalloc {
             committed_bytes: 0,
             peak_committed_bytes: 0,
-            census: RustHeapCensus {
-                live_bytes: 0,
-                block_space_bytes: 0,
-                resident_bytes: 0,
-                slack_bytes: 0,
-                page_count: 0,
-                largest_live_blocks: Vec::new(),
-                complete: false,
-            },
+            resident_bytes: 0,
         },
         GlobalAllocator::System => RustHeapDiagnostics::System {
             in_use_bytes: 0,
@@ -148,20 +135,11 @@ fn rust_heap_diagnostics(snapshot: RustHeapSnapshot) -> RustHeapDiagnostics {
         RustHeapSnapshot::Mimalloc {
             committed,
             peak_committed,
-            census,
             resident,
         } => RustHeapDiagnostics::Mimalloc {
             committed_bytes: committed,
             peak_committed_bytes: peak_committed,
-            census: RustHeapCensus {
-                live_bytes: census.live_bytes,
-                block_space_bytes: census.block_space_bytes,
-                resident_bytes: resident,
-                slack_bytes: resident.saturating_sub(census.live_bytes),
-                page_count: census.page_count,
-                largest_live_blocks: census.largest_blocks.into_iter().filter(|&size| size > 0).collect(),
-                complete: census.complete,
-            },
+            resident_bytes: resident,
         },
         RustHeapSnapshot::System {
             in_use,
@@ -316,10 +294,11 @@ mod tests {
         );
     }
 
-    /// The question a committed or reserved total can't answer: of what the Rust heap holds,
-    /// how much is live data? Each allocator answers it in its own terms.
+    /// Each allocator's variant carries numbers that agree with each other: under the system
+    /// allocator, how much of the heap is live data; under mimalloc, which can't say, what it
+    /// committed.
     #[tokio::test]
-    async fn the_snapshot_splits_the_rust_heap_into_live_data_and_slack() {
+    async fn the_snapshots_rust_heap_numbers_agree_with_each_other() {
         // Through the global allocator, which in this test binary is `System` whatever the
         // build's choice: it lands in the default zone, and only the system variant sees it.
         const BLOCK: usize = 24 * 1024 * 1024;
@@ -346,15 +325,14 @@ mod tests {
                     "slack is a share of resident"
                 );
             }
-            RustHeapDiagnostics::Mimalloc { census, .. } => {
-                assert!(census.complete, "a test heap is nowhere near the page ceiling");
+            RustHeapDiagnostics::Mimalloc {
+                committed_bytes,
+                peak_committed_bytes,
+                ..
+            } => {
                 assert!(
-                    census.block_space_bytes >= census.live_bytes,
-                    "live is inside block space"
-                );
-                assert_eq!(
-                    census.slack_bytes,
-                    census.resident_bytes.saturating_sub(census.live_bytes)
+                    peak_committed_bytes >= committed_bytes,
+                    "the peak is at least what's committed now"
                 );
             }
         }

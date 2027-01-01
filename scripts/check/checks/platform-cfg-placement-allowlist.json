@@ -294,7 +294,7 @@
       "outsideSeam": 1
     },
     "crates/cmdr-fs/src/process_memory/mod.rs": {
-      "outsideSeam": 16
+      "outsideSeam": 15
     },
     "crates/cmdr-fs/src/tcc_paths.rs": {
       "outsideSeam": 4

@@ -2919,6 +2919,13 @@ get it.
 differently from macOS malloc under thread churn, so the macOS numbers say nothing about it. Measure it before flipping
 Linux; a feature to force the system allocator there is a one-line addition to `build.rs`.
 
+**What Cmdr sets on mimalloc**: one option, `allow_thp` = 1, from `configure_global_allocator`, which `main` calls
+first. mimalloc 3.7 defaults it to 2, which gives freed memory back only in whole 2 MiB huge pages. That kept ~85 MiB
+more resident after a burst on Linux for at most 3–4% on big listings, inside the noise. 1 is what 3.3 defaulted to, and
+with it 3.7.3 settles ~45 MiB below 3.3.2 (`../../docs/notes/performance/mimalloc-3-7-linux-2027-01-01.md`). ❌ Not 0:
+that turns huge pages off through `PR_SET_THP_DISABLE`, which every program Cmdr starts would inherit.
+`mi_option_set_default` leaves a `MIMALLOC_ALLOW_THP` from the environment alone.
+
 **Why mimalloc's VM tag stays at its default (100, `IOAccelerator`)**: `os_tag` is a Mach tag, so it does nothing on
 Linux, where mimalloc already names its mappings `mimalloc` through `PR_SET_VMA_ANON_NAME`. On macOS it only reaches a
 `--features mimalloc` build, which doesn't ship, and `process_memory/vm_regions.rs` reads that build's heap off tag 100
@@ -2978,13 +2985,14 @@ MiB block absent from the map entirely (verified on macOS 26.5, 2026-08-21).
 Cost is one syscall per map entry, so it is snapshot-only — never per watchdog tick or per log line, unlike the
 `task_info` readers beside it.
 
-`query_rust_heap_snapshot` answers the question the others can't: of what the heap holds, how much is live data. Under
-mimalloc it runs `heap_census.rs`, which walks every page of the main heap (in mimalloc v3 one heap spans every thread's
-pages) and sums blocks in use against block space, with an allocation-free visitor and a page ceiling, and reads that
-against tag 100's resident bytes. Its blind spots and why it's safe to run in a live app: the module header. Under the
-system allocator there's no census to take (nothing in the zone tells a Rust block from an Objective-C one), and none is
-needed for live bytes: the zones count them exactly. The snapshot weighs every zone's live bytes against every malloc
-tag's resident bytes, because the VM tags can't say which zone a page belongs to.
+`query_rust_heap_snapshot` adds what the heap costs resident. Under the system allocator it also says how much of that
+is live data: the zones count live bytes exactly, and the snapshot weighs every zone's against every malloc tag's
+resident bytes, because the VM tags can't say which zone a page belongs to. Under mimalloc it reads tag 100's resident
+bytes beside the committed total, and nothing says how much is live.
+
+❌ **Never walk mimalloc's heap in a running app** (`mi_heap_visit_blocks`) to get that number back. In 3.7.3 the walk
+also collects each page's freed blocks, on pages other threads are allocating from, so it can corrupt a live heap, and
+no test can catch the race (read in `src/arena/arena-heap.c` of `libmimalloc-sys` 3.7.3, 2027-01-01).
 
 ## Bodies a backend gets for free
 

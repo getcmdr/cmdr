@@ -17,8 +17,8 @@
 //! - [`current_footprint`] / `query_task_vm_info`: the kernel's view.
 //! - `query_basic_info`: RSS and its high-water mark.
 //! - `query_rust_heap` / `query_rust_heap_snapshot` (`rust_heap.rs`): what the
-//!   global allocator holds for the Rust heap, and (snapshot only) how much of
-//!   it is live.
+//!   global allocator holds for the Rust heap, and (snapshot only) what of it
+//!   is resident.
 //! - `query_system_malloc_zones`: what the malloc zones hold BEYOND the Rust heap.
 //! - `query_vm_regions` (`vm_regions.rs`): the kernel's VM map folded by tag,
 //!   plus a per-tag histogram of distinct region SIZES.
@@ -58,7 +58,7 @@
 //! no reader yet); the rest is macOS's Mach and malloc-zone detail.
 
 mod allocator;
-pub use allocator::{GLOBAL_ALLOC, GLOBAL_ALLOCATOR, GlobalAlloc, GlobalAllocator};
+pub use allocator::{GLOBAL_ALLOC, GLOBAL_ALLOCATOR, GlobalAlloc, GlobalAllocator, configure_global_allocator};
 
 mod platform;
 
@@ -251,12 +251,7 @@ pub fn query_basic_info() -> Option<BasicInfo> {
 #[cfg(target_os = "macos")]
 mod rust_heap;
 #[cfg(target_os = "macos")]
-pub use rust_heap::{
-    HeapCensus, LARGEST_BLOCKS, RustHeap, RustHeapSnapshot, query_rust_heap, query_rust_heap_snapshot,
-};
-
-#[cfg(all(target_os = "macos", cmdr_mimalloc))]
-mod heap_census;
+pub use rust_heap::{RustHeap, RustHeapSnapshot, query_rust_heap, query_rust_heap_snapshot};
 
 // ── System malloc zones: everything BEYOND the Rust heap ─────────────
 

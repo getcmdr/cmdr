@@ -226,8 +226,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   fifth accountant, `cmdr_fs::sqlite_util::query_page_cache_usage` plus `live_read_connections`: SQLite's page slab is a
   leaked Rust allocation, so it's a fixed 64 MiB inside the Rust heap total that no other field names, and the whole
   point of one payload is that nobody has to know to go ask SQLite separately. `rustHeap` is tagged by `allocator`,
-  because the two allocators' numbers mean different things: the mimalloc variant carries a page census split into
-  live data and slack, the system one the default zone's live and reserved bytes plus a malloc-wide resident/slack
+  because the two allocators' numbers mean different things: the mimalloc variant carries its committed, peak, and
+  resident bytes, the system one the default zone's live and reserved bytes plus a malloc-wide resident/slack
   split (`cmdr_fs::process_memory::query_rust_heap_snapshot`; `crates/cmdr-fs/DETAILS.md` § "Which global
   allocator"). Deliberately NOT
   `debug_assertions`-gated:

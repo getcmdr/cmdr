@@ -32,7 +32,7 @@ What's left for a human:
   `crates/cmdr-update-trust`'s dependencies. `renovate.json`'s two rules list them and say why. Read the release notes
   before ticking; a Tauri minor can need real work (2.12 → 2.13 needed a vendored plugin and a `muda` pin).
 - **Pinned shut on purpose**: the specta trio, `typescript` 7, `zbus` 6, listmonk's Postgres 19, the vendored `memmap2`,
-  `mimalloc` 3, and the rest of the `enabled: false` rules, each with its reason.
+  and the rest of the `enabled: false` rules, each with its reason.
 - **What Renovate can't see**: the weekly `/weekly-upgrades` pass (a user-level command in `~/.claude/commands/`, since
   it also covers the sibling repos, infra, and the Mac itself) sweeps the rest, below.
 

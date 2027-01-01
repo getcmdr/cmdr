@@ -760,7 +760,7 @@ mcp_tools! {
     "memory_diagnostics" => {
         id: MemoryDiagnostics,
         brief: "Show what Cmdr's own process holds in memory right now.",
-        desc: "What this Cmdr process is holding right now: the physical footprint, the Rust heap tagged by the global allocator holding it (mimalloc or system) and split into live data and allocator slack, the other malloc zones, SQLite's page-cache slab, and the kernel's VM map folded by tag with a per-tag region-size histogram. The only reading that spans every allocator.",
+        desc: "What this Cmdr process is holding right now: the physical footprint, the Rust heap tagged by the global allocator holding it (mimalloc or system) with what it holds and what's resident, malloc's live data against its slack where the system allocator runs, the other malloc zones, SQLite's page-cache slab, and the kernel's VM map folded by tag with a per-tag region-size histogram. The only reading that spans every allocator.",
         schema: schemas::memory_diagnostics_schema(),
         subject: SubjectSpec::None,
         access: Access::Read,

@@ -119,7 +119,7 @@ futures-util = "0.3"
 # The global allocator where `cmdr_mimalloc` holds (`process_memory::GLOBAL_ALLOC`,
 # which the app's `main.rs` installs). Optional here for the `mimalloc` feature,
 # and a plain dependency on Linux below, where it's the default.
-mimalloc = { version = "0.1", optional = true }
+mimalloc = { version = "3.7.3", optional = true }
 
 # Everything that needs a host OS, which the browser build (`wasm32-unknown-unknown`,
 # for `crates/cmdr-demo`) doesn't have. The modules using them are gated in
@@ -213,15 +213,15 @@ sqlite-wasm-rs = { version = "0.7.0", default-features = false, features = ["was
 [target.'cfg(target_os = "linux")'.dependencies]
 # Linux keeps mimalloc without the feature: glibc malloc's per-thread arenas are
 # unmeasured under Cmdr's load (`DETAILS.md` § "Which global allocator").
-mimalloc = "0.1"
+mimalloc = "3.7.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The raw mimalloc FFI, for `mi_process_info` (how many bytes mimalloc has
-# committed) and the heap census's page walk. mimalloc is not a registered macOS
-# malloc zone, so `malloc_zone_statistics` can't see a mimalloc heap at all;
-# `process_memory/mod.rs` explains it. macOS-only and `mimalloc`-only because the
-# readers that call it are both.
-libmimalloc-sys = { version = "0.1.49", features = ["extended"], optional = true }
+# committed). mimalloc is not a registered macOS malloc zone, so
+# `malloc_zone_statistics` can't see a mimalloc heap at all; `process_memory/mod.rs`
+# explains it. macOS-only and `mimalloc`-only because the readers that call it are
+# both. `mimalloc` pins it to its own exact version, so the two move together.
+libmimalloc-sys = { version = "3.7.3", optional = true }
 
 [dev-dependencies]
 # The app path's property tests (`src/app_path/properties_test.rs`): the escape's round

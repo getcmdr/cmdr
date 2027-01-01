@@ -35,7 +35,7 @@ import (
 // askalono preprocesses a text before scoring it (`spdx` crate,
 // `src/detection/preproc.rs`). That covers both shapes seen so far: identical
 // copies (`lz4rip`'s `npm/LICENSE`, `miniz_oxide`'s extra blank line) and one
-// license under two copyright holders (`rfd`, `libmimalloc-sys`). Different
+// license under two copyright holders (`rfd`, `libmimalloc-sys` 0.1). Different
 // licenses (a dual-licensed crate's `LICENSE-MIT` + `LICENSE-APACHE`) never
 // match, and are normal.
 

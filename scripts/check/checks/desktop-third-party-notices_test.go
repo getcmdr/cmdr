@@ -156,8 +156,8 @@ func TestCrateRelativeSourceStripsTheRegistryPrefix(t *testing.T) {
 		},
 		{
 			name:  "vendored file nested inside a registry crate",
-			given: "/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libmimalloc-sys-0.1.49/c_src/mimalloc/v2/LICENSE",
-			want:  "c_src/mimalloc/v2/LICENSE",
+			given: "/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libmimalloc-sys-3.7.3/mimalloc/LICENSE",
+			want:  "mimalloc/LICENSE",
 		},
 		{
 			name:  "workspace crate resolves against the repo instead",
@@ -248,11 +248,11 @@ func TestVerifyClarificationsCatchesASilentFallBackToScanning(t *testing.T) {
 }
 
 func TestVerifyClarificationsCatchesACrateThatDroppedAFile(t *testing.T) {
-	// libmimalloc-sys pins two files because two copyright holders ship code in
-	// the binary. Crediting only one of them is a regression, not a rounding.
+	// rfd pins two files because two copyright holders ship code in the
+	// binary. Crediting only one of them is a regression, not a rounding.
 	sources := map[string][]string{
-		"libmimalloc-sys": {"LICENSE.txt"},
-		"miniz_oxide":     {"LICENSE"},
+		"rfd":         {"LICENSE"},
+		"miniz_oxide": {"LICENSE"},
 	}
 	if err := verifyClarifications(sources); err == nil {
 		t.Error("expected a failure when a pinned file stopped contributing a text")
@@ -278,9 +278,9 @@ func TestVerifyClarificationsChecksEachVersionOfAPinnedCrateOnItsOwn(t *testing.
 }
 
 func TestVerifyClarificationsSkipsACrateThatDoesNotShip(t *testing.T) {
-	// macOS runs on the system allocator unless built with `mimalloc`, so the
-	// shipped graph has no `libmimalloc-sys`. Its pin stays for the day it ships
-	// again; until then there's no text to have come from the wrong file.
+	// A pinned crate can leave the shipped graph, as `libmimalloc-sys` did when
+	// macOS moved to the system allocator. There's no text then to have come from
+	// the wrong file.
 	sources := map[string][]string{
 		"miniz_oxide": {"LICENSE"},
 	}
@@ -314,13 +314,13 @@ func TestRenderClarificationsCarriesEveryPinnedChecksum(t *testing.T) {
 func TestRenderNoticesNamesTheFileEachTextCameFrom(t *testing.T) {
 	rust := rustCollection{
 		texts: []licenseText{
-			{ID: "MIT", Text: "Copyright", SourcePath: "c_src/mimalloc/v2/LICENSE", UsedBy: []string{"libmimalloc-sys 0.1.49"}},
+			{ID: "MIT", Text: "Copyright", SourcePath: "mimalloc/LICENSE", UsedBy: []string{"libmimalloc-sys 3.7.3"}},
 			{ID: "MIT", Text: "Other", UsedBy: []string{"synthesized 1.0"}},
 		},
 	}
 	out := string(renderNotices(rust, nil, nil))
 
-	if !strings.Contains(out, "Text from: `c_src/mimalloc/v2/LICENSE`") {
+	if !strings.Contains(out, "Text from: `mimalloc/LICENSE`") {
 		t.Errorf("expected the source file to be named, got:\n%s", out)
 	}
 	// A text cargo-about synthesized rather than read has no file to name.

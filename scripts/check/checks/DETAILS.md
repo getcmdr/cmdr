@@ -3257,9 +3257,8 @@ the file instead of leaving the choice to the host. The checksums cargo-about wa
 themselves: a stale one yields a warning, exit code 0, and a silent fall back to scanning, which is the exact behavior
 being removed. So `verifyClarifications` compares each pinned crate's resolved `source_path` against the pin and fails
 when they differ, naming the `shasum` command that fixes it. A pinned crate absent from the shipped graph is skipped,
-not failed: the default macOS build runs on the system allocator and ships no `libmimalloc-sys`, and its pin stays for a
-build that does. Every text also carries its `Text from:` file into the generated notices, so the next crate to develop
-this ambiguity surfaces as a diff line naming a file rather than as a license count that moved for no visible reason.
+not failed. Every text also carries its `Text from:` file into the generated notices, so the next crate to develop this
+ambiguity surfaces as a diff line naming a file rather than as a license count that moved for no visible reason.
 
 **Decision**: the check finds the next crate that needs a pin itself, on every run, before writing anything
 (`desktop-third-party-notices-ambiguity.go`). **Why**: it bit four times (`libmimalloc-sys`, `miniz_oxide`, `rfd`,
@@ -3282,9 +3281,8 @@ files, instead of the dead-end "regenerate" advice.
 **Gotcha**: a clarification REPLACES the crate's declared license expression, so `crateClarification.license` repeats
 that expression verbatim (`miniz_oxide` is `MIT OR Zlib OR Apache-2.0`, not the single `MIT` whose text is pinned).
 Shortening it to the pinned license silently narrows what the in-app Acknowledgements dialog reports. Pinning several
-files for one crate is normal and sometimes required: `libmimalloc-sys` ships the Rust wrapper's MIT and compiles the
-vendored mimalloc C sources' MIT into the binary, and both copyright holders have to be credited, which letting the
-filesystem pick never did.
+files for one crate is normal and sometimes required: `rfd` ships its own MIT plus the vendored XDG portal module's MIT,
+and both copyright holders have to be credited, which letting the filesystem pick never did.
 
 **Decision**: `cargo-about` installs from its checksum-pinned prebuilt release tarball, falling back to `cargo install`
 only on a host with no published asset. **Why**: the source build runs ~3 min and dominated this check on any machine

@@ -64,9 +64,10 @@ Swapped means "untouched for minutes on a busy machine", nothing more.
 
 ## The four changes (landed 2026-09-23)
 
-1. **The census** (`104a089e1`): `rustHeapCensus` in `memory_diagnostics`, from
-   `crates/cmdr-fs/src/process_memory/heap_census.rs`. It walks without claiming pages, is bounded to a million pages,
-   and ran 30+ times against live release instances, mid-search included, without incident.
+1. **The census** (`104a089e1`): `rustHeapCensus` in `memory_diagnostics`, from a `heap_census.rs` in
+   `crates/cmdr-fs/src/process_memory/`. It walks without claiming pages, is bounded to a million pages, and ran 30+
+   times against live release instances, mid-search included, without incident. (Removed with the move to mimalloc 3.7,
+   whose walk isn't safe in a running app: `crates/cmdr-fs/DETAILS.md` § "The readers".)
 2. **The score cache** (`a83b6a647`): not built while image indexing is off, released when it's switched off, and keyed
    on `hash_path` (a hashed `(u64, f64)` slot) when on: 147 B a folder before, under 32 B after.
 3. **The MCP search arena** (`c1b3e82d6`): an agent search now arms the same 30 s idle drop the dialog uses, held off
