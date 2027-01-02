@@ -165,8 +165,9 @@ pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
 ///
 /// ❗ For a folder that may hold somebody's only copy: macOS's `rmdir` takes a folder for empty that
 /// holds nothing but `._` files, and removes those too, on APFS as well (verified with `/bin/rmdir` on
-/// APFS and on FAT32 and exFAT images, macOS 27.2, 2027-01-02). So this looks first. Anything else
-/// that appears in between is the kernel's to refuse.
+/// APFS and on FAT32 and exFAT images, macOS 27.2, 2027-01-02). On FAT32 that sweep can also hang in
+/// the kernel for good (`DETAILS.md` § "`testing::disk_images`"). So this looks first. Anything else that
+/// appears in between is the kernel's to refuse.
 pub fn remove_empty_dir(path: &Path) -> io::Result<()> {
     match read_dir(path)?.next() {
         None => crate::disk::remove_dir(path),

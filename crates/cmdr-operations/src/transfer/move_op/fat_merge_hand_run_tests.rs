@@ -279,6 +279,9 @@ fn a_picked_folder_with_sidecar_files_of_its_own(rig: &Rig) {
                 "{what}: its original never landed"
             );
         }
+        // `y` took its own tags along, over the staged copy of this one.
+        assert_eq!(read(&album, "y"), "y|y", "{what}");
+        assert_eq!(read(&from.join("album"), "._y"), "raw y|raw y", "{what}");
     }
 }
 
@@ -467,8 +470,7 @@ fn a_rollback_within_the_drive(rig: &Rig) {
     assert_eq!(lone_sidecars(&to.join("album")), Vec::<String>::new());
 }
 
-/// What the engine goes by: renaming takes the tags, in any order but the sidecar's own first, and
-/// `rmdir` takes a folder that holds nothing but `._` files, whosever they are.
+/// What the engine goes by: renaming takes the tags, in any order but the sidecar's own first.
 fn what_the_kernel_does(rig: &Rig) {
     let (_, cell) = rig.cell("kernel");
     let (from, to) = (cell.join("from"), cell.join("to"));
@@ -482,10 +484,11 @@ fn what_the_kernel_does(rig: &Rig) {
     std::fs::rename(from.join("y"), to.join("y")).expect("renames");
     assert_eq!(read(&to, "y"), "y|", "a `._y` moved ahead of `y` is lost");
 
+    // ❌ Never the bare `rmdir` here, which would sweep the `._alone`: a FAT32 run
+    // hung in the kernel there (`crates/cmdr-fs/DETAILS.md` § "`testing::disk_images`").
     std::fs::write(from.join("._alone"), "the only copy").expect("write");
     assert!(cmdr_fs::dir_read::remove_empty_dir(&from).is_err());
     assert!(from.join("._alone").exists(), "ours looks first");
-    std::fs::remove_dir(&from).expect("the kernel sweeps it");
 }
 
 fn from_the_mac(rig: &Rig) {
