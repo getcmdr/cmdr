@@ -3,9 +3,9 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
-  "search.placeholder.filename": "Các từ trong tên tệp hoặc thư mục chứa, hay mẫu có ? và *",
+  "search.placeholder.filename": "Các từ trong tên tệp hoặc thư mục, hay ? và *",
   "@search.placeholder.filename": {
-    "sourceHash": "f60677b"
+    "sourceHash": "f281c1a"
   },
   "search.runHint": "Nhấn Enter để tìm kiếm",
   "@search.runHint": {

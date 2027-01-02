@@ -4,9 +4,9 @@
     "description": "Title shown at the top of the whole-drive file Search dialog. Single word naming the feature.",
     "screenshot": "search-dialog.png"
   },
-  "search.placeholder.filename": "Words from the name or its folders, or a pattern with * and ?",
+  "search.placeholder.filename": "Words from names and folders, or * and ?",
   "@search.placeholder.filename": {
-    "description": "Placeholder text in the search dialog's empty input while Filename mode is active. It says what can be typed: words, in any order, that are in a file's name or in the names of the folders it's in, or a filename pattern. '*' and '?' are wildcard characters and must stay literal. Keep it short: the field cuts off what doesn't fit.",
+    "description": "Placeholder text in the search dialog's empty input while Filename mode is active. It says what can be typed: words, in any order, that are in a file's name or in the names of the folders it's in, or a filename pattern with the wildcards '*' and '?', which must stay literal. It has to say all three: words, folders, and that '*' and '?' work. At most 300 px wide in the system font at 14 px (about 45 Latin letters or 20 Chinese characters): the smallest window has room for 314 px and cuts off the rest.",
     "screenshot": "search-dialog.png"
   },
   "search.runHint": "Press Enter to search",

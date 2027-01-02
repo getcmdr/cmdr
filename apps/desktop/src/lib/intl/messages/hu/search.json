@@ -3,9 +3,9 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
-  "search.placeholder.filename": "Szavak a fájl- és mappanevekből, vagy minta * és ? jelekkel",
+  "search.placeholder.filename": "Szavak fájl- és mappanevekből, vagy * és ? jel",
   "@search.placeholder.filename": {
-    "sourceHash": "f60677b"
+    "sourceHash": "f281c1a"
   },
   "search.runHint": "Nyomd meg az Entert a kereséshez",
   "@search.runHint": {
