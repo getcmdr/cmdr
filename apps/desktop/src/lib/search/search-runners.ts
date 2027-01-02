@@ -204,6 +204,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     forgetLastRun: () => {
       runSeq += 1
       setLastRun(null)
+      setHiddenInSystemDirs(0)
     },
     streamingSource,
   }
