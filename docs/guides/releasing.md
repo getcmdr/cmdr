@@ -114,13 +114,13 @@ script, Vite plugin, and crate `build.rs`, and the 2026-10-15 incident tabletop 
   `pnpm install --ignore-scripts`, and fetches llama-server again (pinned by SHA-256). Only then does it set up the
   signing keychain and the notarization key, sign the llama-server binaries (`download-llama-server.go sign`, since the
   bundler signs the app but not the resources it copies in), package those as the local AI runtime (aarch64 job only, §
-  The local AI runtime), and run `tauri bundle`, which bundles, signs, notarizes,
-  staples, and updater-signs. It repacks the DMG with LZMA and signs it again (`scripts/macos-repack.sh`,
-  `scripts/release-assets/DETAILS.md` § Smaller downloads). The universal job then builds the installer package from its
-  own DMG (§ The installer package). It deletes the signing material, checks the app's entitlements and profile,
-  launches the extracted updater archive (each slice, scratch dirs, `scripts/macos-launch-check/CLAUDE.md`), runs the
-  macOS floor checks on the bundled binary, and uploads, checking each asset's SHA-256 on GitHub against the local file.
-  The launch is the only time the app's own code runs in `sign`, so it comes after the signing material is gone.
+  The local AI runtime), and run `tauri bundle`, which bundles, signs, notarizes, staples, and updater-signs. It repacks
+  the DMG with LZMA and signs it again (`scripts/macos-repack.sh`, `scripts/release-assets/DETAILS.md` § Smaller
+  downloads). The universal job then builds the installer package from its own DMG (§ The installer package). It deletes
+  the signing material, checks the app's entitlements and profile, launches the extracted updater archive (each slice,
+  scratch dirs, `scripts/macos-launch-check/CLAUDE.md`), runs the macOS floor checks on the bundled binary, and uploads,
+  checking each asset's SHA-256 on GitHub against the local file. The launch is the only time the app's own code runs in
+  `sign`, so it comes after the signing material is gone.
 - **Why the pkg lives in `sign`**: every macOS job waits for its own hosted runner. On v0.60.0 (2026-11-06) a separate
   `pkg` job twice found no runner in 15 minutes, which stalled the release by half an hour, and the separate tag-push
   `vet-update-archives` job queued 10 minutes. The universal `sign` job already holds a runner, the secrets, and the
