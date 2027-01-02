@@ -9,10 +9,11 @@ use std::cmp::Ordering;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::PathArithmetic;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::name_fold::Folding;
 use cmdr_fs::path_completion::{Candidate, TypedStart};
+use cmdr_fs::twin_path;
 use cmdr_fs::typed_path::{TypedBy, TypedPathHost, TypedPathRefusal};
 use cmdr_fs::typed_path_host::AppHost;
 use cmdr_fs::volume::VolumeError;
@@ -170,8 +171,7 @@ where
         })
         .await?;
     let folders = entries.iter().filter(|entry| entry.is_directory).filter_map(|entry| {
-        // ❗ A phone's rows over MTP count from its storage (`/DCIM`), so only the name is taken.
-        let path = folder.join(entry.path.file_name()?).ok()?;
+        let path = row_under(&folder, &entry.path)?;
         let name = entry.name.shown().into_owned();
         Some(Candidate { name, path })
     });
@@ -180,6 +180,22 @@ where
         folding,
         place,
     })
+}
+
+/// Where the folder listed as `row` is. ❗ A phone's rows over MTP count from its storage (`/DCIM`), so
+/// only the name is taken, and the pick before it that tells same-named siblings apart
+/// (`cmdr_fs::twin_path`).
+fn row_under(folder: &AppPath, row: &AppPath) -> Option<AppPathBuf> {
+    let name = row.file_name()?;
+    let Some(id) = twin_path::own_pick_app(row) else {
+        return folder.join(name).ok();
+    };
+    let pick = twin_path::pick_segment(id);
+    folder
+        .join(AppName::from_app_spelling(&pick).ok()?)
+        .ok()?
+        .join(name)
+        .ok()
 }
 
 #[cfg(test)]

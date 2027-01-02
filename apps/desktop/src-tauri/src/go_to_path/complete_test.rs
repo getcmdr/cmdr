@@ -191,3 +191,25 @@ async fn letters_narrow_the_list_from_memory_and_tab_reads_anew() {
     assert_eq!(listed(ask("./do", CompletionAsk::Narrow, "5").await).1, 3);
     assert_eq!(reads.load(Atomic::Relaxed), 3);
 }
+
+/// A phone's rows count from its storage, and a same-named sibling's keeps the segment that says
+/// which of them it is: without it, both rows would name neither folder.
+#[test]
+fn a_phones_row_goes_under_the_folder_it_was_listed_in() {
+    let folder = AppPathBuf::from_wire("mtp://test-phone/65537/DCIM").expect("a folder");
+    let pick = twin_path::pick_segment(42);
+    for (row, expected) in [
+        (
+            "/DCIM/Camera".to_owned(),
+            "mtp://test-phone/65537/DCIM/Camera".to_owned(),
+        ),
+        (
+            format!("/DCIM/{pick}/Camera"),
+            format!("mtp://test-phone/65537/DCIM/{pick}/Camera"),
+        ),
+    ] {
+        let row = AppPathBuf::from_wire(&row).expect("a row");
+        let placed = row_under(&folder, &row).expect("a path");
+        assert_eq!(placed.wire(), expected);
+    }
+}

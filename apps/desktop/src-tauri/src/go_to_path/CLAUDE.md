@@ -1,6 +1,6 @@
 # Go to path (backend)
 
-Backend for the "Go to folder" dialog (⌘G): path reasoning plus the recent-paths store. `commands/go_to_path.rs` passes through. Also the app's ONE typed-path resolver,
+Backend for the "Go to folder" dialog (⌘G): path reasoning plus recents. `commands/go_to_path.rs` passes through. Also the app's ONE typed-path resolver,
 `AppHost::resolve_typed`.
 
 ## Module map
@@ -46,7 +46,7 @@ Decision rationale and v1 limitations: `DETAILS.md`.
 - **Visits and gone folders are bounded** (`VISITS_BUDGET`, `GONE_BUDGET`): late visits are `visitsPending`, ❌ never
   "no match".
 - ❗ **Tab ❌ never lists with `list_directory_for_pane`**, which may dial a server. `NoAnswer` isn't `Nothing`.
-- **A listed row is `GoToText::Listed`**: exactly that path.
+- **A listed row is `GoToText::Listed`**: exactly that path, untrimmed.
 - **Recents keys on the resolved target, not the raw input.** Entry `{ id, timestamp, path, is_file }` where `path` is the dir,
   file path, or nearest ancestor we actually jumped to; the dedupe key IS that string, so a re-jump moves the row to the
   top. Cap: `MAX_RECENTS = 10`, one per digit key. The rest is `crate::recents` (`apps/desktop/src-tauri/src/recents/CLAUDE.md`).

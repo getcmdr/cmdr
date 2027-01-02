@@ -246,3 +246,24 @@ fn a_name_nobody_can_type_is_listed_and_not_filled_in() {
     let (_, listed, _) = several(tab_as(r"C:\d", &["dup."], Folding::Folded, PathFlavor::Windows));
     assert_eq!(listed, names(&["dup."]));
 }
+
+/// Two folders of one name on a phone: typed, the name could mean either.
+#[test]
+fn a_phones_same_named_folders_are_listed_apart_and_never_filled_in() {
+    let twin = |id: u64| Candidate {
+        name: "Camera".into(),
+        path: AppPathBuf::from_wire(&format!(
+            "mtp://test-phone/65537/DCIM/{}/Camera",
+            crate::twin_path::pick_segment(id)
+        ))
+        .expect("a path"),
+    };
+    let typed = TypedStart::of("./cam", PathFlavor::Posix).expect("a path");
+    let answer = typed.complete(CompletionAsk::Fill, &[twin(7), twin(8)], Folding::Folded, str::cmp);
+    let PathCompletion::Several { text, folders, total } = answer else {
+        panic!("not several: {answer:?}");
+    };
+    assert_eq!((text.as_str(), total), ("./Camera", 2));
+    assert_ne!(folders[0].path, folders[1].path);
+    assert!(folders.iter().all(|folder| folder.text.is_none()), "{folders:?}");
+}

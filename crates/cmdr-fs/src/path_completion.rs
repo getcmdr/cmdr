@@ -17,6 +17,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::app_path::{AppNameBuf, AppPathBuf, PathArithmetic, PathFlavor, is_scheme_url};
 use crate::go_to_name::TextPart;
 use crate::name_fold::{Folding, composed, fold_name};
+use crate::twin_path::own_pick_app;
 use crate::typed_path::namer_of;
 
 /// The most folders an answer lists.
@@ -248,11 +249,12 @@ impl<'a> TypedStart<'a> {
     }
 
     /// Whether the folder's shown name, typed, names that folder: not when it holds bytes nobody can
-    /// type, is a same-named twin on a phone, or ends in what Windows drops.
+    /// type, has a same-named twin on a phone, or ends in what Windows drops.
     fn can_be_typed(&self, folder: &Candidate) -> bool {
         let wire = folder.path.wire();
         let explorer_trims = self.flavor == PathFlavor::Windows && !is_scheme_url(&wire);
         !folder.name.contains(cant_be_typed)
+            && own_pick_app(&folder.path).is_none()
             && !(explorer_trims && folder.name.ends_with(['.', ' ']))
             && AppNameBuf::from_typed(&folder.name, namer_of(&wire))
                 .is_ok_and(|typed| folder.path.file_name() == Some(typed.as_app_name()))

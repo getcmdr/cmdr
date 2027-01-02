@@ -141,8 +141,9 @@ included, and its table test is where a change of the numbers shows:
 - **`~`, `.`, `..`, and a Windows drive alone** only get their separator, without a look at the drive.
 - **Case follows the drive** (`LocationInfo::case_sensitive`). The Unicode form of a letter never counts, also where a
   drive keeps both: nobody can tell which one they typed.
-- **A folder whose name can't be typed** (bytes that are no text, a line break, a phone's second folder of one name) is
-  listed, and Enter opens it, but it's never filled in: that text would name another place.
+- **A folder whose name can't be typed** (bytes that are no text, a line break, one of a phone's folders that share a
+  name) is listed, and Enter opens it, but it's never filled in: that text would name another place, or two. ❗ Such a
+  phone folder's path keeps its pick segment (`row_under`), or its rows would share one path the phone refuses.
 
 What the read adds:
 
