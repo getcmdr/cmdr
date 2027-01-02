@@ -127,7 +127,11 @@ pub fn install(
     }
     fs::create_dir_all(staging).map_err(|e| format!("Couldn't create staging dir: {e}"))?;
 
-    extract_tarball(tarball_path, staging)?;
+    if let Err(e) = extract_tarball(tarball_path, staging) {
+        // What came out before it stopped can be big, and nothing will use it.
+        let _ = cmdr_fs::dir_read::remove_dir_all(staging);
+        return Err(e.into());
+    }
 
     if !staged_app.exists() {
         return Err(UpdateInstallError::from(format!(

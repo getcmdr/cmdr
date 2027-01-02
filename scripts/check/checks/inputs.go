@@ -277,6 +277,7 @@ var rustEmbeddedInputs = []string{
 	// (as published, and as `latest-json` builds it today), so the two sides share one fixture.
 	"scripts/release-assets/testdata/v0.61.0/latest.json",
 	"scripts/release-assets/testdata/v0.61.0/latest.built.json",
+	"scripts/release-assets/testdata/v0.61.0/latest.xz-on.json",
 	"crates/cmdr-menu/src/bar.rs",
 	"crates/cmdr-menu/src/ids.rs",
 	// `cmdr-menu`'s `bar.rs` embeds the keys the bar leaves to the page, which the frontend writes.

@@ -87,6 +87,8 @@ func contentType(name string) string {
 		return "application/x-apple-diskimage"
 	case strings.HasSuffix(name, ".tar.gz"):
 		return "application/gzip"
+	case strings.HasSuffix(name, ".tar.xz"):
+		return "application/x-xz"
 	case strings.HasSuffix(name, ".sig"), strings.HasSuffix(name, ".txt"):
 		return "text/plain; charset=utf-8"
 	case strings.HasSuffix(name, ".json"):

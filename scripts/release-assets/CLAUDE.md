@@ -29,7 +29,9 @@ targets), and the CLI the release pipeline's shell steps call (`../release-asset
 - **A leg never holds the core**: the plan's `signed-files`, `update-archives`, and `binaries` are the core's, and no
   macOS job may need a Windows job. Every step after `publish`'s snapshot follows its `latest.json` (`-carried-by`).
 - **The trusted side derives names, never reads them from an artifact**: `stage` takes exactly the manifest's files.
-- ❌ Never build a release tool with `-tags cmdr_windows_on` (the Windows-on dry run's; a test guards it).
+- ❌ Never build a release tool with `-tags cmdr_windows_on` or `cmdr_xz_on` (the dry runs'; a test guards it).
+- ❗ **xz updates are wired and off** (`XzUpdatesSince`). Old versions open only gzip: ❌ no xz under a plain
+  `darwin-<arch>` key, ❌ no release without gzip. DETAILS § Smaller downloads.
 - **`latest.json` stays byte-stable**: `jsonout.go` prints what `jq --indent 2` printed, and the update rows run
   universal first, the platform order of every manifest so far. Tests hold it to v0.61.0's published bytes, and
   `testdata/v0.61.0/latest.built.json` (the Rust readers' fixture) to today's output.

@@ -177,7 +177,7 @@ func TestOffMacOSUpdatePayloadsSignTheirVersionUnderAKeyTheAppReads(t *testing.T
 	for _, f := range r.Updates() {
 		signed[f.UpdaterKey] = f.SignsVersion()
 	}
-	want := map[string]bool{"darwin-universal": false, "darwin-aarch64": false, "darwin-x86_64": false, "windows-x86_64": true, "linux-x86_64": true}
+	want := map[string]bool{"darwin-universal": false, "darwin-aarch64": false, "darwin-x86_64": false, "darwin-aarch64-xz": false, "darwin-x86_64-xz": false, "windows-x86_64": true, "linux-x86_64": true}
 	if !maps.Equal(signed, want) {
 		t.Fatalf("SignsVersion by updater key = %v, want %v", signed, want)
 	}

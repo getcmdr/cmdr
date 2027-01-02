@@ -23,6 +23,21 @@ type Shipping struct {
 	// (`apps/desktop/packaging/msix/identity.json`) and fails on a placeholder, so set it only once
 	// that identity is committed. A version before it resolves as it was published, as for `Since`.
 	StorePackageSince string
+	// XzUpdatesSince (macOS only) is the first version that offers its update as xz too, beside the
+	// gzip archive every version reads; empty: none yet. ❌ Don't set it before the release that
+	// reads xz is out and proven, and only to a version after that one: the steps are in
+	// `docs/guides/releasing.md` § Smaller updates (xz).
+	XzUpdatesSince string
+}
+
+// xzUpdatesShip reports whether a release of version under shipping carries the xz update archives.
+func xzUpdatesShip(version string, shipping []Shipping) bool {
+	for _, s := range shipping {
+		if s.OS == MacOS {
+			return s.XzUpdatesSince != "" && compareCore(version, s.XzUpdatesSince) >= 0
+		}
+	}
+	return false
 }
 
 // storePackageShips reports whether a release of version under shipping carries the Store's MSIX.
@@ -111,6 +126,19 @@ func plainVersion(v string) bool {
 	return true
 }
 
+// xzSwitchProblems checks a row's `XzUpdatesSince`: macOS only, and a plain `X.Y.Z`.
+func xzSwitchProblems(s Shipping) []string {
+	switch {
+	case s.XzUpdatesSince == "":
+		return nil
+	case s.OS != MacOS:
+		return []string{fmt.Sprintf("%s sets XzUpdatesSince, which only macOS has", s.OS)}
+	case !plainVersion(s.XzUpdatesSince):
+		return []string{fmt.Sprintf("xz updates ship since %q, which isn't a plain X.Y.Z", s.XzUpdatesSince)}
+	}
+	return nil
+}
+
 // ShippingProblems checks a shipping list: every `Since` a plain `X.Y.Z`, no OS twice, and macOS
 // on from the start (every release so far carried it).
 func ShippingProblems(shipping []Shipping) []string {
@@ -134,6 +162,7 @@ func ShippingProblems(shipping []Shipping) []string {
 				problems = append(problems, fmt.Sprintf("the Store's MSIX ships since %s, before Windows does (%s)", s.StorePackageSince, s.Since))
 			}
 		}
+		problems = append(problems, xzSwitchProblems(s)...)
 		if s.OS == MacOS && (s.Since != "" || !s.Prereleases) {
 			problems = append(problems, "macos ships in every release, prereleases included")
 		}

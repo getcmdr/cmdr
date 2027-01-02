@@ -63,11 +63,13 @@ pub enum NotUpdatable {
 impl InstallKind {
     /// The `latest.json` keys this install reads, most specific first. Windows and Linux follow the
     /// Tauri plugin's own lookup (`{os}-{arch}-{installer}`, then `{os}-{arch}`), so a manifest the
-    /// plugin reads, this reads too; macOS reads only `darwin-{arch}`, as it always has.
+    /// plugin reads, this reads too; macOS reads `darwin-{arch}-xz`, the smaller archive a release may
+    /// carry, then `darwin-{arch}`, the gzip one every release has and every version up to 0.66 reads
+    /// alone (`DETAILS.md` § Archive formats). A universal app reads the keys of the arch it runs as.
     pub fn platform_keys(self, arch: Arch) -> Vec<String> {
         let arch = arch.as_str();
         match self {
-            Self::MacAppBundle => vec![format!("darwin-{arch}")],
+            Self::MacAppBundle => vec![format!("darwin-{arch}-xz"), format!("darwin-{arch}")],
             Self::WindowsNsis => vec![format!("windows-{arch}-nsis"), format!("windows-{arch}")],
             Self::LinuxAppImage => vec![format!("linux-{arch}-appimage"), format!("linux-{arch}")],
         }
@@ -99,7 +101,8 @@ impl InstallKind {
     /// overwrite it before the newer one is staged in its place (a refused stage keeps the old).
     pub fn download_file_name(self, version: &semver::Version) -> String {
         match self {
-            Self::MacAppBundle => "Cmdr.app.tar.gz".to_string(),
+            // No compression in the name: the extraction reads which one it is from the bytes.
+            Self::MacAppBundle => "Cmdr.app.tarball".to_string(),
             Self::WindowsNsis => format!("Cmdr-{version}-setup.exe"),
             Self::LinuxAppImage => format!("Cmdr-{version}.AppImage"),
         }
@@ -140,19 +143,23 @@ pub fn current() -> Result<InstallKind, NotUpdatable> {
 mod tests {
     use super::*;
 
-    /// macOS reads exactly the keys it always has, and reports its arch to the check as before.
+    /// macOS asks for the xz archive first and falls back to the key it always had, and reports its
+    /// arch to the check as before.
     #[test]
-    fn macos_keeps_its_manifest_key_and_check_arch() {
+    fn macos_prefers_xz_and_keeps_its_manifest_key_and_check_arch() {
         assert_eq!(
             InstallKind::MacAppBundle.platform_keys(Arch::Aarch64),
-            ["darwin-aarch64"]
+            ["darwin-aarch64-xz", "darwin-aarch64"]
         );
-        assert_eq!(InstallKind::MacAppBundle.platform_keys(Arch::X86_64), ["darwin-x86_64"]);
+        assert_eq!(
+            InstallKind::MacAppBundle.platform_keys(Arch::X86_64),
+            ["darwin-x86_64-xz", "darwin-x86_64"]
+        );
         assert_eq!(InstallKind::MacAppBundle.check_arch_label(Arch::Aarch64), "aarch64");
         assert!(!InstallKind::MacAppBundle.binds_version_in_signature());
         assert_eq!(
             InstallKind::MacAppBundle.download_file_name(&semver::Version::new(0, 53, 0)),
-            "Cmdr.app.tar.gz"
+            "Cmdr.app.tarball"
         );
         assert_eq!(
             InstallKind::WindowsNsis.download_file_name(&semver::Version::new(0, 53, 0)),

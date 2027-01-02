@@ -79,6 +79,7 @@ func TestContentTypes(t *testing.T) {
 	for name, want := range map[string]string{
 		"Cmdr_0.60.0_x64.dmg":            "application/x-apple-diskimage",
 		"Cmdr_0.60.0_x64.app.tar.gz":     "application/gzip",
+		"Cmdr_0.60.0_x64.app.tar.xz":     "application/x-xz",
 		"Cmdr_0.60.0_x64.app.tar.gz.sig": "text/plain; charset=utf-8",
 		"Cmdr_0.60.0_universal.pkg":      "application/octet-stream",
 		"checksums.txt":                  "text/plain; charset=utf-8",

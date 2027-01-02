@@ -44,6 +44,10 @@ const (
 	Pkg Kind = "pkg"
 	// AppArchive is the macOS updater payload, `Cmdr.app` as a `.tar.gz`.
 	AppArchive Kind = "app-archive"
+	// AppArchiveXz is its arch's AppArchive, the same tar compressed with xz (about 45% smaller),
+	// for the versions that open it. Always beside the gzip one, under a key of its own
+	// (`XzKeySuffix`), and only from `XzUpdatesSince` (`shipping.go`).
+	AppArchiveXz Kind = "app-archive-xz"
 	// RustSBOM is the CycloneDX SBOM of the Rust crate graph for its `Targets`.
 	RustSBOM Kind = "rust-sbom"
 	// FrontendSBOM is the CycloneDX SBOM of the npm packages in the built frontend, which every
@@ -76,7 +80,7 @@ const (
 // `checksums.txt`, on the EU mirror, and in `latest.json`'s `downloads` block.
 var downloadKinds = []Kind{DMG, Pkg, AppImage, Deb, NSIS, MSIX, GroupPolicy}
 
-var knownKinds = []Kind{DMG, Pkg, AppArchive, RustSBOM, FrontendSBOM, AppImage, Deb, NSIS, MSIX, GroupPolicy, AdvisoryList, Symbols}
+var knownKinds = []Kind{DMG, Pkg, AppArchive, AppArchiveXz, RustSBOM, FrontendSBOM, AppImage, Deb, NSIS, MSIX, GroupPolicy, AdvisoryList, Symbols}
 
 // Asset is one row: a file every release carries (or, if Optional, may carry).
 type Asset struct {
@@ -111,6 +115,9 @@ var Assets = []Asset{
 	{OS: MacOS, Arch: Universal, Kind: AppArchive, File: "Cmdr_{version}_universal.app.tar.gz", UpdaterKey: "darwin-universal", Targets: []string{macARM, macIntel}},
 	{OS: MacOS, Arch: AArch64, Kind: AppArchive, File: "Cmdr_{version}_aarch64.app.tar.gz", UpdaterKey: "darwin-aarch64", Targets: []string{macARM}},
 	{OS: MacOS, Arch: X86_64, Kind: AppArchive, File: "Cmdr_{version}_x64.app.tar.gz", UpdaterKey: "darwin-x86_64", Targets: []string{macIntel}},
+	// No universal one: an installed universal app updates from the archive of the arch it runs as.
+	{OS: MacOS, Arch: AArch64, Kind: AppArchiveXz, File: "Cmdr_{version}_aarch64.app.tar.xz", UpdaterKey: "darwin-aarch64" + XzKeySuffix, Targets: []string{macARM}},
+	{OS: MacOS, Arch: X86_64, Kind: AppArchiveXz, File: "Cmdr_{version}_x64.app.tar.xz", UpdaterKey: "darwin-x86_64" + XzKeySuffix, Targets: []string{macIntel}},
 	{OS: MacOS, Arch: AArch64, Kind: DMG, File: "Cmdr_{version}_aarch64.dmg", Targets: []string{macARM}},
 	{OS: MacOS, Arch: X86_64, Kind: DMG, File: "Cmdr_{version}_x64.dmg", Targets: []string{macIntel}},
 	{OS: MacOS, Arch: Universal, Kind: DMG, File: "Cmdr_{version}_universal.dmg", Targets: []string{macARM, macIntel}},
@@ -172,12 +179,17 @@ func (f File) Update() bool { return f.UpdaterKey != "" }
 // from the signed bundle's `Info.plist` instead.
 func (f File) SignsVersion() bool { return f.Update() && f.OS != MacOS }
 
+// XzKeySuffix marks the `latest.json` key of an xz update archive: `darwin-aarch64-xz`. Versions up
+// to 0.66 ask for exactly `darwin-<arch>` and open only gzip, so a key they never ask for is what
+// keeps an archive they can't open away from them. ❌ Never put an xz archive under a key without it.
+const XzKeySuffix = "-xz"
+
 // updaterKeys are the `latest.json` keys the app reads for a row's OS and arch, mirroring
 // `InstallKind::platform_keys` in `apps/desktop/src-tauri/src/updater/install_kind.rs`.
 func updaterKeys(os OS, arch Arch) []string {
 	switch os {
 	case MacOS:
-		return []string{"darwin-" + string(arch)}
+		return []string{"darwin-" + string(arch) + XzKeySuffix, "darwin-" + string(arch)}
 	case Windows:
 		return []string{"windows-" + string(arch) + "-nsis", "windows-" + string(arch)}
 	case Linux:
@@ -224,17 +236,20 @@ func For(version string) Release {
 // ForShipping is `For` with another shipping list (tests, and the Windows-on dry run's).
 func ForShipping(version string, shipping []Shipping) Release {
 	oses, _ := shippedFor(version, shipping)
-	r := ForOSes(version, oses...)
-	if !storePackageShips(version, shipping) {
-		r.Files = slices.DeleteFunc(r.Files, func(f File) bool { return f.Kind == MSIX })
-	}
+	r := Resolve(version, shipped(Assets, oses))
+	r.Files = slices.DeleteFunc(r.Files, func(f File) bool {
+		return (f.Kind == MSIX && !storePackageShips(version, shipping)) ||
+			(f.Kind == AppArchiveXz && !xzUpdatesShip(version, shipping))
+	})
 	return r
 }
 
 // ForOSes resolves what a release would publish with oses shipped (`For` with `ShippedOSes`;
-// tests pass others).
+// tests pass others). Without the xz archives, which are a switch of their own (`ForShipping`).
 func ForOSes(version string, oses ...OS) Release {
-	return Resolve(version, shipped(Assets, oses))
+	r := Resolve(version, shipped(Assets, oses))
+	r.Files = slices.DeleteFunc(r.Files, func(f File) bool { return f.Kind == AppArchiveXz })
+	return r
 }
 
 // All resolves every row, shipped or not, for the checks that hold the pipeline's wiring to the
@@ -361,6 +376,34 @@ func updatePayloadProblems(f File, keys map[string]bool) []string {
 	if f.Optional {
 		problems = append(problems, fmt.Sprintf("%s is an update payload, so it can't be optional", f.Name))
 	}
+	if f.OS == MacOS {
+		problems = append(problems, macArchiveProblems(f)...)
+	}
+	return problems
+}
+
+// macArchiveProblems holds a macOS archive's compression to what the installs reading its key open:
+// gzip alone under `darwin-<arch>`, xz alone under the key with `XzKeySuffix`.
+func macArchiveProblems(f File) []string {
+	xzKey := strings.HasSuffix(f.UpdaterKey, XzKeySuffix)
+	switch {
+	case !xzKey && (f.Kind != AppArchive || !strings.HasSuffix(f.Name, ".tar.gz")):
+		return []string{fmt.Sprintf("%s is under %s, which versions that only open .tar.gz read, so they'd be stuck", f.Name, f.UpdaterKey)}
+	case xzKey && (f.Kind != AppArchiveXz || !strings.HasSuffix(f.Name, ".tar.xz")):
+		return []string{fmt.Sprintf("%s is under %s, which is for .tar.xz archives", f.Name, f.UpdaterKey)}
+	}
+	return nil
+}
+
+// loneXzKeys names each xz update key with no gzip archive beside it: every version that can't open
+// xz would find nothing to update to.
+func loneXzKeys(keys map[string]bool) []string {
+	var problems []string
+	for key := range keys {
+		if plain, xz := strings.CutSuffix(key, XzKeySuffix); xz && !keys[plain] {
+			problems = append(problems, fmt.Sprintf("there's no %s archive beside %s, so versions that can't open xz would get no update", plain, key))
+		}
+	}
 	return problems
 }
 
@@ -403,6 +446,7 @@ func (r Release) Validate() error {
 			slugs[f.Slug()] = true
 		}
 	}
+	problems = append(problems, loneXzKeys(keys)...)
 	problems = append(problems, r.uncoveredTargets()...)
 	if len(problems) > 0 {
 		return fmt.Errorf("the release asset manifest is inconsistent:\n  - %s", strings.Join(problems, "\n  - "))

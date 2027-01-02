@@ -114,11 +114,12 @@ script, Vite plugin, and crate `build.rs`, and the 2026-10-15 incident tabletop 
   `pnpm install --ignore-scripts`, and fetches llama-server again (pinned by SHA-256). Only then does it set up the
   signing keychain and the notarization key, sign the llama-server binaries (`download-llama-server.go sign`, since the
   bundler signs the app but not the resources it copies in), and run `tauri bundle`, which bundles, signs, notarizes,
-  staples, and updater-signs. The universal job then builds the installer package from its own DMG (§ The installer
-  package). It deletes the signing material, checks the app's entitlements and profile, launches the extracted updater
-  archive (each slice, scratch dirs, `scripts/macos-launch-check/CLAUDE.md`), runs the macOS floor checks on the bundled
-  binary, and uploads, checking each asset's SHA-256 on GitHub against the local file. The launch is the only time the
-  app's own code runs in `sign`, so it comes after the signing material is gone.
+  staples, and updater-signs. It repacks the DMG with LZMA and signs it again (`scripts/macos-repack.sh`,
+  `scripts/release-assets/DETAILS.md` § Smaller downloads). The universal job then builds the installer package from its
+  own DMG (§ The installer package). It deletes the signing material, checks the app's entitlements and profile,
+  launches the extracted updater archive (each slice, scratch dirs, `scripts/macos-launch-check/CLAUDE.md`), runs the
+  macOS floor checks on the bundled binary, and uploads, checking each asset's SHA-256 on GitHub against the local file.
+  The launch is the only time the app's own code runs in `sign`, so it comes after the signing material is gone.
 - **Why the pkg lives in `sign`**: every macOS job waits for its own hosted runner. On v0.60.0 (2026-11-06) a separate
   `pkg` job twice found no runner in 15 minutes, which stalled the release by half an hour, and the separate tag-push
   `vet-update-archives` job queued 10 minutes. The universal `sign` job already holds a runner, the secrets, and the
@@ -1023,9 +1024,10 @@ retry), and `release-m1` (the M1 attempt). The fallback itself costs one.
   user has no login session, so there's no Finder to script, and the Automation grant that path needs is what took
   self-hosted releases out of service (§ Which runner builds the release). An M1-signed DMG opens as a plain window; the
   app inside is the same.
-- On the M1 it then mounts its DMG read-only and requires that it shows only `Cmdr.app` and `Applications`, and that the
-  app passes `codesign --verify --deep --strict`, `stapler validate`, and `spctl`, before anything goes up: while
-  `bundle_dmg.sh` fills it, the DMG sits mounted read-write in a folder other local users can see.
+- Every `sign` job then mounts its DMG read-only and requires that it shows only `Cmdr.app` and `Applications`, and that
+  the app passes `codesign --verify --deep --strict`, `stapler validate`, and `spctl`, before anything goes up. On the
+  M1 that matters most: while `bundle_dmg.sh` fills it, the DMG sits mounted read-write in a folder other local users
+  can see.
 
 ### The break-glass window
 
@@ -1210,6 +1212,7 @@ arches (`aarch64`, `x64`, `universal`):
   repo hard-codes.
 - `Cmdr_<version>_<arch>.app.tar.gz` plus its `.sig`: the updater payload and its minisign signature, made in CI or on
   the laptop (§ Who signs the update archives).
+- Later, `Cmdr_<version>_<arch>.app.tar.xz` plus its `.sig` for `aarch64` and `x64`: off today (§ Smaller updates (xz)).
 - `latest.json`, the update manifest. `getcmdr.com/latest.json` serves the one on the release GitHub marks "Latest":
   each website deploy fetches it into the Docker build (`apps/website/scripts/fetch-live-manifest.ts`), and `publish`
   sets that mark only after uploading the manifest, so the mark is the one pointer to the live release and nothing
@@ -1265,8 +1268,9 @@ Decided by David on 2026-11-04 in #805: switch directly, no waiting period.
   the pkg when there is one, and `checksums.txt`; plus `preflight/last-check.txt`, overwritten by every release run.
   Each object is `Cache-Control: public, max-age=31536000, immutable`, safe because a key names one version's one file
   and nothing rewrites it after the release. Cloudflare's default rules edge-cache the `.dmg` and `.gz` files (`HIT` on
-  the second request); the `.sig`, `.txt`, and `.pkg` files come from the bucket every time, which is cheap. The bucket
-  lists nothing (`/` is a 404). Not in it: `latest.json`, which `getcmdr.com` serves.
+  the second request); the `.sig`, `.txt`, and `.pkg` files (and `.xz`, § Smaller updates (xz)) come from the bucket
+  every time, which is cheap. The bucket lists nothing (`/` is a 404). Not in it: `latest.json`, which `getcmdr.com`
+  serves.
 - **Who writes it**: `scripts/release-mirror.sh <version>` (`scripts/release-mirror/main.go`). It reads the release's
   assets with `gh`, downloads the mirrored set, checks each file against GitHub's own digest and the DMGs and pkg
   against `checksums.txt`, uploads each through Cloudflare's R2 REST API (the endpoint `wrangler r2 object put` uses, so
@@ -1709,6 +1713,45 @@ The two identities), and the installer with `Cmdr_<v>_x64-setup.exe /S` (uninsta
   (`advanced.updateCheckInterval`)
 - If newer version found → downloads silently → shows "Restart to update" toast
 - Signatures verified with public key embedded in app
+
+## Smaller updates (xz)
+
+**Off today. ❌ Don't turn it on before the steps below; the open work is
+[#2719](https://github.com/getcmdr/cmdr/issues/2719).** An update as xz is about 45% smaller than as gzip (41% on
+Intel), but every version up to 0.66 opens only gzip. So a release keeps its gzip archives under the keys those versions
+ask for (`darwin-<arch>`), and adds xz ones under keys only newer versions ask for (`darwin-<arch>-xz`). How that's held
+in place: `scripts/release-assets/DETAILS.md` § Smaller downloads.
+
+**The switch** is one field in `scripts/release-assets/manifest/shipping.go`:
+
+```go
+var ShippedOSes = []Shipping{{OS: MacOS, Prereleases: true, XzUpdatesSince: "X.Y.Z"}}
+```
+
+`X.Y.Z` is the next version to release, never one that's already out. From it on, `sign` makes the two archives, and the
+signing, the vetting, `latest.json`, the mirror, and the attestations take them from the plan.
+
+**When**: once the first release whose app reads xz (the first one after 0.66.0 that holds `crates/cmdr-update-trust`'s
+xz reader; call it R) has been out for at least a week, and steps 1–3 passed.
+
+1. **Prove R reads what we'd ship**, with R's own code. In a worktree at R's tag, take R's published
+   `Cmdr_<R>_aarch64.app.tar.gz` and `_x64`, run `./scripts/macos-repack.sh update <gz> <xz>`, then
+   `cargo run --release -p cmdr-update-trust --bin cmdr-vet-update -- --version <R> <xz files>`. Both must pass.
+2. **Prove the pipeline makes it**: a branch with the switch set to the test version's `X.Y.Z`, and a pipeline test tag
+   (§ Testing the pipeline without releasing). The draft must carry both `.app.tar.xz`, and `release-finish.sh -dry-run`
+   must vet them. This is the first real run of `sign`'s xz step.
+3. **Prove an installed R updates itself from xz**, the way `docs/notes/2026-10-15-update-path-proof.md` did.
+4. **Give `.xz` an edge cache rule** on `download.getcmdr.com`: Cloudflare's default list has `.gz` and `.dmg`, not
+   `.xz` ([its docs](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/), read 2027-01-02).
+   Without one every update download comes from the bucket: slower, still correct.
+5. **Set the switch**, and change `TestXzUpdatesAreOff` (`scripts/release-assets/manifest/xz_test.go`) to expect xz from
+   that version on.
+6. **After that release**, check that installs of R move to it. If they don't, unset the switch and release again:
+   everyone then gets gzip, which every version reads.
+
+❌ Never drop the gzip archives: a Mac that was off for a year still asks for them. Raising the xz dictionary past 64
+MiB needs this same wait, since the app refuses an archive that wants more than 80 MiB to decode. An ARM64 filter in
+front of xz doesn't: it saves another 11% (45.8 to 40.7 MB on 0.66.0), and the reader already takes it.
 
 ## The tag guard, and rolling back
 

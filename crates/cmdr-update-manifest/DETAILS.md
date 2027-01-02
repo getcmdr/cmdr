@@ -55,6 +55,10 @@ order) are the Go validator's: `scripts/release-assets/DETAILS.md` § The `lates
 is a platform the release asset manifest dropped (a reviewed change, which the Go validator holds `platforms` to): the
 gate names who gets no update and lets it through (`docs/guides/releasing.md` § The release gate).
 
+It also holds the macOS archives to what the versions reading each key open: a plain `darwin-<arch>` names a `.tar.gz`,
+a `darwin-<arch>-xz` names a `.tar.xz`, and never stands without the plain one (`compression_problems`). Why there are
+two: `scripts/release-assets/DETAILS.md` § Smaller downloads.
+
 ## The public surface
 
 Nine root items (the reader, its `ManifestAnswer`, and `history`), and six in `history` (`Reader` with `ALL` and

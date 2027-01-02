@@ -96,8 +96,8 @@ compile-time version and arch; the API server logs the check to D1 for active-us
 (`windows-x86_64`), so they never land in a macOS arch's count until the check carries an explicit `os` (task 31 of the
 Windows port, `docs/specs/windows-port-plan.md`).
 
-The manifest entry each kind reads (`InstallKind::platform_keys`): macOS `darwin-{arch}`; Windows
-`windows-{arch}-nsis`, then `windows-{arch}`; Linux `linux-{arch}-appimage`, then `linux-{arch}`. The off-macOS order is
+The manifest entry each kind reads (`InstallKind::platform_keys`): macOS `darwin-{arch}-xz`, then
+`darwin-{arch}` (§ Archive formats); Windows `windows-{arch}-nsis`, then `windows-{arch}`; Linux `linux-{arch}-appimage`, then `linux-{arch}`. The off-macOS order is
 the Tauri plugin's own, so a manifest the plugin can read, this reads too. A newer release with none of
 these keys answers `UpdateCheckOutcome::NoBuildForThisPlatform` (`manifest::ManifestAnswer`), with a warn naming the keys the
 manifest does offer, ❌ never `UpToDate`: that told a stranded install it was current. The frontend says this build
@@ -107,6 +107,14 @@ can't check for updates right now (`apps/desktop/src/lib/updates/DETAILS.md` § 
 version: trust rests on the minisign signature and the Developer ID check, so the manifest can move downloads (to
 `download.getcmdr.com`, the EU mirror, since #805) without an app change. ❌ Don't add a host check: every installed copy
 would then be stuck on that host for good. `docs/guides/releasing.md` § Where downloads are served from.
+
+## Archive formats
+
+macOS opens its update as `.tar.gz` or `.tar.xz`. It asks the manifest for `darwin-{arch}-xz` first and takes
+`darwin-{arch}`, the gzip one, when a release has no xz. Releases carry only gzip until the pipeline's switch is on
+(`docs/guides/releasing.md` § Smaller updates (xz)). Versions up to 0.66 know only the second key and only gzip. The
+minisign check comes before either is unpacked, and the limits on unpacking are `cmdr_update_trust`'s
+(`crates/cmdr-update-trust/DETAILS.md` § The extraction). The downloaded file's name says nothing about its format.
 
 ## Managed policy (MDM)
 

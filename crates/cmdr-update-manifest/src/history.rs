@@ -42,6 +42,11 @@ impl Reader {
 /// The macOS keys every reader reads, by arch.
 pub(crate) const LEGACY_KEYS: [&str; 2] = ["darwin-aarch64", "darwin-x86_64"];
 
+/// Marks the key of an xz update archive (`darwin-aarch64-xz`), which only the versions that open xz
+/// ask for, ahead of the plain key. The release writer's `XzKeySuffix`
+/// (`scripts/release-assets/manifest/manifest.go`).
+const XZ_KEY_SUFFIX: &str = "-xz";
+
 /// What one reader made of a manifest: its version and the entries it would download from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reading {
@@ -186,6 +191,9 @@ pub fn gate(body: &[u8]) -> Result<Vec<String>, Vec<String>> {
             }
         }
     }
+    if let Ok(reading) = read(Reader::Current, body) {
+        problems.extend(compression_problems(&reading.urls));
+    }
     // This build drops a broken advisory entry quietly; the gate doesn't.
     if let Ok(text) = std::str::from_utf8(body)
         && let Ok(serde_json::Value::Object(top)) = serde_json::from_str::<serde_json::Value>(text)
@@ -195,4 +203,29 @@ pub fn gate(body: &[u8]) -> Result<Vec<String>, Vec<String>> {
         problems.push(format!("this build would drop its securityAdvisories entry: {e}"));
     }
     if problems.is_empty() { Ok(report) } else { Err(problems) }
+}
+
+/// Every version up to 0.66 opens only gzip, and asks for exactly `darwin-<arch>`. So those keys may
+/// name nothing else, and an xz archive needs the gzip one beside it: without it those versions are
+/// stuck, which would otherwise read as "the release dropped this platform".
+fn compression_problems(urls: &HashMap<String, String>) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (key, url) in urls.iter().filter(|(key, _)| key.starts_with("darwin-")) {
+        match key.strip_suffix(XZ_KEY_SUFFIX) {
+            None if !url.ends_with(".tar.gz") => {
+                problems.push(format!(
+                    "{key} points at {url}, but the versions reading it only open .tar.gz"
+                ));
+            }
+            Some(_) if !url.ends_with(".tar.xz") => {
+                problems.push(format!("{key} points at {url}, which isn't a .tar.xz"))
+            }
+            Some(plain) if !urls.contains_key(plain) => problems.push(format!(
+                "{key} has no {plain} beside it, so versions that can't open xz get no update"
+            )),
+            _ => {}
+        }
+    }
+    problems.sort_unstable();
+    problems
 }

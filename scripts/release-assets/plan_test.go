@@ -27,6 +27,8 @@ func TestPlanForToday(t *testing.T) {
 	must(t, err)
 	got := outputsOf(t, outs)
 	want := map[string]string{
+		// Off until the release that reads xz is out and proven (#2719).
+		"update-archives-xz":    "",
 		"update-archives":       "Cmdr_0.62.0_universal.app.tar.gz Cmdr_0.62.0_aarch64.app.tar.gz Cmdr_0.62.0_x64.app.tar.gz",
 		"update-archives-macos": "Cmdr_0.62.0_universal.app.tar.gz Cmdr_0.62.0_aarch64.app.tar.gz Cmdr_0.62.0_x64.app.tar.gz",
 		"rust-sboms":            "aarch64-apple-darwin Cmdr_0.62.0_aarch64.rust.cdx.json\nx86_64-apple-darwin Cmdr_0.62.0_x64.rust.cdx.json",

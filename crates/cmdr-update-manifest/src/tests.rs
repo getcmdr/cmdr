@@ -302,6 +302,79 @@ fn every_published_shape_reads_in_every_reader_that_shipped() {
     }
 }
 
+// ---- xz updates: who gets which archive ----
+
+/// What `latest-json` writes once the release offers xz (`XzUpdatesSince`; off today).
+static WRITER_XZ_ON: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| writer_fixture("latest.xz-on.json"));
+
+/// ❗ An installed version must never be offered an archive it can't open. Each reader that shipped
+/// looks up exactly `darwin-<arch>` (0.62 to 0.66 through this same `check_manifest`, with that one
+/// key: `install_kind.rs` at v0.66.0), so with xz on it still gets the gzip archive, the same URL
+/// and signature as with xz off.
+#[test]
+fn with_xz_on_every_older_version_still_gets_the_gzip_archive() {
+    gate(WRITER_XZ_ON.as_bytes()).unwrap_or_else(|problems| panic!("{problems:?}"));
+    for (key, file) in [
+        ("darwin-aarch64", "Cmdr_0.61.0_aarch64.app.tar.gz"),
+        ("darwin-x86_64", "Cmdr_0.61.0_x64.app.tar.gz"),
+    ] {
+        for reader in Reader::ALL {
+            let reading = read(reader, WRITER_XZ_ON.as_bytes()).unwrap_or_else(|e| panic!("{reader:?}: {e}"));
+            assert!(reading.urls[key].ends_with(file), "{reader:?}: {}", reading.urls[key]);
+        }
+        let update = |body: &str| {
+            let m = parse(body.as_bytes()).expect("parses");
+            offer(&m, "0.60.0", &[key]).expect("an update")
+        };
+        let (on, off) = (update(&WRITER_XZ_ON), update(&WRITER_BUILT));
+        assert_eq!((&on.url, &on.signature), (&off.url, &off.signature), "{key}");
+    }
+}
+
+/// A version that opens xz asks for it first, and takes gzip from a release without it.
+#[test]
+fn a_version_that_reads_xz_gets_it_where_the_release_has_it() {
+    for (wanted, xz, gz) in [
+        (
+            ["darwin-aarch64-xz", "darwin-aarch64"],
+            "Cmdr_0.61.0_aarch64.app.tar.xz",
+            "Cmdr_0.61.0_aarch64.app.tar.gz",
+        ),
+        (
+            ["darwin-x86_64-xz", "darwin-x86_64"],
+            "Cmdr_0.61.0_x64.app.tar.xz",
+            "Cmdr_0.61.0_x64.app.tar.gz",
+        ),
+    ] {
+        for (body, file) in [(&*WRITER_XZ_ON, xz), (&*WRITER_BUILT, gz)] {
+            let m = parse(body.as_bytes()).expect("parses");
+            let info = offer(&m, "0.60.0", &wanted).expect("an update");
+            assert!(info.url.ends_with(file), "{wanted:?} got {}", info.url);
+        }
+    }
+}
+
+/// The mix-ups that would strand every older version stop the release.
+#[test]
+fn the_gate_refuses_an_archive_an_older_version_cannot_open() {
+    let edits: [Edit; 3] = [
+        ("xz under the plain key", |b| {
+            b["platforms"]["darwin-aarch64"] = b["platforms"]["darwin-aarch64-xz"].clone();
+        }),
+        ("gzip under the xz key", |b| {
+            b["platforms"]["darwin-aarch64-xz"] = b["platforms"]["darwin-aarch64"].clone();
+        }),
+        ("xz without its gzip", |b| {
+            drop(b["platforms"].as_object_mut().map(|p| p.remove("darwin-aarch64")));
+        }),
+    ];
+    for (name, edit) in edits {
+        let mut body: serde_json::Value = serde_json::from_str(&WRITER_XZ_ON).expect("JSON");
+        edit(&mut body);
+        assert!(gate(body.to_string().as_bytes()).is_err(), "{name} passed the gate");
+    }
+}
+
 /// Fields may be added: every reader ignores a member it doesn't know, at the top and in an entry.
 #[test]
 fn an_added_field_reads_in_every_reader() {

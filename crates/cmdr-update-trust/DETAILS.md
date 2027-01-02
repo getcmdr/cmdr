@@ -31,6 +31,21 @@ produce archives that every install refuses: the attacker would also need the De
 - **Cost.** Under a second for a full release bundle (verified on macOS 27.0, `codesign --verify --strict --deep` on
   v0.52.0 aarch64, 2026-10-15).
 
+## The extraction
+
+`extract_tarball` opens a `.tar.gz` or a `.tar.xz`, told apart by the first bytes. The app has checked the minisign
+signature by then, so its limits are a second line, for a leaked updater key or a broken build. The gate runs under the
+same ones, so an archive past them fails its release, never an install:
+
+- **2 GiB unpacked** (`MAX_UNPACKED_BYTES`), counted as the decompressor hands bytes out, whatever they turn out to be.
+  A sparse file is refused, since its holes would reach the disk uncounted.
+- **80 MiB of decoder memory** (`MAX_XZ_MEMORY_KIB`): xz names its own dictionary size, up to 4 GiB. The pipeline's
+  level 9 takes 64 MiB. Vetting 0.66.0 peaks at 76 MB, against 7 MB for gzip, and takes 2.5 s of CPU, against 0.6
+  (aarch64, M3 Max, 2027-01-02).
+- **The stream is read to its end**: a tar says it's over before the compressed stream's own checksum was compared.
+
+xz streams with an ARM64 filter decode too. Nothing makes them today; the test keeps that door open.
+
 ## Why there's no switch
 
 There's no runtime switch at all: not a manifest field, env var, setting, or build flag. Considered and rejected:

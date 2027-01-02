@@ -29,6 +29,38 @@ hash it? mirror it? attest it against what?), and a Windows row is then data alo
 new row can make (a duplicate name or updater key, an optional update payload, a build no SBOM describes, an updater key
 the app doesn't read for that OS and arch).
 
+## Smaller downloads
+
+`scripts/macos-repack.sh` makes both, in `sign`, with Apple's tools only, since the signing keys are on that machine.
+Measured on 0.66.0 (2027-01-02, macOS 27.2), in MB:
+
+- **DMG, zlib to LZMA**: aarch64 81.2 to 58.1, x64 88.1 to 66.9, universal 156.9 to 115.6.
+- **Update, gzip to xz**: aarch64 83.7 to 45.8, x64 89.8 to 53.1. Writing one takes about 75 s.
+
+**DMGs are LZMA (`ULMO`).** Tauri's bundler always writes zlib: its `bundle_dmg.sh` takes `--format`, but nothing passes
+it (read in tauri-cli 2.13.1's source, 2027-01-02). So the image is converted afterwards. macOS opens it from 10.15, our
+floor: `man hdiutil` says "UDIF lzma-compressed image (macOS 10.15+ only)", and that these images "will not work on any
+earlier versions of the OS" (read on macOS 27.2, 2027-01-02; not tried on a real 10.15 Mac). Converting drops the
+image's Developer ID signature, so the script signs it again under the same identifier. The image itself isn't notarized
+or stapled, and wasn't as zlib either: the app inside is both, and converting doesn't touch it. `sign` mounts the result
+and checks that app.
+
+**Updates as xz are wired and off** (`XzUpdatesSince` in `manifest/shipping.go`). When and how to turn them on:
+`docs/guides/releasing.md` § Smaller updates (xz). An old install must never be offered an archive it can't open:
+
+- **The key decides.** Every version up to 0.66 asks for exactly `darwin-<arch>`, so the xz rows have keys of their own
+  (`XzKeySuffix`), which only an app that opens xz asks for, and asks for first. Decision/Why: nothing for a server to
+  work out from the version in the request, so a cached, mirrored, or hand-served `latest.json` is as safe as ours.
+- **`Validate` refuses** xz under a plain key, gzip under an xz key, and an xz row with no gzip row beside it. The
+  readers' gate (`cmdr-update-manifest`'s `history::gate`) refuses the same on the finished `latest.json`.
+- **No universal xz**: nothing reads `darwin-universal`. A universal app updates from the archive of the arch it runs
+  as.
+- **The xz holds the gzip archive's own tar**, byte for byte; the script proves it with Apple's other LZMA decoder.
+- **Verified against the real 0.66.0** (its tag's own code, 2027-01-02): over `latest.xz-on.json` its reader picks the
+  `.tar.gz` for both arches, and its extraction refuses the `.tar.xz`.
+
+`testdata/v0.61.0/latest.xz-on.json` is the writer's output with the switch on, which the Rust readers' tests run over.
+
 ## Update payloads off macOS
 
 The app's updater (`apps/desktop/src-tauri/src/updater/DETAILS.md` § Windows and Linux) asks for these and refuses the
@@ -245,6 +277,10 @@ The Windows assets are a makensis-built v0.61.0 installer by the repo's publishe
 main key ID (the fake `pnpm` writes them for `tauri signer sign`). `windows-build` isn't covered: it runs Windows and
 the bundler. `TestNoReleaseToolBuildsWithWindowsOn` keeps the tag out of every workflow and script.
 
+**With xz updates on** (`pipeline_xzon_test.go`, `-tags cmdr_xz_on`, goldens in `testdata/golden/xz-on/`): the same for
+the xz archives: the plan, the vetting, `publish`, and `attest`, whole and with a file missing. `repack_test.go` runs
+`macos-repack.sh` itself, on a Mac only, so CI's Linux lanes skip it.
+
 The fixture is v0.61.0 as published: its asset list and sizes, its three signatures, `latest.json`, `checksums.txt`, and
 its CHANGELOG section. Other assets are short stand-ins (the sizes in `gh api` stay real), so `checksums.txt` in the
 goldens hashes stand-ins.
@@ -254,11 +290,11 @@ upload. `guard`'s `live-version` is `0.60.0` (its step reads the live manifest, 
 `manifest-gate` artifact is `testdata/fakebin/manifest-gate`, which only checks for JSON: the real readers run over the
 same bytes in the crate's tests (`latest.built.json`).
 
-What only a real release proves: the `sign` job's staging and upload (it runs Apple tools), GitHub's handling of
-multi-line job outputs into `actions/attest` (the dry run substitutes them textually), the real `cargo cyclonedx`
-output, the mirror's uploads, the `manifest-readers` build and artifact hand-off, the live-version output, and that
-`gh release download` returns the uploaded `latest.json` byte for byte. The first real release after a change here is
-worth watching through `publish` and `attest`.
+What only a real release proves: the `sign` job's repacking (with the real identity), staging, and upload (it runs Apple
+tools), GitHub's handling of multi-line job outputs into `actions/attest` (the dry run substitutes them textually), the
+real `cargo cyclonedx` output, the mirror's uploads, the `manifest-readers` build and artifact hand-off, the
+live-version output, and that `gh release download` returns the uploaded `latest.json` byte for byte. The first real
+release after a change here is worth watching through `publish` and `attest`.
 
 ## Gotchas
 

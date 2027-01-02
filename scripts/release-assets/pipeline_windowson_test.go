@@ -85,18 +85,20 @@ func TestReleasePipelineDryRunWithWindowsOn(t *testing.T) {
 	runScenarios(t, readPipeline(t), list, filepath.Join("testdata", "golden", "windows-on"))
 }
 
-// The Windows-on build tag is the dry run's alone: no workflow or script may build a release tool
-// with it, which would ship Windows without the `ShippedOSes` line.
-func TestNoReleaseToolBuildsWithWindowsOn(t *testing.T) {
+// The Windows-on and xz-on build tags are the dry run's alone: no workflow or script may build a
+// release tool with one, which would ship Windows, or offer xz, without the `ShippedOSes` line.
+func TestNoReleaseToolBuildsWithADryRunTag(t *testing.T) {
 	root := repoRoot(t)
 	for _, dir := range []string{".github", "scripts"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".md") || strings.HasSuffix(path, "shipping_windows_on.go") {
+			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".md") || strings.HasSuffix(path, "shipping_windows_on.go") || strings.HasSuffix(path, "shipping_xz_on.go") {
 				return err
 			}
 			raw, err := os.ReadFile(path)
-			if err == nil && strings.Contains(string(raw), "cmdr_windows_on") {
-				t.Errorf("%s names the dry run's cmdr_windows_on build tag", path)
+			for _, tag := range []string{"cmdr_windows_on", "cmdr_xz_on"} {
+				if err == nil && strings.Contains(string(raw), tag) {
+					t.Errorf("%s names the dry run's %s build tag", path, tag)
+				}
 			}
 			return err
 		})

@@ -2,7 +2,10 @@
 //! gate does.
 
 use std::fs;
+use std::io::{self, BufRead as _, BufReader, Read};
 use std::path::Path;
+
+use lzma_rust2::XzReader;
 
 use crate::code_signature::{CodeSignatureRefusal, verify_release_bundle};
 
@@ -37,16 +40,98 @@ pub enum ArchiveRefusal {
     },
 }
 
-/// Extracts a `.tar.gz` tarball into `dest_dir` with the `tar` crate, the one extraction the
-/// installer uses. It drops xattrs and sets its own modes, which is why the release gate extracts
-/// with it too: a bundle that verifies after the system `tar` might not after this.
+/// What an xz file starts with. A gzip one starts with `1f 8b`.
+const XZ_MAGIC: &[u8] = b"\xfd7zXZ\0";
+
+/// The most an update may unpack to. The app is about 270 MB, so this is room to grow, and it stops
+/// an archive made to fill the disk. The release gate extracts under the same limit, so an app that
+/// outgrew it fails its release, never an install.
+const MAX_UNPACKED_BYTES: u64 = 2 << 30;
+
+/// The most memory decoding xz may take. The archive names its own dictionary size, up to 4 GiB; the
+/// pipeline's level 9 (`scripts/macos-repack.sh`) uses 64 MiB, the most a preset does, and the
+/// decoder adds about 100 KiB. ❗ Raising the pipeline's dictionary past this strands every
+/// installed version: they refuse the archive.
+const MAX_XZ_MEMORY_KIB: u32 = 80 << 10;
+
+/// Extracts a `.tar.gz` or `.tar.xz` tarball into `dest_dir` with the `tar` crate, the one
+/// extraction the installer uses. It drops xattrs and sets its own modes, which is why the release
+/// gate extracts with it too: a bundle that verifies after the system `tar` might not after this.
+///
+/// The bytes say which compression it is, not a name: the caller has already verified who signed them.
 pub fn extract_tarball(tarball_path: &Path, dest_dir: &Path) -> Result<(), String> {
+    extract_within(tarball_path, dest_dir, MAX_UNPACKED_BYTES)
+}
+
+/// [`extract_tarball`] with the limit injected, so a test needn't unpack gigabytes.
+fn extract_within(tarball_path: &Path, dest_dir: &Path, max_unpacked: u64) -> Result<(), String> {
     let file = fs::File::open(tarball_path).map_err(|e| format!("Couldn't open tarball: {e}"))?;
-    let gz = flate2::read::GzDecoder::new(file);
-    let mut archive = tar::Archive::new(gz);
-    archive
-        .unpack(dest_dir)
-        .map_err(|e| format!("Couldn't extract tarball: {e}"))
+    let mut file = BufReader::with_capacity(1 << 16, file);
+    let is_xz = file
+        .fill_buf()
+        .map_err(|e| format!("Couldn't read tarball: {e}"))?
+        .starts_with(XZ_MAGIC);
+    let unpacked: Box<dyn Read> = if is_xz {
+        Box::new(XzReader::new_mem_limit(file, false, MAX_XZ_MEMORY_KIB))
+    } else {
+        Box::new(flate2::read::GzDecoder::new(file))
+    };
+    unpack(
+        Bounded {
+            inner: unpacked,
+            left: max_unpacked,
+        },
+        dest_dir,
+    )
+    .map_err(|e| format!("Couldn't extract tarball: {e}"))
+}
+
+/// `tar::Archive::unpack` (folders last, so their modes can't get in the way of their contents),
+/// with two additions: a sparse entry is refused, since its holes become bytes on disk that
+/// [`Bounded`] never counts, and the stream is read to its end, since a tar says it's over before the
+/// compressed stream's own checksum has been compared.
+fn unpack(stream: impl Read, dest_dir: &Path) -> io::Result<()> {
+    fs::create_dir_all(dest_dir)?;
+    let dest_dir = dest_dir.canonicalize()?;
+    let mut archive = tar::Archive::new(stream);
+    let mut folders = Vec::new();
+    for entry in archive.entries()? {
+        let mut entry = entry?;
+        match entry.header().entry_type() {
+            tar::EntryType::Directory => folders.push(entry),
+            tar::EntryType::GNUSparse => {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "it holds a sparse file"));
+            }
+            _ => {
+                entry.unpack_in(&dest_dir)?;
+            }
+        }
+    }
+    folders.sort_by(|a, b| b.path_bytes().cmp(&a.path_bytes()));
+    for mut folder in folders {
+        folder.unpack_in(&dest_dir)?;
+    }
+    io::copy(&mut archive.into_inner(), &mut io::sink())?;
+    Ok(())
+}
+
+/// A reader that fails once it has handed out more than `left` bytes.
+struct Bounded<R> {
+    inner: R,
+    left: u64,
+}
+
+impl<R: Read> Read for Bounded<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        self.left = self.left.checked_sub(n as u64).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "it unpacks to more than an update ever holds",
+            )
+        })?;
+        Ok(n)
+    }
 }
 
 /// The version a bundle's `Info.plist` names (`CFBundleShortVersionString`). The updater's
@@ -97,7 +182,9 @@ fn vet_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{ad_hoc_signed_bundle_at, tar_gz, unsigned_bundle_at};
+    use crate::fixtures::{ad_hoc_signed_bundle_at, tar_gz, tar_of, tar_xz, unsigned_bundle_at, xz};
+    use lzma_rust2::XzOptions;
+    use lzma_rust2::filter::FilterType;
     use std::path::PathBuf;
 
     /// An archive of a `Cmdr.app` built by `build`, the way the bundler packs one.
@@ -185,6 +272,159 @@ mod tests {
             vet_with(&archive, "1.0.0", &trusted),
             Err(ArchiveRefusal::Unreadable { .. })
         ));
+    }
+
+    // ---- xz ----
+
+    /// A `Cmdr.app` in both formats the release pipeline makes: (gzip, xz, the bare tar).
+    fn both_formats(dir: &Path) -> (PathBuf, PathBuf, Vec<u8>) {
+        let root = dir.join("root");
+        unsigned_bundle_at(&root.join("Cmdr.app"), "1.0.0");
+        let (gz, xz) = (dir.join("Cmdr.app.tar.gz"), dir.join("Cmdr.app.tar.xz"));
+        tar_gz(&root, &gz);
+        tar_xz(&root, &xz);
+        (gz, xz, tar_of(&root))
+    }
+
+    /// Writes `bytes` as the archive and extracts it, answering the result and where it went.
+    fn extract_bytes(dir: &Path, bytes: &[u8], max_unpacked: u64) -> (Result<(), String>, PathBuf) {
+        let (archive, out) = (dir.join("archive"), dir.join("out"));
+        fs::write(&archive, bytes).unwrap();
+        (extract_within(&archive, &out, max_unpacked), out)
+    }
+
+    #[test]
+    fn both_formats_unpack_to_the_same_bundle() {
+        let dir = tempfile::tempdir().unwrap();
+        let (gz, xz, _) = both_formats(dir.path());
+        for archive in [&gz, &xz] {
+            assert_eq!(vet_with(archive, "1.0.0", &trusted), Ok(()), "{}", archive.display());
+        }
+        let (from_gz, from_xz) = (dir.path().join("gz"), dir.path().join("xz"));
+        extract_tarball(&gz, &from_gz).unwrap();
+        extract_tarball(&xz, &from_xz).unwrap();
+        let diff = std::process::Command::new("diff")
+            .arg("-r")
+            .args([&from_gz, &from_xz])
+            .output()
+            .unwrap();
+        assert!(diff.status.success(), "{}", String::from_utf8_lossy(&diff.stdout));
+    }
+
+    /// Why an older version must never be offered xz: up to 0.66 it read every archive as gzip
+    /// (`extract_tarball` at v0.66.0), and that read refuses this.
+    #[test]
+    fn a_version_that_reads_only_gzip_refuses_xz() {
+        let dir = tempfile::tempdir().unwrap();
+        let (gz, xz, _) = both_formats(dir.path());
+        let as_0_66 = |archive: &Path, to: &str| {
+            tar::Archive::new(flate2::read::GzDecoder::new(fs::File::open(archive).unwrap()))
+                .unpack(dir.path().join(to))
+        };
+        assert!(as_0_66(&gz, "gz").is_ok());
+        assert!(as_0_66(&xz, "xz").is_err());
+    }
+
+    /// Every cut, and a flipped byte anywhere, is refused: also past the tar's own end, where only
+    /// the stream's checksums are left.
+    #[test]
+    fn a_truncated_or_corrupt_xz_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, archive, _) = both_formats(dir.path());
+        let whole = fs::read(&archive).unwrap();
+        let end = whole.len();
+        for cut in [0, 5, 12, 13, end / 2, end - 40, end - 12, end - 1] {
+            let (result, _) = extract_bytes(dir.path(), &whole[..cut], MAX_UNPACKED_BYTES);
+            assert!(result.is_err(), "cut at byte {cut} of {end}");
+        }
+        for at in [6, 8, 14, end / 4, end / 2, end - 30, end - 10, end - 1] {
+            let mut damaged = whole.clone();
+            damaged[at] ^= 0x55;
+            let (result, _) = extract_bytes(dir.path(), &damaged, MAX_UNPACKED_BYTES);
+            assert!(result.is_err(), "byte {at} of {end} flipped");
+        }
+    }
+
+    /// A gzip archive cut inside its checksum passed before the stream was read to its end.
+    #[test]
+    fn a_gzip_cut_in_its_checksum_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (gz, _, _) = both_formats(dir.path());
+        let whole = fs::read(&gz).unwrap();
+        assert!(
+            extract_bytes(dir.path(), &whole[..whole.len() - 4], MAX_UNPACKED_BYTES)
+                .0
+                .is_err()
+        );
+    }
+
+    /// A few KB that unpack to far more stop at the limit, whichever way the bytes hide: inside a
+    /// file, after the tar's end, or in a sparse file's holes.
+    #[test]
+    fn a_decompression_bomb_stops_at_the_limit() {
+        const LIMIT: u64 = 1 << 20;
+        let dir = tempfile::tempdir().unwrap();
+        let file_in_tar = |kind: tar::EntryType, size: u64, data: &[u8]| {
+            let mut header = tar::Header::new_gnu();
+            header.set_entry_type(kind);
+            header.set_size(size);
+            header.set_mode(0o644);
+            if kind == tar::EntryType::GNUSparse {
+                // One hole of 1 GiB and no data.
+                let gnu = header.as_gnu_mut().unwrap();
+                gnu.sparse[0].offset.copy_from_slice(b"10000000000\0");
+                gnu.sparse[0].numbytes.copy_from_slice(b"00000000000\0");
+                gnu.realsize.copy_from_slice(b"10000000000\0");
+            }
+            let mut builder = tar::Builder::new(Vec::new());
+            builder.append_data(&mut header, "Cmdr.app/zeros", data).unwrap();
+            builder.into_inner().unwrap()
+        };
+        let zeros = vec![0u8; 3 << 20];
+        let inside = file_in_tar(tar::EntryType::Regular, zeros.len() as u64, &zeros);
+        let mut after = file_in_tar(tar::EntryType::Regular, 1, b"x");
+        after.extend(&zeros);
+        for (name, tar) in [("inside a file", inside), ("after the tar's end", after)] {
+            let bomb = xz(&tar, XzOptions::with_preset(1));
+            assert!(
+                bomb.len() < 64 << 10,
+                "{name}: {} bytes isn't much of a bomb",
+                bomb.len()
+            );
+            let (result, out) = extract_bytes(dir.path(), &bomb, LIMIT);
+            assert!(result.is_err(), "{name}");
+            let written = fs::metadata(out.join("Cmdr.app/zeros")).map_or(0, |m| m.len());
+            assert!(written <= LIMIT, "{name}: wrote {written} to the disk");
+            fs::remove_dir_all(&out).unwrap();
+        }
+        let sparse = xz(
+            &file_in_tar(tar::EntryType::GNUSparse, 0, b""),
+            XzOptions::with_preset(6),
+        );
+        let (result, out) = extract_bytes(dir.path(), &sparse, LIMIT);
+        assert!(result.is_err(), "a sparse file");
+        assert!(!out.join("Cmdr.app/zeros").exists());
+    }
+
+    /// The archive chooses its dictionary, and the decoder would allocate it: past the limit it's
+    /// refused before that. Level 9, which the pipeline uses, fits, and so does an ARM64 filter in
+    /// front (about 11% smaller again), so a later release can turn that on without another wait.
+    #[test]
+    fn xz_decoding_memory_is_bounded() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_, _, tar) = both_formats(dir.path());
+        let mut with_filter = XzOptions::with_preset(9);
+        with_filter.prepend_pre_filter(FilterType::BcjArm64, 0);
+        for (name, options) in [("level 9", XzOptions::with_preset(9)), ("level 9, ARM64", with_filter)] {
+            let (result, out) = extract_bytes(dir.path(), &xz(&tar, options), MAX_UNPACKED_BYTES);
+            assert_eq!(result, Ok(()), "{name}");
+            fs::remove_dir_all(out).unwrap();
+        }
+        let mut greedy = XzOptions::with_preset(0);
+        greedy.lzma_options.dict_size = 256 << 20;
+        let (result, out) = extract_bytes(dir.path(), &xz(&tar, greedy), MAX_UNPACKED_BYTES);
+        assert!(result.is_err(), "a 256 MiB dictionary was decoded");
+        assert!(!out.join("Cmdr.app").exists());
     }
 
     /// The check against a real published release, through the same extraction the installer

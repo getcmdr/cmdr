@@ -343,6 +343,8 @@ var rustTestScopeRules = []rustScopeRule{
 		Why: "the manifest reader's history tests read the release writer's published `latest.json` (`cmdr-update-manifest/src/tests.rs`)"},
 	{Glob: "scripts/release-assets/testdata/v0.61.0/latest.built.json", Effect: scopeReaders, Readers: []string{"cmdr", "cmdr-update-manifest"},
 		Why: "the manifest reader's tests and the plugin mirror test read the release writer's output (`cmdr-update-manifest/src/tests.rs`, `updater/manifest.rs`)"},
+	{Glob: "scripts/release-assets/testdata/v0.61.0/latest.xz-on.json", Effect: scopeReaders, Readers: []string{"cmdr-update-manifest"},
+		Why: "the manifest reader's tests hold the writer's output with xz updates on to what each shipped version reads (`cmdr-update-manifest/src/tests.rs`)"},
 	{Glob: "apps/desktop/src/lib/platform/conventions-on.json", Effect: scopeReaders, Readers: []string{"cmdr"},
 		Why: "the platform conventions test pins the frontend's copy of the cross-target table (`platform/conventions.rs`)"},
 	{Glob: "apps/desktop/src/lib/servers/share-list-path-cases.json", Effect: scopeReaders, Readers: []string{"cmdr-network"},

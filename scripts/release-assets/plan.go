@@ -34,6 +34,8 @@ type planInput struct {
 //
 //   - `update-archives`: the core's update payloads (`manifest.Release.Core`: macOS's),
 //     space-separated.
+//   - `update-archives-xz`: the xz ones among them, which `sign` makes beside the bundler's gzip
+//     archive; empty while `XzUpdatesSince` keeps them off.
 //   - `signed-files`: the core's files with a `.sig`, which `publish` requires the signatures of.
 //     A leg's (`manifest/legs.go`) are its own job's, and the release carries the leg only whole.
 //   - `update-archives-<os>`: one OS's update payloads, for that OS's vetting.
@@ -95,7 +97,9 @@ func plan(in planInput) ([]output, error) {
 // (`windows-publish`'s `stage`), and `publish` takes a leg only when it's whole.
 func signingOutputs(r manifest.Release) []output {
 	core := r.Core()
+	xz := slices.DeleteFunc(core.Updates(), func(f manifest.File) bool { return f.Kind != manifest.AppArchiveXz })
 	return []output{
+		{"update-archives-xz", strings.Join(manifest.Names(xz), " ")},
 		{"update-archives", strings.Join(manifest.Names(core.Updates()), " ")},
 		{"signed-files", strings.Join(manifest.Names(core.Signed()), " ")},
 	}

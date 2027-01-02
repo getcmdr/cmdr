@@ -47,6 +47,9 @@ type scenario struct {
 	// windowsOn builds the release tools with Windows shipped (`manifest/shipping_windows_on.go`)
 	// and records the steps' `::warning::`/`::notice::`/`::error::` lines (`pipeline_windowson_test.go`).
 	windowsOn bool
+	// xzOn does the same for the xz update archives (`manifest/shipping_xz_on.go`,
+	// `pipeline_xzon_test.go`).
+	xzOn bool
 	// add puts these assets on the fixture release (`windowsAsset` makes each).
 	add []string
 	// starter marks these assets as still being saved (GitHub's `state: starter`).
@@ -140,7 +143,7 @@ func runScenarios(t *testing.T, jobs map[string]*wfJob, list []scenario, goldens
 				h.reportOutputs(&report)
 			}
 			h.reportUploads(&report)
-			if sc.name == "publish-ci" && !sc.windowsOn {
+			if sc.name == "publish-ci" && !sc.windowsOn && !sc.xzOn {
 				h.requirePublishedPrefix()
 			}
 			compareGolden(t, filepath.Join(goldens, sc.name+".txt"), report.String())
@@ -293,6 +296,9 @@ func (h *harness) env(outputFile, envFile string) []string {
 	goflags := "-buildvcs=false"
 	if h.sc.windowsOn {
 		goflags += " -tags=cmdr_windows_on"
+	}
+	if h.sc.xzOn {
+		goflags += " -tags=cmdr_xz_on"
 	}
 	return append(os.Environ(),
 		"PATH="+h.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
@@ -480,7 +486,7 @@ func (h *harness) runScript(step wfStep, resolve func(string) (string, error), o
 	for _, line := range h.logSince(before) {
 		fmt.Fprintf(report, "%s\n", h.normalize(line))
 	}
-	if h.sc.windowsOn {
+	if h.sc.windowsOn || h.sc.xzOn {
 		for line := range strings.Lines(string(out)) {
 			if strings.HasPrefix(line, "::warning::") || strings.HasPrefix(line, "::notice::") || strings.HasPrefix(line, "::error::") {
 				fmt.Fprintf(report, "%s\n", h.normalize(strings.TrimRight(line, "\n")))

@@ -17,6 +17,8 @@ code-signed by Cmdr's Developer ID (team `83H6YAQMNP`). The app's updater runs i
   app's `vet_staged_bundle`). `DETAILS.md` § Why there's no switch.
 - ❗ **The gate must extract with `extract_tarball`**, never the system `tar`: the `tar` crate drops xattrs and sets its
   own modes, so a bundle can verify after one and not the other.
+- ❗ **`extract_tarball` reads gzip and xz, bounded** (2 GiB unpacked, 80 MiB of decoder memory). Installed versions
+  keep the limits they shipped with, so an archive past them strands those: `DETAILS.md` § The extraction.
 - ❗ **The requirement is byte for byte what every release carries** (`codesign -d -r-`). Changing the bundle ID or the
   team stops every update and every FDA grant.
 - ❗ **macOS only**: the lib is empty elsewhere and the binary exits 2.

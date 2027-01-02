@@ -49,6 +49,7 @@ jobs:
       # job below works from one list of what this release publishes.
       update-archives: ${{ steps.assets.outputs.update-archives }}
       update-archives-macos: ${{ steps.assets.outputs.update-archives-macos }}
+      update-archives-xz: ${{ steps.assets.outputs.update-archives-xz }}
       update-archives-windows: ${{ steps.assets.outputs.update-archives-windows }}
       signed-files: ${{ steps.assets.outputs.signed-files }}
       # `true` once `scripts/release-assets/manifest/manifest.go`'s `ShippedOSes` names Windows,
@@ -814,12 +815,55 @@ jobs:
           TAURI_BUNDLER_DMG_IGNORE_CI: ${{ needs.sign-runner.outputs.self-hosted == 'true' && 'false' || 'true' }}
         run: pnpm exec tauri bundle --target ${{ matrix.target }} -c "$RUNNER_TEMP/finder-extension/tauri.overlay.json"
 
-      # The M1 only: there, `bundle_dmg.sh` mounts the DMG read-write in a folder other local
-      # users (the CI slots' `ci-runner`, David's session) can see while it fills it. So before it
-      # goes up, the DMG's app must still be the signed, notarized one, and the DMG must show
-      # nothing else a user would click. A hosted runner has no other users.
-      - name: Check the DMG holds only the signed app (M1)
-        if: needs.sign-runner.outputs.self-hosted == 'true'
+      # LZMA instead of the bundler's zlib, which saves over a quarter of the download. Converting drops
+      # the image's signature, so it's signed again; the app inside keeps its own, and its notarization
+      # ticket. `scripts/release-assets/DETAILS.md` § Smaller downloads.
+      - name: Repack the disk image smaller
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          TAG: ${{ github.ref_name }}
+          TARGET: ${{ matrix.target }}
+          ASSET_ARCH: ${{ matrix.asset-arch }}
+        run: >-
+          ./scripts/macos-repack.sh dmg "target/$TARGET/release/bundle/dmg/Cmdr_${TAG#v}_${ASSET_ARCH}.dmg" --keychain
+          "$LLAMA_SIGN_KEYCHAIN" --sign "$APPLE_SIGNING_IDENTITY"
+
+      # Off until `XzUpdatesSince` in `scripts/release-assets/manifest/shipping.go` names a version:
+      # then `guard`'s plan lists the archives (none for the universal build). In `local` mode the
+      # laptop signs, as for the gzip archive. `docs/guides/releasing.md` § Smaller updates (xz).
+      - name: Repack the update archive as xz
+        if: needs.guard.outputs.update-archives-xz != ''
+        env:
+          ARCHIVES: ${{ needs.guard.outputs.update-archives-xz }}
+          MODE: ${{ needs.guard.outputs.update-signing }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.throwaway-key.outputs.path || secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+            ${{ steps.throwaway-key.outputs.password || secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAG: ${{ github.ref_name }}
+          TARGET: ${{ matrix.target }}
+          ASSET_ARCH: ${{ matrix.asset-arch }}
+        run: |
+          set -euo pipefail
+          NAME="Cmdr_${TAG#v}_${ASSET_ARCH}.app.tar.xz"
+          case " $ARCHIVES " in
+            *" $NAME "*) ;;
+            *)
+              echo "This release plans no $NAME."
+              exit 0
+              ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/xz"
+          ./scripts/macos-repack.sh update "target/$TARGET/release/bundle/macos/Cmdr.app.tar.gz" "$RUNNER_TEMP/xz/$NAME"
+          if [ "$MODE" = ci ]; then
+            (cd apps/desktop && pnpm exec tauri signer sign "$RUNNER_TEMP/xz/$NAME" > /dev/null)
+            [ -s "$RUNNER_TEMP/xz/$NAME.sig" ] || { echo "::error::No signature for $NAME."; exit 1; }
+          fi
+
+      # The image was just repacked, and on the M1 `bundle_dmg.sh` also mounts it read-write in a
+      # folder other local users (the CI slots' `ci-runner`, David's session) can see while it fills
+      # it. So before it goes up, its app must still be the signed, notarized one, and the DMG must
+      # show nothing else a user would click.
+      - name: Check the DMG holds only the signed app
         env:
           TAG: ${{ github.ref_name }}
           TARGET: ${{ matrix.target }}
@@ -1076,6 +1120,10 @@ jobs:
           mkdir -p "$STAGE"
           cp "$BUNDLE/dmg/Cmdr_${VERSION}_${ASSET_ARCH}.dmg" "$STAGE/"
           cp "$BUNDLE/macos/Cmdr.app.tar.gz" "$STAGE/Cmdr_${VERSION}_${ASSET_ARCH}.app.tar.gz"
+          # The xz archive and its signature, when this release plans one (the step above made it).
+          if [ -d "$RUNNER_TEMP/xz" ]; then
+            cp "$RUNNER_TEMP/xz"/* "$STAGE/"
+          fi
           # The `.sig` assets are what `publish` reads to build `latest.json`. In `local` mode
           # they're the throwaway key's, so they stay on the runner and the laptop signs instead.
           if [ "$MODE" = ci ]; then

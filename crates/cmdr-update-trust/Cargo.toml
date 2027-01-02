@@ -26,6 +26,8 @@ core-foundation = "0.10.1"
 # The installer's extraction, which the gate has to share (`archive.rs`).
 flate2 = "1"
 tar = "0.4"
+# The same extraction's xz side: pure Rust, and what `cmdr-archive` already reads `.xz` with.
+lzma-rust2 = "0.27.0"
 # Reads the bundle's `Info.plist` version.
 plist = "1.10.5"
 # Where the gate unpacks an archive it vets.

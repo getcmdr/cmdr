@@ -4,8 +4,11 @@
 
 use std::ffi::OsStr;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use lzma_rust2::{XzOptions, XzWriter};
 
 pub const FIXTURE_ID: &str = "com.example.cmdr-updater-fixture";
 
@@ -60,25 +63,41 @@ pub fn fixture_requirement() -> String {
 
 /// Packs `root`'s children into a `.tar.gz` at `archive`, the way the bundler does (`Cmdr.app/` at
 /// the top).
+pub fn tar_gz(root: &Path, archive: &Path) {
+    let mut gz = flate2::write::GzEncoder::new(
+        fs::File::create(archive).expect("test fixture: create the archive"),
+        flate2::Compression::default(),
+    );
+    gz.write_all(&tar_of(root)).expect("test fixture: compress the tar");
+    gz.finish().expect("test fixture: finish the gzip");
+}
+
+/// The same tar as [`tar_gz`], as the release pipeline repacks it (`scripts/macos-repack.sh`).
+pub fn tar_xz(root: &Path, archive: &Path) {
+    fs::write(archive, xz(&tar_of(root), XzOptions::with_preset(6))).expect("test fixture: write the archive");
+}
+
+/// `bytes` as one xz stream.
+pub fn xz(bytes: &[u8], options: XzOptions) -> Vec<u8> {
+    let mut writer = XzWriter::new(Vec::new(), options).expect("test fixture: start the xz stream");
+    writer.write_all(bytes).expect("test fixture: compress");
+    writer.finish().expect("test fixture: finish the xz stream")
+}
+
+/// The tar of `root`'s children.
 #[allow(
     clippy::disallowed_methods,
     reason = "a test fixture listing the scratch folder it just built; this crate links no `cmdr-fs` to read through"
 )]
-pub fn tar_gz(root: &Path, archive: &Path) {
-    let file = fs::File::create(archive).expect("test fixture: create the archive");
-    let gz = flate2::write::GzEncoder::new(file, flate2::Compression::default());
-    let mut builder = tar::Builder::new(gz);
+pub fn tar_of(root: &Path) -> Vec<u8> {
+    let mut builder = tar::Builder::new(Vec::new());
     for entry in fs::read_dir(root).expect("test fixture: list the archive root") {
         let entry = entry.expect("test fixture: read an archive root entry");
         builder
             .append_dir_all(entry.file_name(), entry.path())
             .expect("test fixture: pack a dir");
     }
-    builder
-        .into_inner()
-        .expect("test fixture: finish the tar")
-        .finish()
-        .expect("test fixture: finish the gzip");
+    builder.into_inner().expect("test fixture: finish the tar")
 }
 
 fn run_codesign(args: &[&OsStr]) {
