@@ -18,6 +18,13 @@ pub enum ArchiveRefusal {
         /// What went wrong, for logs.
         detail: String,
     },
+    /// The bytes aren't the compression the name promises. The installer doesn't mind, but a version
+    /// that reads only gzip picks its archive by the name's promise.
+    #[error("the archive isn't the {expected} its name says, so versions that only read {expected} couldn't open it")]
+    WrongCompression {
+        /// What the name says: `gzip` or `xz`.
+        expected: &'static str,
+    },
     /// The archive unpacked, but holds no `Cmdr.app/` at its top.
     #[error("the archive holds no Cmdr.app at its top")]
     NoBundle,
@@ -40,8 +47,9 @@ pub enum ArchiveRefusal {
     },
 }
 
-/// What an xz file starts with. A gzip one starts with `1f 8b`.
+/// What an xz file and a gzip one start with.
 const XZ_MAGIC: &[u8] = b"\xfd7zXZ\0";
+const GZIP_MAGIC: &[u8] = b"\x1f\x8b";
 
 /// The most an update may unpack to. The app is about 270 MB, so this is room to grow, and it stops
 /// an archive made to fill the disk. The release gate extracts under the same limit, so an app that
@@ -146,7 +154,27 @@ pub fn bundle_version(app: &Path) -> Result<String, String> {
         .ok_or_else(|| "The Info.plist names no version".to_string())
 }
 
-/// Refuses `tarball` unless it unpacks, with the installer's own extraction, to a `Cmdr.app`
+/// Refuses an archive whose bytes aren't what its name says. ❗ Xz bytes in a `.tar.gz` would pass
+/// every other check, since [`extract_tarball`] reads both, and strand every version up to 0.66.
+fn check_compression(tarball: &Path) -> Result<(), ArchiveRefusal> {
+    let unreadable = |detail: String| ArchiveRefusal::Unreadable { detail };
+    let (expected, magic) = match tarball.extension().and_then(|e| e.to_str()) {
+        Some("gz") => ("gzip", GZIP_MAGIC),
+        Some("xz") => ("xz", XZ_MAGIC),
+        _ => return Err(unreadable("its name is neither .tar.gz nor .tar.xz".to_string())),
+    };
+    let mut start = Vec::new();
+    fs::File::open(tarball)
+        .and_then(|file| file.take(magic.len() as u64).read_to_end(&mut start))
+        .map_err(|e| unreadable(format!("Couldn't read it: {e}")))?;
+    if start == magic {
+        Ok(())
+    } else {
+        Err(ArchiveRefusal::WrongCompression { expected })
+    }
+}
+
+/// Refuses `tarball` unless it's the compression its name says and unpacks, with the installer's own extraction, to a `Cmdr.app`
 /// code-signed by Cmdr's Developer ID that names `expected_version`.
 pub fn vet_update_archive(tarball: &Path, expected_version: &str) -> Result<(), ArchiveRefusal> {
     vet_with(tarball, expected_version, &verify_release_bundle)
@@ -159,6 +187,7 @@ fn vet_with(
     expected_version: &str,
     code_signature: &dyn Fn(&Path) -> Result<(), CodeSignatureRefusal>,
 ) -> Result<(), ArchiveRefusal> {
+    check_compression(tarball)?;
     let unpacked = tempfile::tempdir().map_err(|e| ArchiveRefusal::Unreadable {
         detail: format!("Couldn't make a dir to unpack into: {e}"),
     })?;
@@ -268,6 +297,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let archive = dir.path().join("Cmdr.app.tar.gz");
         fs::write(&archive, "not a tarball").unwrap();
+        assert_eq!(
+            vet_with(&archive, "1.0.0", &trusted),
+            Err(ArchiveRefusal::WrongCompression { expected: "gzip" })
+        );
+        fs::write(&archive, [GZIP_MAGIC, b"not a tarball"].concat()).unwrap();
         assert!(matches!(
             vet_with(&archive, "1.0.0", &trusted),
             Err(ArchiveRefusal::Unreadable { .. })
@@ -310,6 +344,24 @@ mod tests {
             .output()
             .unwrap();
         assert!(diff.status.success(), "{}", String::from_utf8_lossy(&diff.stdout));
+    }
+
+    /// ❗ Xz bytes under the gzip name unpack fine here and nowhere older, so the gate refuses them.
+    #[test]
+    fn the_gate_refuses_an_archive_named_for_the_other_compression() {
+        let dir = tempfile::tempdir().unwrap();
+        let (gz, xz, _) = both_formats(dir.path());
+        let swapped = dir.path().join("swapped");
+        fs::rename(&gz, &swapped).unwrap();
+        fs::rename(&xz, &gz).unwrap();
+        fs::rename(&swapped, &xz).unwrap();
+        for (archive, expected) in [(&gz, "gzip"), (&xz, "xz")] {
+            assert!(extract_tarball(archive, &dir.path().join(expected)).is_ok());
+            assert_eq!(
+                vet_with(archive, "1.0.0", &trusted),
+                Err(ArchiveRefusal::WrongCompression { expected })
+            );
+        }
     }
 
     /// Why an older version must never be offered xz: up to 0.66 it read every archive as gzip

@@ -62,6 +62,9 @@ its top, runs `verify_release_bundle` on it (first, as the installer does: until
 the signer wrote), then requires its `CFBundleShortVersionString` to equal the release's version. The binary runs it on
 every archive given and exits 1 if any is refused.
 
+First of all, the archive must start with the bytes its name promises (gzip for `.tar.gz`, xz for `.tar.xz`). The
+extraction would open either, but the versions that only read gzip go by what the `.tar.gz` key and name promise.
+
 Why the version check: the app refuses a bundle that isn't newer than itself (`refuse_unless_newer`), so an archive
 naming the wrong version would either fail every install or, named lower, roll nobody forward. Equality with the release
 is the strict form of that.

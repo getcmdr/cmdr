@@ -114,7 +114,11 @@ macOS opens its update as `.tar.gz` or `.tar.xz`. It asks the manifest for `darw
 `darwin-{arch}`, the gzip one, when a release has no xz. Releases carry only gzip until the pipeline's switch is on
 (`docs/guides/releasing.md` § Smaller updates (xz)). Versions up to 0.66 know only the second key and only gzip. The
 minisign check comes before either is unpacked, and the limits on unpacking are `cmdr_update_trust`'s
-(`crates/cmdr-update-trust/DETAILS.md` § The extraction). The downloaded file's name says nothing about its format.
+(`crates/cmdr-update-trust/DETAILS.md` § The extraction). The downloaded file is called
+`Cmdr.app.tar.gz` either way.
+
+An xz update that fails to install makes the next checks of the session ask for gzip (`UpdateSlots::avoid_xz`), so a Mac
+that can't unpack xz for some reason still moves on.
 
 ## Managed policy (MDM)
 

@@ -1736,18 +1736,21 @@ xz reader; call it R) has been out for at least a week, and steps 1–3 passed.
 
 1. **Prove R reads what we'd ship**, with R's own code. In a worktree at R's tag, take R's published
    `Cmdr_<R>_aarch64.app.tar.gz` and `_x64`, run `./scripts/macos-repack.sh update <gz> <xz>`, then
-   `cargo run --release -p cmdr-update-trust --bin cmdr-vet-update -- --version <R> <xz files>`. Both must pass.
-2. **Prove the pipeline makes it**: a branch with the switch set to the test version's `X.Y.Z`, and a pipeline test tag
-   (§ Testing the pipeline without releasing). The draft must carry both `.app.tar.xz`, and `release-finish.sh -dry-run`
-   must vet them. This is the first real run of `sign`'s xz step.
+   `cargo run --release -p cmdr-update-trust --bin cmdr-vet-update -- --version <R> <xz files>`. Both must pass. Run it
+   with `--target x86_64-apple-darwin` too (Rosetta runs it): the decoder has code of its own for Intel.
+2. **Prove the pipeline makes it**: a branch with the switch set to the test version's `X.Y.Z`, `TestXzUpdatesAreOff`
+   (`scripts/release-assets/manifest/xz_test.go`) changed to expect xz from that version on (CI is red without that, and
+   `release-finish.sh` refuses a red commit), and a pipeline test tag (§ Testing the pipeline without releasing). The
+   draft must carry both `.app.tar.xz`, and `release-finish.sh -dry-run` must vet them. This is the first real run of
+   `sign`'s xz step.
 3. **Prove an installed R updates itself from xz**, the way `docs/notes/2026-10-15-update-path-proof.md` did.
 4. **Give `.xz` an edge cache rule** on `download.getcmdr.com`: Cloudflare's default list has `.gz` and `.dmg`, not
    `.xz` ([its docs](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/), read 2027-01-02).
    Without one every update download comes from the bucket: slower, still correct.
-5. **Set the switch**, and change `TestXzUpdatesAreOff` (`scripts/release-assets/manifest/xz_test.go`) to expect xz from
-   that version on.
+5. **Set the switch** for the real version, with the same test change.
 6. **After that release**, check that installs of R move to it. If they don't, unset the switch and release again:
-   everyone then gets gzip, which every version reads.
+   everyone then gets gzip, which every version reads. An install whose xz update fails takes the gzip one on its next
+   check by itself.
 
 ❌ Never drop the gzip archives: a Mac that was off for a year still asks for them. Raising the xz dictionary past 64
 MiB needs this same wait, since the app refuses an archive that wants more than 80 MiB to decode. An ARM64 filter in

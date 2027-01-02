@@ -13,6 +13,9 @@
 //! [`NotUpdatable`]. The two package kinds are the ones the UI names: the Store's updates still
 //! come, from the Store, and a sideloaded package's come only from a newer package.
 
+/// Marks the manifest key of an xz update archive: `darwin-aarch64-xz`.
+pub const XZ_KEY_SUFFIX: &str = "-xz";
+
 /// An install the updater can update. Pure data, so every OS's arm is testable on any host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(
@@ -69,7 +72,7 @@ impl InstallKind {
     pub fn platform_keys(self, arch: Arch) -> Vec<String> {
         let arch = arch.as_str();
         match self {
-            Self::MacAppBundle => vec![format!("darwin-{arch}-xz"), format!("darwin-{arch}")],
+            Self::MacAppBundle => vec![format!("darwin-{arch}{XZ_KEY_SUFFIX}"), format!("darwin-{arch}")],
             Self::WindowsNsis => vec![format!("windows-{arch}-nsis"), format!("windows-{arch}")],
             Self::LinuxAppImage => vec![format!("linux-{arch}-appimage"), format!("linux-{arch}")],
         }
@@ -101,8 +104,9 @@ impl InstallKind {
     /// overwrite it before the newer one is staged in its place (a refused stage keeps the old).
     pub fn download_file_name(self, version: &semver::Version) -> String {
         match self {
-            // No compression in the name: the extraction reads which one it is from the bytes.
-            Self::MacAppBundle => "Cmdr.app.tarball".to_string(),
+            // Also for an xz archive, which the extraction tells by its bytes: one name, so each
+            // download replaces the last, whichever version or format it was.
+            Self::MacAppBundle => "Cmdr.app.tar.gz".to_string(),
             Self::WindowsNsis => format!("Cmdr-{version}-setup.exe"),
             Self::LinuxAppImage => format!("Cmdr-{version}.AppImage"),
         }
@@ -159,7 +163,7 @@ mod tests {
         assert!(!InstallKind::MacAppBundle.binds_version_in_signature());
         assert_eq!(
             InstallKind::MacAppBundle.download_file_name(&semver::Version::new(0, 53, 0)),
-            "Cmdr.app.tarball"
+            "Cmdr.app.tar.gz"
         );
         assert_eq!(
             InstallKind::WindowsNsis.download_file_name(&semver::Version::new(0, 53, 0)),

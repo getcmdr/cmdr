@@ -137,6 +137,43 @@ fn manifest_offering(version: &str) -> manifest::UpdateManifest {
     manifest::parse(body.to_string().as_bytes()).expect("a well-formed manifest")
 }
 
+/// An xz update that doesn't install must not hold this Mac on its version: the next check takes the
+/// gzip archive. Only a failed xz install does that, never a policy's answer or a failed gzip one.
+#[tokio::test]
+async fn a_failed_xz_install_sends_the_next_check_to_gzip() {
+    let state = UpdateState::new();
+    let keys = ["darwin-aarch64-xz".to_string(), TEST_KEY.to_string()];
+    let offered_key = async || {
+        let body = serde_json::json!({
+            "version": "0.53.0",
+            "platforms": {
+                TEST_KEY: { "url": "https://example.invalid/Cmdr.app.tar.gz", "signature": "sig" },
+                "darwin-aarch64-xz": { "url": "https://example.invalid/Cmdr.app.tar.xz", "signature": "sig" },
+            },
+        });
+        let manifest = manifest::parse(body.to_string().as_bytes()).expect("a well-formed manifest");
+        run_check(UpdateCheckTrigger::Poll, &state, None, RUNNING, &keys, || async {
+            Ok(manifest)
+        })
+        .await
+        .expect("an injected manifest always lands");
+        state.slots().offered.clone().expect("an offer")
+    };
+    let failed = UpdateInstallError::Failed { detail: "x".into() };
+
+    let xz = offered_key().await;
+    assert_eq!(xz.platform_key, "darwin-aarch64-xz");
+    let gzip = test_offer("0.53.0", "https://example.invalid/Cmdr.app.tar.gz");
+    note_install_refusal(&state, &gzip, &failed);
+    note_install_refusal(&state, &xz, &UpdateInstallError::BlockedByPolicy);
+    assert_eq!(offered_key().await.platform_key, "darwin-aarch64-xz");
+
+    note_install_refusal(&state, &xz, &failed);
+    let fallback = offered_key().await;
+    assert_eq!(fallback.platform_key, TEST_KEY);
+    assert!(fallback.url.ends_with(".tar.gz"));
+}
+
 /// A manifest whose entry for this install doesn't read is the server's answer gone wrong, never
 /// "you're up to date": the release meant to offer this install something.
 #[tokio::test]
@@ -696,15 +733,14 @@ async fn a_version_that_failed_its_signature_is_not_fetched_again_this_session()
 #[tokio::test]
 async fn a_version_refused_for_its_code_signature_is_not_fetched_again_this_session() {
     let state = UpdateState::new();
-    let version = semver::Version::new(0, 53, 0);
     note_install_refusal(
         &state,
-        &version,
+        &test_offer("0.53.0", "https://example.invalid/Cmdr.app.tar.gz"),
         &UpdateInstallError::UntrustedCodeSignature { detail: "x".into() },
     );
     note_install_refusal(
         &state,
-        &semver::Version::new(0, 53, 1),
+        &test_offer("0.53.1", "https://example.invalid/Cmdr.app.tar.gz"),
         &UpdateInstallError::Failed { detail: "x".into() },
     );
     offer(&state, "0.53.0", "https://example.invalid/Cmdr.app.tar.gz");

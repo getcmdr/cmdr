@@ -67,6 +67,10 @@ struct UpdateSlots {
     /// restarts, so the background loop can't re-download a fake every run; a newer version
     /// still goes through, so a real fix can arrive.
     not_genuine: std::collections::HashSet<semver::Version>,
+    /// Installing an xz archive failed this session, so checks ask for the gzip one until Cmdr
+    /// restarts. Every release has both, and without this an install whose Mac can't unpack xz
+    /// would pick it on every check and stay on its version.
+    avoid_xz: bool,
 }
 
 /// A verified download waiting for `install_update`: the offer it answers, where its bytes are,
@@ -343,7 +347,8 @@ where
     state.license.hear_from_server().await;
     // A refusal here is required data gone wrong (this install's entry doesn't read): the same
     // "couldn't read the server's answer" a manifest that doesn't parse gets, never "up to date".
-    let answer = manifest::check_manifest(&manifest, current_version, platform_keys).map_err(|refusal| {
+    let platform_keys = keys_to_ask_for(state, platform_keys);
+    let answer = manifest::check_manifest(&manifest, current_version, &platform_keys).map_err(|refusal| {
         crate::server_request::ServerRequestError::BadResponse {
             detail: refusal.to_string(),
         }
@@ -395,6 +400,16 @@ where
             staged_withdrawn: handoff::withdraw_if_refused(state, &policy),
         }),
     }
+}
+
+/// `platform_keys`, without the xz ones after an xz install failed (`UpdateSlots::avoid_xz`).
+fn keys_to_ask_for(state: &UpdateState, platform_keys: &[String]) -> Vec<String> {
+    let avoid_xz = state.slots().avoid_xz;
+    platform_keys
+        .iter()
+        .filter(|key| !(avoid_xz && key.ends_with(install_kind::XZ_KEY_SUFFIX)))
+        .cloned()
+        .collect()
 }
 
 /// Reports whether the running bundle sits somewhere an update can be written into, or `None`
@@ -677,7 +692,7 @@ async fn install_into_bundle(state: &UpdateState) -> Result<UpdateInstalled, Upd
     .and_then(|installed| installed);
     security_events::on_install_result(&offered, result.as_ref().map(|vetted| &vetted.version));
     if let Err(error) = &result {
-        note_install_refusal(state, &offered, error);
+        note_install_refusal(state, &update, error);
     }
     let security_notice = result?.security_notice;
     note_installed_into_bundle(state, update);
@@ -697,10 +712,18 @@ fn note_installed_into_bundle(state: &UpdateState, update: UpdateInfo) {
     state.slots().installed = Some(update);
 }
 
-/// A bundle refused for its code signature marks its version as not genuine for the session.
-fn note_install_refusal(state: &UpdateState, offered: &semver::Version, error: &UpdateInstallError) {
-    if matches!(error, UpdateInstallError::UntrustedCodeSignature { .. }) {
-        state.slots().not_genuine.insert(offered.clone());
+/// A bundle refused for its code signature marks its version as not genuine for the session, and an
+/// xz archive that didn't install sends the next check to the gzip one.
+fn note_install_refusal(state: &UpdateState, offered: &UpdateInfo, error: &UpdateInstallError) {
+    match error {
+        UpdateInstallError::UntrustedCodeSignature { .. } => {
+            state.slots().not_genuine.insert(offered.version.clone());
+        }
+        UpdateInstallError::Failed { .. } if offered.platform_key.ends_with(install_kind::XZ_KEY_SUFFIX) => {
+            log::warn!("The xz update didn't install, so the next check takes the gzip one");
+            state.slots().avoid_xz = true;
+        }
+        _ => {}
     }
 }
 
