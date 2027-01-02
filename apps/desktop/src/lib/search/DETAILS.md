@@ -223,9 +223,9 @@ announces nothing, the same reason `CoverageNote` never unmounts.
 `query.tags` and the rest as the pattern. The bar, the chips, and recent searches keep the text as typed. A `tag:`
 nobody finished, with no name beside it, stays plain text, since an empty name would ask for every file. Where files
 have no Finder tags (`colorTags`), `tag:` is always plain text. In Filename mode a quoted phrase stays whole beside a
-`tag:` word, and a `tag:` inside one is text. The AI's tags come back as a `tag:` word in front of its pattern
-(`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would look for
-inside images are the `tag:` syntax itself.
+`tag:` word, and a `tag:` inside one is text, unless a `*` or `?` makes the name a pattern. The AI's tags come back as a
+`tag:` word in front of its pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search
+by tag: the words it would look for inside images are the `tag:` syntax itself.
 
 The empty dialog's last example (`tagExamples`, handed over as `emptyState.moreExamples`) is what says the syntax
 exists: a search for the red tag, where files have Finder tags. A tag matches by the name on the file, and Finder writes
@@ -688,11 +688,13 @@ adds no search machinery of its own:
 
 1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes what was typed in the pane, the quick
    filter's pattern or the jump buffer (`ExplorerAPI.takeTypedPattern()`, see `file-explorer/pane/DETAILS.md`), and
-   passes it to `applySearchPrefill` as a filename query, in quotation marks (`asPhrase` in `words.ts`) so a name with a
-   space is found whole and not as two words. A pattern with `*` or `?` goes as typed. The scope is EMPTY, so the scope
-   ladder resolves the focused pane's current folder per run and no machine-specific path reaches a saved recent search.
-   `isDirectory: null` clears a stale type/size/date chip from an earlier session. Nothing typed is the same flow:
-   `hasRunnableQuery` is false, so the dialog rests on its empty state with nothing typed yet.
+   passes it to `applySearchPrefill` as a filename query, in quotation marks (`quickFindText` in `search-tags.ts`) so a
+   name with a space is found whole and not as two words. Its `tag:` words stay outside them, and a pattern with `*` or
+   `?` goes as typed. People select all in that pane and delete, so `quick-find-equivalence.test.ts` and
+   `crates/cmdr-search/src/engine/tests/words.rs` hold it to what the same text finds as a `Glob`. The scope is EMPTY,
+   so the scope ladder resolves the focused pane's current folder per run and no machine-specific path reaches a saved
+   recent search. `isDirectory: null` clears a stale type/size/date chip from an earlier session. Nothing typed is the
+   same flow: `hasRunnableQuery` is false, so the dialog rests on its empty state with nothing typed yet.
 2. With something typed, `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens
    and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
 3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on

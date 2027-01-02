@@ -24,7 +24,7 @@ import { openActivityWindow } from '#lib/activity/activity-window.js'
 import { openNewChat, openOrFocusRail } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
 import { applySearchPrefill } from '#lib/search/search-state.svelte.js'
 import { armAutoPromote } from '#lib/search/snapshot-promotion.js'
-import { asPhrase } from '#lib/search/words.js'
+import { quickFindText } from '#lib/search/search-tags.js'
 import { runMenuTriggeredCheck } from '#lib/updates/updater.svelte.js'
 import { toggleCliCommand } from '#lib/cli-command/toggle-cli-command.js'
 import { isTextInputFocused } from '#lib/utils/text-input-focus.js'
@@ -50,7 +50,7 @@ export const appDialogHandlers = {
    * same flow with nothing typed yet, and rests on the dialog's empty state.
    */
   'search.quickFind': ({ ctx, explorerRef }) => {
-    const query = asPhrase(explorerRef?.takeTypedPattern() ?? '')
+    const query = quickFindText(explorerRef?.takeTypedPattern() ?? '')
     applySearchPrefill({ query, mode: 'filename', scope: '', isDirectory: null, autoRun: true })
     // Nothing typed starts no run, so nothing would claim the arm: the search the person
     // types next is theirs, and stays in the dialog.
