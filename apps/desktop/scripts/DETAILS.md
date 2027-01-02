@@ -68,15 +68,29 @@ a local build".
 ## The llama-server fetch
 
 `download-llama-server.go` runs from `src-tauri/build.rs` and puts the llama-server binaries where the build expects
-them. In a linked worktree whose `.version` matches the main clone's, it takes them from there instead of the network:
-an APFS clonefile (`cp -c`), falling back to a plain copy, and downloading only when neither is possible.
+them. In a linked worktree, when the main clone's `.version` is the one this script writes, it takes them from there
+instead of the network: an APFS clonefile (`cp -c`), falling back to a plain copy, and downloading only when neither is
+possible.
 
 - **A copy, never a symlink into the main clone.** The Linux-E2E Docker container bind-mounts only the worktree, so a
   symlink pointing outside it dangles there and breaks the in-container build.
-- **Signing is a separate subcommand, `sign`**, never part of the fetch. It codesigns each regular file (the binary and
-  the dylibs, not their symlinks) with `APPLE_SIGNING_IDENTITY`, hardened runtime, and a secure timestamp, and refuses
-  unless `.version` matches. The fetch runs inside every build (from `build.rs` and `beforeBuildCommand`), so it must
-  never see the identity: the release workflow's `sign` job calls `sign` after a compile it doesn't run itself
+- **Each dylib is one real file, under the one name something loads.** Upstream ships `libllama.0.0.7815.dylib` plus the
+  symlinks `libllama.0.dylib` and `libllama.dylib`, and the bundler copies symlinks as files, so keeping all three put
+  every library in the app three times (11 MB). `llama-server` and the libraries refer to each other by the middle name
+  only (`@rpath/libllama.0.dylib`, rpath `@loader_path`), so `placeUnderLoadedNames` reads the Mach-O load commands and
+  renames each file to that.
+  - It **refuses a release where a library would ship twice, or where nothing links a library**. The second is how
+    backends opened at run time would look. In b7815 they're linked: `libggml` registers Metal, BLAS, CPU, and RPC from
+    its own code, and its run-time search (`ggml-backend-reg.cpp`) only looks for `libggml-<name>*.so` files, which the
+    release holds none of. (Verified on b7815, macOS 27.2: `otool -L`, upstream's source, and a start from inside the
+    bundle that ran a model on Metal, 2027-01-02.)
+  - Decision: real files over symlinks recreated after bundling. Why: nothing loads the other names, and the bundler
+    signs and archives right after it copies, so there's no step to put links back in.
+  - `.version` holds the release plus the layout's name (`Marker`), so a copy in another layout gets fetched again.
+- **Signing is a separate subcommand, `sign`**, never part of the fetch. It codesigns each file (the binary and the
+  dylibs) with `APPLE_SIGNING_IDENTITY`, hardened runtime, and a secure timestamp, and refuses unless `.version`
+  matches. The fetch runs inside every build (from `build.rs` and `beforeBuildCommand`), so it must never see the
+  identity: the release workflow's `sign` job calls `sign` after a compile it doesn't run itself
   (`docs/guides/releasing.md` § How a release build is split). The bundler copies these files in as resources and
   doesn't sign them, so unsigned ones fail notarization.
 - **`LLAMA_SIGN_KEYCHAIN`** makes `sign` pass `codesign --keychain` explicitly, and `release-pipeline.yml` ALSO puts

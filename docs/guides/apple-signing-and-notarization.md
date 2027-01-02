@@ -295,7 +295,7 @@ A local build has no `Contents/Helpers/cmdr` (only the `sign` job adds it), so t
 builds, add the helper with one more overlay (step 2) before checking the bundle with `scripts/macos-entitlements`.
 
 ```sh
-# 1. Sign the AI binaries the way the release workflow does (the real files, not their symlinks).
+# 1. Sign the AI binaries the way the release workflow does.
 cd apps/desktop
 APPLE_SIGNING_IDENTITY="Developer ID Application: Rymdskottkarra AB (83H6YAQMNP)" \
   go run scripts/download-llama-server.go sign

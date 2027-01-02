@@ -17,8 +17,8 @@ fn main() {
 
     // Ensure resources/ai/ is populated before tauri-build validates the
     // resource glob in tauri.conf.json. The Go script is idempotent (skips when
-    // .version matches) and symlinks from the main clone in worktrees instead of
-    // re-downloading. Without this, a fresh worktree's first `cargo check` fails
+    // .version matches) and copies from the main clone in worktrees instead of
+    // downloading again. Without this, a fresh worktree's first `cargo check` fails
     // with an opaque glob error.
     ensure_llama_resources();
 

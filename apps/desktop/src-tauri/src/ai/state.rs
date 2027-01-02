@@ -8,7 +8,7 @@
 //! the install-status / model-info facts derived from disk.
 
 use super::custom_headers::CloudCredentials;
-use super::extract::{LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
+use super::extract::is_runtime_extracted;
 use super::{AiState, ModelInfo, get_default_model, get_model_by_id};
 use crate::ignore_poison::IgnorePoison;
 use std::fs;
@@ -257,18 +257,12 @@ pub(super) fn save_state(ai_dir: &Path, state: &AiState) {
 /// Returns true if AI is fully installed and ready to run.
 /// Requires binary, model, AND shared libraries to exist.
 pub(super) fn is_fully_installed(m: &ManagerState) -> bool {
-    let binary_exists = m.ai_dir.join(LLAMA_SERVER_BINARY).exists();
-    let dylib_exists = m.ai_dir.join(REQUIRED_DYLIB).exists();
-
     // Get model info based on installed model ID
     let model = get_model_by_id(&m.state.installed_model_id).unwrap_or_else(get_default_model);
     let model_path = m.ai_dir.join(model.filename);
     let model_exists = model_path.exists();
 
-    if !binary_exists || !dylib_exists {
-        if binary_exists && !dylib_exists {
-            log::debug!("AI: binary exists but shared libraries missing, need re-extraction");
-        }
+    if !is_runtime_extracted(&m.ai_dir) {
         return false;
     }
 

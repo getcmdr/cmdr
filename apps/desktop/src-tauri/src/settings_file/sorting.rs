@@ -383,7 +383,7 @@ pub const STORES: &[Group] = &[
             "clip-model.staging",
             "llama-server",
             "llama-server.log",
-            "libllama.dylib",
+            "libllama.0.dylib",
             "llm-logs",
         ],
     ),

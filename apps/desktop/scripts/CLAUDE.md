@@ -59,8 +59,8 @@ Wrapper architecture, decisions, instance-isolation reference: `DETAILS.md`, `do
   from a worktree. `build` is exempt; override with `--allow-main` / `-m`.
 - **Generated `tauri.instance.json` lives in `$TMPDIR`, not the repo**, so a crashed wrapper (`SIGKILL`/OOM) never
   pollutes tracked files and `/tmp` self-prunes. Don't move it into the repo.
-- **`download-llama-server.go` copies binaries from the main clone in a worktree when `.version` matches**, ❌ never a
-  symlink (dangles inside Linux-E2E bind mounts). Signing is the `sign` subcommand, ❌ never the fetch. DETAILS § "The
+- **`download-llama-server.go`**: ❌ no symlinks, neither into the main clone (dangles inside Linux-E2E bind mounts),
+  nor between the files (the bundler copies each). Signing is the `sign` subcommand, ❌ never the fetch. DETAILS § "The
   llama-server fetch".
 - **`--worktree` slug isn't checked against the dir.**
 - **`instance-id.ts` is stdlib-only** (`node:net`/`fs`/`os`/`path`/`child_process`); new helpers need default args so

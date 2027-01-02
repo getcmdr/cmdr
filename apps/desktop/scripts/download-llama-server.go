@@ -1,7 +1,9 @@
 // Prepare llama-server binary and shared libraries for bundling.
 //
 // Downloads the llama.cpp release tarball, extracts only the files needed at
-// runtime (llama-server binary + dylibs), and places them in src-tauri/resources/ai/.
+// runtime (llama-server binary + dylibs), and places them in src-tauri/resources/ai/:
+// each dylib once, as a real file, under the one name the loader asks for (see
+// placeUnderLoadedNames).
 //
 // Usage: go run scripts/download-llama-server.go
 //
@@ -14,7 +16,7 @@
 // Apple notarization passes.
 //
 // The script is idempotent: it skips work if the marker file matches the
-// expected version.
+// expected version and layout.
 //
 // On non-macOS platforms (e.g., Linux CI), creates an empty placeholder file
 // since the AI feature is macOS-only.
@@ -25,6 +27,7 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"crypto/sha256"
+	"debug/macho"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -55,13 +58,20 @@ var DownloadURL = fmt.Sprintf(
 	Version, Version,
 )
 
+// Marker is what a prepared DestDir's MarkerFile holds: the release plus how its files are laid out.
+// Change the suffix when the layout changes, so a copy from before gets prepared again.
+const Marker = Version + " one-name-per-library"
+
+// ServerBinary is the executable everything else here is loaded by.
+const ServerBinary = "llama-server"
+
 // DestDir is the directory where extracted files are placed, relative to apps/desktop.
 const DestDir = "src-tauri/resources/ai"
 
 // PlaceholderFile is the single file created on non-macOS for Tauri resource bundling.
 const PlaceholderFile = "src-tauri/resources/ai/llama-server"
 
-// MarkerFile tracks which version is currently extracted, enabling idempotency.
+// MarkerFile holds Marker once DestDir is fully prepared, enabling idempotency.
 const MarkerFile = "src-tauri/resources/ai/.version"
 
 func main() {
@@ -90,7 +100,7 @@ func main() {
 	// link dangles inside the Linux-E2E Docker bind-mount (the container can't
 	// see the host's main clone), breaking the in-container build. Fall through
 	// so the clone path below replaces it with a self-contained copy.
-	if isCurrentVersion(MarkerFile, Version) && !isSymlink(DestDir) {
+	if isPrepared(MarkerFile) && !isSymlink(DestDir) {
 		fmt.Printf("llama-server %s already prepared, skipping\n", Version)
 		return
 	}
@@ -114,7 +124,7 @@ func fail(stage string, err error) {
 }
 
 // prepareForDarwin runs the full macOS pipeline: download → verify → extract →
-// write the version marker. Each step returns a wrapped
+// name → write the version marker. Each step returns a wrapped
 // error so main() handles exit codes in one place.
 func prepareForDarwin() error {
 	tmpPath, cleanup, err := makeTempArchive()
@@ -138,13 +148,16 @@ func prepareForDarwin() error {
 		return err
 	}
 
-	extracted, err := extractNeededFiles(tmpPath, DestDir)
+	extracted, links, err := extractNeededFiles(tmpPath, DestDir)
 	if err != nil {
 		return fmt.Errorf("extract: %w", err)
 	}
+	if err := placeUnderLoadedNames(DestDir, extracted, links); err != nil {
+		return fmt.Errorf("name the libraries: %w", err)
+	}
 	fmt.Printf("Extracted %d files\n", len(extracted))
 
-	if err := os.WriteFile(MarkerFile, []byte(Version), 0o644); err != nil {
+	if err := os.WriteFile(MarkerFile, []byte(Marker), 0o644); err != nil {
 		return fmt.Errorf("write version marker: %w", err)
 	}
 	fmt.Println("llama-server prepared")
@@ -198,14 +211,13 @@ func signPrepared() error {
 	if identity == "" {
 		return fmt.Errorf("APPLE_SIGNING_IDENTITY is not set")
 	}
-	if !isCurrentVersion(MarkerFile, Version) || isSymlink(DestDir) {
+	if !isPrepared(MarkerFile) || isSymlink(DestDir) {
 		return fmt.Errorf("%s doesn't hold llama-server %s; run this script without arguments first", DestDir, Version)
 	}
 	entries, err := os.ReadDir(DestDir)
 	if err != nil {
 		return fmt.Errorf("list %s: %w", DestDir, err)
 	}
-	// Regular files only: each dylib symlink points at a file signed here.
 	var paths []string
 	for _, entry := range entries {
 		if entry.Type().IsRegular() && isRuntimeFile(entry.Name()) {
@@ -220,7 +232,7 @@ func signPrepared() error {
 
 // isRuntimeFile reports whether an archive entry is one the app needs at runtime.
 func isRuntimeFile(name string) bool {
-	return name == "llama-server" || strings.HasSuffix(name, ".dylib")
+	return name == ServerBinary || strings.HasSuffix(name, ".dylib")
 }
 
 // signAll codesigns each binary with the given identity.
@@ -236,23 +248,24 @@ func signAll(paths []string, identity string) error {
 }
 
 // extractNeededFiles extracts only the llama-server binary and .dylib files from
-// the tarball into destDir. Returns the list of extracted file paths.
-func extractNeededFiles(archivePath, destDir string) ([]string, error) {
+// the tarball into destDir. Returns the names of the extracted files, and the
+// archive's symlinks (link name -> target name), which it doesn't create.
+func extractNeededFiles(archivePath, destDir string) ([]string, map[string]string, error) {
 	f, err := os.Open(archivePath)
 	if err != nil {
-		return nil, fmt.Errorf("open archive: %w", err)
+		return nil, nil, fmt.Errorf("open archive: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return nil, fmt.Errorf("gzip reader: %w", err)
+		return nil, nil, fmt.Errorf("gzip reader: %w", err)
 	}
 	defer func() { _ = gz.Close() }()
 
 	tr := tar.NewReader(gz)
 	var extracted []string
-	symlinkTargets := make(map[string]string) // link name -> target name
+	links := make(map[string]string)
 
 	for {
 		hdr, err := tr.Next()
@@ -260,7 +273,7 @@ func extractNeededFiles(archivePath, destDir string) ([]string, error) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("read tar entry: %w", err)
+			return nil, nil, fmt.Errorf("read tar entry: %w", err)
 		}
 
 		name := filepath.Base(hdr.Name)
@@ -277,27 +290,109 @@ func extractNeededFiles(archivePath, destDir string) ([]string, error) {
 		switch hdr.Typeflag {
 		case tar.TypeReg:
 			if err := writeFile(destPath, tr, os.FileMode(hdr.Mode)); err != nil {
-				return nil, fmt.Errorf("extract %s: %w", name, err)
+				return nil, nil, fmt.Errorf("extract %s: %w", name, err)
 			}
-			extracted = append(extracted, destPath)
+			extracted = append(extracted, name)
 
 		case tar.TypeSymlink:
-			// Defer symlink creation until all regular files are extracted
-			target := filepath.Base(hdr.Linkname)
-			symlinkTargets[name] = target
+			links[name] = filepath.Base(hdr.Linkname)
 		}
 	}
 
-	// Create symlinks (e.g. libllama.dylib -> libllama.0.0.7815.dylib)
-	for linkName, target := range symlinkTargets {
-		linkPath := filepath.Join(destDir, linkName)
-		_ = os.Remove(linkPath) // Remove if exists from previous run
-		if err := os.Symlink(target, linkPath); err != nil {
-			return nil, fmt.Errorf("symlink %s -> %s: %w", linkName, target, err)
+	return extracted, links, nil
+}
+
+// placeUnderLoadedNames renames each extracted library to the one name the loader asks for.
+//
+// Upstream ships every library as one real file (`libllama.0.0.7815.dylib`) plus two symlinks
+// (`libllama.0.dylib`, `libllama.dylib`), and only the middle name is ever loaded. Tauri's bundler
+// copies symlinks as files, so shipping all three put each library in the app three times (11 MB).
+func placeUnderLoadedNames(dir string, files []string, links map[string]string) error {
+	loads := make(map[string][]string)
+	for _, file := range files {
+		names, err := rpathLibraries(filepath.Join(dir, file))
+		if err != nil {
+			return fmt.Errorf("read what %s loads: %w", file, err)
+		}
+		loads[file] = names
+	}
+	loadedNames, err := planLoadedNames(loads, links)
+	if err != nil {
+		return err
+	}
+	for file, name := range loadedNames {
+		if err := os.Rename(filepath.Join(dir, file), filepath.Join(dir, name)); err != nil {
+			return err
 		}
 	}
+	return nil
+}
 
-	return extracted, nil
+// rpathLibraries lists the libraries a Mach-O file loads from beside itself, by file name.
+func rpathLibraries(path string) ([]string, error) {
+	f, err := macho.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	imported, err := f.ImportedLibraries()
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, library := range imported {
+		if name, ok := strings.CutPrefix(library, "@rpath/"); ok {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// planLoadedNames maps each library file to the name llama-server and its libraries load it by.
+//
+// `loads` holds what each real file loads, `links` the archive's symlinks. It fails unless every
+// library has exactly one such name: with two it would ship twice, and with none nothing links it.
+// The second is what a release with backends opened at run time (`GGML_BACKEND_DL`) would look
+// like, and quietly dropping those would leave the server without Metal.
+func planLoadedNames(loads map[string][]string, links map[string]string) (map[string]string, error) {
+	if _, ok := loads[ServerBinary]; !ok {
+		return nil, fmt.Errorf("the archive holds no %s", ServerBinary)
+	}
+	loadedNames := make(map[string]string)
+	seen := make(map[string]bool)
+	queue := []string{ServerBinary}
+	for len(queue) > 0 {
+		loader := queue[0]
+		queue = queue[1:]
+		for _, name := range loads[loader] {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			file := name
+			for range len(links) {
+				target, isLink := links[file]
+				if !isLink {
+					break
+				}
+				file = target
+			}
+			if _, ok := loads[file]; !ok {
+				return nil, fmt.Errorf("%s loads %s, which the archive doesn't hold", loader, name)
+			}
+			if other, taken := loadedNames[file]; taken {
+				return nil, fmt.Errorf("%s is loaded as both %s and %s, so it would ship twice", file, other, name)
+			}
+			loadedNames[file] = name
+			queue = append(queue, file)
+		}
+	}
+	for file := range loads {
+		if file != ServerBinary && loadedNames[file] == "" {
+			return nil, fmt.Errorf("nothing links %s: find out whether llama-server opens it at run time, and under which name, before shipping or dropping it", file)
+		}
+	}
+	return loadedNames, nil
 }
 
 func writeFile(path string, r io.Reader, mode os.FileMode) error {
@@ -347,14 +442,13 @@ func codesign(path, identity string) error {
 // tryCloneFromMainClone copies the main clone's populated resources/ai/ into
 // DestDir when:
 //   - we're inside a linked git worktree (not the main clone itself), and
-//   - the main clone already has the target version extracted.
+//   - the main clone already has the target version prepared.
 //
 // The copy uses APFS clonefile (`cp -c`): instant and space-free on the same
 // volume, with a plain copy fallback elsewhere. A copy (not a symlink) keeps
 // the worktree self-contained — the Linux-E2E Docker container bind-mounts only
 // the worktree, so a symlink into the main clone dangles there and breaks the
-// in-container tauri build. The dir's INTERNAL relative dylib symlinks survive
-// (`cp -R` copies links as links) and resolve fine inside the mount.
+// in-container tauri build.
 //
 // Returns true on success. Returns false (without erroring) if we're outside a
 // git repo, in the main clone, or the main clone's version doesn't match. The
@@ -379,7 +473,7 @@ func tryCloneFromMainClone() bool {
 
 	srcDir := filepath.Join(mainRoot, "apps", "desktop", DestDir)
 	srcMarker := filepath.Join(srcDir, ".version")
-	if !isCurrentVersion(srcMarker, Version) {
+	if !isPrepared(srcMarker) {
 		return false
 	}
 
@@ -423,12 +517,13 @@ func gitRevParse(arg string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-func isCurrentVersion(markerPath, version string) bool {
+// isPrepared reports whether the marker names this release in this layout.
+func isPrepared(markerPath string) bool {
 	data, err := os.ReadFile(markerPath)
 	if err != nil {
 		return false
 	}
-	return strings.TrimSpace(string(data)) == version
+	return strings.TrimSpace(string(data)) == Marker
 }
 
 func createPlaceholder(path string) error {

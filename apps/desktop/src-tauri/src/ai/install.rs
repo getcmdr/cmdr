@@ -7,7 +7,7 @@
 //! for the initial health-checked launch.
 
 use super::download::{cleanup_partial, download_file};
-use super::extract::{LLAMA_SERVER_BINARY, extract_bundled_llama_server};
+use super::extract::{LLAMA_SERVER_BINARY, extract_bundled_llama_server, is_runtime_extracted};
 use super::server::{
     LocalAiError, StartupOutcome, record_startup_outcome, spawn_and_track_server, stop_server, wait_for_server_health,
 };
@@ -226,8 +226,7 @@ async fn do_download<R: Runtime>(app: &AppHandle<R>) -> Result<(), LocalAiError>
     }
 
     // Step 1: Extract llama-server from bundled archive (instant, no download needed)
-    let binary_path = ai_dir.join(LLAMA_SERVER_BINARY);
-    if !binary_path.exists() {
+    if !is_runtime_extracted(&ai_dir) {
         let _ = AiExtracting.emit(app);
         extract_bundled_llama_server(app, &ai_dir)?;
     }

@@ -7,7 +7,7 @@
 //! quiet-stop-vs-real-failure protocol ([`StartupOutcome`] + the cancel token) lives
 //! here. See `ai/DETAILS.md` § Startup flow.
 
-use super::extract::{LLAMA_SERVER_BINARY, extract_bundled_llama_server};
+use super::extract::{extract_bundled_llama_server, is_runtime_extracted};
 use super::process::{
     SERVER_LOG_FILENAME, find_available_port, is_child_running, kill_and_reap_in_background, kill_stale_llama_servers,
     log_diagnostics, read_log_tail, spawn_llama_server,
@@ -115,11 +115,10 @@ pub fn start_ai_server<R: Runtime>(app: AppHandle<R>, ctx_size: u32) -> Result<(
         return Err(LocalAiError::Unsupported);
     }
 
-    // Recovery: re-extract binary if missing (before acquiring lock)
+    // Recovery: re-extract the runtime if any of it is missing (before acquiring lock)
     let ai_dir = get_ai_dir(&app);
-    let binary_path = ai_dir.join(LLAMA_SERVER_BINARY);
-    if !binary_path.exists() {
-        log::debug!("AI manager: binary missing, attempting re-extraction...");
+    if !is_runtime_extracted(&ai_dir) {
+        log::debug!("AI manager: runtime missing or incomplete, attempting re-extraction...");
         extract_bundled_llama_server(&app, &ai_dir)?;
     }
 
