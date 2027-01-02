@@ -73,6 +73,9 @@ exclude = [
 resolver = "2"
 
 [workspace.dependencies]
+# Inherited by the app on purpose, which keeps the tray library out of the Linux AppImage: see `tauri`
+# in `apps/desktop/src-tauri/Cargo.toml`.
+tauri = "2.13.1"
 thiserror = "2.0.21"
 
 # Third-party crates we patch, each identical to its crates.io release apart from the fix, which

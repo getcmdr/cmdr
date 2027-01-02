@@ -236,7 +236,10 @@ cmdr-os-shell = { path = "../../../crates/cmdr-os-shell" }
 # Opening, tagging, and asking the cloud about a file: what a pane does with one beyond copying
 # it. It compiles and tests without the app.
 cmdr-file-tools = { path = "../../../crates/cmdr-file-tools" }
-tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
+# ❌ Keep `workspace = true`. When tauri-cli reads `tray-icon` off a plain entry, it copies the GPL-3 tray
+# libraries into the AppImage and makes them a hard dependency of the deb and the rpm, with no way to
+# turn that off; it doesn't read an inherited entry's features. `DETAILS.md` § "The Linux tray library".
+tauri = { workspace = true, features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
 tauri-plugin-store = "2"
@@ -410,6 +413,9 @@ arboard = { version = "3.7", default-features = false, features = ["wayland-data
 # re-exporting the crate (`shell_open/platform/linux/activation.rs`). The version Tauri links, so it
 # adds no crate.
 gtk = "0.19"
+# Asks whether the system has a tray library before Tauri's tray code does, which panics without one
+# (`background/platform/linux.rs`). The version `libappindicator-sys` links, so it adds no crate.
+libloading = "0.9"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # The clipboard's plain text (`clipboard/platform/arboard_text.rs`), as on Linux. Its files

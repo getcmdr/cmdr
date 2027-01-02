@@ -135,6 +135,27 @@ went windowless. With both off, the window opened unfocused and `cmdr mcp` answe
 20 s wait. The menu bar item's own rows weren't clicked (a menu bar manager hid the item); its Open Cmdr row takes
 the same `when_frontend_ready(Show)` as `Reopen`.
 
+## No tray library on Linux
+
+The system brings `libayatana-appindicator3.so.1` (or `libappindicator3.so.1`); our packages only recommend it.
+`libappindicator-sys` loads it on first use and panics when it can't, on the main thread. So `platform::tray_available()` asks
+first, once per run, and without one:
+
+- No tray icon, and one warning in the log.
+- Closing the window goes to the quit gate, with the mode or agents on or not.
+- A `--background` launch (login, `cmdr mcp`) opens the window.
+- `cmdr://state` says `backgroundMode: off`. Settings still shows the switch, which then changes nothing.
+
+It loads the library with every symbol bound. Decision/Why: the AppImage brings its own GLib and GTK, and a newer
+distro's tray library can want symbols they lack. Bound lazily, as the crate does, the first missing one ends the
+process; bound now, the load fails and Cmdr goes without. The crate's fallback to an unversioned `.so`, meant for old
+Tauri AppImages, never runs: the probe asks only for the `.so.1` names, which the crate tries first.
+
+Verified with an arm64 AppImage under Xvfb on Ubuntu 26.04 (2027-01-02): with the library, the item went up from the
+system's copy and a close kept the process; without it, and with only a junk unversioned `.so`, the window opened, one line
+was logged, and a close quit. ❗ An AppImage never sees `--background`: its AppRun starts `Cmdr --link <arguments>`, the
+desktop entry's `Exec`, and nothing after `--link` counts (#286). The bare binary showed the windowless launch both ways.
+
 ## Idle cost with no window
 
 Measured on this build (debug dev build, system allocator, indexing off, macOS 27.2.1, M3 Max, other agents building in
@@ -156,8 +177,8 @@ reads lower on the Rust side, and its WebContent is what the destroy frees.
 - The login-item launch detection and `SMAppService` itself need a signed bundle and a real login; a dev build reports
   `unavailable`. If the detection never matches, the window opens at login, which is the old behavior.
 - Windows and Linux: the tray, the Run key, and the autostart entry compile (`clippy-windows`) but weren't run. Linux
-  shows the menu on any click and reports no click events (libayatana-appindicator); packaging must ship the
-  appindicator library. The Store's packaged Windows build may need a manifest `StartupTask` instead of the Run key.
+  shows the menu on any click and reports no click events (libayatana-appindicator). On Linux the icon goes up and the
+  close, the windowless launch, and the missing library behave (below), but no desktop's panel was looked at. The Store's packaged Windows build may need a manifest `StartupTask` instead of the Run key.
 - The MCP `quit` tool asks a person, so with no window it refuses with `noWindow`; the menu bar item's Quit (or,
   on macOS, ⌘Q once the window is back) is the way out. An agent-side quit with no window is open.
 - Full Disk Access with no window follows the process's code identity (`no-window-cost.md` § Full Disk Access); only a

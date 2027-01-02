@@ -62,7 +62,7 @@ runs:
       env:
         ARCHIVES: ${{ runner.temp }}/apt-archives
       run: |
-        packages=(libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libacl1-dev)
+        packages=(libwebkit2gtk-4.1-dev librsvg2-dev patchelf libacl1-dev)
 
         all_installed() {
           local package

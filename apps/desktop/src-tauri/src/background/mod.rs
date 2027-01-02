@@ -118,9 +118,10 @@ impl BackgroundSettings {
 }
 
 /// Whether closing the main window sends it away and keeps Cmdr running: the mode is on, or agents are
-/// stored on (`agents.enabled`, `agents_stored_on`), which needs Cmdr to stay.
-pub(crate) fn closes_to_background(mode_on: bool, agents_on: bool) -> bool {
-    mode_on || agents_on
+/// stored on (`agents.enabled`, `agents_stored_on`), which needs Cmdr to stay. Never where the system can't
+/// show the menu bar item (`platform::tray_available`): Cmdr would run with no way back in or out.
+pub(crate) fn closes_to_background(mode_on: bool, agents_on: bool, tray_available: impl FnOnce() -> bool) -> bool {
+    (mode_on || agents_on) && tray_available()
 }
 
 /// Reads the settings. For the mode's two flags only a real JSON `true` counts, so an absent key, a
@@ -175,13 +176,14 @@ pub(crate) fn windows_sent_away() -> u32 {
 /// Background mode as the agent sees it (`cmdr://state`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BackgroundStatus {
+    /// The mode is on and this system can do it.
     pub(crate) enabled: bool,
     pub(crate) window_open: bool,
 }
 
 pub(crate) fn status() -> BackgroundStatus {
     BackgroundStatus {
-        enabled: is_enabled(),
+        enabled: is_enabled() && platform::tray_available(),
         window_open: !is_windowless(),
     }
 }
@@ -213,13 +215,13 @@ pub(crate) fn init(app: &AppHandle<Wry>, gated_quit: GatedQuit<Wry>) {
     AGENTS.store(settings.agents_stored_on(), Ordering::Release);
     CLOSE_SHEET_SHOWN.store(settings.close_sheet_shown, Ordering::Release);
     let ask = launch::this_launch();
-    if launch::starts_windowless(ask, settings.enabled, settings.agents_on()) {
+    if launch::starts_windowless(ask, settings.enabled, settings.agents_on(), platform::tray_available) {
         log::info!(target: LOG_TARGET, "this launch asked for no window ({ask:?}); Cmdr starts in the background");
         // Out of the Dock now, before the destroy comes back, so no tile shows up in between.
         platform::leave_dock(app);
         go_windowless(app);
     } else if ask != launch::LaunchAsk::default() {
-        log::info!(target: LOG_TARGET, "this launch asked for no window ({ask:?}), but nothing could use Cmdr without one; opening it");
+        log::info!(target: LOG_TARGET, "this launch asked for no window ({ask:?}), but nothing could use Cmdr without one, or nothing would show it's running; opening it");
     }
     tray::follow(app, shows_item(settings.enabled, is_windowless()));
 }
@@ -250,7 +252,7 @@ pub(crate) fn follow_settings(app: &AppHandle<Wry>) {
 /// The first close asks the frontend to explain what's happening (a one-time sheet); every
 /// later close sends the window away at once.
 pub(crate) fn on_main_close_requested(app: &AppHandle<Wry>) -> bool {
-    if !closes_to_background(is_enabled(), AGENTS.load(Ordering::Acquire)) {
+    if !closes_to_background(is_enabled(), AGENTS.load(Ordering::Acquire), platform::tray_available) {
         return false;
     }
     // A quit is being asked about in this window: it stays, and shows the question again.

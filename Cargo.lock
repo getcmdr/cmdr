@@ -1577,6 +1577,7 @@ dependencies = [
  "jiff",
  "kamadak-exif",
  "libc",
+ "libloading",
  "log",
  "memchr",
  "memmap2",

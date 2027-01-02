@@ -284,6 +284,10 @@ Cmdr                              # /usr/bin/Cmdr
 sudo apt remove cmdr              # to uninstall
 ```
 
+The tray icon (Settings > Behavior > Background) needs `libayatana-appindicator3-1`, or the older `libappindicator3-1`,
+on the machine that runs Cmdr. The `.deb` recommends it, `dpkg -i` skips recommendations, and the AppImage doesn't
+include it. Without it Cmdr works, has no tray icon, and quits when you close the window.
+
 The launcher entry comes from `apps/desktop/src-tauri/linux/cmdr.desktop.hbs`, wired up through `bundle.linux.deb` in
 `tauri.linux.conf.json`. That's what puts Cmdr in a real file-manager category instead of the default catch-all.
 

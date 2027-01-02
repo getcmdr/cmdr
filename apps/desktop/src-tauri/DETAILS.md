@@ -240,7 +240,8 @@ platform file: a merge could drop the notices. `tauri_config.rs` fails when eith
 - **macOS**: the main window's overlay chrome (`titleBarStyle`, `trafficLightPosition`, `hiddenTitle`,
   `acceptFirstMouse`, which tauri-runtime-wry and wry apply only on macOS), `bundle.macOS` (signing identity,
   `minimumSystemVersion`, entitlements, extra bundle files), and `bundle.targets` `app`, `dmg`.
-- **Linux**: `bundle.linux` (the `.desktop` template, named for the deb and the rpm; the AppImage takes the deb's) and `bundle.targets` `deb`, `rpm`, `appimage`.
+- **Linux**: `bundle.linux` (the `.desktop` template, named for the deb and the rpm; the AppImage takes the deb's; and the
+  tray library each recommends, below) and `bundle.targets` `deb`, `rpm`, `appimage`.
 - **Windows**: `bundle.targets` `nsis`, an NSIS install per user (`currentUser`, no admin), and the WebView2 bootstrapper
   embedded in the installer (`embedBootstrapper`, about 1.8 MB). Why (Decision/Why, 2026-11-04): NSIS cross-builds,
   installs per user without admin, and is what the updater swaps; an MSI builds only on Windows (WiX v3), so it waits
@@ -287,3 +288,16 @@ Safari update's WebKit, and `weak_link_uniform_type_identifiers` (every binary, 
 11 `UniformTypeIdentifiers` framework that `rfd` links from stopping dyld on 10.15. Why and evidence:
 `docs/notes/system-requirements-and-es2025.md` § "The WebKit an app gets on older macOS" and § "Effective minimums
 imposed by the stack". `desktop-macos-framework-floor` fails a build that loses either.
+
+### The Linux tray library
+
+No Linux package of ours carries or requires the tray library (why, a license question:
+`scripts/release-assets/DETAILS.md` § "What the AppImage hands out"). The deb and the rpm recommend it, so a package manager
+installs it by default.
+
+tauri-cli has no switch for this. When it finds `tray-icon` among the `tauri` dependency's features in the app's
+`Cargo.toml`, it copies `libayatana-appindicator3.so.1` into the AppImage (linuxdeploy then adds all it links), makes it a hard
+dependency of the deb and the rpm, and panics on a builder that has no `-dev` package for it. It doesn't read the features of
+a dependency inherited from the workspace, so `tauri` is one (`workspace = true`), which turns all three off (verified on
+tauri-cli 2.13.1, source read and both ways bundled, 2027-01-02). `tauri_config.rs` fails when the entry goes back, and
+`scripts/linux-package.sh vet-appimage` catches a tauri-cli that starts reading it.

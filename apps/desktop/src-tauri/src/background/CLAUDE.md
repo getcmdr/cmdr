@@ -28,6 +28,8 @@ A stored `agents.enabled: true` does the same with the mode off (never the debug
 - **A windowless launch doesn't need the mode on**: `--background` (`cmdr mcp` waking Cmdr) comes up windowless when
   the mode is on OR agents can reach it, a macOS login launch only with the mode on (`launch.rs`). The item shows
   whenever there's no window; with the mode off it goes once the window is back, and Cmdr then quits on close as ever.
+- ❗ **No tray library on Linux, no background mode**: `platform::tray_available()` gates every way to lose the window, or
+  Cmdr would run with no way in or out. Ask it before touching Tauri's tray code, which panics without one.
 - **The only exit refused is the codeless one** (the last window going away). The item's Quit and every
   `AppHandle::exit` carry a code; ⌘Q and the Dock's Quit are no `ExitRequested` (`../quit/CLAUDE.md`).
 - **Rust reads both settings fresh** (`store_watch`'s `Background` move) and never writes them; the frontend spends the
