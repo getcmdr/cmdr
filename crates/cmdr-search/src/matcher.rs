@@ -315,8 +315,8 @@ pub(crate) fn case_insensitive_for(query: &SearchQuery, rules: &NameRules) -> bo
     }
 }
 
-/// What the query asks of a name. An empty pattern, or words that come to none (`/`, a lone
-/// `"`), asks nothing, so it doesn't narrow the query either.
+/// What the query asks of a name. An empty pattern asks nothing, so it doesn't narrow the query
+/// either.
 fn compile_name_test(
     query: &SearchQuery,
     case_insensitive: bool,
