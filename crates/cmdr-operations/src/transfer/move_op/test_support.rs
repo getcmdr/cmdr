@@ -205,8 +205,10 @@ pub(super) fn removal_flags_for(events: &CollectorEventSink, path: &Path) -> Vec
         .collect()
 }
 
+type Hears = Box<dyn Fn(&Path) + Send>;
+
 /// Runs a closure with every path the engine announces, right before it writes there.
-pub(crate) struct OnAnnounce(std::sync::Mutex<Option<Box<dyn Fn(&Path) + Send>>>);
+pub(crate) struct OnAnnounce(std::sync::Mutex<Option<Hears>>);
 
 impl OnAnnounce {
     pub(crate) fn new() -> Arc<Self> {
