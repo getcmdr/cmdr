@@ -121,6 +121,8 @@ tauri = { path = "vendor/tauri" }
 # `[profile.bench]` inherits this, which is deliberate: the benches call the index
 # across a crate boundary the same way the app does, so they have to be optimized
 # the same way or their numbers describe a build nobody ships.
+# The Mac release adds `apps/desktop/src-tauri/release-profile-macos.toml` on top (`--config`): small, but
+# for the busy crates. Linux, Windows, and the profiles below build with this one alone.
 [profile.release]
 lto = "thin"
 

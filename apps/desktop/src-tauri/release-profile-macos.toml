@@ -1,0 +1,654 @@
+# How the shipped Mac app is compiled: small by default, and for speed where it's busy.
+#
+# A cargo config file, which only the Mac release build passes (`--config`, `release-pipeline.yml`'s
+# `compile` job and the nightly size check). Not the root `Cargo.toml`, whose `[profile.release]` the
+# Linux and Windows releases, the E2E builds, and the benches share, and none of those were measured
+# with it. Why and the numbers: `docs/notes/app-size-2027-01-02.md`.
+#
+# A cold crate is built for size in one codegen unit, so a generic function is stamped out once. A
+# hot one, which works per file, per row, per byte, or per keystroke, keeps cargo's release defaults:
+# in one unit scoped search ran 20% slower, and at `s` sorting ran 15 to 18% slower.
+#
+# `mac-release-profile` holds the lists: every crate in the Mac app is in exactly one of this file and
+# `scripts/check/checks/mac-release-cold-crates.json`.
+[profile.release]
+opt-level = "s"
+codegen-units = 1
+
+# ── Ours ─────────────────────────────────────────────────────────────
+[profile.release.package.cmdr-archive]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-brief-columns]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-collation]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-fs]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-fsevent-stream]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-index]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-listing]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-local]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-search]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-sort]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-sync]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cmdr-viewer]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.mtp-rs]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.smb2]
+opt-level = 3
+codegen-units = 16
+
+# ── Search, sorting, hashing, crypto, compression, images, databases, and the async runtime ──
+[profile.release.package.adler2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.aes]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.aes-gcm]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.aes256ctr_poly1305aes]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ahash]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.aho-corasick]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.argon2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.aws-lc-rs]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.aws-lc-sys]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.blake2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.blake3]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.brotli]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.brotli-decompressor]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.bstr]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.bytes]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.bzip2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cbc]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.chacha20]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.cipher]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.compcol]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crc]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crc-catalog]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crc32fast]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crossbeam-channel]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crossbeam-deque]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crossbeam-epoch]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crossbeam-utils]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.crypto-bigint]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ctr]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.curve25519-dalek]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.dashmap]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.deflate64]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.digest]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.encoding_rs]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.exr]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.fdeflate]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.fearless_simd]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.flate2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.foldhash]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.futures-util]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ghash]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gif]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-diff]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-hash]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-imara-diff]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-index]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-object]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-odb]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-pack]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.gix-zlib]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.hashbrown]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.hayro-jpeg2000]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.hmac]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_collator]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_collator_data]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_collections]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_locale_core]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_locale_fallback]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_locale_fallback_data]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_normalizer]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_normalizer_data]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_properties]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_properties_data]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.icu_provider]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.image]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.image-webp]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.indexmap]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.instant-clip-tokenizer]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.itoa]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.keccak]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.libbz2-rs-sys]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lz4rip]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lz4rip-core]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lz4rip-decode]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lz4rip-encode]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lzfse_rust]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lzma-rs]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.lzma-rust2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.md-5]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.md4]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.md5]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.memchr]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.moxcms]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.nucleo-matcher]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.numkong]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.parking_lot]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.parking_lot_core]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.pbkdf2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.percent-encoding]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.png]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.poly1305]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.polyval]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ppmd-rust]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.pxfm]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.quick_cache]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rayon]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rayon-core]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rc-zip]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.regex]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.regex-automata]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.regex-syntax]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ring]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rusqlite]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rustc-hash]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rustic_cdc]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.rustix]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ruzstd]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.ryu]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.salsa20]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.scrypt]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.serde_json]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.sevenz-rust2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.sha1]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.sha1dc]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.sha2]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.sha3]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.shake]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.simd-adler32]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.simdutf8]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.siphasher]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.slab]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.smallvec]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.tar]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.tiff]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.tokio]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.twox-hash]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.unicode-normalization]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.unicode-segmentation]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.usearch]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.weezl]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.xxhash-rust]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zerotrie]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zerovec]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zip]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zlib-rs]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zmij]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zopfli]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zstd]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zstd-safe]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zstd-sys]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zune-core]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zune-inflate]
+opt-level = 3
+codegen-units = 16
+
+[profile.release.package.zune-jpeg]
+opt-level = 3
+codegen-units = 16

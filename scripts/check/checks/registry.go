@@ -2312,6 +2312,19 @@ var AllChecks = []CheckDefinition{
 		Run: RunIndexCrateIsolation,
 	},
 	{
+		ID:          "mac-release-profile",
+		DisplayName: "every crate in the Mac app is built for speed or for size on purpose",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		IsFast:      true,
+		// `cargo metadata` and two lists; no compile.
+		Inputs: inputs(
+			[]string{"Cargo.toml", "Cargo.lock", "apps/desktop/src-tauri/Cargo.toml", "crates/*/Cargo.toml", "vendor/*/Cargo.toml", macReleaseProfileRel},
+			runnerDataInputs(macColdCratesFileName),
+		),
+		Run: RunMacReleaseProfile,
+	},
+	{
 		ID:          "operations-local-disk-boundary",
 		Nickname:    "local-disk-boundary",
 		DisplayName: "the write engine names the host OS only behind its local-disk boundary",

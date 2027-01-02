@@ -361,7 +361,10 @@ jobs:
       # `beforeBuildCommand` (the llama-server fetch and the Vite build), then cargo. `--no-bundle`
       # stops before the bundler, which is the only part of `tauri build` that signs.
       - name: Compile the frontend and the app
-        run: pnpm tauri build --no-bundle --target ${{ matrix.target }}
+        # `release-profile-macos.toml` builds every crate for size but the busy ones, for macOS alone.
+        run:
+          pnpm tauri build --no-bundle --target ${{ matrix.target }} -- --config
+          "$GITHUB_WORKSPACE/apps/desktop/src-tauri/release-profile-macos.toml"
         working-directory: ./apps/desktop
 
       - name: Compile the Finder extension
@@ -381,7 +384,10 @@ jobs:
       # `target/` would be one file on a case-insensitive volume. `sign` puts it at
       # `Contents/Helpers/cmdr`.
       - name: Compile the cmdr command
-        run: cargo build --release --locked -p cmdr-cli --target ${{ matrix.target }}
+        # With the app's profile, so the crates they share aren't built twice.
+        run:
+          cargo build --release --locked -p cmdr-cli --target ${{ matrix.target }} --config
+          apps/desktop/src-tauri/release-profile-macos.toml
 
       - name: Hand the cmdr command to the sign job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

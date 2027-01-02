@@ -2526,6 +2526,25 @@ a test-gated field's value, a bare `<` comparison (it reads as an opening generi
 end). The whole map was compared that day with one from `syn`, a real Rust parser: the same 3,805 lines, no more and no
 fewer.
 
+## The Mac release profile
+
+`mac-release-profile` (`IsFast`) fails unless every crate in the arm64 Mac app is in exactly one list: **hot**, a
+`[profile.release.package.<name>]` block in `apps/desktop/src-tauri/release-profile-macos.toml`, or **cold**, a name in
+`mac-release-cold-crates.json`. The Mac release builds cold crates for size in one codegen unit, which halved the app,
+and hot ones at cargo's release defaults, which kept every benchmark where it was (`docs/notes/app-size-2027-01-02.md`).
+
+- **Why a list for both**: the default is cold, so a new hot crate nobody thought about gets slow, and no test says so.
+- **Hot or cold?** Hot is work per file, row, byte, or keystroke: a codec, a hash, a sort, a parser of file contents, a
+  matcher, a container those lean on. Cold is the rest: protocols, UI glue, AppKit bindings, config, and anything that
+  waits on a network. Not sure? Take hot: it costs size, which the budget shows (`scripts/mac-app-size/CLAUDE.md`),
+  where a wrong cold costs speed, which nothing shows. ❌ Don't move one of ours to cold without its benchmark before
+  and after.
+- **What a local run fixes**: it drops cold crates that left the app, which CI only mentions. A new crate is a decision,
+  so it fails everywhere, and a Renovate PR that brings one waits for somebody to make it.
+- **Nothing else may be set in the profile file**: `panic = "abort"` there would reach the shipped app unseen.
+- **macOS only.** Linux, Windows, E2E, and the benches build with the root `Cargo.toml`'s profile. To benchmark what the
+  Mac app ships, pass the file yourself: `cargo bench … --config apps/desktop/src-tauri/release-profile-macos.toml`.
+
 ## Fixture lane coverage
 
 `desktop-fixture-lane-coverage` (`IsFast`, error-level) stops a Docker-gated test from sitting in the tree looking like
