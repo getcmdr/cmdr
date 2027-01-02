@@ -214,12 +214,10 @@ fn compression_problems(urls: &HashMap<String, String>) -> Vec<String> {
         match key.strip_suffix(XZ_KEY_SUFFIX) {
             None if !url.ends_with(".tar.gz") => {
                 problems.push(format!(
-                    "{key} points at {url}, but the versions reading it only open .tar.gz"
+                    "{key}: {url} isn't a .tar.gz, the one format the versions reading this key open"
                 ));
             }
-            Some(_) if !url.ends_with(".tar.xz") => {
-                problems.push(format!("{key} points at {url}, which isn't a .tar.xz"))
-            }
+            Some(_) if !url.ends_with(".tar.xz") => problems.push(format!("{key}: {url} isn't a .tar.xz")),
             Some(plain) if !urls.contains_key(plain) => problems.push(format!(
                 "{key} has no {plain} beside it, so versions that can't open xz get no update"
             )),

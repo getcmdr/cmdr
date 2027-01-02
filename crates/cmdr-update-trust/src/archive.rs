@@ -286,11 +286,12 @@ mod tests {
         (gz, xz, tar_of(&root))
     }
 
-    /// Writes `bytes` as the archive and extracts it, answering the result and where it went.
-    fn extract_bytes(dir: &Path, bytes: &[u8], max_unpacked: u64) -> (Result<(), String>, PathBuf) {
-        let (archive, out) = (dir.join("archive"), dir.join("out"));
+    /// Extracts `bytes` into a folder of its own, answering the result and the folder.
+    fn extract_bytes(bytes: &[u8], max_unpacked: u64) -> (Result<(), String>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("archive");
         fs::write(&archive, bytes).unwrap();
-        (extract_within(&archive, &out, max_unpacked), out)
+        (extract_within(&archive, &dir.path().join("out"), max_unpacked), dir)
     }
 
     #[test]
@@ -334,13 +335,13 @@ mod tests {
         let whole = fs::read(&archive).unwrap();
         let end = whole.len();
         for cut in [0, 5, 12, 13, end / 2, end - 40, end - 12, end - 1] {
-            let (result, _) = extract_bytes(dir.path(), &whole[..cut], MAX_UNPACKED_BYTES);
+            let (result, _) = extract_bytes(&whole[..cut], MAX_UNPACKED_BYTES);
             assert!(result.is_err(), "cut at byte {cut} of {end}");
         }
         for at in [6, 8, 14, end / 4, end / 2, end - 30, end - 10, end - 1] {
             let mut damaged = whole.clone();
             damaged[at] ^= 0x55;
-            let (result, _) = extract_bytes(dir.path(), &damaged, MAX_UNPACKED_BYTES);
+            let (result, _) = extract_bytes(&damaged, MAX_UNPACKED_BYTES);
             assert!(result.is_err(), "byte {at} of {end} flipped");
         }
     }
@@ -351,11 +352,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (gz, _, _) = both_formats(dir.path());
         let whole = fs::read(&gz).unwrap();
-        assert!(
-            extract_bytes(dir.path(), &whole[..whole.len() - 4], MAX_UNPACKED_BYTES)
-                .0
-                .is_err()
-        );
+        assert!(extract_bytes(&whole[..whole.len() - 4], MAX_UNPACKED_BYTES).0.is_err());
     }
 
     /// A few KB that unpack to far more stop at the limit, whichever way the bytes hide: inside a
@@ -363,7 +360,6 @@ mod tests {
     #[test]
     fn a_decompression_bomb_stops_at_the_limit() {
         const LIMIT: u64 = 1 << 20;
-        let dir = tempfile::tempdir().unwrap();
         let file_in_tar = |kind: tar::EntryType, size: u64, data: &[u8]| {
             let mut header = tar::Header::new_gnu();
             header.set_entry_type(kind);
@@ -391,19 +387,18 @@ mod tests {
                 "{name}: {} bytes isn't much of a bomb",
                 bomb.len()
             );
-            let (result, out) = extract_bytes(dir.path(), &bomb, LIMIT);
+            let (result, out) = extract_bytes(&bomb, LIMIT);
             assert!(result.is_err(), "{name}");
-            let written = fs::metadata(out.join("Cmdr.app/zeros")).map_or(0, |m| m.len());
+            let written = fs::metadata(out.path().join("out/Cmdr.app/zeros")).map_or(0, |m| m.len());
             assert!(written <= LIMIT, "{name}: wrote {written} to the disk");
-            fs::remove_dir_all(&out).unwrap();
         }
         let sparse = xz(
             &file_in_tar(tar::EntryType::GNUSparse, 0, b""),
             XzOptions::with_preset(6),
         );
-        let (result, out) = extract_bytes(dir.path(), &sparse, LIMIT);
+        let (result, out) = extract_bytes(&sparse, LIMIT);
         assert!(result.is_err(), "a sparse file");
-        assert!(!out.join("Cmdr.app/zeros").exists());
+        assert!(!out.path().join("out/Cmdr.app/zeros").exists());
     }
 
     /// The archive chooses its dictionary, and the decoder would allocate it: past the limit it's
@@ -416,15 +411,14 @@ mod tests {
         let mut with_filter = XzOptions::with_preset(9);
         with_filter.prepend_pre_filter(FilterType::BcjArm64, 0);
         for (name, options) in [("level 9", XzOptions::with_preset(9)), ("level 9, ARM64", with_filter)] {
-            let (result, out) = extract_bytes(dir.path(), &xz(&tar, options), MAX_UNPACKED_BYTES);
+            let (result, _) = extract_bytes(&xz(&tar, options), MAX_UNPACKED_BYTES);
             assert_eq!(result, Ok(()), "{name}");
-            fs::remove_dir_all(out).unwrap();
         }
         let mut greedy = XzOptions::with_preset(0);
         greedy.lzma_options.dict_size = 256 << 20;
-        let (result, out) = extract_bytes(dir.path(), &xz(&tar, greedy), MAX_UNPACKED_BYTES);
+        let (result, out) = extract_bytes(&xz(&tar, greedy), MAX_UNPACKED_BYTES);
         assert!(result.is_err(), "a 256 MiB dictionary was decoded");
-        assert!(!out.join("Cmdr.app").exists());
+        assert!(!out.path().join("out/Cmdr.app").exists());
     }
 
     /// The check against a real published release, through the same extraction the installer
