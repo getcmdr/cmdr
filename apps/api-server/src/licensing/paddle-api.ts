@@ -1,4 +1,5 @@
 import type { LicenseType } from './license'
+import { utcDay } from './update-window'
 
 /**
  * Response from /validate endpoint
@@ -31,7 +32,7 @@ interface SubscriptionResult {
   customerId: string | null
 }
 
-/** Thrown when the Paddle API is unreachable or returns a server error (not a "not found"). */
+/** Thrown when the Paddle API is unreachable or its answer isn't one we can trust (not a "not found"). */
 export class PaddleApiError extends Error {
   constructor(message: string) {
     super(message)
@@ -53,17 +54,32 @@ export class PaddleTransactionRefusedError extends PaddleApiError {
   }
 }
 
-/**
- * Why Paddle turned a lookup down, for the log: its error code, or that the body wasn't its JSON (a
- * block page from the proxy in front of it). ❌ Never log `error.detail`: it quotes the transaction id.
- */
-async function paddleReason(response: Response): Promise<string> {
-  let json: unknown
+/** The body as text, or null when the connection drops before it's all here. */
+async function readBody(response: Response): Promise<string | null> {
   try {
-    json = JSON.parse(await response.text())
+    return await response.text()
   } catch {
-    return 'not JSON'
+    return null
   }
+}
+
+function parseJson(text: string | null): { json: unknown } | null {
+  try {
+    return text === null ? null : { json: JSON.parse(text) as unknown }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Why Paddle turned a lookup down: its error code, or that the body wasn't its JSON (a block page
+ * from the proxy in front of it). For the log, and to know Paddle's own 404 from any other. ❌ Never
+ * log `error.detail`: it quotes the transaction id.
+ */
+function refusalReason(body: string | null): string {
+  const parsed = parseJson(body)
+  if (!parsed) return 'not JSON'
+  const { json } = parsed
   const error = json && typeof json === 'object' ? (json as { error?: unknown }).error : null
   const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : null
   // Paddle's codes are snake_case words. Nothing with a digit gets through, so no id can.
@@ -71,10 +87,31 @@ async function paddleReason(response: Response): Promise<string> {
 }
 
 /**
+ * What's wrong with a successful answer, in words of our own. ❌ Never quote a value from the body: it can carry an
+ * id or a name.
+ */
+type UnreadableReason =
+  | 'body broke off'
+  | 'empty body'
+  | 'not JSON'
+  | 'no data'
+  | 'other id'
+  | 'unknown status'
+  | 'no subscription id'
+  | 'no billing period'
+
+type Entity = 'transaction' | 'subscription'
+
+/** A success that isn't the answer we asked for is a broken upstream, so `/validate` says 502, never a verdict. */
+function unreadable(entity: Entity, reason: UnreadableReason): PaddleApiError {
+  return new PaddleApiError(`Paddle API sent a success we can't read for ${entity} (${reason})`)
+}
+
+/**
  * Get subscription status from Paddle API.
- * Returns null if transaction not found (Paddle 404).
+ * Returns null if Paddle says there's no such transaction (its own 404).
  * Throws PaddleTransactionRefusedError if Paddle refuses the transaction lookup (403), and
- * PaddleApiError if the Paddle API is unreachable or answers anything else.
+ * PaddleApiError if the Paddle API is unreachable, or answers anything we can't read as the purchase.
  */
 export async function getSubscriptionStatus(
   transactionId: string,
@@ -82,8 +119,11 @@ export async function getSubscriptionStatus(
 ): Promise<SubscriptionResult | null> {
   const baseUrl = config.environment === 'sandbox' ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com'
 
-  const txnResult = await fetchTransaction(baseUrl, transactionId, config.apiKey)
-  if (!txnResult) return null
+  const api = { baseUrl, apiKey: config.apiKey }
+
+  const transaction = await fetchEntity('transaction', transactionId, api)
+  if (!transaction) return null
+  const txnResult = readTransaction(transaction)
 
   const customData = txnResult.customData?.organizationName
     ? { organizationName: txnResult.customData.organizationName }
@@ -99,101 +139,88 @@ export async function getSubscriptionStatus(
     }
   }
 
-  const subResult = await fetchSubscription(baseUrl, txnResult.subscriptionId, config.apiKey)
-  if (!subResult) return null
+  const subscription = await fetchEntity('subscription', txnResult.subscriptionId, api)
+  if (!subscription) return null
+  const subResult = readSubscription(subscription)
 
   return {
     status: subResult.status,
-    expiresAt: subResult.expiresAt ?? null,
+    expiresAt: subResult.expiresAt,
     customData,
     customerId: txnResult.customerId,
   }
 }
 
 /**
- * Fetch transaction from Paddle API.
- * Returns null for 404 (transaction not found). Throws PaddleTransactionRefusedError on a 403 and
- * PaddleApiError on other failures.
+ * Look one entity up by id. Null means Paddle itself says it doesn't exist, which `/validate` signs as
+ * `invalid`, so it takes a 404 that carries Paddle's `not_found`: a proxy's 404 page and the
+ * `invalid_url` of a moved endpoint say nothing about the purchase. Throws `PaddleApiError` on anything
+ * else that isn't this entity's data (`PaddleTransactionRefusedError` on a transaction's 403).
  */
-async function fetchTransaction(
-  baseUrl: string,
-  transactionId: string,
-  apiKey: string,
-): Promise<{
-  subscriptionId: string | undefined
-  customData: { organizationName?: string } | undefined
-  customerId: string | null
-} | null> {
+async function fetchEntity(
+  entity: Entity,
+  id: string,
+  { baseUrl, apiKey }: { baseUrl: string; apiKey: string },
+): Promise<Record<string, unknown> | null> {
   let response: Response
   try {
-    response = await fetch(`${baseUrl}/transactions/${transactionId}`, {
+    response = await fetch(`${baseUrl}/${entity}s/${encodeURIComponent(id)}`, {
       headers: { Authorization: `Bearer ${apiKey}` },
     })
   } catch (error) {
     throw new PaddleApiError(`Paddle API unreachable: ${error instanceof Error ? error.message : String(error)}`)
   }
 
-  if (response.status === 404) {
-    return null
-  }
+  const body = await readBody(response)
   if (!response.ok) {
-    const message = `Paddle API returned HTTP ${String(response.status)} for transaction (${await paddleReason(response)})`
-    throw response.status === 403 ? new PaddleTransactionRefusedError(message) : new PaddleApiError(message)
+    const reason = refusalReason(body)
+    if (response.status === 404 && reason === 'not_found') return null
+    const message = `Paddle API returned HTTP ${String(response.status)} for ${entity} (${reason})`
+    throw response.status === 403 && entity === 'transaction'
+      ? new PaddleTransactionRefusedError(message)
+      : new PaddleApiError(message)
   }
 
-  const json: unknown = await response.json()
-  return extractTransactionData(json)
-}
-
-/**
- * Fetch subscription from Paddle API.
- * Returns null for 404 (subscription not found). Throws PaddleApiError on other failures.
- */
-async function fetchSubscription(
-  baseUrl: string,
-  subscriptionId: string,
-  apiKey: string,
-): Promise<{ status: 'active' | 'expired' | 'canceled'; expiresAt: string | undefined } | null> {
-  let response: Response
-  try {
-    response = await fetch(`${baseUrl}/subscriptions/${subscriptionId}`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    })
-  } catch (error) {
-    throw new PaddleApiError(`Paddle API unreachable: ${error instanceof Error ? error.message : String(error)}`)
-  }
-
-  if (response.status === 404) {
-    return null
-  }
-  if (!response.ok) {
-    throw new PaddleApiError(
-      `Paddle API returned HTTP ${String(response.status)} for subscription (${await paddleReason(response)})`,
-    )
-  }
-
-  const json: unknown = await response.json()
-  return extractSubscriptionData(json)
+  if (body === null) throw unreadable(entity, 'body broke off')
+  if (body.trim() === '') throw unreadable(entity, 'empty body')
+  const parsed = parseJson(body)
+  if (!parsed) throw unreadable(entity, 'not JSON')
+  const data = unwrapPaddleData(parsed.json)
+  if (!data) throw unreadable(entity, 'no data')
+  if (data.id !== id) throw unreadable(entity, 'other id')
+  return data
 }
 
 /** Unwraps the `{ data: ... }` envelope common to all Paddle API responses. */
 function unwrapPaddleData(json: unknown): Record<string, unknown> | null {
   if (!json || typeof json !== 'object') return null
   const obj = json as Record<string, unknown>
-  if (!obj.data || typeof obj.data !== 'object') return null
+  if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) return null
   return obj.data as Record<string, unknown>
 }
 
-/** Extract transaction data from Paddle API response */
-function extractTransactionData(json: unknown): {
-  subscriptionId: string | undefined
+/** Every status Paddle documents for a transaction (https://developer.paddle.com/api-reference/transactions/get-transaction, 2027-01-02). */
+const transactionStatuses: ReadonlySet<unknown> = new Set([
+  'draft',
+  'ready',
+  'billed',
+  'paid',
+  'completed',
+  'canceled',
+  'past_due',
+])
+
+/** The fields we read off a transaction. `subscription_id` decides the license type, so it has to be there, null included. */
+function readTransaction(data: Record<string, unknown>): {
+  subscriptionId: string | null
   customData: { organizationName?: string } | undefined
   customerId: string | null
-} | null {
-  const data = unwrapPaddleData(json)
-  if (!data) return null
-
-  const subscriptionId = typeof data.subscription_id === 'string' ? data.subscription_id : undefined
+} {
+  if (!transactionStatuses.has(data.status)) throw unreadable('transaction', 'unknown status')
+  const subscriptionId = data.subscription_id
+  if (subscriptionId !== null && (typeof subscriptionId !== 'string' || subscriptionId === '')) {
+    throw unreadable('transaction', 'no subscription id')
+  }
   const customerId = typeof data.customer_id === 'string' ? data.customer_id : null
 
   let customData: { organizationName?: string } | undefined
@@ -207,35 +234,37 @@ function extractTransactionData(json: unknown): {
   return { subscriptionId, customData, customerId }
 }
 
-/** Extract subscription data from Paddle API response */
-function extractSubscriptionData(json: unknown): {
+/**
+ * Paddle's subscription statuses as ours, all five it documents
+ * (https://developer.paddle.com/api-reference/subscriptions/get-subscription, 2027-01-02). One that
+ * isn't here is unreadable, ❌ never `expired`: that would end a license over a word we don't know.
+ */
+const subscriptionStatuses: ReadonlyMap<unknown, 'active' | 'expired' | 'canceled'> = new Map([
+  ['active', 'active'],
+  ['trialing', 'active'],
+  ['past_due', 'active'],
+  ['canceled', 'canceled'],
+  ['paused', 'expired'],
+] as const)
+
+/**
+ * The fields we read off a subscription. Paddle's billing period is null only for a paused or canceled
+ * one; a running one without an end would pass for a one-time purchase.
+ */
+function readSubscription(data: Record<string, unknown>): {
   status: 'active' | 'expired' | 'canceled'
-  expiresAt: string | undefined
-} | null {
-  const data = unwrapPaddleData(json)
-  if (!data) return null
+  expiresAt: string | null
+} {
+  const status = subscriptionStatuses.get(data.status)
+  if (!status) throw unreadable('subscription', 'unknown status')
 
-  const paddleStatus = typeof data.status === 'string' ? data.status : 'unknown'
-  const status = mapPaddleStatus(paddleStatus)
-
-  let expiresAt: string | undefined
-  if (data.current_billing_period && typeof data.current_billing_period === 'object') {
-    const period = data.current_billing_period as Record<string, unknown>
-    expiresAt = typeof period.ends_at === 'string' ? period.ends_at : undefined
+  const period = data.current_billing_period
+  if (period === null && status !== 'active') return { status, expiresAt: null }
+  const endsAt = period && typeof period === 'object' ? (period as Record<string, unknown>).ends_at : null
+  if (typeof endsAt !== 'string' || utcDay(endsAt) === undefined) {
+    throw unreadable('subscription', 'no billing period')
   }
-
-  return { status, expiresAt }
-}
-
-/** Map Paddle subscription status to our status */
-function mapPaddleStatus(paddleStatus: string): 'active' | 'expired' | 'canceled' {
-  if (paddleStatus === 'active' || paddleStatus === 'trialing' || paddleStatus === 'past_due') {
-    return 'active'
-  }
-  if (paddleStatus === 'canceled') {
-    return 'canceled'
-  }
-  return 'expired'
+  return { status, expiresAt: endsAt }
 }
 
 /**

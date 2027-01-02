@@ -31,9 +31,9 @@ hand-issued licenses behind `/admin/generate` and `/admin/revoke`. `licensing.ts
   a TTL or a cleanup job.
 - **A take-over is conditional** (`UPDATE ... WHERE claimed_at = <the value we read>`), so two deliveries can't both
   proceed.
-- **`/validate` separates "Paddle says invalid" (200 + `status: "invalid"`) from "Paddle is unreachable" (502 +
-  `upstream_error`).** Collapsing the two would revoke working licenses during a Paddle outage. The app trusts only the
-  200's `signedAnswer` (signed over its nonce): DETAILS § Key formats.
+- **`/validate` separates "Paddle says invalid" (200 + `status: "invalid"`) from "no answer we can read" (502 +
+  `upstream_error`).** Collapsing the two would revoke working licenses. DETAILS § Trusting Paddle's answer. The app
+  trusts only the 200's `signedAnswer`: DETAILS § Key formats.
 - **Device tracking never affects the validation response**: it's fire-and-forget, and the server never rejects a
   validation over device count. DETAILS § Device tracking.
 - **Paddle preserves `custom_data` key casing**, so it's `organizationName`, ❌ never `organization_name`.

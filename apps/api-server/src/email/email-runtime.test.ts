@@ -52,7 +52,13 @@ interface HarnessEnv {
 const smtp2go = createSmtp2GoStub()
 
 /** The Paddle transaction `/validate` resolves, and the customer the device alert looks up. */
-const paddleTransaction = { id: 'txn_devicealert', customer_id: 'ctm_01hv8x', custom_data: null }
+const paddleTransaction = {
+  id: 'txn_devicealert',
+  status: 'completed',
+  subscription_id: null,
+  customer_id: 'ctm_01hv8x',
+  custom_data: null,
+}
 const paddleCustomer = { email: 'fleet@example.com', name: 'Robin' }
 
 /** Any host we didn't stub. Asserted empty after every test: the Worker talks to two services. */

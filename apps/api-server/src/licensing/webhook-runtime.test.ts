@@ -101,6 +101,7 @@ async function stubbedFetch(input: RequestInfo | URL, init?: RequestInit): Promi
         id,
         status: 'completed',
         customer_id: 'ctm_01hv8x',
+        subscription_id: null,
         custom_data: known?.organizationName ? { organizationName: known.organizationName } : null,
         business_id: businessName ? 'biz_01hv8x' : null,
         ...(businessName && url.includes('include=business')

@@ -22,6 +22,22 @@ const forbidden = () =>
     { status: 403 },
   )
 
+/** What Paddle sends for a transaction and a subscription, cut to the fields we read. */
+const transaction = (overrides: object = {}) => ({
+  id: transactionId,
+  status: 'completed',
+  customer_id: 'ctm_1',
+  subscription_id: null,
+  custom_data: null,
+  ...overrides,
+})
+const subscription = (overrides: object = {}) => ({
+  id: 'sub_1',
+  status: 'active',
+  current_billing_period: { starts_at: '2026-12-01T00:00:00Z', ends_at: '2027-12-01T00:00:00.123456Z' },
+  ...overrides,
+})
+
 async function seedPurchase(licenseType: string) {
   await db.d1
     .prepare(`INSERT INTO license_issuance (transaction_id, claimed_at) VALUES (?, ?)`)
@@ -164,7 +180,9 @@ describe('a lookup Paddle refuses (403)', () => {
     await seedPurchase('commercial_perpetual')
     paddle = (url) =>
       Promise.resolve(
-        url.includes('/transactions/') ? Response.json({ data: { subscription_id: 'sub_1' } }) : forbidden(),
+        url.includes('/transactions/')
+          ? Response.json({ data: transaction({ subscription_id: 'sub_1' }) })
+          : forbidden(),
       )
 
     expect(await validate()).toEqual(upstreamError)
@@ -190,6 +208,179 @@ describe('the other ways a lookup goes wrong, for a one-time purchase the ledger
     paddle = () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))
 
     expect(await validate()).toEqual(upstreamError)
+  })
+})
+
+/** A 200 whose body stops halfway, as a dropped connection leaves it. */
+function brokenOff(): Response {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{"data":{"id":'))
+      controller.error(new TypeError('Network connection lost.'))
+    },
+  })
+  return new Response(body)
+}
+
+type Case = [name: string, answer: () => Response, logged: string]
+
+const unreadableAnywhere: Case[] = [
+  ['HTML', () => new Response('<html>Hello</html>'), '(not JSON)'],
+  ['an empty body', () => new Response(''), '(empty body)'],
+  ['a cut-off body', () => new Response('{"data":{"id":"txn_te'), '(not JSON)'],
+  ['a body that breaks off', brokenOff, '(body broke off)'],
+  ['a bare null', () => Response.json(null), '(no data)'],
+  ['no data', () => Response.json({ meta: {} }), '(no data)'],
+  ['a null data', () => Response.json({ data: null }), '(no data)'],
+  ['a list', () => Response.json({ data: [] }), '(no data)'],
+  ['an empty data', () => Response.json({ data: {} }), '(other id)'],
+]
+
+describe('a 200 we can’t read never becomes a verdict', () => {
+  beforeEach(() => seedPurchase('commercial_perpetual'))
+
+  async function expectUnanswered(reason: string) {
+    expect(await validate()).toEqual(upstreamError)
+    const lines = logged.join('\n')
+    expect(lines).toContain(reason)
+    expect(lines).not.toContain('test_1')
+    expect(lines).not.toContain('sub_1')
+  }
+
+  it.each([
+    ...unreadableAnywhere,
+    ['another transaction', () => Response.json({ data: transaction({ id: 'txn_test_2' }) }), '(other id)'],
+    ['no status', () => Response.json({ data: transaction({ status: undefined }) }), '(unknown status)'],
+    ['a new status', () => Response.json({ data: transaction({ status: 'test_1' }) }), '(unknown status)'],
+    [
+      'no word on a subscription',
+      () => Response.json({ data: transaction({ subscription_id: undefined }) }),
+      '(no subscription id)',
+    ],
+  ] satisfies Case[])('a transaction with %s', async (_, answer, reason) => {
+    paddle = () => Promise.resolve(answer())
+
+    await expectUnanswered(`for transaction ${reason}`)
+  })
+
+  it.each([
+    ...unreadableAnywhere,
+    ['another subscription', () => Response.json({ data: subscription({ id: 'sub_2' }) }), '(other id)'],
+    ['no status', () => Response.json({ data: subscription({ status: undefined }) }), '(unknown status)'],
+    ['a new status', () => Response.json({ data: subscription({ status: 'test_1' }) }), '(unknown status)'],
+    [
+      'no billing period while it runs',
+      () => Response.json({ data: subscription({ current_billing_period: null }) }),
+      '(no billing period)',
+    ],
+    [
+      'an end that isn’t a date',
+      () => Response.json({ data: subscription({ current_billing_period: { ends_at: 'unknown 1' } }) }),
+      '(no billing period)',
+    ],
+    [
+      'an unreadable period once it’s over',
+      () => Response.json({ data: subscription({ status: 'canceled', current_billing_period: {} }) }),
+      '(no billing period)',
+    ],
+  ] satisfies Case[])('a subscription with %s', async (_, answer, reason) => {
+    paddle = (url) =>
+      Promise.resolve(
+        url.includes('/transactions/') ? Response.json({ data: transaction({ subscription_id: 'sub_1' }) }) : answer(),
+      )
+
+    await expectUnanswered(`for subscription ${reason}`)
+  })
+})
+
+describe('which 404 counts as "no such purchase"', () => {
+  beforeEach(() => seedPurchase('commercial_perpetual'))
+
+  it('Paddle’s own not_found, signed', async () => {
+    paddle = () => Promise.resolve(Response.json({ error: { code: 'not_found' } }, { status: 404 }))
+
+    const { status, body } = await validate()
+
+    expect(status).toBe(200)
+    expect(body.status).toBe('invalid')
+    const { payload } = body.signedAnswer as { payload: string }
+    expect(JSON.parse(atob(payload))).toMatchObject({ status: 'invalid', transactionId, nonce })
+  })
+
+  it.each([
+    ['a proxy’s page', () => new Response('<html>Not found</html>', { status: 404 }), '(not JSON)'],
+    ['an empty body', () => new Response('', { status: 404 }), '(not JSON)'],
+    ['a moved endpoint', () => Response.json({ error: { code: 'invalid_url' } }, { status: 404 }), '(invalid_url)'],
+    ['no code', () => Response.json({}, { status: 404 }), '(no error code)'],
+  ] satisfies Case[])('not %s', async (_, answer, reason) => {
+    paddle = () => Promise.resolve(answer())
+
+    expect(await validate()).toEqual(upstreamError)
+    expect(logged.join('\n')).toContain(`HTTP 404 for transaction ${reason}`)
+  })
+})
+
+describe('a 404 on the subscription the transaction names', () => {
+  beforeEach(() => seedPurchase('commercial_subscription'))
+
+  const withSubscription = (answer: () => Response) => (url: string) =>
+    Promise.resolve(
+      url.includes('/transactions/') ? Response.json({ data: transaction({ subscription_id: 'sub_1' }) }) : answer(),
+    )
+
+  it('is invalid when it’s Paddle’s own not_found', async () => {
+    paddle = withSubscription(() => Response.json({ error: { code: 'not_found' } }, { status: 404 }))
+
+    expect(await validate()).toMatchObject({ status: 200, body: { status: 'invalid' } })
+  })
+
+  it('is 502 when it’s a proxy’s page', async () => {
+    paddle = withSubscription(() => new Response('<html>Not found</html>', { status: 404 }))
+
+    expect(await validate()).toEqual(upstreamError)
+  })
+})
+
+describe('the statuses Paddle documents', () => {
+  beforeEach(() => seedPurchase('commercial_subscription'))
+
+  it.each([
+    ['active', 'active'],
+    ['trialing', 'active'],
+    ['past_due', 'active'],
+  ])('a subscription that is %s answers %s', async (paddleStatus, expected) => {
+    paddle = (url) =>
+      Promise.resolve(
+        Response.json({
+          data: url.includes('/transactions/')
+            ? transaction({ subscription_id: 'sub_1' })
+            : subscription({ status: paddleStatus }),
+        }),
+      )
+
+    expect(await validate()).toMatchObject({
+      status: 200,
+      body: { status: expected, type: 'commercial_subscription', expiresAt: '2027-12-01T00:00:00.123456Z' },
+    })
+  })
+
+  it.each(['canceled', 'paused'])('a subscription that is %s, with no period, is expired', async (paddleStatus) => {
+    paddle = (url) =>
+      Promise.resolve(
+        Response.json({
+          data: url.includes('/transactions/')
+            ? transaction({ subscription_id: 'sub_1' })
+            : subscription({ status: paddleStatus, current_billing_period: null }),
+        }),
+      )
+
+    expect(await validate()).toMatchObject({ status: 200, body: { status: 'expired', expiresAt: null } })
+  })
+
+  it('a one-time purchase is active', async () => {
+    paddle = () => Promise.resolve(Response.json({ data: transaction() }))
+
+    expect(await validate()).toMatchObject({ status: 200, body: { status: 'active', type: 'commercial_perpetual' } })
   })
 })
 

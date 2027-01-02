@@ -37,13 +37,13 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   (`classifyAdjustment`), `update-window.test.ts`, `updates-until-migration.test.ts` (migration `0037` on a real
   SQLite), `update-window-schemas.test.ts` (§ Update window), `sale-notices.test.ts` (the sandbox and recipient gates),
   `device-tracking.test.ts`, `webhook-paddle.test.ts` (first delivery, duplicate, retry after a failed email, concurrent
-  delivery, SMTP2Go reporting a failed send in a 200), `refused-lookup.test.ts` (§ Refused lookups),
-  `admin-licenses.test.ts` (the states, the orphan and missing-code reconciliation), `signing-keys.test.ts` (which key
-  signs for whom), and the real-runtime suites that run the built Worker in workerd (`../../DETAILS.md` § Test
-  runtimes): `production-runtime.test.ts` (minting, manual validation, revocation) and `webhook-runtime.test.ts` (the
-  purchase and refund paths end to end, with Paddle and SMTP2Go stubbed at the socket), `key-rotation-runtime.test.ts`
-  (a server switched to `k2`), plus `sale-notice-runtime.test.ts` (the sale notice and its backfill route, same harness
-  shape).
+  delivery, SMTP2Go reporting a failed send in a 200), `refused-lookup.test.ts` (§ Trusting Paddle's answer and §
+  Refused lookups), `admin-licenses.test.ts` (the states, the orphan and missing-code reconciliation),
+  `signing-keys.test.ts` (which key signs for whom), and the real-runtime suites that run the built Worker in workerd
+  (`../../DETAILS.md` § Test runtimes): `production-runtime.test.ts` (minting, manual validation, revocation) and
+  `webhook-runtime.test.ts` (the purchase and refund paths end to end, with Paddle and SMTP2Go stubbed at the socket),
+  `key-rotation-runtime.test.ts` (a server switched to `k2`), plus `sale-notice-runtime.test.ts` (the sale notice and
+  its backfill route, same harness shape).
 
 ## Data flow
 
@@ -69,11 +69,12 @@ App activation: POST /activate → KV.get(shortCode) → return fullKey
 Validation: POST /validate → dispatch on the transaction id's namespace
   `txn_...` → ledger: revoked_at set (refunded) → HTTP 200 + invalid, Paddle never asked
     → otherwise Paddle API transactions + subscriptions
-    → HTTP 200 + ValidationResponse on success or invalid transaction (Paddle 404); its organizationName is the
+    → HTTP 200 + ValidationResponse on success or invalid transaction (Paddle's own `not_found`); its organizationName is the
       ledger's (the signed one), see Organization name
     → Paddle refuses the transaction lookup (403): an unrevoked one-time purchase answers `active` from the ledger
       (see Refused lookups)
-    → HTTP 502 + { error: "upstream_error" } if Paddle API unreachable, or on any other Paddle error
+    → HTTP 502 + { error: "upstream_error" } if Paddle API unreachable, on any other Paddle error, or on a 200 we can't
+      read (see Trusting Paddle's answer)
     → if deviceId present: track device in KV (devices:{seatTransactionId}), log to Analytics Engine
     → if device count >= 6 and not recently alerted: send alert email to legal@getcmdr.com
   anything else → D1 license_issuance row where source = 'manual' (see Manual licenses below)
@@ -536,15 +537,34 @@ stays the source for the money itself.
 **Paddle setup:** both notification destinations (live and sandbox) must subscribe to `adjustment.created` and
 `adjustment.updated` next to `transaction.completed`. Without them nothing arrives and nothing fails.
 
-**Validation error granularity:** `paddle-api.ts` throws `PaddleApiError` on network errors and every non-2xx status but
-404, where it returns `null` (transaction not found). That's what lets `/validate` answer 200-invalid versus
-502-upstream, and the desktop app keep a valid cached "active" through a transient Paddle outage instead of overwriting
-it with "invalid".
+**Validation error granularity:** `paddle-api.ts` throws `PaddleApiError` on everything but a verdict (§ Trusting
+Paddle's answer) and returns `null` when Paddle says there's no such transaction. That's what lets `/validate` answer
+200-invalid versus 502-upstream, and the desktop app keep a valid cached "active" through a transient Paddle outage
+instead of overwriting it with "invalid".
 
 **Activation counter:** `/activate` increments a KV counter at `_meta:activation_count` on each successful activation,
 read by `/admin/stats`. Read-then-write, so it races under concurrent activations (KV has no atomic increment); the
 count is approximate by design. It starts from zero when deployed; initialize via the CF API if a historical count is
 needed.
+
+## Trusting Paddle's answer
+
+**Rule: `/validate` signs a verdict only on an answer that is surely Paddle's about this purchase.** Anything else is a
+temporary upstream problem: 502, so the app keeps the license it had. A signed `invalid` or `expired` drops a paid
+license to Personal, and a wrong `active` gives one away, so a garbled 200 may cause neither. `paddle-api.ts`:
+
+- **`invalid` needs a 404 with Paddle's `error.code: "not_found"`.** A proxy's 404 page and `invalid_url` (what a moved
+  endpoint would answer for everyone) say nothing about the purchase. Paddle answers `invalid_url` for a malformed
+  `txn_` id too (verified 2027-01-02, a GET): that's 502 as well, and only a key we never minted carries one.
+- **A 200 needs, for both lookups**: complete JSON, a `data` object, and `data.id` equal to the id we asked for.
+- **A transaction also needs** a status Paddle documents, and `subscription_id` as a string or an explicit `null`: it
+  decides one-time or subscription, so a missing one would turn a subscription into a license forever.
+- **A subscription also needs** a status Paddle documents (an unknown one used to count as `expired`), and a billing
+  period with a readable end. Paddle leaves the period `null` only for a paused or canceled one.
+- **A new Paddle status means 502s, not lost licenses**: add it to `transactionStatuses` or `subscriptionStatuses`.
+- **The log names the lookup and what was missing** (`UnreadableReason`), ❌ never a value from the body.
+
+Tests: `refused-lookup.test.ts`.
 
 ## Refused lookups
 
@@ -561,8 +581,8 @@ ledger's name and end of updates. Decision (David, 2027-01-02).
   recording the refund and revoking). Everything else stays 502, so the app keeps what it had.
 - **❌ A 403 never becomes `invalid`.** Paddle also answers 403 to an API key it doesn't accept (a sandbox key on the
   live API: verified 2027-01-02, a GET with each), so that would revoke every Paddle license over a bad key.
-- **Only a 403 on the transaction lookup** (`PaddleTransactionRefusedError`). A 404 is still `invalid`; any other
-  status, a timeout, or a refused subscription lookup is still 502.
+- **Only a 403 on the transaction lookup** (`PaddleTransactionRefusedError`). Paddle's `not_found` is still `invalid`;
+  any other status, a timeout, or a refused subscription lookup is still 502.
 - **No device tracking** on this path: the fair-use alert names the customer from Paddle's answer, and there is none.
 - **The log line** carries the status and Paddle's error code, or `not JSON` (a block page, not Paddle's API). ❌ Never
   Paddle's `detail`, which quotes the transaction id.

@@ -89,11 +89,18 @@ function paddleFetch(input: RequestInfo | URL): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString()
   const answer = (data: unknown) => Promise.resolve(Response.json({ data }))
   if (url.includes('/customers/')) return answer({ email: 'buyer@example.com', name: 'Test Buyer' })
+  const id = new URL(url).pathname.split('/').at(-1)
   if (url.includes('/transactions/')) {
-    return answer({ customer_id: 'ctm_1', subscription_id: subscription ? 'sub_1' : null })
+    return answer({
+      id,
+      status: 'completed',
+      customer_id: 'ctm_1',
+      subscription_id: subscription ? 'sub_1' : null,
+    })
   }
   if (url.includes('/subscriptions/')) {
     return answer({
+      id,
       status: subscription?.status,
       current_billing_period: subscription?.endsAt ? { ends_at: subscription.endsAt } : null,
     })
