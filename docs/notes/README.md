@@ -118,6 +118,9 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Load-bearing for a decision that hasn't been made yet:**
 
+- `app-size-2027-01-02.md`: what fills the Mac app (268 MB), what each way to shrink it buys on a real build, the plan
+  that more than halves it with no measured speed cost, why not `panic = "abort"`, and how to keep it small. Read it
+  before touching the release profile, stripping symbols, or what the bundle carries.
 - `architecture-ranking-2026-12.md`: which architectural work is worth the most, ranked, with what #2051 and #417 are
   worth beside it. Measured on 2026-12-23: two weeks of CI runs, rebuild times per crate, module tangles, and the bugs
   of six weeks sorted by cause. Read it before starting a big refactor.
