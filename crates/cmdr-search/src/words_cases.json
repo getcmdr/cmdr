@@ -60,5 +60,40 @@
       "allWords": [],
       "someWords": []
     }
+  ],
+  "wholePath": [
+    {
+      "text": "/Users/test_user",
+      "first": "/Users/test_user",
+      "others": ["/Users/test_user/.agent/-Users-test_user-projects-x", "/Users/test_user/Users test_user.txt"]
+    },
+    {
+      "text": "/Users/test_user/",
+      "first": "/Users/test_user",
+      "others": ["/Users/test_user/.agent/-Users-test_user-projects-x"]
+    },
+    {
+      "text": "~/zebra/report.pdf",
+      "first": "/Users/test_user/zebra/report.pdf",
+      "others": ["/Users/test_user/zebra/quokka report.pdf", "/Users/test_user/a/~ zebra report.pdf"]
+    },
+    {
+      "text": "  /users/TEST_USER/Zebra/Report.pdf ",
+      "first": "/Users/test_user/zebra/report.pdf",
+      "others": ["/Users/test_user/zebra/quokka report.pdf", "/Users/test_user/zebra/sub/report.pdf"]
+    },
+    {
+      "text": "~/holiday photos/caf\u00e9",
+      "first": "/Users/test_user/holiday photos/cafe\u0301",
+      "others": [
+        "/Users/test_user/holiday photos/old/caf\u00e9",
+        "/Users/test_user/holiday photos/~ holiday photos caf\u00e9"
+      ]
+    },
+    {
+      "text": "/zebra",
+      "first": "/zebra",
+      "others": ["/Users/test_user/zebra", "/Users/test_user/a/zebra"]
+    }
   ]
 }

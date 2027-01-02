@@ -32,11 +32,12 @@
 use cmdr_fs::path_hash::{PrehashedState, hash_path};
 use rayon::prelude::*;
 
-use super::arena::{SearchIndex, hash_path_from_index};
+use super::arena::{ARENA_ROOT_ID, SearchIndex, hash_path_from_index};
 use super::matcher::{asks_words, case_insensitive_for};
 use super::name_rules::NameRules;
 use super::query::to_index_relative;
 use super::types::{PatternType, SearchQuery, SearchResultEntry, SearchSort};
+use super::whole_path::WholePath;
 use super::words::{Words, parse_words};
 
 /// How well a result's name matches the user's search pattern, as a coarse band.
@@ -61,8 +62,10 @@ pub(crate) enum MatchQuality {
     Other,
     /// The name starts with the query stem (a prefix match).
     Prefix,
-    /// The name equals the query stem exactly (case-normalized). The strongest band.
+    /// The name equals the query stem exactly (case-normalized).
     Exact,
+    /// A words query that is this item's whole path, and no other item's.
+    WholePath,
 }
 
 /// How strongly a parent folder's importance weight boosts a result WITHIN its
@@ -110,7 +113,10 @@ pub(crate) fn stem_for(query: &SearchQuery, rules: &NameRules, home_dir: Option<
                     })
                 })
                 .flatten();
-            Stem::of(&parsed.phrase, rules, bands)
+            Stem {
+                whole_path: WholePath::parse(p, rules, home_dir),
+                ..Stem::of(&parsed.phrase, rules, bands)
+            }
         }
         _ => Stem::default(),
     }
@@ -127,6 +133,8 @@ pub(crate) struct Stem {
     other_form: Option<String>,
     /// What tells the bands below a prefix apart, for a query of several words.
     bands: Option<WordBands>,
+    /// The one item a typed path names ([`Stem::band`]).
+    whole_path: Option<WholePath>,
 }
 
 /// See [`Stem::classify`].
@@ -145,6 +153,7 @@ impl Stem {
             primary: forms.primary.into_owned(),
             other_form: forms.other,
             bands,
+            whole_path: None,
         }
     }
 
@@ -155,6 +164,16 @@ impl Stem {
             primary: stem.to_string(),
             other_form: None,
             bands: None,
+            whole_path: None,
+        }
+    }
+
+    /// The band of the item whose own name, then each folder's above it, is `names_up`.
+    /// The folders are read only for a query that is a path.
+    fn band<'a>(&self, name: &str, names_up: impl Iterator<Item = &'a str>, case_insensitive: bool) -> MatchQuality {
+        match &self.whole_path {
+            Some(path) if path.is(names_up, case_insensitive) => MatchQuality::WholePath,
+            _ => self.classify(name, case_insensitive),
         }
     }
 
@@ -426,7 +445,7 @@ pub(crate) fn merge_ranked(
             Some(SearchSort::Size) => (unbanded, entry.size.map(|size| size as f64)),
             Some(SearchSort::Modified) => (unbanded, entry.modified_at.map(|at| at as f64)),
             None | Some(SearchSort::Relevance) => (
-                stem.classify(&entry.name, case_insensitive),
+                stem.band(&entry.name, entry.path.rsplit('/'), case_insensitive),
                 Some(boosted_recency_key(entry.modified_at.unwrap_or(0), weight_of(entry))),
             ),
         }
@@ -475,11 +494,19 @@ pub(crate) fn rank(
         index,
         matching,
         &Stem::plain(stem),
+        "",
         case_insensitive,
         weights,
         usize::MAX,
     );
     matching.copy_from_slice(&ranked);
+}
+
+/// The name at row `idx`, then each folder's above it, up to the index's root.
+fn names_up(index: &SearchIndex, idx: usize) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(idx), |&row| index.index_of_id(index.parent_id(row)))
+        .take_while(|&row| index.id(row) != ARENA_ROOT_ID)
+        .map(|row| index.name(row))
 }
 
 /// Rank matched entry indices and return the best `keep` of them, best-first. THE
@@ -494,6 +521,8 @@ pub(crate) fn rank(
 /// entry id), so the top-`keep` set and its order are unique — an unstable partition
 /// gives exactly what the full sort did.
 ///
+/// `path_prefix` is the index's own root, for a query that is a whole path.
+///
 /// Pure: no I/O. Decorate-sort-undecorate computes each entry's key EXACTLY ONCE (a
 /// naive `sort_by` recomputes it per comparison). The decorate pass is the expensive
 /// half when importance weights are present, so it runs in parallel with a per-thread
@@ -504,13 +533,15 @@ pub(crate) fn rank_indices(
     index: &SearchIndex,
     matching: &[usize],
     stem: &Stem,
+    path_prefix: &str,
     case_insensitive: bool,
     weights: &ImportanceWeights,
     keep: usize,
 ) -> Vec<usize> {
     let no_weights = weights.is_empty();
     let key_for = |stem: &Stem, memo: &mut std::collections::HashMap<i64, f64>, idx: usize| {
-        let band = stem.classify(index.name(idx), case_insensitive);
+        let names_up = names_up(index, idx).chain(path_prefix.rsplit('/'));
+        let band = stem.band(index.name(idx), names_up, case_insensitive);
         let recency = index.modified_at(idx).unwrap_or(0);
         let boosted_recency = if no_weights {
             recency as f64

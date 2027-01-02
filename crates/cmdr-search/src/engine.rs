@@ -473,7 +473,15 @@ pub(crate) fn search_ranked_within(
     let ranked = match query.sort_by {
         None | Some(SearchSort::Relevance) => {
             let stem = ranking::stem_for(query, &ctx.rules, ctx.home_dir);
-            ranking::rank_indices(index, &matching_indices, &stem, case_insensitive, ctx.weights, limit)
+            ranking::rank_indices(
+                index,
+                &matching_indices,
+                &stem,
+                path_prefix,
+                case_insensitive,
+                ctx.weights,
+                limit,
+            )
         }
         Some(sort) => sort_indices(index, matching_indices.clone(), sort, dir_sizes, limit),
     };
