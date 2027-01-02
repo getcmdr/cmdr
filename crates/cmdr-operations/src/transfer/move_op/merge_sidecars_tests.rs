@@ -58,12 +58,20 @@ fn a_sidecar_goes_with_its_item_however_the_two_are_listed() {
     );
 }
 
+/// On a drive that tells the two names apart, `._Photo.JPG` is nobody's, and a file like any other.
 #[test]
-fn a_sidecar_pairs_folded_as_the_drive_compares_names() {
-    assert_eq!(
-        split(&["._Photo.JPG", "photo.jpg"], "photo.jpg").1,
-        Some("._Photo.JPG".into())
-    );
+fn a_sidecar_pairs_folded_only_where_the_drive_folds_names() {
+    for [sidecar, item, as_sidecar] in [
+        ["._Photo.JPG", "photo.jpg", "Photo.JPG"],
+        ["._caf\u{e9}", "cafe\u{301}", "caf\u{e9}"],
+    ] {
+        let drive_folds = folder_of(&[item]).join(as_sidecar).exists();
+        assert_eq!(
+            split(&[sidecar, item], item).1,
+            drive_folds.then(|| sidecar.into()),
+            "{sidecar}"
+        );
+    }
 }
 
 #[test]
@@ -269,6 +277,100 @@ fn any_other_missing_item_still_ends_the_merge() {
             names_in(&to) == ["album"]
         });
     }
+}
+
+/// What the drive does to the staged `._name` of `staged/item` while `item` is copied: puts `item`'s own
+/// tags there, or drops it for an `item` that has none. Played right before `item` is there.
+fn a_drive_that_writes(hook: &OnAnnounce, staged: &Path, item: &'static str, tags: Option<&'static str>) {
+    let (at, sidecar) = (staged.join(item), staged.join(format!("._{item}")));
+    hook.set(move |path| {
+        if path == at && !path.exists() {
+            match tags {
+                Some(tags) => fs::write(&sidecar, tags).unwrap(),
+                None => drop(fs::remove_file(&sidecar)),
+            }
+        }
+    });
+}
+
+/// The Mac's own `._x` is staged, and then `x` takes its place with tags of its own, or drops it. What
+/// was in it is nowhere on the drive, so its original stays, merging or not.
+#[test]
+fn an_original_whose_staged_copy_gave_way_to_its_items_tags_stays() {
+    let _fat = played::on_a_fat_drive();
+    // `-x` is copied ahead of its `._-x`, and `x` after its `._x`.
+    for item in ["x", "-x"] {
+        for tags in [Some("its own tags"), None] {
+            for merges in [true, false] {
+                let what = format!("{item}, {tags:?}, merges {merges}");
+                let dir = TestDir::new("merge-sidecars-gave-way");
+                let (from, to) = (dir.join("from"), dir.join("to"));
+                let sidecar = format!("album/._{item}");
+                fs::create_dir_all(from.join("album")).unwrap();
+                fs::create_dir_all(if merges { to.join("album") } else { to.clone() }).unwrap();
+                fs::write(from.join("album").join(item), "mine").unwrap();
+                fs::write(from.join(&sidecar), "the only copy").unwrap();
+                let hook = OnAnnounce::new();
+                let state = make_state(&TestOperations::with(|b| b.own_writes(hook.clone())), 0);
+                a_drive_that_writes(&hook, &to.join(".cmdr-staging-op-gave-way/album"), item, tags);
+
+                let picked = [from.join("album")];
+                let events = run_cross_fs_move_on(&state, &picked, &to, ConflictResolution::Overwrite, "op-gave-way")
+                    .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+
+                assert_eq!(text(&to, &format!("album/{item}")), "mine", "{what}");
+                assert!(!from.join("album").join(item).exists(), "{what}");
+                assert_eq!(names_in(&to), ["album"], "{what}: no staging folder stays");
+                // An item that took nothing away leaves the `._name` copied after it in place.
+                if item == "-x" && tags.is_none() {
+                    assert_eq!(text(&to, &sidecar), "the only copy", "{what}");
+                    assert!(!from.join("album").exists(), "{what}");
+                    continue;
+                }
+                assert_eq!(text(&from, &sidecar), "the only copy", "{what}");
+                assert_eq!(to.join(&sidecar).exists(), tags.is_some(), "{what}");
+                if let Some(tags) = tags {
+                    assert_eq!(text(&to, &sidecar), tags, "{what}");
+                }
+                assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{what}");
+            }
+        }
+    }
+}
+
+/// An item whose tags are nowhere once it landed ends the move, also one that carries on past what
+/// fails: left out like a file, its original would go while its tags never arrived.
+#[test]
+fn an_item_whose_tags_got_lost_on_the_way_keeps_its_original() {
+    let _fat = played::on_a_fat_drive();
+    let dir = TestDir::new("merge-sidecars-lost-tags");
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    fs::create_dir_all(from.join("album")).unwrap();
+    fs::create_dir_all(to.join("album")).unwrap();
+    for name in ["a", "b"] {
+        fs::write(from.join("album").join(name), name).unwrap();
+    }
+    let hook = OnAnnounce::new();
+    let engine = TestOperations::with(|b| b.own_writes(hook.clone()));
+    let state = Arc::new(engine.new_operation_state(std::time::Duration::ZERO).carrying_on());
+    let staged = to.join(".cmdr-staging-op-lost-tags/album");
+    hook.set(move |path| {
+        if path == staged.join("b") && !path.exists() {
+            fs::write(staged.join("._a"), "the tags of a").unwrap();
+        } else if path == staged.join("a") && path.exists() {
+            fs::remove_file(staged.join("._a")).unwrap();
+        }
+    });
+
+    let picked = [from.join("album")];
+    let result = run_cross_fs_move_on(&state, &picked, &to, ConflictResolution::Skip, "op-lost-tags");
+
+    assert!(
+        matches!(result, Err(WriteOperationError::SourceNotFound { .. })),
+        "{:?}",
+        result.map(drop)
+    );
+    assert_eq!(names_in(&from.join("album")), ["a", "b"]);
 }
 
 /// What a move that finished leaves in its staging folder stays there, and the record with it.

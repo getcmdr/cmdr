@@ -13,6 +13,10 @@ use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use super::both_places::holds_the_bytes_of;
+use super::source_sweep::LandedOriginal;
+use crate::validation::path_exists_or_is_symlink;
+
 const PREFIX: &str = "._";
 
 /// Whether `path` is named like one.
@@ -54,7 +58,7 @@ impl Sidecars {
         if !rows.iter().any(is_listed_dotted) || !keeps_sidecars() {
             return Self::default();
         }
-        // Exactly named first. Such a drive compares names folded, so `._A` is `a`'s too.
+        // Exactly named first. Most such drives compare names folded, so `._A` is `a`'s too.
         let mut exact: HashMap<OsString, PathBuf> = HashMap::new();
         let mut folded: HashMap<String, PathBuf> = HashMap::new();
         for row in rows.iter() {
@@ -72,7 +76,13 @@ impl Sidecars {
             };
             let mut item = None;
             is_sidecar_name(&name, true, |sibling| {
-                item = (exact.get(sibling)).or_else(|| folded.get(fold_name(&sibling.to_string_lossy()).as_ref()));
+                item = exact.get(sibling).or_else(|| {
+                    let item = folded.get(fold_name(&sibling.to_string_lossy()).as_ref())?;
+                    // ❗ Only where the drive takes the two for one: on a share that tells `a` from `A`,
+                    // `._a` beside an `A` is nobody's, and would land as `A`'s.
+                    // allowed-std-join: the local move engine's native paths
+                    path_exists_or_is_symlink(&path.with_file_name(sibling)).then_some(item)
+                });
                 item.is_some()
             });
             let Some(item) = item.filter(|item| !of_item.contains_key(*item)) else {
@@ -115,6 +125,43 @@ pub(super) fn followed(sidecar: &Path, landed: &Path) -> Followed {
         true => Followed::Along(beside),
         false => Followed::No(name),
     }
+}
+
+/// Whether the file at `sidecar` holds the tags of the item beside it, on a drive that keeps them there.
+pub(super) fn holds_an_items_tags(sidecar: &Path) -> bool {
+    is_dotted(sidecar)
+        && path_exists_or_is_symlink(sidecar)
+        && item_beside(sidecar).is_some_and(|item| path_exists_or_is_symlink(&item))
+        && sidecar.parent().is_some_and(drive_keeps_sidecars)
+}
+
+/// The path of the item a `._name` would belong to.
+fn item_beside(sidecar: &Path) -> Option<PathBuf> {
+    let mut item = None;
+    is_sidecar_name(sidecar.file_name()?, true, |sibling| {
+        // allowed-std-join: the local move engine's native paths
+        item = Some(sidecar.with_file_name(sibling));
+        true
+    });
+    item
+}
+
+/// Takes out of `landed` each `._name` of the Mac's whose staged copy in `staging` isn't one any more:
+/// staging `name` after it put `name`'s own tags there, or dropped it for a `name` that has none. ❗ Its
+/// original is then the only copy there is, so Phase 4 may never hear that it landed.
+///
+/// By the bytes, since the drive may write into the staged file itself. Whatever can't be read counts as
+/// gone, which keeps the original.
+pub(super) fn take_overtaken(landed: &mut Vec<LandedOriginal>, staging: &Path) -> Vec<LandedOriginal> {
+    if !landed.iter().any(|original| is_dotted(&original.staged)) || !drive_keeps_sidecars(staging) {
+        return Vec::new();
+    }
+    let is_overtaken = |original: &mut LandedOriginal| {
+        is_dotted(&original.staged)
+            && item_beside(&original.staged).is_some_and(|item| path_exists_or_is_symlink(&item))
+            && !holds_the_bytes_of(&original.staged, &original.path)
+    };
+    landed.extract_if(.., is_overtaken).collect()
 }
 
 /// Whether the drive under `folder` has such files at all.

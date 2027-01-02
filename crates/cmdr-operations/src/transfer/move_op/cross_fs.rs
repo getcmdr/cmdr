@@ -26,7 +26,7 @@ use cmdr_fs::metadata::{LandedMetadata, apply_landed};
 
 use super::super::copy::{
     JournalDestUnder, LoopTotals, apply_created_dirs_metadata, apply_dir_remap, copy_single_item,
-    create_scanned_dirs_at_destination, leave_out_brought, leave_out_failed,
+    create_scanned_dirs_at_destination, leave_out_failed, leave_out_staged_nothing,
 };
 use super::super::failed_local::{FailedLocal, Place, leave_out_unreadable};
 use super::super::headed_folders;
@@ -34,7 +34,7 @@ use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
 use super::both_places::InBothPlaces;
-use super::merge_sidecars::is_dotted;
+use super::merge_sidecars::{holds_an_items_tags, is_dotted, take_overtaken};
 use super::move_resolved_into_place;
 use super::read_as::stamp_original;
 use super::rename_onto_free_name;
@@ -43,7 +43,7 @@ use super::{StagedTree, merge_move_directory};
 
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, Onto, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
-use crate::endings::NotLanded;
+use crate::endings::{LeftOut, NotLanded};
 use crate::error_classification::classify_io_error;
 use crate::event_sinks::OperationEventSink;
 use crate::in_flight_temps::{self, ItemKind};
@@ -74,8 +74,8 @@ use endings::{LOCKED, left_out_by_the_scan, plan_endings, settle_landed};
 #[path = "cross_fs_stop.rs"]
 mod stop;
 use stop::{
-    Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_failed_source, leave_staged_source,
-    retire_staging_folder, take_back_rows_of_failed,
+    Reached, StagedMove, StagingFolder, StoppedLanding, discard_staging_tree, leave_failed_source,
+    leave_overtaken_original, leave_staged_source, retire_staging_folder, take_back_rows_of_failed,
 };
 
 /// Performs cross-filesystem move using atomic staging pattern.
@@ -330,8 +330,14 @@ pub(in crate::transfer) fn move_with_staging(
                     .map(|under| destination.join(under))
             });
             let brought_to = (final_landings.of(&file_info.path))
-                .filter(|final_place| in_both.note(state, &file_info.path, final_place));
-            let copied = if let Some(final_place) = brought_to {
+                .filter(|final_place| in_both.note(state, &file_info.path, final_place))
+                .map(|final_place| (final_place, LeftOut::BroughtBefore));
+            // A `._name` of the Mac's whose place the staged `name`'s own tags took: its original stays.
+            let left_out = brought_to.or_else(|| {
+                let staged = apply_dir_remap(&staged_at.file(file_info, &staging_dir), &dir_remap);
+                holds_an_items_tags(&staged).then_some((staged, LeftOut::AlreadyThere))
+            });
+            let copied = if let Some((place, why)) = left_out {
                 let totals = LoopTotals {
                     events,
                     state,
@@ -340,10 +346,11 @@ pub(in crate::transfer) fn move_with_staging(
                     files_total: scan_result.file_count,
                     bytes_total: scan_result.total_bytes,
                 };
-                Ok(leave_out_brought(
+                Ok(leave_out_staged_nothing(
                     totals,
                     file_info,
-                    &final_place,
+                    &place,
+                    why,
                     &row,
                     &mut files_done,
                     &mut bytes_done,
@@ -510,6 +517,12 @@ pub(in crate::transfer) fn move_with_staging(
     // flush's answer (`MoveNotConfirmed`, every source kept).
     state.barriers.hand_over_written();
 
+    // The other way around: `name`'s own tags went over the staged copy of a `._name`, or took it away.
+    for original in take_overtaken(&mut landed_files, &staging_dir) {
+        leave_overtaken_original(state, &original, destination);
+        discarded_staged.insert(original.staged);
+        skipped_source_paths.insert(original.path, NotLanded::ALREADY_THERE);
+    }
     // The staged `._name` files that copy an original, which Phase 4 may only remove once it landed.
     // What else a merge meets of them is the drive's own (`merge_sidecars.rs`).
     let copied_sidecars: HashSet<PathBuf> = (landed_files.iter().map(|original| &original.staged))

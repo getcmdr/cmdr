@@ -22,6 +22,7 @@ use super::super::super::recovered_name::take_kept_originals;
 use super::super::remove_staged_copy;
 use super::super::source_sweep::LandedOriginal;
 use crate::cancellable::remove_staging_tree_in_background;
+use crate::conflict::note_clash_skip;
 use crate::endings::{ItemEnding, NotLanded, Stayed};
 use crate::event_sinks::OperationEventSink;
 use crate::in_flight_temps::{self, TrackedRecord};
@@ -70,7 +71,22 @@ pub(super) fn leave_staged_source(state: &WriteOperationState, source: &Path, st
 pub(super) fn leave_failed_source(state: &WriteOperationState, source: &Path, staged_path: &Path, destination: &Path) {
     let staged_rows = holds_a_staged_file(staged_path);
     remove_staged_copy(staged_path);
-    if !journal::retract_sources(state.scope(), &[journal::Unlanded { source, staged_rows }], destination) {
+    take_back_rows(state, journal::Unlanded { source, staged_rows }, destination);
+}
+
+/// [`leave_staged_source`] for a `._name` whose staged copy gave way to the tags of `name`
+/// (`merge_sidecars::take_overtaken`). ❌ Nothing staged goes: what's at its name is `name`'s now.
+pub(super) fn leave_overtaken_original(state: &WriteOperationState, original: &LandedOriginal, destination: &Path) {
+    note_clash_skip(state, &original.path, &original.staged);
+    let unlanded = journal::Unlanded {
+        source: &original.path,
+        staged_rows: true,
+    };
+    take_back_rows(state, unlanded, destination);
+}
+
+fn take_back_rows(state: &WriteOperationState, unlanded: journal::Unlanded<'_>, destination: &Path) {
+    if !journal::retract_sources(state.scope(), &[unlanded], destination) {
         journal::note_not_rollbackable(state.scope(), NotRollbackableReason::StagedConflictResolved);
     }
 }
@@ -99,8 +115,8 @@ pub(super) struct StagingFolder<'a> {
 /// `.cmdr-staging-<op>` would stay in the person's folder for good.
 ///
 /// ❌ Never more than `remove_empty_dir`, which refuses a folder with something in it, a `._` file of a
-/// FAT drive too: a surprise keeps its contents, and then the record too, so the sweep meets it at the next launch or the drive's
-/// return rather than nothing ever looking at it again.
+/// FAT drive too: a surprise keeps its contents, and then the record too, so the sweep meets it at the
+/// next launch or the drive's return rather than nothing ever looking at it again.
 pub(super) fn retire_staging_folder(
     state: &WriteOperationState,
     operation_id: &OperationId,

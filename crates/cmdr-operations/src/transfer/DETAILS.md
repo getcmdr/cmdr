@@ -466,6 +466,16 @@ it), and one of a merging folder goes ahead of the folder as an ordinary row, or
 One that landed is recorded with its `x`, so the flush and Phase 4 find it. Within one drive nothing is recorded:
 undoing the item's own rename brings it home.
 
+❗ The staged copy can also be gone before the merge: staging `x` puts `x`'s own tags over a `._x` staged ahead of it,
+or drops that for an `x` without tags. The original is then the only copy, so `take_overtaken` compares the two by their
+bytes before Phase 3, and one that differs keeps its original, merging or not, as a skip with its history rows taken
+back. A `._x` whose turn comes after a tagged `x` isn't staged at all (`holds_an_items_tags`): it would land on `x`'s
+tags.
+
+Tags that are nowhere once their staged item landed end the merge also in a move that carries on past failures: left out
+like a file, they'd be gone once Phase 4 removed the item's original. Names pair folded only where the drive itself
+takes the two for one; on a share that tells `a` from `A`, `._a` beside an `A` is a file of its own.
+
 What it leaves to the kernel: an item landing on a free name replaces a `._name` standing there alone, as any rename or
 copy on such a drive does. Pinned by `merge_sidecars_tests.rs` on any disk, and by the hand-run
 `fat_merge_hand_run_tests.rs` on real FAT32 and exFAT images.

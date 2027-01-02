@@ -340,7 +340,11 @@ impl LocalMerge<'_, '_> {
             if state.stop_or_park_sync() {
                 return Err(WriteOperationError::cancelled());
             }
-            if state.carry_on.is_on() {
+            // ❗ Never for the tags of a staged item that landed without them: left out like a file, they'd be
+            // gone with the item's original (Phase 4), so the merge ends instead, every original in place.
+            let is_rest_of_landed = lands_as.is_some()
+                && (self.staged).is_some_and(|(_, tree)| !tree.copied_sidecars.contains(&source_child));
+            if state.carry_on.is_on() && !is_rest_of_landed {
                 let place = Place::before(state, || dest_child.clone());
                 dir.at_hand = Some((source_child.clone(), is_real_directory(&source_child), place));
             }
