@@ -335,3 +335,29 @@ fn only_a_held_item_reads_as_in_use() {
         SkipReason::Failed
     );
 }
+
+/// One that arrives after the look: the removal itself refuses, `._` files included, and says why.
+#[test]
+fn a_dotted_file_that_arrives_after_the_look_keeps_its_folder() {
+    struct Late;
+    impl Removals for Late {
+        fn file(&self, path: &Path) -> Result<(), RemovalRefusal> {
+            OnDisk.file(path)
+        }
+        fn dir(&self, path: &Path) -> Result<(), RemovalRefusal> {
+            fs::write(path.join("._late"), b"the only copy").unwrap();
+            OnDisk.dir(path)
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("album");
+    fs::create_dir(&dir).unwrap();
+
+    let result = remove_local_dir_if_empty(&dir, &Late);
+
+    assert!(
+        matches!(result, ItemResult::Skipped(SkipReason::DirNotEmpty)),
+        "{result:?}"
+    );
+    assert!(dir.join("._late").exists());
+}

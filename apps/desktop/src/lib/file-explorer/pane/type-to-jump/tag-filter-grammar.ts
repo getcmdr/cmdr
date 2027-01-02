@@ -42,6 +42,12 @@ export interface WritableTag {
   isColor: boolean
 }
 
+/** The next space from `start`, or the end. */
+function nextSpace(pattern: string, start: number): number {
+  const space = pattern.indexOf(' ', start)
+  return space === -1 ? pattern.length : space
+}
+
 /** Reads one tag from `start`: up to the next comma or space outside quotes. */
 function readTag(pattern: string, start: number): TagToken {
   let at = start
@@ -71,7 +77,14 @@ function readTag(pattern: string, start: number): TagToken {
   return { text, start, end: at, isOpen }
 }
 
-export function parseFilter(pattern: string): ParsedFilter {
+/**
+ * Reads `pattern`. `wordEnd` is where the word starting at an index ends, for a caller whose words may
+ * hold spaces (⌘F's quoted phrases); the quick filter's end at the next space.
+ */
+export function parseFilter(
+  pattern: string,
+  wordEnd: (pattern: string, start: number) => number = nextSpace,
+): ParsedFilter {
   const tags: TagToken[] = []
   const words: string[] = []
   let hasTagWord = false
@@ -89,8 +102,7 @@ export function parseFilter(pattern: string): ParsedFilter {
         at = tag.end
       } while (pattern[at] === ',')
     } else {
-      const space = pattern.indexOf(' ', at)
-      const end = space === -1 ? pattern.length : space
+      const end = wordEnd(pattern, at)
       words.push(pattern.slice(at, end))
       at = end
     }

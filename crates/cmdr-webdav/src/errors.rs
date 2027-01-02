@@ -6,6 +6,7 @@
 //! a message: every decision is on a status code, a method, one of
 //! `reqwest::Error`'s typed predicates, or the `rustls::Error` under it.
 
+use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::tls::{CertificatePrompt, CertificatePromptKind};
 use cmdr_fs::volume::{VolumeError, VolumeId};
@@ -170,9 +171,14 @@ pub(crate) fn map_bare_status(status: StatusCode, path: &str, attempted: Attempt
 /// Turns a `reqwest` failure (no status came back) into the `Volume`
 /// vocabulary, by its typed predicates.
 ///
-/// A connection that couldn't be made or was cut mid-flight is the volume
+/// A connection that couldn't be made or was cut before an answer is the volume
 /// being gone, which is what starts the reconnect loop; a timeout is its own
 /// variant so the transfer layer can retry rather than remount.
+///
+/// ❗ A body cut mid-way is `AnswerCutOff`, ❌ not `DeviceDisconnected`: the server had just answered, and it may only have lost
+/// patience with a body a pause left unread. Losing the client over that would
+/// take the volume offline under everything else on it. Asked again, a server
+/// that's really gone refuses the connection, and that starts the loop.
 pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, path: &str) -> VolumeError {
     if err.is_timeout() {
         return VolumeError::ConnectionTimeout(path.to_string().into());
@@ -184,6 +190,14 @@ pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, pa
             path = LogPrivate::path(path)
         );
         return VolumeError::DeviceDisconnected(volume_id.to_string().into());
+    }
+    if err.is_body() || err.is_decode() {
+        debug!(
+            "WebDAV path={path:?}: source=backend, backend=webdav, error_kind=body_cut_off, detail={:?}",
+            cmdr_fs::log_detail::LogDetail(&err.to_string()),
+            path = LogPrivate::path(path)
+        );
+        return VolumeError::AnswerCutOff(ErrorDetail::path(path));
     }
     VolumeError::IoError {
         message: err.to_string().into(),

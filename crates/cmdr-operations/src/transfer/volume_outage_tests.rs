@@ -647,6 +647,38 @@ async fn a_paused_wait_stops_dialing_and_resumes_with_a_fresh_budget() {
     assert_eq!(waiter.await.expect("the wait ran"), OutageEnd::Back);
 }
 
+/// A Pause and a Resume in quick succession, between two looks at the gate, or before the wait
+/// began: the Resume still ends the wait at once, and only that one.
+#[tokio::test(start_paused = true)]
+async fn a_quick_pause_and_resume_ends_the_wait_between_two_runs() {
+    const A_MINUTE: Duration = Duration::from_secs(60);
+    let engine = TestOperations::new();
+    let state = ample_state(&engine);
+    let budget = WaitBudget::new();
+    budget.failed(&state);
+    state.pause_gate.pause();
+    state.pause_gate.resume();
+
+    let asked = Instant::now();
+    assert_eq!(back_off::back_off(&state, &budget, A_MINUTE).await, OutageEnd::Back);
+    assert_eq!(asked.elapsed(), Duration::ZERO, "the Resume before the wait");
+
+    assert_eq!(back_off::back_off(&state, &budget, A_MINUTE).await, OutageEnd::Back);
+    assert_eq!(asked.elapsed(), A_MINUTE, "nobody resumed since");
+
+    // Dropped into the middle of a look.
+    let toggle = async {
+        // allowed-test-sleep: virtual time on a `start_paused` runtime.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        state.pause_gate.pause();
+        state.pause_gate.resume();
+    };
+    let asked = Instant::now();
+    let (ended, ()) = tokio::join!(back_off::back_off(&state, &budget, A_MINUTE), toggle);
+    assert_eq!(ended, OutageEnd::Back);
+    assert!(asked.elapsed() <= QUICK.poll_every, "{:?}", asked.elapsed());
+}
+
 /// Jobs queued behind one that gave up don't each wait out the same outage
 /// again: they're admitted one by one once it fails, and each would otherwise
 /// add another fifteen minutes to a NAS that's already been waited for.

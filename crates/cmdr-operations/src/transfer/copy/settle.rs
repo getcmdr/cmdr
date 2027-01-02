@@ -214,17 +214,18 @@ pub(in crate::transfer) fn leave_out_failed(
     Ok(verdict)
 }
 
-/// `file` is where it was headed already, since a stopped move brought it (`crate::brought_before`):
-/// counted as left out, with nothing of it staged. `place` is what it was headed for.
-pub(in crate::transfer) fn leave_out_brought(
+/// Something is where `file` was headed already, `why` says what: counted as left out, with nothing of
+/// it staged. `place` is what it was headed for.
+pub(in crate::transfer) fn leave_out_staged_nothing(
     totals: LoopTotals<'_>,
     file: &FileInfo,
     place: &Path,
+    why: LeftOut,
     row: &TreeLeaf,
     files_done: &mut usize,
     bytes_done: &mut u64,
 ) -> FileVerdict {
-    let verdict = FileVerdict::Skipped(NotLanded::LeftOut(LeftOut::BroughtBefore));
+    let verdict = FileVerdict::Skipped(NotLanded::LeftOut(why));
     note_clash_skip(totals.state, &file.path, place);
     record_file_done(
         &totals.with_row(row),

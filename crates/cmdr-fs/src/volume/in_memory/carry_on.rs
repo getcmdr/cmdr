@@ -51,6 +51,13 @@ impl InMemoryVolume {
         self
     }
 
+    /// Makes the whole volume a folder that the sync app called `app` keeps in step
+    /// (`Volume::sync_app_at`).
+    pub fn in_a_folder_of(mut self, app: &str) -> Self {
+        self.sync_app = Some(app.to_owned());
+        self
+    }
+
     /// The body of `continue_write_from_stream`: the partial at `target`, cut to
     /// `at`, then the stream after it, landed as `write_from_stream` lands. Refuses
     /// a target that's gone or short, and a volume that doesn't continue writes.

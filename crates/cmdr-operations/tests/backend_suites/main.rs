@@ -125,6 +125,8 @@ mod s3_transfer_semantics_test;
 
 // WebDAV.
 mod webdav_archive_integration_test;
+// A download whose body is cut mid-way, paused or not, against a server of the test's own: no Docker.
+mod webdav_cut_download_test;
 mod webdav_look_alike_test;
 mod webdav_pause_test;
 mod webdav_refusal_test;

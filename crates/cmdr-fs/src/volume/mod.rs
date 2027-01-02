@@ -2869,6 +2869,20 @@ pub trait Volume: Send + Sync {
         })
     }
 
+    /// The name of the sync app whose folder holds `path` ("OneDrive", "iCloud
+    /// Drive"), or `None` for a place no sync app answers for.
+    ///
+    /// Files there are on this machine, and every create, write, and rename still
+    /// goes through the app's own process, which can be busy for minutes and then
+    /// answers `ETIMEDOUT`. Asked only once a write into such a place timed out: it
+    /// may read the disk. What a copy waits by, naming the app to the person.
+    ///
+    /// Default `None`; only a local disk has such folders.
+    fn sync_app_at<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { None })
+    }
+
     /// Whether [`continue_write_from_stream`](Self::continue_write_from_stream)
     /// carries a write on here. ❗ Saying yes is a promise about
     /// [`write_from_stream`](Self::write_from_stream) too: its
@@ -3193,7 +3207,7 @@ pub use publish::{GivenAccess, NotPublished, PublishOnto, PublishedFile, Unsure}
 pub use real_path::RealPath;
 pub use server_side::{AsListed, RenameWork, ServerCopyProgress, SubtreeTally};
 pub use share_link::{ShareLink, ShareLinkExpiry};
-pub use source_version::{HttpEntityVersion, SourceVersion};
+pub use source_version::{HttpEntityVersion, HttpValidators, SourceVersion};
 pub use supported_dates::SupportedDates;
 // The app-path schemes live beside the translation they feed; re-exported here
 // so callers keep `volume::sftp_app_root` and friends.

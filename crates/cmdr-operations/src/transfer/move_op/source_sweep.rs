@@ -27,6 +27,7 @@ use cmdr_operation_log::types::OperationId;
 use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::apple_double::SidecarRule;
+use cmdr_fs::dir_read::remove_empty_dir;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_error::OsErrorClass;
@@ -813,7 +814,8 @@ fn remove_landed_file(path: &Path, drive: &SourceDrive<'_>) -> Result<(), WriteO
 
 /// Removes one swept directory, and only if it is empty. A directory still
 /// holding something is the sweep working as intended, not a failure: the
-/// something was never copied to the destination, so it stays where it is.
+/// something was never copied to the destination, so it stays where it is. ❗ A lone `._` file
+/// counts, which the kernel's own `rmdir` would take along ([`remove_empty_dir`]).
 fn remove_swept_dir(dir: &Path, drive: &SourceDrive<'_>, os_junk: OsJunkFiles) -> Result<(), WriteOperationError> {
     let Ok(metadata) = fs::symlink_metadata(dir) else {
         // Already gone — or the whole mount is, which is not the same thing.
@@ -827,7 +829,7 @@ fn remove_swept_dir(dir: &Path, drive: &SourceDrive<'_>, os_junk: OsJunkFiles) -
         // `remove_dir` would either refuse (ENOTDIR) or act through the link.
         return remove_landed_file(dir, drive);
     }
-    match fs::remove_dir(dir) {
+    match remove_empty_dir(dir) {
         Ok(()) => Ok(()),
         // Still holding something the move never carried: the sweep working as
         // intended, and nothing to do with a drive.
@@ -896,7 +898,7 @@ pub(super) fn remove_husk_with(
     if held {
         return Ok(());
     }
-    match fs::remove_dir(dir) {
+    match remove_empty_dir(dir) {
         // Something landed between the listing and here: it stays, and so does
         // the folder.
         Err(e) if e.kind() == std::io::ErrorKind::DirectoryNotEmpty => Ok(()),

@@ -865,3 +865,28 @@ async fn write_access_of_a_writable_folder_and_of_one_a_copy_would_create() {
         cmdr_fs::volume::WriteAccess::Writable
     );
 }
+
+/// ❗ macOS's own `rmdir` takes such a folder for empty and deletes the file. Volume moves, syncs, and
+/// undo trust both calls to refuse a folder that holds anything.
+#[tokio::test]
+async fn a_folder_with_only_a_dotted_file_is_refused_as_not_empty() {
+    use cmdr_fs::os_error::OsErrorClass;
+    let dir = AppTestDir::new("dotted_only");
+    let volume = volume_at(&dir);
+    let folder = dir.native().join("folder");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("._x"), b"the only copy").unwrap();
+
+    for refused in [
+        volume.delete(&at(&volume, "folder")).await,
+        volume.delete_directory(&at(&volume, "folder"), None).await,
+    ] {
+        let error = refused.expect_err("it holds a file");
+        assert_eq!(error.os_class(), Some(OsErrorClass::NotEmpty), "{error:?}");
+        assert_eq!(std::fs::read(folder.join("._x")).unwrap(), b"the only copy");
+    }
+
+    std::fs::remove_file(folder.join("._x")).unwrap();
+    volume.delete_directory(&at(&volume, "folder"), None).await.unwrap();
+    assert!(!folder.exists());
+}

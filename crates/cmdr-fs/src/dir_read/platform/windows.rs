@@ -24,6 +24,9 @@ use crate::file_identity::{DeviceId, FileId, SizedNode};
 
 pub(crate) use super::std_reader::{RawEntry, Stream, remove_dir_all};
 
+/// See the re-export in `mod.rs`.
+pub(crate) const RMDIR_TAKES_DOTTED_FILES: bool = false;
+
 const _: () = {
     assert!(offset_of!(FILE_ID_EXTD_DIR_INFO, NextEntryOffset) == bulk_records::NEXT_ENTRY_OFFSET);
     assert!(offset_of!(FILE_ID_EXTD_DIR_INFO, EndOfFile) == bulk_records::END_OF_FILE);

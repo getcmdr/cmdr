@@ -68,11 +68,10 @@ export type SizeUnit = 'B' | 'KB' | 'MB' | 'GB'
 export type SearchMode = 'ai' | 'filename' | 'regex'
 
 /**
- * Debounce window for auto-applied filename/regex searches. The previous 200 ms felt twitchy
- * on a 10M-entry index: every typed character paid for a search round-trip. 1 s matches
- * Spotlight's feel and gives the user space to finish a word before we react. AI mode never
- * auto-applies (see `SearchDialog.svelte#scheduleSearch`), so this constant is
- * filename/regex-only.
+ * Debounce window for auto-applied filename/regex searches, where a dialog doesn't set its own
+ * (`QueryDialogConfig.autoApplyDelayMs`, which Search does). 1 s gives the user space to finish a
+ * word before we react. AI mode never auto-applies (see `query-runner.svelte.ts#scheduleSearch`),
+ * so this constant is filename/regex-only.
  */
 export const SEARCH_AUTO_APPLY_DEBOUNCE_MS = 1000
 

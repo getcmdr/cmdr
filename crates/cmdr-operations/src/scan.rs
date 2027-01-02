@@ -22,6 +22,7 @@ use super::protected_check::{self, Unchecked, Verdict};
 use super::scan_cache::UnreadableFolder;
 use super::scan_walker::{FilterWatch, WalkContext, walk_dir_recursive};
 use super::transfer::volume::{PathRole, failed_path_text, map_volume_error};
+use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_operation_log::types::SkipReason;
 
@@ -117,7 +118,10 @@ fn scan_sources_internal(
     // The operation owns this walk, so it knows its own gate: no claim to
     // resolve and no watchdog (that bounds a PREVIEW, not an operation's scan).
     let pause = super::scan_bridge::ScanPause::for_operation(Arc::clone(state));
-    let sidecars = cmdr_fs::apple_double::SidecarRule::new();
+    let sidecars = match operation_type {
+        WriteOperationType::Delete => SidecarRule::listing_all(),
+        _ => SidecarRule::new(),
+    };
     let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
     // An agent's copy or move leaves out what the host protects, where it sits and
     // where it would land, each named in its skip list

@@ -89,33 +89,64 @@ fn judge<T: Any>(was: &SourceVersion, now: &SourceVersion) -> bool {
 /// A strong ETag when the server gave one (two answers with the same strong
 /// ETag carry the same bytes, RFC 9110 § 8.8.3), else the `Last-Modified`
 /// date, and the full length either way. A weak ETag (`W/"…"`) promises only
-/// "equivalent", never the same bytes, so it never counts.
+/// "equivalent", so the same one proves nothing, while another one still says the
+/// file changed.
+///
+/// ❗ The date counts only when it's older than the answer (RFC 9110 § 8.8.2.2): it has
+/// whole seconds, so a file written again in the second it was read keeps its date,
+/// and a download carried on from there would join two versions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HttpEntityVersion {
-    strong_etag: Option<String>,
+    etag: Option<EntityTag>,
     last_modified: Option<String>,
     length: u64,
 }
 
+/// An `ETag`, as the server sent it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EntityTag {
+    /// What's between the quotes, and the quotes.
+    opaque: String,
+    strong: bool,
+}
+
+/// What a GET's answer says about which version of the file it is, each header as it came.
+// DEFAULT-OK: no header named is "nothing said", which proves nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HttpValidators<'a> {
+    /// `ETag`.
+    pub etag: Option<&'a str>,
+    /// `Last-Modified`.
+    pub last_modified: Option<&'a str>,
+    /// `Date`: when the server answered, by its own clock.
+    pub date: Option<&'a str>,
+}
+
 impl HttpEntityVersion {
-    /// The version a response's `ETag` and `Last-Modified` headers and its
-    /// full `length` name, or `None` when they name too little to prove the
-    /// entity unchanged later (no strong ETag and no date).
+    /// The version a response's headers and its full `length` name, or `None`
+    /// when they name too little to prove the entity unchanged later (no strong
+    /// ETag, and no date older than the answer).
     #[must_use]
-    pub fn of(etag: Option<&str>, last_modified: Option<&str>, length: u64) -> Option<Self> {
-        let strong_etag = etag
-            .map(str::trim)
-            .filter(|etag| !etag.is_empty() && !etag.starts_with("W/"))
-            .map(str::to_owned);
-        let last_modified = last_modified
-            .map(str::trim)
-            .filter(|date| !date.is_empty())
-            .map(str::to_owned);
-        if strong_etag.is_none() && last_modified.is_none() {
+    pub fn of(said: HttpValidators<'_>, length: u64) -> Option<Self> {
+        let trimmed = |value: Option<&str>| value.map(str::trim).filter(|it| !it.is_empty()).map(str::to_owned);
+        let etag = trimmed(said.etag).map(|etag| match etag.strip_prefix("W/") {
+            Some(opaque) => EntityTag {
+                opaque: opaque.to_owned(),
+                strong: false,
+            },
+            None => EntityTag {
+                opaque: etag,
+                strong: true,
+            },
+        });
+        // Both are the same clock's, in the one format a server may send.
+        let answered_at = trimmed(said.date);
+        let last_modified = trimmed(said.last_modified).filter(|date| answered_at.is_some_and(|now| now != *date));
+        if last_modified.is_none() && !etag.as_ref().is_some_and(|etag| etag.strong) {
             return None;
         }
         Some(Self {
-            strong_etag,
+            etag,
             last_modified,
             length,
         })
@@ -123,16 +154,16 @@ impl HttpEntityVersion {
 
     /// Whether `now`, read off a later response, is this same entity: the
     /// same length, and the same strong ETag when this one had one, else the
-    /// same date.
+    /// same date with no other ETag.
     #[must_use]
     pub fn is_same_as(&self, now: &Self) -> bool {
         if self.length != now.length {
             return false;
         }
-        match (&self.strong_etag, &now.strong_etag) {
-            (Some(was), Some(is)) => was == is,
-            (Some(_), None) => false,
-            (None, _) => self.last_modified.is_some() && self.last_modified == now.last_modified,
+        match (&self.etag, &now.etag) {
+            (Some(was), now) if was.strong => now.as_ref() == Some(was),
+            (Some(was), Some(now)) if was.opaque != now.opaque => false,
+            _ => self.last_modified.is_some() && self.last_modified == now.last_modified,
         }
     }
 }
@@ -146,43 +177,81 @@ impl std::fmt::Debug for SourceVersion {
 
 #[cfg(test)]
 mod tests {
-    use super::HttpEntityVersion;
+    use super::{HttpEntityVersion, HttpValidators};
+
+    const MODIFIED: &str = "Mon, 02 Nov 2026 10:00:00 GMT";
+    const LATER: &str = "Mon, 02 Nov 2026 10:00:01 GMT";
+
+    fn version(etag: Option<&str>, last_modified: Option<&str>, length: u64) -> Option<HttpEntityVersion> {
+        let said = HttpValidators {
+            etag,
+            last_modified,
+            date: Some("Tue, 03 Nov 2026 08:00:00 GMT"),
+        };
+        HttpEntityVersion::of(said, length)
+    }
 
     #[test]
-    fn a_strong_etag_decides_and_a_weak_one_never_counts() {
-        let was = HttpEntityVersion::of(Some("\"abc\""), Some("Mon, 02 Nov 2026 10:00:00 GMT"), 10).unwrap();
-        let same = HttpEntityVersion::of(Some("\"abc\""), Some("Tue, 03 Nov 2026 10:00:00 GMT"), 10).unwrap();
-        let rewritten = HttpEntityVersion::of(Some("\"abd\""), Some("Mon, 02 Nov 2026 10:00:00 GMT"), 10).unwrap();
+    fn a_strong_etag_decides_and_the_same_weak_one_never_counts() {
+        let was = version(Some("\"abc\""), Some(MODIFIED), 10).unwrap();
+        let same = version(Some("\"abc\""), Some(LATER), 10).unwrap();
+        let rewritten = version(Some("\"abd\""), Some(MODIFIED), 10).unwrap();
         assert!(was.is_same_as(&same), "the same strong ETag is the same bytes");
         assert!(!was.is_same_as(&rewritten), "a new strong ETag is a new entity");
+        let weakened = version(Some("W/\"abc\""), Some(MODIFIED), 10).unwrap();
+        assert!(!was.is_same_as(&weakened), "the proof is gone");
         assert!(
-            HttpEntityVersion::of(Some("W/\"abc\""), None, 10).is_none(),
+            version(Some("W/\"abc\""), None, 10).is_none(),
             "a weak ETag alone proves nothing"
         );
     }
 
     #[test]
     fn without_a_strong_etag_the_date_and_length_decide() {
-        let was = HttpEntityVersion::of(Some("W/\"x\""), Some("Mon, 02 Nov 2026 10:00:00 GMT"), 10).unwrap();
-        assert!(was.is_same_as(&HttpEntityVersion::of(None, Some("Mon, 02 Nov 2026 10:00:00 GMT"), 10).unwrap()));
-        assert!(!was.is_same_as(&HttpEntityVersion::of(None, Some("Mon, 02 Nov 2026 10:00:01 GMT"), 10).unwrap()));
-        assert!(!was.is_same_as(&HttpEntityVersion::of(None, Some("Mon, 02 Nov 2026 10:00:00 GMT"), 11).unwrap()));
-        assert!(
-            HttpEntityVersion::of(None, None, 10).is_none(),
-            "nothing named, nothing to prove"
-        );
+        let was = version(Some("W/\"x\""), Some(MODIFIED), 10).unwrap();
+        assert!(was.is_same_as(&version(None, Some(MODIFIED), 10).unwrap()));
+        assert!(!was.is_same_as(&version(None, Some(LATER), 10).unwrap()));
+        assert!(!was.is_same_as(&version(None, Some(MODIFIED), 11).unwrap()));
+        assert!(version(None, None, 10).is_none(), "nothing named, nothing to prove");
+    }
+
+    /// A proxy that compresses weakens every ETag, and another one still says another file.
+    #[test]
+    fn another_weak_etag_is_another_file_whatever_the_date() {
+        let was = version(Some("W/\"x\""), Some(MODIFIED), 10).unwrap();
+        assert!(!was.is_same_as(&version(Some("W/\"y\""), Some(MODIFIED), 10).unwrap()));
+        assert!(was.is_same_as(&version(Some("W/\"x\""), Some(MODIFIED), 10).unwrap()));
+        assert!(was.is_same_as(&version(Some("\"x\""), Some(MODIFIED), 10).unwrap()));
+    }
+
+    /// Written again within that second, the file would keep its date, and its length may match.
+    #[test]
+    fn a_date_from_the_second_of_the_answer_proves_nothing() {
+        let said = HttpValidators {
+            etag: None,
+            last_modified: Some(MODIFIED),
+            date: Some(MODIFIED),
+        };
+        assert!(HttpEntityVersion::of(said, 10).is_none());
+        assert!(HttpEntityVersion::of(HttpValidators { date: None, ..said }, 10).is_none());
+        let a_second_on = HttpValidators {
+            date: Some(LATER),
+            ..said
+        };
+        assert!(HttpEntityVersion::of(a_second_on, 10).is_some());
     }
 }
 
 #[cfg(test)]
 mod comparable_tests {
-    use super::{HttpEntityVersion, SourceVersion};
+    use super::{HttpEntityVersion, HttpValidators, SourceVersion};
 
     fn http(etag: &str) -> SourceVersion {
-        SourceVersion::comparable(
-            HttpEntityVersion::of(Some(etag), None, 10).unwrap(),
-            HttpEntityVersion::is_same_as,
-        )
+        let said = HttpValidators {
+            etag: Some(etag),
+            ..HttpValidators::default()
+        };
+        SourceVersion::comparable(HttpEntityVersion::of(said, 10).unwrap(), HttpEntityVersion::is_same_as)
     }
 
     #[test]

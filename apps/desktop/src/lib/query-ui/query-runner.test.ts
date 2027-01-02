@@ -14,7 +14,8 @@ import { clearAllToasts, getToasts } from '#lib/ui/toast/toast-store.svelte.js'
 import type { AiTranslateResult, QueryDialogConfig } from './query-dialog-config'
 import { SEARCH_AUTO_APPLY_DEBOUNCE_MS } from './query-filter-state.svelte'
 import { hasRunnableQuery, shouldShowRunHint } from './query-gates'
-import { AI_HIGHLIGHT_FLASH_MS, createQueryRunner, type QueryRunner } from './query-runner.svelte'
+import { AI_HIGHLIGHT_FLASH_MS, createQueryRunner } from './query-runner.svelte'
+import type { QueryRunner } from './query-runner-types'
 import { makeQueryDialogConfig, sampleEntries } from './test-helpers'
 
 interface Harness {
@@ -211,6 +212,23 @@ describe('the nothing-to-run guard', () => {
     expect(config.state.getResults()).toEqual([])
     await vi.advanceTimersByTimeAsync(SEARCH_AUTO_APPLY_DEBOUNCE_MS)
     expect(calls.runQuery).toBe(1)
+  })
+
+  it('waits as long as the dialog asks for what the bar holds', async () => {
+    vi.useFakeTimers()
+    const { runner, config, calls } = makeRunner({
+      overrides: { autoApplyDelayMs: (query) => (query === 'report' ? 200 : 700) },
+    })
+    runner.scheduleSearch()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(calls.runQuery).toBe(1)
+
+    config.state.setQuery('r')
+    runner.scheduleSearch()
+    await vi.advanceTimersByTimeAsync(699)
+    expect(calls.runQuery).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(calls.runQuery).toBe(2)
   })
 
   it('gates auto-apply even in AI mode, where the mode gate would otherwise return first', () => {

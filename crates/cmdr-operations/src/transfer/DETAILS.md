@@ -64,10 +64,11 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   counter here.
 - **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), its lane's
   shared outage record in `volume_outage_record.rs` (`Outages`), and what every caller asks after a failure (which
-  volume let it down, whether that's worth waiting for, how much longer) in `volume_outage_item.rs`, with
-  `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
-  session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
-  in `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
+  volume let it down, whether that's worth waiting for, how much longer) in `volume_outage_item.rs`, a busy sync app's
+  wait in `volume_outage_synced.rs` (§ "Waiting for a busy sync app"), with `volume_outage_tests.rs` beside it and
+  `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose session a test drops and restores, like
+  the SMB share in `#398` (its arming API there, the `impl Volume` that fires it in
+  `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
   capabilities from its own arming flags and takes the trait default for the rest, so an inner double's knobs vanish
   under it), and `OutageVolume::forwarding` (`outage_volume_test_support_forwarding.rs`) is transparent (every answer is
   the inner volume's, through `forward_volume_methods!`' full forward, and only the session is the wrapper's), so an
@@ -411,10 +412,12 @@ own partial temp and never records it.
 **A cross-FS move removes its staging folder on EVERY path out once Phase 3 is done**: a finished move, a cancel or a
 refusal in Phase 4, a flush that failed, a drive that left. One helper, `cross_fs_stop.rs::retire_staging_folder`, or a
 stray `.cmdr-staging-<op>` stays in the person's folder for good. Phase 3 renamed the staged tree into place, so the
-folder is an empty shell, and `remove_dir` refuses one that isn't: then it stays, and its record with it. ❗ Empty only
-because a skip takes the staged copy along: a top-level one through `leave_staged_source`, one inside a merge through
-`LocalMerge::leave`, which removes the copy only in a staged tree (elsewhere that path is the person's own item). Pinned
-by `move_staging_folder_tests.rs`, `move_vanished_tests.rs`, and
+folder is an empty shell, and `cmdr_fs::dir_read::remove_empty_dir` refuses one that isn't: then it stays, and its
+record with it, so the sweep at the next launch or at the drive's return raises `leftovers-kept`. ❌ Never the bare
+`remove_dir`, here, in that sweep, or in Phase 4: macOS's `rmdir` takes a folder that holds only `._` files for empty,
+and removes those with it. ❗ Empty only because a skip takes the staged copy along: a top-level one through
+`leave_staged_source`, one inside a merge through `LocalMerge::leave`, which removes the copy only in a staged tree
+(elsewhere that path is the person's own item). Pinned by `move_staging_folder_tests.rs`, `move_vanished_tests.rs`, and
 `move_interruption_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
 
 **A staged move that stops before Phase 4 keeps in its history what arrived, and nothing else** (`cross_fs_stop.rs`).
@@ -435,6 +438,47 @@ removals in one folder on a mounted NAS answer "Resource busy" to each other and
 after the operation and made with `create_dir`, so no other move's can be in it. Accepted: Cmdr closing before that
 thread is done leaves the folder standing, hidden and with copies of originals that never left their place. Pinned by
 `move_interruption_tests.rs::{a_stopped_cross_fs_move_leaves_its_staged_files_to_the_one_removal_of_the_folder, a_stopped_cross_fs_move_leaves_another_moves_staging_folder_alone}`.
+
+What goes there is only copies: Phase 4 never ran, so every original still stands. Stopped halfway through a merge, by a
+cancel or by an item that went missing, this is pinned on a real FAT32 and exFAT drive
+(`fat_merge_hand_run_tests.rs::a_merge_that_stops_halfway`).
+
+**A merge takes each `._name` with its item** (`move_op/merge_sidecars.rs`, for both move engines). On FAT, exFAT, and a
+share without named streams, the kernel keeps `name`'s tags in `._name` and moves or removes that file with `name`
+(`cmdr_fs::apple_double`). On macOS 27 nearly every file has one there, for its `com.apple.provenance`. So a level's
+paired `._name` files come out of its rows:
+
+- **❌ Never ahead of its item.** Renaming an item that has no `._name` beside it makes the kernel remove the one at the
+  new name, so a `._name` that moved first loses the item's tags, with no error. Those drives list the two in either
+  order (a short name fits a slot a temp file freed, a long one doesn't).
+- **When the item landed** (under its own name, over the one that was there, or as `name (1)`), the `._name` has to be
+  gone from the source AND beside the item (`followed`). Otherwise it's the next row, bound for the name beside its
+  item: one still there moves, with the usual clash rules, and one that's nowhere fails as `SourceNotFound`.
+- **When the item stays**, so does its `._name`, with no question and no count of its own.
+- **When the item is a folder that merges**, the destination's folder keeps its own tags, as on APFS, and the incoming
+  `._name` goes with the emptied folder.
+- **Everything else is a row like any other**: a `._x` with no `x` listed beside it, a folder of such a name, and a
+  `._._x`, which the kernel moves along with nothing.
+
+❗ A staged `._name` can be a copy of an original: the Mac's folder holds `._x` as a file of its own, and on the drive
+it turns into `x`'s. `StagedTree::copied_sidecars` names those. Where `x` stays, so does that original (Phase 4 hears of
+it), and one of a merging folder goes ahead of the folder as an ordinary row, or the emptied folder would take it along.
+One that landed is recorded with its `x`, so the flush and Phase 4 find it. Within one drive nothing is recorded:
+undoing the item's own rename brings it home.
+
+❗ The staged copy can also be gone before the merge: staging `x` puts `x`'s own tags over a `._x` staged ahead of it,
+or drops that for an `x` without tags. The original is then the only copy, so `take_overtaken` compares the two by their
+bytes before Phase 3, and one that differs keeps its original, merging or not, as a skip with its history rows taken
+back. A `._x` whose turn comes after a tagged `x` isn't staged at all (`holds_an_items_tags`): it would land on `x`'s
+tags.
+
+Tags that are nowhere once their staged item landed end the merge also in a move that carries on past failures: left out
+like a file, they'd be gone once Phase 4 removed the item's original. Names pair folded only where the drive itself
+takes the two for one; on a share that tells `a` from `A`, `._a` beside an `A` is a file of its own.
+
+What it leaves to the kernel: an item landing on a free name replaces a `._name` standing there alone, as any rename or
+copy on such a drive does. Pinned by `merge_sidecars_tests.rs` on any disk, and by the hand-run
+`fat_merge_hand_run_tests.rs` on real FAT32 and exFAT images.
 
 **The source sweep reports itself.** Phase 4 (`delete_sources_after_move`) emits `Deleting`-phase progress: an opening
 tick at zero before the loop, throttled ticks inside it, and a closing tick at full — the same shape `delete/walker.rs`
@@ -2883,16 +2927,17 @@ write that can be carried on from its last confirmed byte (§ "Carrying a file o
 (`crates/cmdr-fs/src/volume/transport_fault.rs`), the ONE classifier the retry, the outage wait below, the
 unanswered-create settle (`interrupted_landing::create_went_unanswered`), and the local engine's
 `error_classification.rs` all ask, so none keeps its own list. An exhaustive match, so a new variant can't inherit a
-retry by falling into a wildcard — adding one forces the decision; its `TransportFault` names the kind (timeout,
-connection lost, session reset, stale handle, pause outlasted, transport errno). Retryable: `ConnectionTimeout` (where
-`smb2`'s `SendTimeout`, response `Timeout`, and `CreditStarvation` all land, via `ErrorKind::TimedOut`),
-`DeviceDisconnected` (a server's session is rebuilt in place by the next section's wait; on MTP the device really is
-gone, and its two quick tries fail immediately), `DeviceSessionReset` (its own doc says retrying works),
-`StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts (EPIPE, ECONNRESET,
-ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write onto an OS-mounted
-share reports the blip as an errno rather than a typed backend error; the local engine maps the same set to
-`ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything else is
-a decision or a fact about the data: re-running the write fails the same way and only delays the report.
+retry by falling into a wildcard — adding one forces the decision; its `TransportFault` names the kind (timeout, cut
+off, connection lost, session reset, stale handle, pause outlasted, transport errno). Retryable: `ConnectionTimeout`
+(where `smb2`'s `SendTimeout`, response `Timeout`, and `CreditStarvation` all land, via `ErrorKind::TimedOut`),
+`AnswerCutOff` (a WebDAV or S3 answer that ended before it was whole), `DeviceDisconnected` (a server's session is
+rebuilt in place by the next section's wait; on MTP the device really is gone, and its two quick tries fail
+immediately), `DeviceSessionReset` (its own doc says retrying works), `StaleDestinationHandle`, and an `IoError` whose
+errno's class `OsErrorClass::is_transport` accepts (EPIPE, ECONNRESET, ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN,
+ENETUNREACH, EHOSTUNREACH) — the case where a write onto an OS-mounted share reports the blip as an errno rather than a
+typed backend error; the local engine maps the same set to `ConnectionInterrupted`. `Cancelled` and `NotConnected`
+(nothing is dialing it) are never faults. ❌ Everything else is a decision or a fact about the data: re-running the
+write fails the same way and only delays the report.
 
 **❌ A cancel is never retryable, and outranks a retryable error.** Every wait checks `work_stopped` first, the backoff
 is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
@@ -2902,7 +2947,7 @@ failure takes the same path: it never starts another attempt, and its stop is dr
 started the drain.
 
 **Bounded by the item's own budget** (`retry.rs::WaitBudget`, one per file, and one per call that waits: a listing, a
-rename, a one-pass landing). Three limits, whichever comes first:
+rename, a one-pass landing). Four limits, whichever comes first:
 
 - **Time stood still**: `OutagePolicy::budget`, 15 minutes. The clock starts at the first failure, runs through waits
   and hung runs, and stops while bytes move. ❗ Only a byte the file never had before starts it over. Bytes sent again
@@ -2914,6 +2959,10 @@ rename, a one-pass landing). Three limits, whichever comes first:
 - **Runs that gain nothing**: `MAX_FRUITLESS_RUNS` (20). Time alone can't end a loop that costs none: a server back at
   once every time, or a file sent over and over. The waits between them are 250 ms, then the reconnect cadence (2, 4, 8,
   15, and every 30 s), eight minutes in all; a server that came back gets its first run at once.
+- **Answers cut off without a new byte**: `MAX_CUT_OFF_RUNS` (5), half a minute of waits. ❗ It ends as
+  `OutageEnd::NotWaitable`, ❌ never `GaveUp`: the server answers every time, so nothing is lost. The file ends as a
+  `ReadError` at its source, whose technical details say how much of it came. A body that always ends at the same byte
+  (a broken file on the server, a proxy's size limit) took eight minutes per file to fail, as a lost connection.
 - **A person**: a Cancel ends it, and a Pause that ended starts the budget over, whichever step it fell in
   (`HumanWaitClock::pauses_ended`), since somebody looked and said go on.
 
@@ -2922,9 +2971,10 @@ connection to {server}", whatever the session reads. The next file would meet th
 "couldn't copy" entry per file.
 
 **A volume with no server behind it keeps two quick tries** (250 ms, then 1 s): a phone, a local disk, a share the OS
-mounted. Nothing plugs a phone back in while a copy waits, and the first run after a stale MTP handle mends it. Who gets
-which: `volume_outage_item.rs::unanswering_server`, by the failing side's `BackendKind`; a call that may have failed on
-a phone or on a server gets the phone's answer.
+mounted. The one exception is a sync app's folder (§ "Waiting for a busy sync app"). Nothing plugs a phone back in while
+a copy waits, and the first run after a stale MTP handle mends it. Who gets which:
+`volume_outage_item.rs::unanswering_server`, by the failing side's `BackendKind`; a call that may have failed on a phone
+or on a server gets the phone's answer.
 
 Pinned by `retry_tests.rs` (the arithmetic, on a paused clock), `volume/silent_server_tests.rs` (whole copies and moves,
 on every server kind), and `volume/strategy_retry_tests.rs` (the quick tries).
@@ -2935,9 +2985,14 @@ server dropped during the operation's pause, and which has already waited for th
 the file again at once, its budget untouched and no backoff. Counting it would let a few long pauses fail a big WebDAV
 upload though nothing went wrong (`crates/cmdr-webdav/DETAILS.md` § "Pause"). Still bounded: each one takes a pause the
 server outlasted, so the person drives the count, and a stop ends it like any retry. Any backend that can't resume a
-paused request in place answers the same; S3 doesn't need it, since it resends a buffered part itself
-(`crates/cmdr-s3/DETAILS.md` § "Pause"). Pinned by
-`volume/strategy_retry_tests.rs::pauses_the_server_outlasted_spend_no_attempt`.
+paused request in place answers the same; an S3 upload doesn't need it, since it resends a buffered part itself
+(`crates/cmdr-s3/DETAILS.md` § "Pause"). For a DOWNLOAD the engine says it: a server's read that times out or is cut on
+a stream that lived through a pause is the pause's (`CheckpointStream::judged_by_the_pause`), ❗ also when the cut shows
+chunks after the resume, since the socket hands over what it had buffered first. The next stream is a new one, so it
+takes a new pause to earn another. Pinned by
+`volume/strategy_retry_tests.rs::pauses_the_server_outlasted_spend_no_attempt` and, for a download,
+`volume/silent_server_tests.rs::a_download_the_server_cut_during_a_pause_costs_no_patience`; cut bodies, listings, and
+files replaced meanwhile in `tests/backend_suites/webdav_cut_download_test.rs`.
 
 **So does finding out that a destination needs a file's length** (`retry::resends_measured`,
 `VolumeError::LengthRequired`): the file runs again once, measured first. `volume/DETAILS.md` § "A source of unknown
@@ -3306,6 +3361,33 @@ pins a performed landing answered by a late error landing once, in both drivers.
 session live: `volume/silent_server_tests.rs` (in virtual time, over `silent_server_test_support.rs`'s `SilentServer`)
 and, with the real SMB client, `tests/backend_suites/smb_silent_server_test.rs`.
 
+### Waiting for a busy sync app
+
+**Decision** (`volume_outage_synced.rs`): a write into a folder that OneDrive, Dropbox, iCloud Drive, or another File
+Provider keeps in step, which failed with `ETIMEDOUT`, gets a server's patience: the same growing waits within the same
+`WaitBudget`, and the same line in the UI, naming the app.
+
+**Why**: such a folder is on this Mac's disk, but the app's own process answers for every create, write, and rename in
+it. While it's busy it can take minutes, and the OS gives the call up. The two quick tries of a local disk are over
+after a second, so one busy spell ended the whole copy.
+
+- **Who says so**: `Volume::sync_app_at`, which the local disk answers from the folder's place and the File Provider
+  marker (`cmdr_fs::file_provider::sync_app_holding`), asked only after such a fault. Every other volume says `None`.
+- **Where**: every call that's safe to run again and failed at the transfer's DESTINATION, which the drivers note as
+  they start (`../transfer_destination.rs`): a folder's create, the looks at a name, a file's write, its landing. A call
+  that lists both volumes counts when its error says it was the destination (`OutageFailure::is_the_destinations`).
+- ❗ **Asked before the server's wait**: beside a WebDAV source, a timeout that names neither side reads as the server's
+  silence, and the person waited for "Testnas" while OneDrive was busy.
+- ❗ **A spent budget is `NotWaitable`, ❌ never `GaveUp`**: that one names a lost server, and the copy would blame the
+  other end. The disk's own error is reported instead.
+- Everything else on this computer keeps its two quick tries: any other fault in such a folder, and a timeout in any
+  other folder.
+
+**Not covered**: a copy between two places on this computer runs on the native engine, which retries no file (§
+"Retrying one FILE", "Scope").
+
+Pinned by `volume/synced_folder_tests.rs`, on a paused clock.
+
 ### A direct connection switched off
 
 A person can switch Cmdr's own connection to a share off while an operation runs on it (SMB only;
@@ -3378,15 +3460,15 @@ watchdog, tier 2), then lands as usual.
 `SourceVersion::comparable` (its own "same file" rule) and takes the trait's default `resume_read_stream`: the offset
 open, kept only when the new stream's version passes the rule (S3, WebDAV, NFS). SMB, SFTP, and a local disk prove the
 version inside their own override. Sources that resume: SMB (smb2's `FileVersion`: identity, length, both times; a
-compound small-file read names none), S3 and WebDAV (`cmdr_fs::volume::HttpEntityVersion`: a strong ETag, else the date,
-and the length; a weak ETag never counts), NFS (`fsid`, `fileid`, length, both times), SFTP (length and date,
-best-effort: a same-size rewrite inside the second passes), a local disk (device, inode, length, both times to the
-nanosecond), and `InMemoryVolume`. MTP, ADB, archives, and the git portal name no version and start over. Destinations
-that continue: a local disk (`write_all` in order, so its progress is a prefix), SMB (a FLUSH checkpoint every 64 MiB,
-proven by identity and creation time before it carries on: `crates/cmdr-smb/DETAILS.md` § "Carrying an upload on",
-measurements included), and `InMemoryVolume::with_continuable_writes`. So a DOWNLOAD to the Mac and an UPLOAD to an SMB
-share carry on. SFTP, WebDAV, NFS, and S3 destinations say no until one can name a proven offset (S3: a multipart
-upload's completed parts could be).
+compound small-file read names none), S3 and WebDAV (`cmdr_fs::volume::HttpEntityVersion`: a strong ETag, else a date
+older than the answer, and the length; a weak ETag never counts), NFS (`fsid`, `fileid`, length, both times), SFTP
+(length and date, best-effort: a same-size rewrite inside the second passes), a local disk (device, inode, length, both
+times to the nanosecond), and `InMemoryVolume`. MTP, ADB, archives, and the git portal name no version and start over.
+Destinations that continue: a local disk (`write_all` in order, so its progress is a prefix), SMB (a FLUSH checkpoint
+every 64 MiB, proven by identity and creation time before it carries on: `crates/cmdr-smb/DETAILS.md` § "Carrying an
+upload on", measurements included), and `InMemoryVolume::with_continuable_writes`. So a DOWNLOAD to the Mac and an
+UPLOAD to an SMB share carry on. SFTP, WebDAV, NFS, and S3 destinations say no until one can name a proven offset (S3: a
+multipart upload's completed parts could be).
 
 Pinned by `volume/copy_resume_tests.rs` (server-free, through the real pipeline: carried on from ~320 KiB with the
 source read once over, a file rewritten during the outage refused with nothing left, a destination that can't continue

@@ -56,6 +56,8 @@
          * handed rather than a shared string.
          */
         runHintCopy: string
+        /** Replaces the shared placeholder in Filename mode. */
+        filenamePlaceholder?: string
         /**
          * Replaces the run button's tooltip and accessible name. Search sets it so the
          * button says what Enter actually does now: search past the index, into folders
@@ -102,6 +104,7 @@
         aiHighlight,
         showRunHint = false,
         runHintCopy,
+        filenamePlaceholder,
         runTitleOverride,
         showEnterHint = true,
         recentOpen = false,
@@ -126,7 +129,7 @@
     const placeholder = $derived.by(() => {
         if (mode === 'ai') return tString('queryUi.bar.placeholder.ai')
         if (mode === 'regex') return tString('queryUi.bar.placeholder.regex')
-        return tString('queryUi.bar.placeholder.filename')
+        return filenamePlaceholder ?? tString('queryUi.bar.placeholder.filename')
     })
 
     const ariaLabel = $derived.by(() => {

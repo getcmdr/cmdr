@@ -104,6 +104,12 @@ pub enum PatternType {
     #[default]
     Glob,
     Regex,
+    // `//` on purpose: specta copies a `///` into `bindings.ts`.
+    // Plain text as words: every one has to match, in any order, at least one in the
+    // entry's own name and the others there or in a folder above it (`words.rs`). Text with a
+    // `*` or `?` is a `Glob`. Only the search dialog's Filename mode asks this way; ❌ never
+    // an agent's tool, whose `Glob` keeps meaning one piece of text in one name.
+    Words,
 }
 
 /// The empty id a result nothing routed carries ([`SearchResult::target_volume_id`]). It names no

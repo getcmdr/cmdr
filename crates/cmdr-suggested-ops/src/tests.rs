@@ -27,6 +27,22 @@ fn resolved_ops_carry_the_creation_snapshot() {
     assert_eq!(snapshot.inode, Some(42));
 }
 
+/// A stored selector picks files to delete, so its plain text stays one piece of one name while ⌘F
+/// reads words (#2674).
+#[test]
+fn a_selectors_plain_text_is_never_words() {
+    let selector = OpSelector {
+        name_glob: Some("old setup".to_string()),
+        modified_before: None,
+        ..downloads_dmgs()
+    };
+    let compiled = selector.compile().expect("compile");
+    let matches = |name| selector.matches(&compiled, name, Some(1), Some(1));
+    assert!(matches("My old setup.dmg"));
+    assert!(!matches("setup old.dmg"));
+    assert!(!matches("old.dmg"));
+}
+
 /// The pattern survives on the group as display text, and the selector itself as JSON: the
 /// dialog leads with the pattern and expands to the resolved list.
 #[test]

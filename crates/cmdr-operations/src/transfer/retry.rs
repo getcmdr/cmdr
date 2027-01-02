@@ -50,6 +50,17 @@ use cmdr_fs::volume::{TransportFault, VolumeError};
 /// runs out of time first, not of runs.
 pub(crate) const MAX_FRUITLESS_RUNS: u32 = 20;
 
+/// How many times one item runs again after an answer that was cut off
+/// ([`TransportFault::CutOff`]), without gaining a byte, before it counts as all
+/// there is.
+///
+/// A file whose body always ends at the same byte comes from a server that
+/// answers every time, so the patience for a silent one ([`MAX_FRUITLESS_RUNS`])
+/// would spend eight minutes on it, per file. Five, whose waits add up to half a
+/// minute: enough for a proxy that restarts. A server that goes away in between
+/// refuses the next request, which is an outage and waited for as one.
+pub(crate) const MAX_CUT_OFF_RUNS: u32 = 5;
+
 /// The most one run that moved no byte is charged as standing still.
 ///
 /// Not everything reports its bytes: a compress makes its whole archive again, a
@@ -61,7 +72,8 @@ pub(crate) const MAX_FRUITLESS_RUNS: u32 = 20;
 const LONGEST_HANG: Duration = Duration::from_secs(3 * 60);
 
 /// How often a write runs again on a volume with no server behind it: a phone,
-/// a local disk, a share the OS mounted.
+/// a local disk, a share the OS mounted. A folder whose sync app is busy gets a
+/// server's patience instead (`volume_outage_synced.rs`).
 ///
 /// Nothing brings an unplugged phone back while a copy waits, and a stale MTP
 /// handle is mended by the first run after it, so these keep two quick tries
@@ -121,6 +133,8 @@ struct StoodStill {
     ran_at: Option<Instant>,
     /// Runs again since the last new byte.
     fruitless_runs: u32,
+    /// Answers cut off since the last new byte ([`MAX_CUT_OFF_RUNS`]).
+    cut_offs: u32,
     /// Quick runs since the volume was last back ([`QUICK_RUNS`]).
     quick_runs: u32,
     /// Runs again in all, for the log and for a caller whose second look differs
@@ -168,6 +182,7 @@ impl WaitBudget {
                 moved_at: None,
                 ran_at: None,
                 fruitless_runs: 0,
+                cut_offs: 0,
                 quick_runs: 0,
                 runs_again: 0,
                 pauses_ended: 0,
@@ -227,6 +242,11 @@ impl WaitBudget {
         it.start_over(Some(crate::rt::time::now()));
     }
 
+    /// Whether a pause ended since this budget last looked ([`Self::failed`], [`Self::resumed`]).
+    pub(super) fn is_resumed_since(&self, state: &WriteOperationState) -> bool {
+        self.stood_still.lock_ignore_poison().pauses_ended != state.human_wait.pauses_ended()
+    }
+
     /// How long the item has stood still.
     pub(super) fn stood_still_for(&self) -> Duration {
         self.stood_still.lock_ignore_poison().total()
@@ -236,6 +256,13 @@ impl WaitBudget {
     pub(super) fn is_spent(&self, policy: &OutagePolicy) -> bool {
         let it = self.stood_still.lock_ignore_poison();
         it.fruitless_runs >= MAX_FRUITLESS_RUNS || it.total() >= policy.budget
+    }
+
+    /// The server's answer was cut off once more: whether that's one time too many, and
+    /// what came is all there is.
+    pub(super) fn cut_off_for_good(&self, policy: &OutagePolicy) -> bool {
+        self.stood_still.lock_ignore_poison().cut_offs += 1;
+        self.is_spent(policy) || self.stood_still.lock_ignore_poison().cut_offs > MAX_CUT_OFF_RUNS
     }
 
     /// When the time runs out, if nothing moves until then.
@@ -314,6 +341,7 @@ impl StoodStill {
         self.so_far = Duration::ZERO;
         self.since = since;
         self.fruitless_runs = 0;
+        self.cut_offs = 0;
     }
 }
 

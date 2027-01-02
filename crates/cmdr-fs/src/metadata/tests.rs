@@ -213,6 +213,26 @@ mod macos {
         assert!(!locked.exists() && !acl.exists() && !dir.exists());
     }
 
+    /// Undo and the net under a copy remove folders through it, `deny delete` ones too.
+    #[test]
+    fn a_folder_with_only_a_dotted_file_outlives_its_removal() {
+        let fixture = MetadataFixture::new("metadata_remove_dotted");
+        for acl in [false, true] {
+            let dir = fixture.join(if acl { "acl" } else { "plain" });
+            std::fs::create_dir(&dir).expect("mkdir");
+            std::fs::write(dir.join("._x"), b"the only copy").expect("write");
+            if acl {
+                crate::testing::metadata_fixture::add_deny_delete_acl(&dir);
+            }
+            let refused = remove_dir_clearing_blockers(&dir).expect_err("it holds a file");
+            assert!(
+                matches!(&refused, RemovalRefusal::Io(e) if e.kind() == std::io::ErrorKind::DirectoryNotEmpty),
+                "{refused:?}"
+            );
+            assert!(dir.join("._x").exists());
+        }
+    }
+
     /// A child of a Locked, read-only folder with `deny delete_child` refuses its
     /// unlink over its FOLDER's metadata, not its own: the folder is opened for
     /// the one removal and closed again, so it keeps all three.

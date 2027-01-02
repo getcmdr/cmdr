@@ -1550,9 +1550,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Hledání se spustí 1 sekundu poté, co přestanete psát. Hledání pomocí AI čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, stiskněte Enter nebo vyberte tlačítko spuštění.} other {Hledání se spustí 1 sekundu poté, co přestanete psát. Hledání pomocí AI čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, stiskněte Enter nebo klikněte na tlačítko spuštění.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Hledání se spustí okamžik poté, co přestanete psát. Hledání pomocí AI čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, stiskněte Enter nebo vyberte tlačítko spuštění.} other {Hledání se spustí okamžik poté, co přestanete psát. Hledání pomocí AI čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, stiskněte Enter nebo klikněte na tlačítko spuštění.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Spouští hledání podle názvu a podle regulárního výrazu už během psaní. Hledání pomocí AI čeká na klávesu Enter.",
   "@settings.search.autoApply.summary": {

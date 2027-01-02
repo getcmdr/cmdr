@@ -7,6 +7,7 @@
 
 use cmdr_fs::entry::VersionTag;
 use percent_encoding::percent_decode_str;
+use quick_xml::errors::IllFormedError;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
@@ -72,14 +73,44 @@ pub(crate) struct PropfindEntry {
     pub cut_short: bool,
 }
 
-/// The body didn't parse as a `multistatus`.
+/// Why a body didn't read as a whole `multistatus`.
 #[derive(Debug)]
-pub(crate) struct NotMultistatus;
+pub(crate) enum Unreadable {
+    /// It's something else: an HTML page, or nothing that parses.
+    NotMultistatus,
+    /// A `multistatus` that ends before it's closed: the connection went mid-answer, and the answer
+    /// named no length for the transport to miss the rest by.
+    CutOff,
+}
+
+impl Unreadable {
+    /// What a body is that the reader stopped at with `error`.
+    fn of(error: &quick_xml::Error, saw_multistatus: bool) -> Self {
+        match error {
+            // Every one of these is something left open at the end of the body.
+            quick_xml::Error::Syntax(_) | quick_xml::Error::IllFormed(IllFormedError::UnclosedReference) => {
+                Self::in_the_middle(saw_multistatus)
+            }
+            _ => Self::NotMultistatus,
+        }
+    }
+
+    /// What a body is that stops parsing, or ends, after its `multistatus` opened or before.
+    fn in_the_middle(saw_multistatus: bool) -> Self {
+        match saw_multistatus {
+            true => Self::CutOff,
+            false => Self::NotMultistatus,
+        }
+    }
+}
 
 /// Parses a `multistatus` body. Properties are taken only from `propstat`
 /// blocks whose `status` is 2xx: a 404 propstat lists what the server does NOT
 /// know, and reading a size out of it would invent one.
-pub(crate) fn parse_multistatus(body: &str) -> Result<Vec<PropfindEntry>, NotMultistatus> {
+///
+/// ❗ Only a closed document is a listing ([`Unreadable::CutOff`]): a row that
+/// never came would otherwise read as a file that's gone.
+pub(crate) fn parse_multistatus(body: &str) -> Result<Vec<PropfindEntry>, Unreadable> {
     let mut reader = NsReader::from_str(body);
     let mut entries = Vec::new();
     let mut saw_multistatus = false;
@@ -91,7 +122,9 @@ pub(crate) fn parse_multistatus(body: &str) -> Result<Vec<PropfindEntry>, NotMul
     let mut text = String::new();
 
     loop {
-        let (ns, event) = reader.read_resolved_event().map_err(|_| NotMultistatus)?;
+        let (ns, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Unreadable::of(&error, saw_multistatus))?;
         match event {
             Event::Start(start) => {
                 let local = stack_name(&ns, start.local_name().as_ref());
@@ -138,7 +171,7 @@ pub(crate) fn parse_multistatus(body: &str) -> Result<Vec<PropfindEntry>, NotMul
             Event::CData(c) => text.push_str(&c),
             Event::End(_) => {
                 let Some(local) = stack.pop() else {
-                    return Err(NotMultistatus);
+                    return Err(Unreadable::NotMultistatus);
                 };
                 let value = text.trim().to_string();
                 match local.as_str() {
@@ -183,12 +216,13 @@ pub(crate) fn parse_multistatus(body: &str) -> Result<Vec<PropfindEntry>, NotMul
                 }
                 text.clear();
             }
+            Event::Eof if !stack.is_empty() => return Err(Unreadable::in_the_middle(saw_multistatus)),
             Event::Eof => break,
             _ => {}
         }
     }
     if !saw_multistatus {
-        return Err(NotMultistatus);
+        return Err(Unreadable::NotMultistatus);
     }
     Ok(entries)
 }
@@ -196,14 +230,16 @@ pub(crate) fn parse_multistatus(body: &str) -> Result<Vec<PropfindEntry>, NotMul
 /// Whether a PROPPATCH answer (a `multistatus`, RFC 4918 § 9.2) applied every
 /// property it was sent: true when each `propstat` it holds is 2xx. A PROPPATCH
 /// is atomic, so one refusal means none took (the rest come back `424`).
-pub(crate) fn every_propstat_succeeded(body: &str) -> Result<bool, NotMultistatus> {
+pub(crate) fn every_propstat_succeeded(body: &str) -> Result<bool, Unreadable> {
     let mut reader = NsReader::from_str(body);
     let mut saw_multistatus = false;
     let mut stack: Vec<String> = Vec::new();
     let mut text = String::new();
     let mut all = true;
     loop {
-        let (ns, event) = reader.read_resolved_event().map_err(|_| NotMultistatus)?;
+        let (ns, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Unreadable::of(&error, saw_multistatus))?;
         match event {
             Event::Start(start) => {
                 let local = stack_name(&ns, start.local_name().as_ref());
@@ -216,18 +252,23 @@ pub(crate) fn every_propstat_succeeded(body: &str) -> Result<bool, NotMultistatu
             Event::Text(t) => text.push_str(&t),
             Event::End(_) => {
                 let Some(local) = stack.pop() else {
-                    return Err(NotMultistatus);
+                    return Err(Unreadable::NotMultistatus);
                 };
                 if local == "status" && stack.last().is_some_and(|parent| parent == "propstat") {
                     all &= status_is_success(text.trim());
                 }
                 text.clear();
             }
+            Event::Eof if !stack.is_empty() => return Err(Unreadable::in_the_middle(saw_multistatus)),
             Event::Eof => break,
             _ => {}
         }
     }
-    if saw_multistatus { Ok(all) } else { Err(NotMultistatus) }
+    if saw_multistatus {
+        Ok(all)
+    } else {
+        Err(Unreadable::NotMultistatus)
+    }
 }
 
 /// Folds one 2xx `propstat`'s values into the response they belong to.

@@ -20,8 +20,8 @@ The WebDAV backend: a `Volume` over one `reqwest` client and one account, shaped
 
 - ❗ **`reqwest` stays in `transport.rs` and its `sign_in.rs`, `errors.rs`, `streams.rs`, `writes.rs`, `new_file.rs`,
   `chunked_upload.rs`, and `volume/mod.rs`'s `send`.** Its features: a subset of the app's.
-- ❌ **Never classify by message.** A status by number plus `Attempted`; a `reqwest::Error` by `is_timeout` /
-  `is_connect` / `is_request`; a TLS refusal by its `rustls::Error`, in `tls_trust.rs` only.
+- ❌ **Never classify by message.** A status by number plus `Attempted`; a `reqwest::Error` by its typed predicates; a
+  TLS refusal by its `rustls::Error`, in `tls_trust.rs` only.
 - ❗ **A pin trusts one certificate macOS refused**, ❌ never a broken handshake (`tls_trust.rs`).
 - ❗ **Every wire-touching delegator wraps itself in `noting`**, which cuts it with `DeviceDisconnected` once the server
   is SILENT for 30 s. DETAILS § "Silent or slow".

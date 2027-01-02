@@ -1551,9 +1551,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {停止輸入 1 秒後就會開始搜尋。AI 搜尋會產生費用，所以會等你按 Enter 鍵。這項設定關閉時，請按 Enter 鍵或選取執行按鈕。} other {停止輸入 1 秒後就會開始搜尋。AI 搜尋會產生費用，所以會等你按 Enter 鍵。這項設定關閉時，請按 Enter 鍵或按一下執行按鈕。}}",
+  "settings.search.autoApply.description": "{platform, select, windows {停止輸入片刻後就會開始搜尋。AI 搜尋會產生費用，所以會等你按 Enter 鍵。這項設定關閉時，請按 Enter 鍵或選取執行按鈕。} other {停止輸入片刻後就會開始搜尋。AI 搜尋會產生費用，所以會等你按 Enter 鍵。這項設定關閉時，請按 Enter 鍵或按一下執行按鈕。}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "在你輸入時執行檔名和正規表示式搜尋。AI 搜尋會等你按 Enter 鍵。",
   "@settings.search.autoApply.summary": {

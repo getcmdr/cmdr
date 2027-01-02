@@ -161,6 +161,49 @@ pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
     platform::remove_dir_all(path)
 }
 
+/// Removes the folder at `path` if nothing is in it: `DirectoryNotEmpty` otherwise, with the OS's own
+/// code. The one way Cmdr removes a folder it doesn't mean to empty.
+///
+/// ❗ macOS's `rmdir` takes a folder for empty that holds nothing but `._` files, and removes those too,
+/// on APFS as well (verified with `/bin/rmdir` on APFS and on FAT32 and exFAT images, macOS 27.2,
+/// 2027-01-02). On FAT32 that sweep can also hang in the kernel for good (`DETAILS.md` §
+/// "`testing::disk_images`"). So on a Mac this looks first; what appears between the look and the call is
+/// the kernel's to refuse, a `._` file excepted. Elsewhere `rmdir` refuses any file by itself.
+///
+/// # Errors
+///
+/// As [`crate::disk::metadata`], and `NotADirectory` for a link, wherever it leads. On a Mac a folder
+/// nobody may list is refused too: what's in it can't be told.
+pub fn remove_empty_dir(path: &Path) -> io::Result<()> {
+    // Before the look, which goes through a link to a folder.
+    hidden_loops::refuse_acting_through(path)?;
+    if platform::RMDIR_TAKES_DOTTED_FILES
+        && let Err(refused) = is_empty(path)
+    {
+        // The look followed a link, so its answer may be about another folder.
+        return match std::fs::symlink_metadata(path) {
+            Ok(meta) if !meta.is_dir() => Err(io::ErrorKind::NotADirectory.into()),
+            _ => Err(refused),
+        };
+    }
+    std::fs::remove_dir(crate::disk::openable(path)?)?;
+    #[cfg(any(test, feature = "testing"))]
+    crate::testing::sidecar_drive::take_its_sidecar(path);
+    Ok(())
+}
+
+/// `Ok` for a folder that lists nothing.
+fn is_empty(path: &Path) -> io::Result<()> {
+    match read_dir(path)?.next() {
+        None => Ok(()),
+        Some(Ok(_)) => Err(match OsErrorClass::NotEmpty.host_code() {
+            Some(code) => io::Error::from_raw_os_error(code),
+            None => io::ErrorKind::DirectoryNotEmpty.into(),
+        }),
+        Some(Err(error)) => Err(error),
+    }
+}
+
 /// [`remove_dir_all`] by path, each item asked about right before it goes.
 fn remove_all_but_given_links(path: &Path) -> io::Result<()> {
     // Before the listing, which goes through a link to a folder.
@@ -178,7 +221,7 @@ fn remove_all_but_given_links(path: &Path) -> io::Result<()> {
     }
     match stays {
         Some(error) => Err(error),
-        None => crate::disk::remove_dir(path),
+        None => remove_empty_dir(path),
     }
 }
 

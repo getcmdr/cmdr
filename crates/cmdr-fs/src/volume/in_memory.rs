@@ -232,6 +232,9 @@ pub struct InMemoryVolume {
     /// `false`, where a failed write leaves nothing. Set via
     /// [`Self::with_continuable_writes`].
     continues_writes: bool,
+    /// What [`Volume::sync_app_at`] reports for every path. Set via
+    /// [`Self::in_a_folder_of`].
+    sync_app: Option<String>,
     /// What [`Volume::supports_unknown_length_writes`] reports: whether a write
     /// declared [`StreamLength::Unknown`](super::StreamLength::Unknown) runs to
     /// its stream's end. Default `false`, the trait's conservative answer, which
@@ -359,6 +362,7 @@ impl InMemoryVolume {
             unicode_forms: UnicodeForms::TwoNames,
             publishes_writes_whole: false,
             continues_writes: false,
+            sync_app: None,
             takes_unknown_lengths: false,
             cut_off_writes_land_late: false,
             renames_by_copy: false,

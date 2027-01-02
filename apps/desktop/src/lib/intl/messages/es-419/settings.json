@@ -203,9 +203,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
     "sourceHash": "378530d"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Las búsquedas empiezan 1 segundo después de que dejes de escribir. Las búsquedas con IA esperan a que presiones Intro, porque cuestan dinero. Cuando está desactivado, presiona Intro o selecciona el botón de ejecutar.} other {Las búsquedas empiezan 1 segundo después de que dejes de escribir. Las búsquedas con IA esperan a que presiones Intro, porque cuestan dinero. Cuando está desactivado, presiona Intro o haz clic en el botón de ejecutar.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Las búsquedas empiezan un momento después de que dejes de escribir. Las búsquedas con IA esperan a que presiones Intro, porque cuestan dinero. Cuando está desactivado, presiona Intro o selecciona el botón de ejecutar.} other {Las búsquedas empiezan un momento después de que dejes de escribir. Las búsquedas con IA esperan a que presiones Intro, porque cuestan dinero. Cuando está desactivado, presiona Intro o haz clic en el botón de ejecutar.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "d5e1462"
+    "sourceHash": "c48afeb"
   },
   "settings.search.autoApply.summary": "Ejecuta las búsquedas por nombre y por regex mientras escribes. Las búsquedas con IA esperan a que presiones Intro.",
   "@settings.search.autoApply.summary": {

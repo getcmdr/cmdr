@@ -1085,6 +1085,10 @@ impl Volume for InMemoryVolume {
         Box::pin(async { Ok(crate::volume::Flushed::OnTheDrive) })
     }
 
+    fn sync_app_at<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
+        Box::pin(async { self.sync_app.clone() })
+    }
+
     fn continues_writes(&self) -> bool {
         self.continues_writes
     }

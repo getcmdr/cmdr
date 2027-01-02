@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Слова из имен файлов и папок или * и ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f281c1a"
+  },
   "search.runHint": "Нажмите Enter для поиска",
   "@search.runHint": {
     "sourceHash": "406d32e"

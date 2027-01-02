@@ -1555,9 +1555,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Zoekopdrachten starten 1 seconde nadat je stopt met typen. AI-zoekopdrachten wachten op Enter, omdat ze geld kosten. Als dit uit staat, druk je op Enter of selecteer je de uitvoerknop.} other {Zoekopdrachten starten 1 seconde nadat je stopt met typen. AI-zoekopdrachten wachten op Enter, omdat ze geld kosten. Als dit uit staat, druk je op Enter of klik je op de uitvoerknop.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Zoekopdrachten starten kort nadat je stopt met typen. AI-zoekopdrachten wachten op Enter, omdat ze geld kosten. Als dit uit staat, druk je op Enter of selecteer je de uitvoerknop.} other {Zoekopdrachten starten kort nadat je stopt met typen. AI-zoekopdrachten wachten op Enter, omdat ze geld kosten. Als dit uit staat, druk je op Enter of klik je op de uitvoerknop.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "5880ce0"
+    "sourceHash": "83998e8"
   },
   "settings.search.autoApply.summary": "Voert naam- en regex-zoekopdrachten uit terwijl je typt. AI-zoekopdrachten wachten op Enter.",
   "@settings.search.autoApply.summary": {

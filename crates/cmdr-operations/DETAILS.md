@@ -245,16 +245,18 @@ The full top-level inventory is here:
   the scan events. Armed nowhere else, so every ordinary walk is unchanged; the rule and its rationale live in
   `src/delete/DETAILS.md` § "A trash of online-only cloud content becomes a delete".
 
-  Every walk also leaves out AppleDouble sidecars (`WalkContext::sidecars`, a `cmdr_fs::apple_double::SidecarRule`): on
-  a volume with no native xattrs (FAT, exFAT, an SMB share without streams) the kernel keeps `name`'s xattrs in `._name`
-  and serves them through `getxattr`, so the metadata copy already carries them, and walking `._name` too landed it on
-  APFS as a stray 4,096-byte hidden file. Only a LISTED entry is filtered, never a selected source, and only when its
-  sibling exists (an orphan is nobody's xattrs, so it copies). Because the filter sits in the walk, counts, bytes, the
-  preview, and the copy agree. The cross-FS move's sweep doesn't count a kept item's sidecar as an arrival. Deleting the
-  owner removes its sidecar in the kernel, so the sweep never touches one. The volume engine does the same for a local
-  source through `Volume::list_directory_as_source` (`src/transfer/volume/DETAILS.md` § "A source is listed as a
-  source", which also notes the same-FS merge-move edge). The rule, the kernel sources it mirrors, and why APFS and
-  Linux never skip: `crates/cmdr-fs/src/apple_double.rs`.
+  Every walk but a delete's also leaves out AppleDouble sidecars (`WalkContext::sidecars`, a
+  `cmdr_fs::apple_double::SidecarRule`): on a volume with no native xattrs (FAT, exFAT, an SMB share without streams)
+  the kernel keeps `name`'s xattrs in `._name` and serves them through `getxattr`, so the metadata copy already carries
+  them, and walking `._name` too landed it on APFS as a stray 4,096-byte hidden file. Only a LISTED entry is filtered,
+  never a selected source, and only when its sibling exists (an orphan is nobody's xattrs, so it copies). Because the
+  filter sits in the walk, counts, bytes, the preview, and the copy agree. The cross-FS move's sweep doesn't count a
+  kept item's sidecar as an arrival. Deleting the owner removes its sidecar in the kernel, so the sweep never touches
+  one. ❗ A delete and its preview list each `._name` (`SidecarRule::listing_all`): one whose item left on its own goes
+  along with nothing, and would keep its folder. The volume engine does the same for a local source through
+  `Volume::list_directory_as_source` (`src/transfer/volume/DETAILS.md` § "A source is listed as a source", which also
+  notes the same-FS merge-move edge). The rule, the kernel sources it mirrors, and why APFS and Linux never skip:
+  `crates/cmdr-fs/src/apple_double.rs`.
 
 - Scan and preview: `scan.rs`, `scan_preview.rs` (the lifecycle API, with its two workers in `scan_preview/local.rs` and
   `scan_preview/volume.rs`, and `src/scan_preview/name_tally.rs`, a transfer walk's count of the names Windows can't
@@ -317,10 +319,11 @@ The full top-level inventory is here:
   what comparing a clash's files puts on the wire — all re-exported through `types`), `event_sinks.rs` (the collector
   sinks and the event builders), `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`,
   `transfer_sides.rs` (the two volumes a transfer runs between, the mount-table question, and the one boundary that
-  words a stop; tests in `transfer_sides_tests.rs`), `carry.rs` (moving one entry on its own volume, file by file where
-  the volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in
-  a move, § "Renames that run as moves"), `carry_on.rs` (+ `not_sure.rs`: what goes on past a failed item, and the list
-  of them, and `stayed.rs`: all of them and where they were headed, for a Retry, § "Carrying on past a file that fails";
+  words a stop; tests in `transfer_sides_tests.rs`), `transfer_destination.rs` (the volume and folder a transfer's files
+  go into, for a wait deep inside one item), `carry.rs` (moving one entry on its own volume, file by file where the
+  volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in a
+  move, § "Renames that run as moves"), `carry_on.rs` (+ `not_sure.rs`: what goes on past a failed item, and the list of
+  them, and `stayed.rs`: all of them and where they were headed, for a Retry, § "Carrying on past a file that fails";
   its wire types are `src/types/not_transferred.rs`), `mutation_error.rs` (the typed refusal an instant mutation
   returns), `instant_outage.rs` (an instant op's wait for a share that drops under its call, § "Managed instant ops"),
   `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by it, § "Names the

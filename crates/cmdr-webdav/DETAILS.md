@@ -273,9 +273,19 @@ out), so there it's `NotSupported`.
 
 The two path-carrying variants carry the path, never the server's wording (`crates/cmdr-sftp/DETAILS.md` § the error
 policy has the reasoning; it is the same here). Transport errors: timeout → `ConnectionTimeout(path)`; connection gone →
-`DeviceDisconnected(volume_id)`; body/decode → `IoError`. Per-request budgets: 60 s on a PROPFIND (`PROPFIND_BUDGET`),
-10 min on MOVE, COPY, DELETE, MKCOL, and a new file's in-memory PUT (`MUTATION_BUDGET`); the streaming PUT and GET have
-none (`transport.rs` has the `read_timeout` reasoning, `streams.rs` the download idle budget).
+`DeviceDisconnected(volume_id)`; a body cut mid-way (`is_body`, `is_decode`) → `AnswerCutOff`, as does a GET whose body
+ends before the length the server named (`WebdavReadStream::ended_short`), and a PROPFIND answer that ends before its
+`multistatus` is closed. Per-request budgets: 60 s on a PROPFIND (`PROPFIND_BUDGET`), 10 min on MOVE, COPY, DELETE,
+MKCOL, and a new file's in-memory PUT (`MUTATION_BUDGET`); the streaming PUT and GET have none (`transport.rs` has the
+`read_timeout` reasoning, `streams.rs` the download idle budget).
+
+**Decision/Why a cut body is `AnswerCutOff`, ❌ not `DeviceDisconnected`.** The server had just answered, and may only
+have dropped one body nobody read for a while. `DeviceDisconnected` takes the client away and starts the reconnect loop,
+so every other transfer and pane on a healthy server would see it go. The engine runs this one again a few times, from
+the last byte the disk has. ❌ Not a `ConnectionTimeout` either: that one gets a silent server's minutes, and the media
+index pauses a whole drive on it, where one broken photo is skipped. A server that's really gone refuses that next
+request, and the refused connection starts the loop. ❌ Not `IoError` either: nothing retries one without an errno, so
+one cut body ended a whole transfer.
 
 **A file where a folder should be can't be read off a status.** A MKCOL on a name a FILE holds, and one on a path under
 that file, answer differently per server, and neither answer says "file":
@@ -653,6 +663,10 @@ source straight into the body, and the source can't be read twice from inside a 
   `ConnectionTimeout`, which the engine waits on, and ❌ not `DeviceDisconnected`, which would drop a healthy client.
 - ❗ **The wait comes before the answer**: answering at once would have the retry start its new `PUT` straight into the
   pause, for the server to cut off again. A cancel during the wait is `Cancelled`.
+- **A download needs none of this**: a paused one leaves the GET's body unread until the server drops it, the next read
+  says so as a cut body (§ "The error table"), and the engine, which knows about the pause, turns that into
+  `PauseOutlasted` (`crates/cmdr-operations/src/transfer/checkpoint_stream.rs`). Pinned by
+  `crates/cmdr-operations/tests/backend_suites/webdav_cut_download_test.rs`, without Docker.
 - **A server that waits out the pause costs nothing**: the body carries on where it stopped. Only an outlasted server
   costs the bytes already sent, once per outlasted pause. The silence watch (§ "Silent or slow") keeps asking `OPTIONS`
   every 10 s while a paused upload waits, as it does for any waiting operation.
@@ -868,8 +882,10 @@ read; a streamed overrun stops at the cap. `MAX_LISTING_BODY` (128 MiB, about 20
 bounds a PROPFIND; `MAX_PROBE_BODY` (1 MiB) bounds the connect probe's `Depth: 0`. A listing past its cap is a typed
 `PropfindOutcome::TooLarge`, which `volume/query.rs` answers as an `IoError`. So is one the server says it cut short
 itself (a `response` with a `507` of its own, RFC 6578's form): what it left out would read as missing, and
-`listings_end_early` answers `false` on the strength of it (`query_test.rs`). Streaming reads and writes (GET, PUT) are
-never buffered, so they carry no cap.
+`listings_end_early` answers `false` on the strength of it (`query_test.rs`). ❗ And so is one whose `multistatus` never
+closes (`propfind::Unreadable::CutOff`, an `AnswerCutOff`): an answer that names no length, as an HTTP/1.0 proxy's, ends
+with its connection, so the transport can't tell a cut from the end, and `quick-xml` doesn't mind an open element at the
+end of its input. Streaming reads and writes (GET, PUT) are never buffered, so they carry no cap.
 
 What fits under the cap still reaches `propfind.rs`, so the parser is fuzzed: the `fuzzing` feature exposes
 `fuzzing::propfind`, which the `webdav_propfind` target drives, beside `fuzzing::challenge` for `WWW-Authenticate`

@@ -24,108 +24,13 @@ import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
 import type { QueryDialogConfig } from './query-dialog-config'
 import { hasRunnableQuery } from './query-gates'
+import type { QueryRunner, QueryRunnerDeps, RunOptions } from './query-runner-types'
 import { SEARCH_AUTO_APPLY_DEBOUNCE_MS, type QueryFilterState } from './query-filter-state.svelte'
 import type { LiveRunView, QueryStreamEnd, QueryStreamProgress, QueryStreamSource } from './query-stream'
-import { appendUnseen, MAX_LISTED_RESULTS, nextPageLimit, RESULTS_PAGE_SIZE } from './result-paging'
+import { appendUnseen, MAX_LISTED_RESULTS, nextPageLimit, type QueryAnswer, RESULTS_PAGE_SIZE } from './result-paging'
 
 /** How long the fields the AI touched stay flashed, so the user sees what changed. */
 export const AI_HIGHLIGHT_FLASH_MS = 1500
-
-/** Why a run is happening, for the two rules that care. */
-export interface RunOptions {
-  /**
-   * True only from `runAiSearch`, after the translation has populated state: that
-   * branch keeps `lastAiPrompt` / `lastAiCaveat`, every other one clears them.
-   */
-  fromAiTranslation?: boolean
-  /**
-   * True when the debounce fired this run rather than the user. An auto-applied run
-   * NEVER streams: streaming means walking ground the index doesn't cover, and a user
-   * typing six characters would start and abandon five multi-minute walks
-   * (`docs/specs/unindexed-search-plan.md` Decision 7).
-   */
-  fromAutoApply?: boolean
-}
-
-export interface QueryRunnerDeps<E> {
-  /** Reads the consumer's live config. Called fresh on every access; never cached. */
-  getConfig: () => QueryDialogConfig<E>
-  /** Live mirror of the `search.autoApply` setting. */
-  isAutoApplyEnabled: () => boolean
-  /** Brings the cursor row into view once results have rendered. */
-  scrollCursorIntoView: () => void
-}
-
-/**
- * Every member is a function PROPERTY, not a method: the dialog hands them straight to
- * child components as callbacks, and method signatures trip `@typescript-eslint/unbound-method`.
- */
-export interface QueryRunner {
-  /** Whether a run's results are the current content (vs. the empty state). */
-  readonly hasSearched: boolean
-  /**
-   * Back to "nothing has been asked yet", for ⌘N: drops the rows and every answer still out,
-   * an AI translation's included.
-   */
-  resetToEmptyState: () => void
-  /** Reset hook for the prefill path, which goes back to the empty state until its run. */
-  setHasSearched: (value: boolean) => void
-  /** Filter-chip names the AI just touched, flashed for `AI_HIGHLIGHT_FLASH_MS`. */
-  readonly highlightedFields: SvelteSet<string>
-  /**
-   * The live run's phase, counters, and end state, or `null` when the last run wasn't
-   * a streaming one. Survives the run's end so the list can stay labelled.
-   */
-  readonly live: LiveRunView | null
-  /**
-   * Stops a running live search and the work behind it. Returns whether THIS ask is the
-   * one that stopped it, which is what makes Escape a two-step (first stops, then
-   * closes). Once per run: a run whose terminal event never arrives would otherwise
-   * answer `true` forever and leave the dialog un-closable by keyboard.
-   */
-  cancelLive: () => boolean
-  /**
-   * Adopts a run the consumer kept alive across this dialog's last close, and reports
-   * whether there was one.
-   *
-   * Called once on mount, BEFORE the reopen-with-results decision: a fresh run would
-   * supersede the live one and strand whatever it was still feeding, so adopting has
-   * to win.
-   */
-  resumeLive: () => boolean
-  /**
-   * Whether the list holds fewer rows than the run found and a page could still add some.
-   * Plain, not reactive: the cursor keys read it at the moment of the key press.
-   */
-  readonly hasMoreResults: boolean
-  /**
-   * The list's end is in view: ask the last run's question again for one page more
-   * (`result-paging.ts`). A no-op while a page is in flight, when there's nothing more,
-   * and after a page came back adding nothing (until the total moves). Every consumer
-   * pages; there's no opt-in.
-   */
-  loadMoreResults: () => void
-  /** Debounced auto-apply, behind the AI / setting / IME gates. */
-  scheduleSearch: () => void
-  /**
-   * An auto-apply still waiting on its debounce (started right here) or still out, as the
-   * promise of its answer; `null` when neither. An action on the whole result set waits for
-   * it, so what's acted on is what the bar asks for. Never rejects.
-   */
-  settleAutoApply: () => Promise<void> | null
-  executeQuery: (options?: RunOptions) => Promise<void>
-  runAiSearch: (prompt: string) => Promise<void>
-  /** Runs the active mode's query. The `⏎` path, which has no disabled-inputs guard. */
-  run: () => void
-  /** Same, from a button, which does honor `inputsDisabled`. */
-  runFromButton: () => void
-  /** Runs an AI translation over whatever the bar holds. */
-  runAiFromQuery: () => void
-  handleCompositionStart: () => void
-  handleCompositionEnd: () => void
-  /** Cancels a pending auto-apply so an unmounted dialog stays quiet. */
-  dispose: () => void
-}
 
 export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
   let hasSearched = $state(deps.getConfig().state.getLastRunQuery() !== null)
@@ -136,6 +41,10 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
    */
   const highlightedFields = new SvelteSet<string>()
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
+  /** See `QueryRunner.answerDue`. */
+  let answerDue = $state(false)
+  /** Where the rows in state were looked for (`groundNow`). */
+  let rowsGround = groundNow()
   /** The auto-applied run that's out, until its answer lands. */
   let autoApplyOut: Promise<void> | null = null
   /**
@@ -195,6 +104,24 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
    * completion re-rank must leave the order alone (Decision 8).
    */
   let pagedThisRun = false
+
+  /** What a list belongs to beside its text: rows from another of these answer nothing here. */
+  function groundNow(): string {
+    const { state, filterChipsExtras: extras } = deps.getConfig()
+    return JSON.stringify([state.getMode(), extras.scope, extras.defaultScope.path, extras.scopePresets.volumeRoot])
+  }
+
+  function dropRowsFromElsewhere(): void {
+    const ground = groundNow()
+    if (ground === rowsGround) return
+    dropRows()
+    rowsGround = ground
+  }
+
+  /** An edit that came in while an ask was out, so its answer isn't the bar's. */
+  function editIsWaiting(): boolean {
+    return debounceTimer !== undefined || imeComposing
+  }
 
   /** A new list starts: drop every answer the old one was still waiting for. */
   function beginRun(): void {
@@ -268,7 +195,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     // D8: the first rows are what hands ⏎ to "go-to-file". Only the first batch, or
     // every later one would overwrite the 'cursor-moved' the user just caused — which
     // is also what tells us to leave the order alone on completion.
-    if (!hadRows) config.state.setLastDialogEvent('results-arrived')
+    if (!hadRows && !answerDue) config.state.setLastDialogEvent('results-arrived')
   }
 
   function finishLiveRun(config: QueryDialogConfig<E>, source: QueryStreamSource, end: QueryStreamEnd): void {
@@ -345,6 +272,8 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
 
     beginRun()
     dropLiveSubscription()
+    answerDue = false
+    rowsGround = groundNow()
     adoptedRunId = resumed.runId
     liveRunId = resumed.runId
     stopLiveUpdates = resumed.stop
@@ -446,20 +375,64 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     // one-shot answer is now a superseded generation's, whose `finally` stands down. So
     // the flag clears here, or the dialog sits on "Searching…" with nothing coming.
     abandonTranslation()
+    dropRows()
+    const { state } = deps.getConfig()
+    state.setLastAiPrompt(null)
+    state.setLastAiCaveat(null)
+  }
+
+  /**
+   * Takes the rows away, and every answer still out with them. The bar and a translation
+   * stay as they are, and so does a debounce: what it asks is the new question.
+   */
+  function dropRows(): void {
     beginRun()
     dropLiveSubscription()
     live = null
+    answerDue = false
     const config = deps.getConfig()
     config.onResultsCleared?.()
-    const state = config.state
-    state.setIsSearching(false)
-    state.setResults([])
-    state.setTotalCount(0)
-    state.setCursorIndex(0)
-    state.setLastRunQuery(null)
-    state.setLastAiPrompt(null)
-    state.setLastAiCaveat(null)
-    hasSearched = false
+    const isTranslating = translatingSeq === aiRunSeq
+    config.state.setIsSearching(isTranslating)
+    config.state.setResults([])
+    config.state.setTotalCount(0)
+    config.state.setCursorIndex(0)
+    config.state.setLastRunQuery(null)
+    hasSearched = isTranslating
+  }
+
+  function forgetRun(): void {
+    clearDebounce()
+    abandonTranslation()
+    dropRows()
+    rowsGround = groundNow()
+  }
+
+  /** Puts a one-shot run's answer on screen. The caller has checked that it's still the newest run's. */
+  function showAnswer(
+    config: QueryDialogConfig<E>,
+    answer: { result: QueryAnswer; asked: string; fromAiTranslation: boolean; fromAutoApply: boolean },
+  ): void {
+    const { result, asked, fromAiTranslation, fromAutoApply } = answer
+    // One row per path, the rule the live batches and the pages keep: the list keys
+    // its rows by path, and a stale index can answer with one path under two rows.
+    config.state.setResults(appendUnseen([], result.entries))
+    config.state.setTotalCount(result.totalCount)
+    config.state.setCursorIndex(0)
+    // D8: results just landed. ⏎ now owns "go-to-file" (when results > 0). Not when "Don't use the
+    // index" went on meanwhile: this is the index's answer, and ⏎ is the only way to the other one.
+    const isLastWord = !editIsWaiting() && !deps.getConfig().filterChipsExtras.skipIndex
+    if (isLastWord) config.state.setLastDialogEvent('results-arrived')
+    config.state.setLastRunQuery(asked)
+    // The list stays mounted between two answers, so it's still scrolled where the old one was.
+    if (fromAutoApply) deps.scrollCursorIntoView()
+    if (!fromAiTranslation) {
+      // Non-AI search completed cleanly. The AI strip belongs to the previous AI run, so
+      // drop it. AI runs go through `runAiSearch`, which sets the strip and then calls us
+      // with `fromAiTranslation = true`.
+      config.state.setLastAiPrompt(null)
+      config.state.setLastAiCaveat(null)
+    }
   }
 
   /**
@@ -477,7 +450,9 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     const config = deps.getConfig()
     clearDebounce()
     if (!fromAiTranslation) aiRunSeq += 1
+    dropRowsFromElsewhere()
     beginRun()
+    answerDue = false
     const generation = runGeneration
     // Nothing to run: an empty bar with every filter at its default isn't a query, and the
     // backend refuses it ("Query too broad"), which surfaced as a warning toast the moment
@@ -506,28 +481,15 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     dropLiveSubscription()
     live = null
 
+    answerDue = fromAutoApply
     config.state.setIsSearching(true)
+    const asked = config.state.getQuery()
     try {
       const result = await config.runQuery({ limit: RESULTS_PAGE_SIZE })
       // A newer run started while this one was out (a ⏎ walk inside the debounce's
       // answer, or the bar emptied): its list is the one on screen, so this answer goes.
       if (generation !== runGeneration) return
-      // One row per path, the rule the live batches and the pages keep: the list keys
-      // its rows by path, and a stale index can answer with one path under two rows.
-      config.state.setResults(appendUnseen([], result.entries))
-      config.state.setTotalCount(result.totalCount)
-      config.state.setCursorIndex(0)
-      // D8: results just landed. ⏎ now owns "go-to-file" (when results > 0). Not when "Don't use the
-      // index" went on meanwhile: this is the index's answer, and ⏎ is the only way to the other one.
-      if (!deps.getConfig().filterChipsExtras.skipIndex) config.state.setLastDialogEvent('results-arrived')
-      config.state.setLastRunQuery(config.state.getQuery())
-      if (!fromAiTranslation) {
-        // Non-AI search completed cleanly. The AI strip belongs to the previous AI run, so
-        // drop it. AI runs go through `runAiSearch`, which sets the strip and then calls us
-        // with `fromAiTranslation = true`.
-        config.state.setLastAiPrompt(null)
-        config.state.setLastAiCaveat(null)
-      }
+      showAnswer(config, { result, asked, fromAiTranslation, fromAutoApply })
     } catch (err) {
       // Surface WHY nothing came back. The backend refuses some runs with an actionable
       // message ("Query too broad. Add a filename pattern, size, date, or type filter");
@@ -535,18 +497,24 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       // matched". No typed variant crosses this IPC boundary, so we pass the message
       // through verbatim instead of classifying it by its text.
       if (generation === runGeneration) {
-        noteNoAnswer(config)
+        // Rows that stayed while typing answer an older text, and nothing will replace them now.
+        if (fromAutoApply && !editIsWaiting()) dropRows()
+        else noteNoAnswer(config)
         toastRunFailure(describeRunFailure(err))
       }
     } finally {
       // Only the current run owns the spinner: clearing it for a superseded one would
       // take it off a live walk that's still going.
-      if (generation === runGeneration) config.state.setIsSearching(false)
+      if (generation === runGeneration) {
+        config.state.setIsSearching(false)
+        answerDue = editIsWaiting()
+      }
     }
   }
 
   function hasMoreResults(state: QueryFilterState): boolean {
     const shown = state.getResults().length
+    if (answerDue) return false
     if (shown === 0 || shown >= MAX_LISTED_RESULTS || shown >= state.getTotalCount()) return false
     // A one-shot run is out, and its answer replaces the list rather than extending it.
     if (state.getIsSearching() && live === null) return false
@@ -697,27 +665,35 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
    *      previous run's rows. Checked FIRST, before the mode / setting gates, so emptying
    *      the bar clears the list no matter how runs are triggered.
    *   1. AI mode never auto-applies (AI calls cost money; user must opt in).
-   *   2. `search.autoApply === false`, or "Don't use the index" is on: user runs every query
-   *      explicitly.
+   *   2. `search.autoApply === false`, or "Don't use the index" is on: only Enter runs a query.
    *   3. IME composition is in progress.
    */
   function scheduleSearch(): void {
     clearDebounce()
+    // What's still due is an ask that's out; the gates below decide whether this edit gets one.
+    answerDue = answerDue && autoApplyOut !== null && live === null && deps.getConfig().state.getIsSearching()
     if (!hasRunnableQuery(deps.getConfig().state)) {
       resetToEmptyState()
       return
     }
-    const { state, filterChipsExtras } = deps.getConfig()
+    dropRowsFromElsewhere()
+    const { state, filterChipsExtras, autoApplyDelayMs } = deps.getConfig()
+    // A filter still standing has an answer of its own, but the rows were the text's.
+    if (state.getQuery().trim() === '' && (state.getLastRunQuery() ?? '').trim() !== '') dropRows()
     if (state.getMode() === 'ai') {
       // A standing filter keeps the state runnable, so gate 0 doesn't catch this one.
       if (state.getQuery().trim() === '') abandonTranslation()
       return
     }
     if (!deps.isAutoApplyEnabled() || filterChipsExtras.skipIndex) return
+    answerDue = true
     if (imeComposing) return
-    debounceTimer = setTimeout(() => {
-      void autoApply()
-    }, SEARCH_AUTO_APPLY_DEBOUNCE_MS)
+    debounceTimer = setTimeout(
+      () => {
+        void autoApply()
+      },
+      autoApplyDelayMs?.(state.getQuery()) ?? SEARCH_AUTO_APPLY_DEBOUNCE_MS,
+    )
   }
 
   function autoApply(): Promise<void> {
@@ -739,6 +715,15 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       return hasSearched
     },
     resetToEmptyState,
+    get answerDue() {
+      return answerDue
+    },
+    get rowsAreCurrent() {
+      const waitsForOneAnswer = deps.getConfig().state.getIsSearching() && !live?.running
+      return !answerDue && !waitsForOneAnswer
+    },
+    dropRowsFromElsewhere,
+    forgetRun,
     setHasSearched: (value: boolean) => {
       hasSearched = value
     },

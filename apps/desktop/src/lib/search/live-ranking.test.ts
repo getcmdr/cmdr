@@ -9,7 +9,8 @@
 
 import { describe, it, expect } from 'vitest'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
-import { rankLiveResults, rankingStem } from './live-ranking'
+import cases from '../../../../../crates/cmdr-search/src/words_cases.json'
+import { rankLiveResults } from './live-ranking'
 
 function entry(name: string, modifiedAt: number | null = 1_700_000_000): SearchResultEntry {
   return {
@@ -26,20 +27,49 @@ function entry(name: string, modifiedAt: number | null = 1_700_000_000): SearchR
 
 const names = (entries: SearchResultEntry[]): string[] => entries.map((e) => e.name)
 
-describe('rankingStem', () => {
-  it('is the query itself when it is a plain substring', () => {
-    expect(rankingStem('report', 'filename')).toBe('report')
-    expect(rankingStem('  report  ', 'filename')).toBe('report')
+describe('the bands shared with the index', () => {
+  const inOrder = (names: string[], options: Parameters<typeof rankLiveResults>[1]) => {
+    // Oldest first, so an order that comes out right can't be recency's doing.
+    const rows = names.map((name, index) => entry(name, index + 1))
+    return rankLiveResults(rows, options).map((row) => row.name)
+  }
+
+  it.each(cases.bands)('$text', ({ text, exact, prefix, phrase, allWords, someWords }) => {
+    const bands = [exact, prefix, phrase, allWords, someWords]
+    const options = { query: text, mode: 'filename' as const, caseSensitive: false }
+    expect(inOrder(bands.flat(), options)).toEqual(bands.flatMap((names) => [...names].reverse()))
   })
 
-  it('is empty for anything with no exact-vs-prefix gradient', () => {
-    // A wildcard glob, a regex, or nothing typed: every row lands in one band and
-    // recency decides, exactly as the backend does it.
-    expect(rankingStem('report*', 'filename')).toBe('')
-    expect(rankingStem('*.pdf', 'filename')).toBe('')
-    expect(rankingStem('re?ort', 'filename')).toBe('')
-    expect(rankingStem('^report$', 'regex')).toBe('')
-    expect(rankingStem('   ', 'filename')).toBe('')
+  it.each(cases.wholePath)('puts the item whose whole path was typed first: $text', ({ text, first, others }) => {
+    // Oldest first, so the item itself can't lead on its date.
+    const rows = [first, ...others].map((path, index) => {
+      const cut = path.lastIndexOf('/')
+      const parentPath = path.slice(0, cut).replace(/^\/Users\/test_user(?=\/|$)/, '~') || '/'
+      return { ...entry(path.slice(cut + 1), index + 1), path, parentPath }
+    })
+    expect(rankLiveResults(rows, { query: text, mode: 'filename', caseSensitive: false })[0].path).toBe(first)
+  })
+
+  it('has one band for a wildcard, a regex, or nothing typed', () => {
+    for (const [query, mode] of [
+      ['report*', 'filename'],
+      ['re?ort', 'filename'],
+      ['report', 'regex'],
+      ['   ', 'filename'],
+    ] as const) {
+      expect(inOrder(['report', 'my report'], { query, mode, caseSensitive: false })).toEqual(['my report', 'report'])
+    }
+  })
+
+  it("keeps the AI's text one piece, as the backend reads it", () => {
+    const options = { query: 'app package', mode: 'ai' as const, caseSensitive: false }
+    expect(inOrder(['app package', 'my app package'], options)).toEqual(['app package', 'my app package'])
+  })
+
+  it('reads a name in either normal form', () => {
+    const options = { query: 'caf\u{e9}', mode: 'filename' as const, caseSensitive: false }
+    expect(inOrder(['cafe\u{301}', 'my caf\u{e9}'], options)[0]).toBe('cafe\u{301}')
+    expect(inOrder(['caf\u{e9}', 'my caf\u{e9}'], options)[0]).toBe('caf\u{e9}')
   })
 })
 

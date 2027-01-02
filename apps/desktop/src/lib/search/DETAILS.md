@@ -222,9 +222,10 @@ announces nothing, the same reason `CoverageNote` never unmounts.
 (`../file-explorer/pane/type-to-jump/tag-filter-grammar.ts`), in every mode: `buildRunQuery` sends the tags as
 `query.tags` and the rest as the pattern. The bar, the chips, and recent searches keep the text as typed. A `tag:`
 nobody finished, with no name beside it, stays plain text, since an empty name would ask for every file. Where files
-have no Finder tags (`colorTags`), `tag:` is always plain text. The AI's tags come back as a `tag:` word in front of its
-pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would
-look for inside images are the `tag:` syntax itself.
+have no Finder tags (`colorTags`), `tag:` is always plain text. In Filename mode a quoted phrase stays whole beside a
+`tag:` word, and a `tag:` inside one is text, unless a `*` or `?` makes the name a pattern. The AI's tags come back as a
+`tag:` word in front of its pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search
+by tag: the words it would look for inside images are the `tag:` syntax itself.
 
 The empty dialog's last example (`tagExamples`, handed over as `emptyState.moreExamples`) is what says the syntax
 exists: a search for the red tag, where files have Finder tags. A tag matches by the name on the file, and Finder writes
@@ -260,9 +261,9 @@ the default only when match quality earns the space.
 
 ### The coverage note
 
-The one-shot path (`search-runners.ts`) clears the note before the IPC and writes the answer's `uncoveredScopes` /
-`unresolvedScopes` / `targetVolumeId` into it after (`coverageNoteFrom`), so the note always belongs to the run on
-screen and a run that throws can't leave a stale caveat under a fresh answer. A LIVE run does the same through its
+The one-shot path (`search-runners.ts`) writes the answer's `uncoveredScopes` / `unresolvedScopes` / `targetVolumeId`
+into the note (`coverageNoteFrom`) and clears it when the run throws or the rows go (`forgetNotes`), so the note always
+belongs to the rows on screen: while typing, both stay until the next answer. A LIVE run does the same through its
 source's `onCoverage` (`null` on start, the terminal answer at the end); what it fills in is § The live search.
 `CoverageNote.svelte` renders it through QueryDialog's `resultsNotice` slot, directly above the results it qualifies.
 
@@ -324,6 +325,10 @@ run WALKS a drive with no index rather than reporting it as a gap, which is the 
 uncovered copy and the per-drive indexing offer belong to auto-applied runs, and that note ends with "Press Enter and
 Cmdr will look through it now" so the gap it reports costs one key to close. The run button says the same thing standing
 still (`runTitleOverride`).
+
+**A finished run is put in the index's own order** (`live-ranking.ts`): the bands of
+`crates/cmdr-search/src/ranking.rs`, words and a typed whole path included, then recency. `words.ts` splits the text for
+it, and both languages are held to `crates/cmdr-search/src/words_cases.json`. ❌ It never decides what matches.
 
 **The coverage note gained a `live` half** (`coverageNoteFromRun`): how the walk ended, folders nothing will read, and
 ground another walk already holds. Three notes on the copy:
@@ -402,15 +407,16 @@ let lastAiPrompt = $state<string | null>(null) // The natural-language prompt be
 let lastAiCaveat = $state<string | null>(null) // The AI translator's caveat (or null)
 ```
 
-`buildSearchQuery()` reads `query` + `mode`: `mode === 'regex'` produces `patternType: 'regex'`, anything else produces
-`patternType: 'glob'`. AI mode is only ever invoked via `executeAiSearch()`, which (1) captures the user's prompt into
-`lastAiPrompt`, (2) calls `translateSearchQuery`, (3) overwrites `query` + `mode` with the AI's result so the user can
-see and iterate on the translated pattern, and (4) sets `lastAiCaveat` from the result. The `AiPromptStrip` is visible
-whenever `lastAiPrompt` is non-null; it clears on `⌘N` (via `clearSearchState`) and on any successful non-AI search
+`buildSearchQuery()` reads `query` + `mode`: Regex sends `patternType: 'regex'`, Filename sends `'words'` (what its text
+means: `crates/cmdr-search/DETAILS.md` § Words), and AI sends `'glob'`, the one piece of text its model was told about.
+AI mode is only ever invoked via `executeAiSearch()`, which (1) captures the user's prompt into `lastAiPrompt`, (2)
+calls `translateSearchQuery`, (3) overwrites `query` + `mode` with the AI's result so the user can see and iterate on
+the translated pattern, and (4) sets `lastAiCaveat` from the result. The `AiPromptStrip` is visible whenever
+`lastAiPrompt` is non-null; it clears on `⌘N` (via `clearSearchState`) and on any successful non-AI search
 (`executeSearch(fromAiTranslation = false)`).
 
 There is **no `aiPrompt` state and no `namePattern` state**. Read `query` instead. Anywhere `patternType` is needed,
-derive from `mode` (`regex => regex`, everything else => glob).
+derive from `mode` the same way.
 
 ### Where the state actually lives
 
@@ -452,10 +458,10 @@ Search-only contracts (cross-consumer ones live in `../query-ui/CLAUDE.md`):
 - **The toggle speaks up when it bites** (`HiddenMatchesNotice.svelte`, under the coverage note): "N more matches are
   hidden in boring folders" plus "Show them", which turns the toggle off and re-runs through
   `ResultsNoticeContext.rerun` (the ⏎ button's path). Hovering the sentence shows the same folder list as the toggle's
-  tooltip. The count is the backend's `hiddenInSystemDirs` (both run paths write it in `search-runners.ts`, cleared
-  before the ask like the note), ❌ never `hiddenByExcludes`: that one also counts matches the user's own `!` excludes
-  hide, which "Show them" can't bring back. Why it exists: the toggle is on by default and used to drop every match
-  under a `dist` or `build` folder silently; a user found it only by renaming the folder (getcmdr/cmdr-reports#132).
+  tooltip. The count is the backend's `hiddenInSystemDirs` (both run paths write it in `search-runners.ts`, kept and
+  cleared like the note), ❌ never `hiddenByExcludes`: that one also counts matches the user's own `!` excludes hide,
+  which "Show them" can't bring back. Why it exists: the toggle is on by default and used to drop every match under a
+  `dist` or `build` folder silently; a user found it only by renaming the folder (getcmdr/cmdr-reports#132).
 - `+page.svelte::handleOpenSearchInPane` calls `explorerRef.refocus()` after opening the snapshot so the user can
   immediately navigate/select in the pane without an extra click.
 - `pane/listing/has-parent.ts` owns the `hasParent` derivation; `pane/listing/has-parent.test.ts` pins that `selectAll`
@@ -546,7 +552,8 @@ User presses ⌘F
   -> +page.svelte sets showSearchDialog = true
   -> SearchDialog mounts, calls prepareSearchIndex() IPC
   -> Backend pre-loads root's arena (2-3s) and says whether one is coming; emits "search-index-ready {volumeId}" when it lands
-  -> User types in the bar -> 1s debounce -> searchFiles(query) IPC (filename/regex modes only)
+  -> User types in the bar -> 200 ms debounce (1 s for one letter) -> searchFiles(query) IPC (filename/regex modes only),
+     one at a time: while an answer is out, only the newest question waits for it (`askInTurn`)
   -> User presses Enter in AI mode -> translateSearchQuery -> populates filters -> searchFiles
   -> Results displayed, keyboard nav with ↑/↓, Enter navigates to file
   -> Dialog close -> releaseSearchIndex() IPC -> 5 min idle timer -> index dropped
@@ -682,10 +689,13 @@ adds no search machinery of its own:
 
 1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes what was typed in the pane, the quick
    filter's pattern or the jump buffer (`ExplorerAPI.takeTypedPattern()`, see `file-explorer/pane/DETAILS.md`), and
-   passes it to `applySearchPrefill` as a filename query with an EMPTY scope, so the scope ladder resolves the focused
-   pane's current folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears
-   a stale type/size/date chip from an earlier session. Nothing typed is the same flow: `hasRunnableQuery` is false, so
-   the dialog rests on its empty state with nothing typed yet.
+   passes it to `applySearchPrefill` as a filename query, in quotation marks (`quickFindText` in `search-tags.ts`) so a
+   name with a space is found whole and not as two words. Its `tag:` words stay outside them, and a pattern with `*` or
+   `?` goes as typed. People select all in that pane and delete, so `quick-find-equivalence.test.ts` and
+   `crates/cmdr-search/src/engine/tests/words.rs` hold it to what the same text finds as a `Glob`. The scope is EMPTY,
+   so the scope ladder resolves the focused pane's current folder per run and no machine-specific path reaches a saved
+   recent search. `isDirectory: null` clears a stale type/size/date chip from an earlier session. Nothing typed is the
+   same flow: `hasRunnableQuery` is false, so the dialog rests on its empty state with nothing typed yet.
 2. With something typed, `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens
    and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
 3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on
@@ -1048,9 +1058,10 @@ dies with the snapshot, since the store is module state.
 **Decision**: Recent-search entries are added only when the person acts on a result: "Show all in main window", "Go to
 file" (⏎ or a click on a row), and opening a picture from the image results. ❌ Not on a run, an auto-apply, or a close.
 **Why**: David's explicit design call. The 1,000-entry budget stays signal-rich (results worth acting on) instead of
-polluted with every keystroke-debounced auto-apply. Auto-apply fires on a 1 s debounce — adding every fire would turn
-the history into a high-frequency log of false starts. The Rust IPC accepts any entry; the gate is the frontend's single
-`addRecentSearch` call site in `snapshot-promotion.ts::persistRecentSearch`, reached only from the three actions above.
+polluted with every keystroke-debounced auto-apply. Auto-apply fires 200 ms after typing rests — adding every fire would
+turn the history into a high-frequency log of false starts. The Rust IPC accepts any entry; the gate is the frontend's
+single `addRecentSearch` call site in `snapshot-promotion.ts::persistRecentSearch`, reached only from the three actions
+above.
 
 **Decision**: "Open in pane" promotes to the `search-results` virtual volume, not a special FilePane mode. **Why**: We
 already had the precedent: the `network` browser is a `volumeId` the FilePane special- cases, not a forked pane

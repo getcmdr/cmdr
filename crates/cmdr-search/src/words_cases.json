@@ -1,0 +1,99 @@
+{
+  "split": [
+    { "text": "app1 package", "words": ["app1", "package"], "phrase": "app1 package" },
+    { "text": "  app1 \t package ", "words": ["app1", "package"], "phrase": "app1 \t package" },
+    { "text": "app1/package.json", "words": ["app1", "package.json"], "phrase": "app1/package.json" },
+    { "text": "src/", "words": ["src"], "phrase": "src" },
+    { "text": "app1 app1", "words": ["app1"], "phrase": "app1" },
+    { "text": "a\\b", "words": ["a\\b"], "phrase": "a\\b" },
+    { "text": "a\\b", "backslashSeparates": true, "words": ["a", "b"], "phrase": "a\\b" },
+    { "text": "\"holiday photos\" 2024", "words": ["holiday photos", "2024"], "phrase": "holiday photos 2024" },
+    { "text": "\"holiday ph", "words": ["holiday ph"], "phrase": "holiday ph" },
+    { "text": "\"12\"\" vinyl\"", "words": ["12\" vinyl"], "phrase": "12\" vinyl" },
+    { "text": "12\" vinyl", "words": ["12\"", "vinyl"], "phrase": "12\" vinyl" },
+    { "text": "\"a b\"c", "words": ["a b", "c"], "phrase": "a bc" },
+    { "text": "\"\"", "words": ["\"\""], "phrase": "\"\"" },
+    { "text": "\"", "words": ["\""], "phrase": "\"" },
+    { "text": " / ", "words": ["/"], "phrase": "/" },
+    { "text": "\"  a b  \"", "words": ["  a b  "], "phrase": "  a b  " },
+    { "text": "a\u0085b\u00a0c\u3000d", "words": ["a", "b", "c", "d"], "phrase": "a\u0085b\u00a0c\u3000d" },
+    { "text": "\ufeffa\ufeffb", "words": ["\ufeffa\ufeffb"], "phrase": "\ufeffa\ufeffb" }
+  ],
+  "bands": [
+    {
+      "text": "app package",
+      "exact": ["app package", "APP Package"],
+      "prefix": ["app package.json"],
+      "phrase": ["my app package"],
+      "allWords": ["package of app", "app-package"],
+      "someWords": ["package.json"]
+    },
+    {
+      "text": "app/package",
+      "exact": [],
+      "prefix": [],
+      "phrase": [],
+      "allWords": ["app package", "package of app"],
+      "someWords": ["package.json", "app"]
+    },
+    {
+      "text": "\"holiday photos\" 2024",
+      "exact": ["holiday photos 2024"],
+      "prefix": ["Holiday photos 2024.zip"],
+      "phrase": ["all holiday photos 2024"],
+      "allWords": ["2024 holiday photos"],
+      "someWords": ["holiday photos", "2024"]
+    },
+    {
+      "text": "report",
+      "exact": ["report"],
+      "prefix": ["Report.pdf"],
+      "phrase": ["my report"],
+      "allWords": [],
+      "someWords": []
+    },
+    {
+      "text": "\"my report\"",
+      "exact": ["my report"],
+      "prefix": ["My report.pdf"],
+      "phrase": ["not my report"],
+      "allWords": [],
+      "someWords": []
+    }
+  ],
+  "wholePath": [
+    {
+      "text": "/Users/test_user",
+      "first": "/Users/test_user",
+      "others": ["/Users/test_user/.agent/-Users-test_user-projects-x", "/Users/test_user/Users test_user.txt"]
+    },
+    {
+      "text": "/Users/test_user/",
+      "first": "/Users/test_user",
+      "others": ["/Users/test_user/.agent/-Users-test_user-projects-x"]
+    },
+    {
+      "text": "~/zebra/report.pdf",
+      "first": "/Users/test_user/zebra/report.pdf",
+      "others": ["/Users/test_user/zebra/quokka report.pdf", "/Users/test_user/a/~ zebra report.pdf"]
+    },
+    {
+      "text": "  /users/TEST_USER/Zebra/Report.pdf ",
+      "first": "/Users/test_user/zebra/report.pdf",
+      "others": ["/Users/test_user/zebra/quokka report.pdf", "/Users/test_user/zebra/sub/report.pdf"]
+    },
+    {
+      "text": "~/holiday photos/caf\u00e9",
+      "first": "/Users/test_user/holiday photos/cafe\u0301",
+      "others": [
+        "/Users/test_user/holiday photos/old/caf\u00e9",
+        "/Users/test_user/holiday photos/~ holiday photos caf\u00e9"
+      ]
+    },
+    {
+      "text": "/zebra",
+      "first": "/zebra",
+      "others": ["/Users/test_user/zebra", "/Users/test_user/a/zebra"]
+    }
+  ]
+}

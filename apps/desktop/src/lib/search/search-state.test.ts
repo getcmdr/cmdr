@@ -92,7 +92,7 @@ describe('buildSearchQuery', () => {
   it('builds default query with no filters', () => {
     clearSearchState()
     const query = buildSearchQuery()
-    expect(query.patternType).toBe('glob')
+    expect(query.patternType).toBe('words')
     expect(query.limit).toBe(30)
     expect(query.namePattern).toBeNull()
     expect(query.minSize).toBeNull()
@@ -241,7 +241,7 @@ describe('clearSearchState', () => {
     clearSearchState()
     expect(getMode()).toBe('filename')
     const query = buildSearchQuery()
-    expect(query.patternType).toBe('glob')
+    expect(query.patternType).toBe('words')
   })
 
   it('clears the query field', () => {

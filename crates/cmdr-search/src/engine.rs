@@ -17,9 +17,10 @@ use rayon::prelude::*;
 use super::arena::{ARENA_ROOT_ID, RowSet, SearchIndex, reconstruct_path_from_index};
 use super::context::SearchContext;
 use super::excludes::{ExcludeRules, HiddenBy, HiddenMatches};
-use super::matcher::{Candidate, CompileError, CompiledQuery, Evaluator};
-use super::query::summarize_query_for_diagnostics;
+use super::matcher::{CompileError, CompiledQuery, Evaluator};
+use super::query::{home_relative, summarize_query_for_diagnostics};
 use super::ranking;
+use super::row_matcher::RowMatcher;
 use super::types::{SearchQuery, SearchResultEntry, SearchSort};
 
 // ── The scan's inputs and output ─────────────────────────────────────
@@ -342,8 +343,14 @@ pub(crate) fn search_ranked_within(
     let t = cmdr_fs::rt::now();
 
     // The per-entry predicates, plus the broad-query guard this arena's size earns.
-    let compiled = CompiledQuery::compile(query, Evaluator::Arena { entries: index.len() }, &ctx.rules)?;
+    let compiled = CompiledQuery::compile(
+        query,
+        Evaluator::Arena { entries: index.len() },
+        &ctx.rules,
+        ctx.home_dir,
+    )?;
     let case_insensitive = compiled.case_insensitive();
+    let matcher = RowMatcher::new(&compiled, index, path_prefix, ctx.home_dir);
 
     // Pre-resolve the exclusions, and the rows the scope covers.
     let scope_filter = prepare_scope_filter(query, case_insensitive, ctx, path_prefix)?;
@@ -379,7 +386,7 @@ pub(crate) fn search_ranked_within(
     let matching_indices: Vec<usize> = (0..rows.div_ceil(SCAN_CHUNK_ROWS))
         .into_par_iter()
         .flat_map_iter(|chunk_no| {
-            let compiled = compiled.clone();
+            let mut matcher = matcher.for_chunk();
             let scope_filter = scope_filter.clone();
             let mut memos = ChunkMemos::default();
             let first = chunk_no * SCAN_CHUNK_ROWS;
@@ -397,12 +404,7 @@ pub(crate) fn search_ranked_within(
                     }
 
                     let is_directory = index.is_directory(i);
-                    if !compiled.matches(&Candidate {
-                        name: index.name(i),
-                        is_directory,
-                        size: index.size(i),
-                        modified_at: index.modified_at(i),
-                    }) {
+                    if !matcher.matches(i) {
                         return false;
                     }
 
@@ -470,8 +472,16 @@ pub(crate) fn search_ranked_within(
     // the drive, not the best-ranked few reordered among themselves.
     let ranked = match query.sort_by {
         None | Some(SearchSort::Relevance) => {
-            let stem = ranking::stem_for(query, &ctx.rules);
-            ranking::rank_indices(index, &matching_indices, &stem, case_insensitive, ctx.weights, limit)
+            let stem = ranking::stem_for(query, &ctx.rules, ctx.home_dir);
+            ranking::rank_indices(
+                index,
+                &matching_indices,
+                &stem,
+                path_prefix,
+                case_insensitive,
+                ctx.weights,
+                limit,
+            )
         }
         Some(sort) => sort_indices(index, matching_indices.clone(), sort, dir_sizes, limit),
     };
@@ -647,16 +657,7 @@ pub fn home_relative_parent(path: &str, home_dir: Option<&str>) -> String {
             // A drive's root keeps its slash, as `/` does: `C:` names no folder.
             let is_drive = matches!(&path.as_bytes()[..pos], [letter, b':'] if letter.is_ascii_alphabetic());
             let parent = if is_drive { &path[..=pos] } else { &path[..pos] };
-            // Replace home dir prefix with ~ (a no-op for a prefixed non-root path,
-            // whose mount root is never the home dir). Only at a component
-            // boundary: home `/Users/test_user` is no ancestor of `/Users/test_userid`.
-            match home_dir
-                .and_then(|home| parent.strip_prefix(home))
-                .filter(|rest| rest.is_empty() || rest.starts_with('/'))
-            {
-                Some(rest) => format!("~{rest}"),
-                None => parent.to_string(),
-            }
+            home_relative(parent, home_dir)
         }
         None => path.to_string(),
     }

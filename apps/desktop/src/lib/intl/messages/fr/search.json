@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Mots des noms et des dossiers, ou * et ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f281c1a"
+  },
   "search.runHint": "Appuyez sur Entrée pour rechercher",
   "@search.runHint": {
     "sourceHash": "406d32e"

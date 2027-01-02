@@ -631,6 +631,15 @@ fn removing_an_untouched_copy_leaves_a_file_saved_beside_it_since() {
     remove_untouched(copy.parent().expect("the launch folder"), "report.pdf").expect_err("the folder isn't empty");
 
     assert_eq!(std::fs::read(&late).expect("still there"), b"%PDF-1.4 signed");
+
+    // Also one macOS's `rmdir` would take along.
+    let copy = pull(&zip, "report.pdf", dir.path());
+    let late = copy.with_file_name("._report-signed.pdf");
+    std::fs::write(&late, b"signed").expect("save beside");
+
+    remove_untouched(copy.parent().expect("the launch folder"), "report.pdf").expect_err("the folder isn't empty");
+
+    assert_eq!(std::fs::read(&late).expect("still there"), b"signed");
 }
 
 /// Windows refuses to remove a file an app holds without delete sharing. The copy keeps its

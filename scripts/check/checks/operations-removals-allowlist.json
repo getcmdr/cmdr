@@ -25,7 +25,7 @@
         ".delete": 1,
         "remove_file": 1,
         "remove_file_clearing_blockers": 1,
-        "remove_dir": 1
+        "remove_empty_dir": 1
       },
       "callers": ["in_flight_sweep.rs"]
     },
@@ -207,9 +207,9 @@
       {
         "calls": {
           "remove_leaf": 1,
-          "remove_dir": 1
+          "remove_empty_dir": 1
         },
-        "safe": "The person's yes to this delete: only what its scan listed, with the mount table asked again first. A folder goes only when empty."
+        "safe": "The person's yes to this delete: only what its scan listed, with the mount table asked again first. A folder goes only once a look finds it empty, `._` files included."
       }
     ],
     "displaced_entry.rs": [
@@ -418,17 +418,17 @@
     "transfer/move_op/cross_fs_stop.rs": [
       {
         "calls": {
-          "remove_dir": 2
+          "remove_empty_dir": 2
         },
-        "safe": "Cmdr's own: the staging folder this move made, and only once it's empty."
+        "safe": "Cmdr's own: the staging folder this move made, and only once a listing shows it empty, `._` files included."
       }
     ],
     "transfer/move_op/local_merge.rs": [
       {
         "calls": {
-          "remove_dir": 1
+          "remove_empty_dir": 1
         },
-        "safe": "A listing right before finds the source folder empty, and the OS refuses one that holds something."
+        "safe": "A look right before finds the source folder empty, `._` files included, and the OS refuses one that holds anything else."
       }
     ],
     "transfer/move_op/mod.rs": [
@@ -456,9 +456,9 @@
       {
         "calls": {
           "remove_file": 1,
-          "remove_dir": 2
+          "remove_empty_dir": 2
         },
-        "safe": "The OS refuses a folder that holds something. The files are system files the move left out, by name, and only when nothing else is in the folder."
+        "safe": "A folder goes only once a listing shows it empty, `._` files included, and the OS refuses one that holds anything else. The files are system files the move left out, by name, and only when nothing else is in the folder."
       }
     ],
     "transfer/staged_write_landing.rs": [

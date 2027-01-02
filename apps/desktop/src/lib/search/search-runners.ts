@@ -9,11 +9,11 @@
  *
  * Both also write the coverage note and the hidden-in-boring-folders count, and both
  * always belong to the run on screen:
- * cleared before the ask, filled from the answer. Analytics rides along the same edges
+ * filled from the answer, and cleared when a run fails or the rows go. Analytics rides along the same edges
  * (`search-run-tracking.ts`).
  */
 
-import { searchFiles, parseSearchScope, type SearchQuery } from '#lib/tauri-commands/index.js'
+import { searchFiles, parseSearchScope, type SearchQuery, type SearchResult } from '#lib/tauri-commands/index.js'
 import type { LiveRunView, QueryStreamSource } from '#lib/query-ui/query-stream.js'
 import type { QueryAnswer, QueryPage } from '#lib/query-ui/result-paging.js'
 import { coverageNoteFrom, coverageNoteFromRun } from './coverage-note'
@@ -56,7 +56,7 @@ export async function buildRunQuery(defaultScopePath: string): Promise<SearchQue
     query.namePattern = aiPattern && aiPattern.trim() ? aiPattern : null
     query.patternType = aiKind === 'regex' ? 'regex' : 'glob'
   }
-  const text = readSearchText(query.namePattern ?? '')
+  const text = readSearchText(query.namePattern ?? '', getMode())
   query.namePattern = text.name || null
   if (text.tags.length > 0) query.tags = text.tags
   const scopeStr = getScope().trim()
@@ -109,25 +109,61 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
    * building a payload and answering it are both async, and can finish out of order.
    */
   let runSeq = 0
+  /** The index ask that's out, if any. Settles with it, and never rejects. */
+  let asking: Promise<void> | null = null
+
+  /**
+   * Asks the index once the ask before is back, or not at all (`null`) when a newer run started
+   * meanwhile. A scan can't be stopped and can take longer than the pause that starts the next one, so
+   * without this, typing on a big drive would leave a scan behind per word.
+   */
+  async function askInTurn(query: SearchQuery, seq: number): Promise<SearchResult | null> {
+    if (asking) await asking
+    if (seq !== runSeq) return null
+    const answer = searchFiles(query)
+    const settled = answer.then(
+      () => {},
+      () => {},
+    )
+    asking = settled
+    try {
+      return await answer
+    } finally {
+      if (asking === settled) asking = null
+    }
+  }
+
+  /**
+   * The coverage note and the hidden count belong to the rows on screen, so they stay as long
+   * as those do (while typing, until the next answer) and go when they go.
+   */
+  function forgetNotes(): void {
+    setCoverageNote(null)
+    setHiddenInSystemDirs(0)
+  }
 
   async function runSearch(page: QueryPage): Promise<QueryAnswer> {
     // An index answer replaces whatever live run the dialog was following: its rows are
     // about to leave the screen, so it's no longer the run "Open in pane" may hand off.
     streamingSource.forgetRun()
     deps.onIndexRun?.()
-    // The note belongs to the run that produced it. Dropping it up front (rather than
-    // only on the way out) means a run that throws can't leave the previous run's
-    // caveat sitting under a fresh answer.
-    setCoverageNote(null)
-    setHiddenInSystemDirs(0)
     runSeq += 1
     const seq = runSeq
     const inputs = readRunInputs()
-    const query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
-    const result = await searchFiles(query)
+    let query: SearchQuery
+    let result: SearchResult | null
+    try {
+      query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
+      result = await askInTurn(query, seq)
+    } catch (err) {
+      if (seq === runSeq) forgetNotes()
+      throw err
+    }
+    // A newer run owns the note and the rows by now; the dialog drops this answer too.
+    if (result === null || seq !== runSeq) return { entries: [], totalCount: 0 }
     // With the answer, not the ask: until it lands (or when it throws) the previous run's
     // rows are still the ones on screen.
-    if (seq === runSeq) setLastRun({ ...inputs, payload: query })
+    setLastRun({ ...inputs, payload: query })
     // Ahead of the rows reaching the dialog: anything that acts on one needs its volume.
     setResultsVolumeId(result.targetVolumeId ?? null)
     // Coverage honesty: an empty answer with a structural reason says so, instead of
@@ -160,7 +196,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     },
     rank: (entries) =>
       rankLiveResults(entries, {
-        query: readSearchText(getMode() === 'ai' ? (getLastAiPattern() ?? getQuery()) : getQuery()).name,
+        query: readSearchText(getMode() === 'ai' ? (getLastAiPattern() ?? getQuery()) : getQuery(), getMode()).name,
         mode: getMode(),
         caseSensitive: getCaseSensitive(),
       }),
@@ -179,6 +215,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     forgetLastRun: () => {
       runSeq += 1
       setLastRun(null)
+      forgetNotes()
     },
     streamingSource,
   }

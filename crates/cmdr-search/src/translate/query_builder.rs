@@ -132,7 +132,7 @@ pub fn build_translate_display(
     TranslateDisplay {
         name_pattern: query.name_pattern.clone(),
         pattern_type: Some(match query.pattern_type {
-            PatternType::Glob => "glob".to_string(),
+            PatternType::Glob | PatternType::Words => "glob".to_string(),
             PatternType::Regex => "regex".to_string(),
         }),
         min_size: query.min_size,
@@ -192,7 +192,7 @@ pub fn build_translated_query(query: &SearchQuery) -> TranslatedQuery {
     TranslatedQuery {
         name_pattern: query.name_pattern.clone(),
         pattern_type: match query.pattern_type {
-            PatternType::Glob => "glob".to_string(),
+            PatternType::Glob | PatternType::Words => "glob".to_string(),
             PatternType::Regex => "regex".to_string(),
         },
         min_size: query.min_size,

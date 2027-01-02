@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Ord ur fil- och mappnamn eller * och ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f281c1a"
+  },
   "search.runHint": "Tryck på Retur för att söka",
   "@search.runHint": {
     "sourceHash": "406d32e"

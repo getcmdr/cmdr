@@ -278,7 +278,7 @@ impl HomeSearch {
         let evaluator = Evaluator::Arena {
             entries: self.0.files.len(),
         };
-        let compiled = CompiledQuery::compile(query, evaluator, &NameRules::host()).map_err(|e| e.to_string())?;
+        let compiled = CompiledQuery::compile(query, evaluator, &NameRules::host(), None).map_err(|e| e.to_string())?;
         let index = HomeIndex(Arc::clone(&self.0));
         let mut found = Vec::new();
         let mut hidden = 0;
@@ -303,7 +303,7 @@ impl HomeSearch {
                 size,
                 modified_at: row.modified_at,
             };
-            if row.name.is_empty() || !compiled.matches(&candidate) {
+            if row.name.is_empty() || !compiled.matches_name_alone(&candidate) {
                 continue;
             }
             if left_out(query, path) {

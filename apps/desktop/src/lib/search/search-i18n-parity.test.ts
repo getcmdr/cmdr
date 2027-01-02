@@ -129,3 +129,27 @@ describe('snapshot label parity (en)', () => {
     )
   })
 })
+
+describe('the Filename placeholder in every language', () => {
+  const catalogs = import.meta.glob<Record<string, unknown>>('../intl/messages/*/search.json', {
+    eager: true,
+    import: 'default',
+  })
+  const texts = Object.entries(catalogs).flatMap(([path, catalog]) => {
+    const text = catalog['search.placeholder.filename']
+    return typeof text === 'string' ? [[path.split('/').at(-2) ?? path, text] as const] : []
+  })
+
+  // The smallest window shows 314 px of it and cuts the rest, which was always the `*` and `?`. Widths
+  // need a real font, so this counts letters, a Chinese one as two: 46 came to 300 px at most.
+  it.each(texts)('%s is short enough for the smallest window, and names both wildcards', (_language, text) => {
+    const letters = Array.from(text).reduce((sum, letter) => sum + (/[\u3000-\uffef]/.test(letter) ? 2 : 1), 0)
+    expect(letters).toBeLessThanOrEqual(46)
+    expect(text).toContain('*')
+    expect(text).toContain('?')
+  })
+
+  it('covers the source and all its full translations', () => {
+    expect(texts.length).toBeGreaterThanOrEqual(14)
+  })
+})

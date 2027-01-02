@@ -20,11 +20,13 @@ const CAFE_NFD: &str = "cafe\u{301}.txt";
 /// An evaluator that never refuses a broad query.
 const SMALL_ARENA: Evaluator = Evaluator::Arena { entries: 10 };
 
+const HOME: Option<&str> = Some("/Users/test_user_4");
+
 /// One edit to a query, labelled for the failure message it would produce.
 type QueryEdit = (&'static str, fn(&mut SearchQuery));
 
 fn compile(query: &SearchQuery) -> CompiledQuery {
-    CompiledQuery::compile(query, SMALL_ARENA, &NameRules::host()).expect("the query compiles")
+    CompiledQuery::compile(query, SMALL_ARENA, &NameRules::host(), HOME).expect("the query compiles")
 }
 
 /// A query with every field at its default. Tests set only what they're about.
@@ -155,10 +157,10 @@ fn a_walked_entry_and_its_arena_row_get_the_same_verdict() {
         let mut kept = 0;
         let mut dropped = 0;
         for f in &files {
-            let verdict = compiled.matches(&f.as_arena_row());
+            let verdict = compiled.matches_name_alone(&f.as_arena_row());
             assert_eq!(
                 verdict,
-                matches_walked(&compiled, &f.as_walked_entry()),
+                matches_walked(&compiled, &f.as_walked_entry(), HOME),
                 "{label} disagreed about {}",
                 f.path
             );
@@ -175,14 +177,15 @@ fn an_accented_name_matches_the_same_way_walked_or_indexed() {
     // and scanner alike. Under the Mac's rules, on any machine.
     let mut q = query();
     q.name_pattern = Some(CAFE_NFC.to_string());
-    let compiled = CompiledQuery::compile(&q, SMALL_ARENA, &NameRules::MACOS).expect("the query compiles");
+    let compiled = CompiledQuery::compile(&q, SMALL_ARENA, &NameRules::MACOS, HOME).expect("the query compiles");
 
     for name in [CAFE_NFD, CAFE_NFC] {
-        assert!(compiled.matches(&file(name)), "{name:?}");
+        assert!(compiled.matches_name_alone(&file(name)), "{name:?}");
         assert!(
             matches_walked(
                 &compiled,
-                &covered(&format!("/Users/test_user_4/{name}"), false, Some(10), Some(10))
+                &covered(&format!("/Users/test_user_4/{name}"), false, Some(10), Some(10)),
+                HOME
             ),
             "{name:?}"
         );
@@ -198,8 +201,30 @@ fn a_walked_entry_matches_on_its_own_name_not_its_path() {
     // "test_user_4" is a directory on the way to the file, not part of its name.
     assert!(!matches_walked(
         &compiled,
-        &covered("/Users/test_user_4/notes.txt", false, Some(1), Some(1))
+        &covered("/Users/test_user_4/notes.txt", false, Some(1), Some(1)),
+        HOME
     ));
+}
+
+#[test]
+fn a_words_query_reads_the_folders_the_row_shows() {
+    let mut q = query();
+    q.pattern_type = PatternType::Words;
+    let finds = |text: &str, path: &str| {
+        let q = SearchQuery {
+            name_pattern: Some(text.to_string()),
+            ..q.clone()
+        };
+        let compiled = CompiledQuery::compile(&q, SMALL_ARENA, &NameRules::MACOS, HOME).expect("the query compiles");
+        matches_walked(&compiled, &covered(path, false, Some(1), Some(1)), HOME)
+    };
+
+    assert!(finds("app1 package", "/Users/test_user_4/app1/package.json"));
+    assert!(finds("testshare package", "/Volumes/testshare/app1/package.json"));
+    assert!(!finds("app1", "/Users/test_user_4/app1/package.json"));
+    // Home shows as `~`, so neither folder above it answers.
+    assert!(!finds("Users package", "/Users/test_user_4/app1/package.json"));
+    assert!(finds("~ package", "/Users/test_user_4/app1/package.json"));
 }
 
 #[test]
@@ -223,6 +248,7 @@ fn a_walked_directory_ignores_size_bounds_just_as_an_arena_row_does() {
 
     assert!(matches_walked(
         &compiled,
-        &covered("/Users/test_user_4/Documents", true, Some(4_096), Some(1))
+        &covered("/Users/test_user_4/Documents", true, Some(4_096), Some(1)),
+        HOME
     ));
 }

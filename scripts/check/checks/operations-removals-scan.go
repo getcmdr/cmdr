@@ -1,6 +1,8 @@
 package checks
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -69,7 +71,11 @@ type operationsRemoval struct {
 // scanOperationsRemovals reads the whole crate, and answers its calls by file and line, and how many
 // files it read.
 func scanOperationsRemovals(rootDir string) ([]operationsRemoval, int, error) {
-	srcDir := filepath.Join(rootDir, operationsSrcDir)
+	return scanRemovalsIn(filepath.Join(rootDir, operationsSrcDir))
+}
+
+// scanRemovalsIn is scanOperationsRemovals for any crate's `src/`.
+func scanRemovalsIn(srcDir string) ([]operationsRemoval, int, error) {
 	tree, err := walkRustModuleTreeWithout(srcDir, (*cfgNode).neverShips)
 	if err != nil {
 		return nil, 0, err
@@ -79,6 +85,63 @@ func scanOperationsRemovals(rootDir string) ([]operationsRemoval, int, error) {
 	calls := slices.Concat(found...)
 	slices.SortStableFunc(calls, func(a, b operationsRemoval) int { return strings.Compare(a.file, b.file) })
 	return calls, len(tree), nil
+}
+
+// bareFolderRemovals are the calls that remove an empty folder without a look into it. ❗ macOS's `rmdir`
+// calls a folder empty that holds only `._` files, and deletes those: `cmdr_fs::dir_read::remove_empty_dir`
+// looks first, and is the one way.
+var bareFolderRemovals = []string{"remove_dir", "rmdir"}
+
+// bareFolderRemovalDirs are the crates a person's folder is removed in on this computer.
+var bareFolderRemovalDirs = []string{operationsSrcDir, "crates/cmdr-fs/src", "crates/cmdr-local/src"}
+
+// bareFolderRemovalsAllowed has how many a file may make, and why that's no person's folder, or no Mac.
+var bareFolderRemovalsAllowed = map[string]struct {
+	calls int
+	why   string
+}{
+	"crates/cmdr-fs/src/dir_read/mod.rs":                    {1, "`remove_empty_dir` itself, after its look"},
+	"crates/cmdr-fs/src/disk/platform/windows.rs":           {1, "Windows, a link to a folder"},
+	"crates/cmdr-fs/src/metadata/platform/unix.rs":          {1, "the umask probe's own folder, made a moment before"},
+	"crates/cmdr-local/src/platform/local_windows/links.rs": {2, "Windows, whose call refuses a folder with any file in it"},
+}
+
+// scanBareFolderRemovals answers each file's bare folder removals past what it may have, as lines to show.
+// operations is the write engine's calls, which the caller has read already.
+func scanBareFolderRemovals(rootDir string, operations []operationsRemoval) ([]string, error) {
+	sites := map[string][]string{}
+	note := func(dir string, calls []operationsRemoval) {
+		for _, c := range calls {
+			if slices.Contains(bareFolderRemovals, strings.TrimPrefix(c.name, ".")) {
+				file := dir + "/" + c.file
+				sites[file] = append(sites[file], fmt.Sprintf("  %s:%d  %s", file, c.line, c.text))
+			}
+		}
+	}
+	for _, dir := range bareFolderRemovalDirs {
+		if dir == operationsSrcDir {
+			note(dir, operations)
+			continue
+		}
+		calls, _, err := scanRemovalsIn(filepath.Join(rootDir, dir))
+		if err != nil {
+			return nil, err
+		}
+		note(dir, calls)
+	}
+	var over []string
+	for _, file := range sortedKeys(sites) {
+		if len(sites[file]) > bareFolderRemovalsAllowed[file].calls {
+			over = append(over, sites[file]...)
+		}
+	}
+	for _, file := range sortedKeys(bareFolderRemovalsAllowed) {
+		_, err := os.Stat(filepath.Join(rootDir, file))
+		if now, allowed := len(sites[file]), bareFolderRemovalsAllowed[file].calls; err == nil && now < allowed {
+			over = append(over, fmt.Sprintf("  %s: %d now, and `bareFolderRemovalsAllowed` still has %d: lower it", file, now, allowed))
+		}
+	}
+	return over, nil
 }
 
 // neverShips is isTestOnly for a crate with test features: no release carries `testing` or

@@ -124,7 +124,7 @@ macro_rules! forward_volume_methods {
             hold_same_place, place_now, supports_foreground_yield, supports_foreground_yield_as_destination,
             connection_liveness, connection_bytes_received, foreground_pending, wait_until_foreground_idle,
             write_is_single_shot, publishes_writes_whole, create_file_stages_itself, cut_off_write_may_land_late, write_from_stream,
-            write_and_land, write_giving_access, renew_access, publish_whole, continues_writes,
+            write_and_land, write_giving_access, renew_access, publish_whole, sync_app_at, continues_writes,
             continue_write_from_stream, flush_writes, copy_within, copy_on_server, supports_copy_within,
             may_copy_on_server_from, supports_write_at_offset, write_at_offset
         ] }

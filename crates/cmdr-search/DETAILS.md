@@ -205,6 +205,9 @@ re-exports), nine public modules, 86 items inside them. An item is `pub` only be
 - **A source over rows in memory** (raised 2026-11-04 to 36 root promises): `MemorySource`, `MemoryRow`, and
   `MemorySourceError`, from a private module. The browser demo's host builds one from its tree. § "Rows held in memory".
 
+- **Words** (raised 2027-01-01 to 41 / 12 / 142): `RowMatcher`, the matcher over an arena's rows with the folders above
+  each, which the host's tag reads and a grant's row filter ask too, so neither climbs parents its own way; and
+  `CompiledQuery::matches_name_alone`, for callers whose queries are never words. § Words.
 - **What a translation answers** (141 items): `TranslateResult`, `AiTranslateError` with its kind, and
   `ManagedAiRefusal`, in `translate/answer.rs`. The app calls the model (`ai/search_translation.rs`); the search dialog
   and the agent tools' crate both read the answer.
@@ -370,6 +373,31 @@ It isn't in `cmdr-index` because `index-crate-isolation` forbids that crate from
 constraint is also why `Index::cover` hands back `CoveredEntry` batches instead of taking a match callback, and why the
 walk's half of the adapter (`live/walked.rs`: `matches_walked`, `covered_name`) sits beside `WalkJudge`.
 
+### Words (`words.rs`)
+
+Plain text in the dialog's Filename mode is `PatternType::Words` (getcmdr/cmdr#2674): every word has to match, in any
+order, at least one in the entry's own name and the others there or in a folder above. Without that first half, one word
+would answer with everything inside a folder named like it. A type of its own, ❌ never a new reading of `Glob`: agents'
+`search`, the AI's patterns, and a suggested operation's stored selector send plain text as `Glob` and mean one piece of
+one name. Text with a `*` or `?` compiles as the glob it always was (`asks_words`), and a lone word finds exactly what
+`Glob` finds without reading a folder.
+
+- **Splitting** (`parse_words`): whitespace and `/` separate, `\` too where no name can hold one
+  (`NameRules::backslash_separates`). `"…"` is a phrase within one name; it opens only at a word's start, `""` inside is
+  a quotation mark, and one nobody closed runs to the end, so the list holds still while it's typed. Text that comes to
+  no word (`/`, `"`) is one phrase as typed, ❌ never no filter, which would list every file. Past 64 words it's one
+  phrase too.
+- **The folders are the ones the row shows.** Under home that's `~`, so neither `Users` nor the account's name matches
+  everything a person owns, and a pasted absolute path has its home prefix read as `~` too (home alone stays as typed,
+  and finds the home folder's own row). On a mounted volume the mount's own folders count (`Volumes`, `testshare`).
+- **Two ways to read them, one answer.** A walk has the path as text (`Words::above_path`, through the same
+  `query::home_relative` the row's parent path goes through); the arena climbs parent ids (`row_matcher.rs`).
+  `src/engine/tests/words.rs` pins the two against each other over random trees, roots, and platforms, and the host's
+  `source_equivalence.rs` pins index against memory. `CompiledQuery::matches` takes the answer as a required argument,
+  so a new caller can't forget the folders; `matches_name_alone` is the opt-out for queries that are never words.
+- **Its dialog twin** (`apps/desktop/src/lib/search/words.ts`, `live-ranking.ts`) orders a finished live run. Both read
+  `src/words_cases.json`.
+
 **What stays outside, and why:**
 
 - **Directory size filters.** A directory's size isn't in the entries table; it's written over the ranked results from
@@ -457,6 +485,17 @@ result lands in the `Other` band and recency alone orders — unchanged from bef
 patterns behaved). The stem takes the matcher's pattern forms (`ranking::Stem`), and a name is banded by the best form
 it meets, so on a Mac the same name ranks alike in either normal form.
 
+**A words query has two bands more, below `Other`.** Its stem is the whole text as one phrase, quotation marks gone:
+`Exact`, `Prefix`, and then `Other` for a name holding the phrase, `WordsInName` for one holding every word apart, and
+`SomeWordsAbove` for one whose folders supply some. The name alone decides: a match that lacks a word has it above. A
+lone word is its own phrase, so it ranks as the glob does.
+
+**The item whose whole path was typed leads them all** (`MatchQuality::WholePath`, `src/whole_path.rs`): absolute or
+from `~`, a separator at its end or not, in either normal form and the query's case rule. A name alone can't say it:
+folders named after a path (`-Users-test_user-projects-x`) hold every word of the home folder's. It orders, ❌ never
+matches, and a quoted path isn't one, so quick find keeps a glob's order. Text that doesn't start like a path costs a
+`None` check per match; a path compares the item's own name first and climbs only when that fits.
+
 ### The degradation contract
 
 **Absent importance data, ranking equals today's behavior.** When the weight map is empty (offline volume, fresh
@@ -487,6 +526,13 @@ penalty under the system allocator. Evidence and before/after numbers:
   rules alone (`ExcludeRules::user_only`), asked only of a match the first already dropped, to tell a match only the
   system tier hid (`HiddenBy::SystemTierOnly`, counted into `hidden_in_system_dirs`) from one a `!` exclude hides too. A
   kept match pays nothing for it, and with no `!` excludes the second ask returns before walking.
+- **A words query looks for any of its words first** (`Words::in_name`, one alternation), so most names cost one pass as
+  before. Only a name holding some words but not all asks its folders, after the type, size, and date filters, and each
+  chunk remembers every folder it climbed (`RowMatcher`, the same shape and the same reason as the excludes' memo).
+  Measured with `src/engine/tests/words_bench.rs`: release, a four-core Linux VM, synthetic 8 M rows dealt round-robin
+  over a million folders (the memo's worst case), best of seven (2027-01-01). Plain `report` 396 ms, `report invoice`
+  270 ms, `1234567 report` 145 ms, a no-match 73 ms → 64 ms with two words. The dearest is a letter and a word,
+  `e report`, at 1.9 s against 2.3 s for `e` alone.
 - **A scoped search visits only its scope's rows** (`SearchIndex::subtree_rows`, `src/arena/children.rs`), so it costs
   what the folder holds. Row ids are rowids in scan order, so a subtree's rows are scattered across the arena (a
   parallel scan interleaves folders, a catch-up appends at the end, a moved folder keeps its old id); the arena's

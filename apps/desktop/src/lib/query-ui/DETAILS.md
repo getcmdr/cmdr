@@ -17,6 +17,7 @@ the regex slash-wrap are typography, not copy, and stay literal. Parity net: `qu
 **Consumer-supplied copy overrides the `queryUi.*` default, and the fallback lives at the call site.** A few strings
 belong to the DIALOG rather than to the shared primitive, because the two consumers name the same control with different
 verbs: `config.runHintCopy` (Search "Press Enter to search" / Selection "Press Enter to filter") and
+`config.filenamePlaceholder` (Search's words; Selection keeps the shared pattern text),
 `config.recentItems.triggerAriaLabel` / `.triggerTooltip` / `.filterPlaceholder` / `.emptyMessage` / `.popoverAriaLabel`
 / `.listboxAriaLabel` (recent searches vs recent selections). Each is optional and resolved as
 `config.X ?? tString('queryUi.…')` where it's passed down, so a new consumer gets a sensible shared default and an
@@ -72,7 +73,7 @@ the mount/destroy hooks, the DOM refs, and the template.
   guard, the auto-apply debounce and its gates, the IME guard, `executeQuery`, the `runAiSearch` round-trip, the
   streaming run (§ Streaming), and the `hasSearched` / `highlightedFields` / `live` flags the template renders off. The
   two pure questions it and the dialog ask, `hasRunnableQuery(state)` and `shouldShowRunHint(...)`, are in
-  `query-gates.ts`.
+  `query-gates.ts`. Its contract, with what each member promises, is `query-runner-types.ts`.
 - **`query-stream.ts`** — the answers-over-time contract plus its pure pieces: the status sentences, the phase labels,
   and the announcement throttle. No Tauri, no coverage vocabulary; § Streaming has the whole shape.
 - **`recent-popover.svelte.ts`** — the dropdown's open flag plus its focus-restore rules (`close()` defers a frame and
@@ -349,6 +350,24 @@ merge live in `result-paging.ts`; the run state in `query-runner.svelte.ts`.
   paging until the total moves; a live total climbs, and the index may have caught up.
 - **↓ off the last row holds while more is coming**, instead of looping to the top: the list's end isn't the results'
   end, and the page it already asked for is on its way.
+
+### While typing, the rows wait for their successors
+
+An auto-applied answer replaces the list in one step. From the edit until then `runner.answerDue` is true: the rows of
+the question before stay drawn and the status bar keeps its height, so the list doesn't blink at every pause in typing.
+
+- **❗ Kept rows are nobody's answer.** `runner.rowsAreCurrent` is the one question every surface asks: ⏎, ⌥⏎, clicks,
+  hover, the row menu, the cursor keys, paging, the count, `HiddenMatchesNotice`, and the combobox's ARIA. The list is
+  `inert` too. A new way to act on a row has to ask it.
+- **"Searching…" shows after 300 ms** (`searching-note.svelte.ts`): in the status bar, over faded rows, when there are
+  rows, and as the content area's spinner when there are none. That second wait holds the well's height (`heldHeight`).
+- **What drops the rows at once** (`dropRows`): an emptied field (also with a filter standing), another mode, scope,
+  folder, or drive (`dropRowsFromElsewhere`, which knows where the rows came from), a picked recent item (`forgetRun`,
+  which also drops whatever was out, or its answer would land under the loaded text), and a failed auto-applied run.
+- **An edit during an ask leaves its answer un-current**: it's drawn, since it's nearer than the rows it replaces, and
+  the next one is already due.
+- **With auto-apply off nothing is due**, so an edit changes nothing here: the rows on show stay usable, and ⏎ runs the
+  edited text. A run the user starts (⏎) still empties the list, since a live one appends to it.
 
 ### The primary action waits for a pending auto-apply
 
@@ -707,9 +726,10 @@ makes that possible; see § Chrome.
 **Hover moves the cursor**: hovering a row writes `cursorIndex` via `onHover` (`ColumnList`'s `hoverMovesCursor`), so
 mouse + keyboard share one accent-colored cursor.
 
-**Live search with debounce**: 1 s debounce on filename/regex modes only, gated by the `search.autoApply` setting
-(default on). AI mode never auto-applies regardless: AI calls cost money and the user must explicitly opt in via Enter
-or the `⏎` run button. Constant `SEARCH_AUTO_APPLY_DEBOUNCE_MS = 1000` lives in `query-filter-state.svelte.ts`.
+**Live search with debounce**: on filename/regex modes only, gated by the `search.autoApply` setting (default on). AI
+mode never auto-applies regardless: AI calls cost money and the user must explicitly opt in via Enter or the `⏎` run
+button. The wait is `SEARCH_AUTO_APPLY_DEBOUNCE_MS` (1 s, `query-filter-state.svelte.ts`) unless the dialog sets
+`config.autoApplyDelayMs`: Search answers 200 ms from two letters on (`search/auto-apply-delay.ts`).
 
 **Auto-apply gates**: `scheduleSearch()` returns early in four cases:
 
@@ -785,7 +805,7 @@ text-editing meaning (for example `⌘↑` / `⌘↓`, Finder's enclosing/open k
 **Decision**: AI mode never auto-applies; only Enter / the ⏎ button / example-chip clicks fire it (a recent-items pick
 loads without running). **Why**: AI calls cost money (cloud) or RAM + latency (local). Even a fast model has a per-call
 cost the user should opt into. Filename and regex modes auto-apply behind the `search.autoApply` setting (default on,
-1,000 ms debounce). The split lives in `scheduleSearch()`'s early-return chain (mode, setting, IME composition).
+debounced). The split lives in `scheduleSearch()`'s early-return chain (mode, setting, IME composition).
 
 Filter-chip-specific decisions (popovers vs inline controls, the always-rendered Pattern chip) live in
 `filter-chips/CLAUDE.md`.
@@ -801,9 +821,9 @@ close + reopen into a lost-work moment. The only sanctioned reset path is `⌘N`
 state from a lifecycle hook, you probably want a user-initiated action instead.
 
 **Gotcha**: status bar stays empty whenever the content area is showing a state message (Searching, No files match,
-Loading drive index). The rule: content is the source of truth; duplicating the same string in the status bar reads as
-broken. When you add a new content-area state in `QueryResults.svelte`, make sure `getStatusText()` returns `''` for
-that state.
+Loading drive index), and while the rows wait for their successors, where it keeps its height. The rule: content is the
+source of truth; duplicating the same string in the status bar reads as broken. When you add a new content-area state in
+`QueryResults.svelte`, make sure `getStatusText()` returns `''` for that state.
 
 The live region says more than the bar shows: over the no-results list it speaks the heading and the criteria
 (`spokenStatus`), since that list is no live region and a search that found nothing would otherwise say nothing. A new

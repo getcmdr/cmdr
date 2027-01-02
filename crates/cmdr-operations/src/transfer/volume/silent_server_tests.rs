@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::event_sinks::CollectorEventSink;
+use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::retry::MAX_FRUITLESS_RUNS;
 use crate::transfer::silent_server_test_support::{Falls, SilentServer};
@@ -196,6 +197,40 @@ async fn a_download_waits_out_a_silence_in_the_middle_of_a_file() {
 
             assert_landed(&local, 3).await;
         }
+    }
+}
+
+/// A server that stops sending under a pause outlasted the pause: the download asks nothing more of
+/// it until the resume, and then fetches the rest without spending any of the file's patience, of
+/// which there's none here.
+#[tokio::test(start_paused = true)]
+async fn a_download_the_server_cut_during_a_pause_costs_no_patience() {
+    for kind in SERVERS {
+        let nas = nas(kind);
+        fill(&nas.inner, 1).await;
+        nas.fall_silent_mid_read(3 * CHUNK, MINUTE);
+        let local = holding(0).await;
+        let mut t = Transfer::new();
+        t.state = Arc::new(
+            t.engine
+                .new_operation_state(Duration::from_millis(50))
+                .with_outage_policy(OutagePolicy {
+                    budget: Duration::ZERO,
+                    ..OutagePolicy::default()
+                }),
+        );
+        let (ended, ()) = tokio::join!(t.copy(nas.clone(), local.clone(), 1), async {
+            pass(SECOND).await;
+            t.state.pause_gate.pause();
+            pass(5 * MINUTE).await;
+            let asked = nas.calls();
+            pass(22 * MINUTE).await;
+            assert_eq!(nas.calls(), asked, "{kind:?}: a paused download asks nothing");
+            t.state.pause_gate.resume();
+        });
+
+        ended.unwrap_or_else(|e| panic!("{kind:?}: {:?}", e.error));
+        assert_landed(&local, 1).await;
     }
 }
 

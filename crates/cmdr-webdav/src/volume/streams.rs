@@ -16,10 +16,12 @@ use std::time::SystemTime;
 use bytes::Bytes;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::pluralize::pluralize_grouped;
-use cmdr_fs::volume::{HttpEntityVersion, SourceVersion, StreamLength, VolumeError, VolumeId, VolumeReadStream};
+use cmdr_fs::volume::{
+    HttpEntityVersion, HttpValidators, SourceVersion, StreamLength, VolumeError, VolumeId, VolumeReadStream,
+};
 use futures_util::Stream;
 use futures_util::StreamExt;
-use reqwest::header::{CONTENT_RANGE, ETAG, LAST_MODIFIED, RANGE};
+use reqwest::header::{CONTENT_RANGE, DATE, ETAG, LAST_MODIFIED, RANGE};
 use reqwest::{Method, Response, StatusCode};
 
 use super::WebdavVolume;
@@ -67,19 +69,21 @@ impl WebdavReadStream {
     /// Why a body that just ended is a cut rather than the end of the file: it
     /// stopped short of the length the server named. `None` for a whole body,
     /// or one whose length nobody named.
+    ///
+    /// A connection that broke mid-body is said the same way, so its cut names how far
+    /// it got, and one that broke once every byte was here ends cleanly.
     fn ended_short(&self) -> Option<VolumeError> {
         let total = self.total?;
         let reached = self.offset + self.read;
-        (reached < total).then(|| VolumeError::IoError {
-            message: ErrorDetail::path_then(
+        (reached < total).then(|| {
+            VolumeError::AnswerCutOff(ErrorDetail::path_then(
                 self.path.as_str(),
                 format!(
                     ": the server named {} and the body ended after {}",
                     pluralize_grouped(total, "byte"),
                     pluralize_grouped(reached, "byte")
                 ),
-            ),
-            raw_os_error: None,
+            ))
         })
     }
 }
@@ -101,7 +105,10 @@ impl VolumeReadStream for WebdavReadStream {
                         chunk
                     }
                     Err(e) => {
-                        return Some(Err(crate::errors::map_transport_error(&e, &self.volume_id, &self.path)));
+                        return match crate::errors::map_transport_error(&e, &self.volume_id, &self.path) {
+                            VolumeError::AnswerCutOff(_) if self.total.is_some() => self.ended_short().map(Err),
+                            error => Some(Err(error)),
+                        };
                     }
                 };
                 if self.skip > 0 {
@@ -146,7 +153,12 @@ impl VolumeReadStream for WebdavReadStream {
 /// prove a later answer the same file).
 fn entity_version(response: &Response, total: Option<u64>) -> Option<HttpEntityVersion> {
     let header = |name| response.headers().get(name).and_then(|value| value.to_str().ok());
-    HttpEntityVersion::of(header(ETAG), header(LAST_MODIFIED), total?)
+    let said = HttpValidators {
+        etag: header(ETAG),
+        last_modified: header(LAST_MODIFIED),
+        date: header(DATE),
+    };
+    HttpEntityVersion::of(said, total?)
 }
 
 /// The date a response's `Last-Modified` carries. `None` when the server sent

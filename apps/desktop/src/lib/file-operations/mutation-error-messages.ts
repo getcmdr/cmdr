@@ -85,6 +85,8 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   storageFull: () => raw('errors.volume.storageFull'),
   noRoomOnThisComputer: (e) => raw('errors.volume.noRoomOnThisComputer', { path: e.data.path }),
   connectionTimeout: () => raw('errors.volume.connectionTimeout'),
+  // The server stopped mid-answer: the same words `friendly_error` gives it.
+  answerCutOff: () => raw('errors.volume.connectionTimeout'),
   // The engine resends these itself; one reaches a person only as the timeout it was.
   pauseOutlasted: () => raw('errors.volume.connectionTimeout'),
   writeNotConfirmed: () => raw('errors.volume.writeNotConfirmed'),
@@ -242,6 +244,7 @@ function volumeDetail(volume: VolumeError): string | null {
     case 'deviceSessionReset':
     case 'readOnly':
     case 'connectionTimeout':
+    case 'answerCutOff':
     case 'pauseOutlasted':
     case 'writeNotConfirmed':
     case 'cancelled':

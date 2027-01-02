@@ -1297,7 +1297,7 @@ listing. Pinned by `copy_sidecar_tests.rs`, which plays a FAT folder on APFS thr
 Known edge: a same-volume rename merge (`rename_merge.rs`) on a FAT volume still lists with `list_directory`. Renaming
 an owner makes the kernel move its sidecar along, so the walk can then meet a `._name` that's already gone, or already
 at the destination, where it reads as a conflict. Untested, since no automated test may attach a FAT image. The native
-engine's same-FS merge move (`move_op/local_merge.rs::merge_move_directory`) has the same edge.
+engine's merge settles it: `../DETAILS.md` § "A merge takes each `._name` with its item".
 
 ### Look-alike names and new-name spelling
 

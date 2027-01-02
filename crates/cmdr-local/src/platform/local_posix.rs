@@ -68,8 +68,7 @@ pub fn rename_local_exclusive(source: &Path, destination: &Path) -> io::Result<(
 /// The POSIX arm of `crate::remove_leaf`: `unlink`, which removes a symlink itself, a link to
 /// a folder included.
 pub fn remove_leaf(path: &Path) -> io::Result<()> {
-    refuse_acting_through(path)?;
-    std::fs::remove_file(path)
+    cmdr_fs::disk::remove_file(path)
 }
 
 /// The POSIX arm of `crate::rename_local_exclusive_at`: each app path's bytes, each escape
@@ -1142,6 +1141,10 @@ impl Volume for LocalPosixVolume {
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move { crate::streams::resume_read_stream(self.os_path(path)?, version, offset).await })
+    }
+
+    fn sync_app_at<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
+        Box::pin(self.sync_app_at_impl(path))
     }
 
     /// A local write lands its chunks in order with `write_all`, so its

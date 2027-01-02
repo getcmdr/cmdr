@@ -61,6 +61,8 @@
     import { createSearchLifecycle } from './search-lifecycle.svelte'
     import { createSearchRunners } from './search-runners'
     import { readSearchText, tagExamples } from './search-tags'
+    import { parseWords } from './words'
+    import { searchAutoApplyDelayMs } from './auto-apply-delay'
     import { createCoverageCta } from './coverage-cta.svelte'
     import { createIndexLoadHint } from './index-load-hint.svelte'
     import { persistRecentSearch, promoteResultsToPane, takeAutoPromote } from './snapshot-promotion'
@@ -226,6 +228,13 @@
     // the switch. The backend refuses the call anyway; this only keeps the dialog honest.
     const aiBlocked = $derived(aiEnabled && aiProvider === 'cloud' && cloudConsentState.accepted !== true)
     const inputsDisabled = $derived(!lifecycle.isIndexAvailable)
+    /** What the images' own text is searched for: as typed, without a phrase's quotation marks. */
+    const imageQuery = $derived.by(() => {
+        const mode = searchQueryState.getMode()
+        const { name, hasTagWord } = readSearchText(getQuery(), mode)
+        if (hasTagWord) return ''
+        return mode === 'filename' ? parseWords(name).phrase : name
+    })
 
     /**
      * "Show all in main window" (⌥⏎): promote the results into a pane, hand the id to the
@@ -365,6 +374,8 @@
         visibleChips: { size: true, date: true, scope: true, pattern: true },
         showPathColumn: true,
 
+        filenamePlaceholder: tString('search.placeholder.filename'),
+        autoApplyDelayMs: searchAutoApplyDelayMs,
         runHintCopy: tString('search.runHint'),
         // The run button voices what Enter does that the debounce won't: reach past the
         // index into folders that aren't indexed yet (Decision 7).
@@ -440,7 +451,7 @@
     })
 </script>
 
-{#snippet resultsNotices({ hasSearched, rerun }: ResultsNoticeContext)}
+{#snippet resultsNotices({ hasSearched, rowsAreCurrent, rerun }: ResultsNoticeContext)}
     <!-- The wait, and then the verdict. `hasSearched` retires the hint the moment
          `QueryResults` starts speaking for the same wait itself, so the dialog never
          says it twice. -->
@@ -459,6 +470,7 @@
          the toggle off, then the same run again. -->
     <HiddenMatchesNotice
         count={getHiddenInSystemDirs()}
+        isCurrent={rowsAreCurrent}
         folderListTooltip={lifecycle.systemDirExcludeTooltip}
         onShow={() => {
             setExcludeSystemDirs(false)
@@ -470,7 +482,7 @@
 {#snippet imageResults()}
     <!-- A search by tag asks nothing of the words inside images. -->
     <ImageSearchResults
-        query={readSearchText(getQuery()).hasTagWord ? '' : getQuery()}
+        query={imageQuery}
         volumeId={searchVolume.volumeId}
         mountRoot={searchVolume.mountRoot}
         isNetwork={searchVolume.isNetwork}

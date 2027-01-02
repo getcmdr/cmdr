@@ -438,7 +438,7 @@ impl DiskImage {
 
     /// Creates and attaches a FAT32 or exFAT image on an MBR disk, for the hand-run modules
     /// the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `external_drive_fixture`,
-    /// `fat_attributes_hand_run`).
+    /// `fat_attributes_hand_run`, `fat_merge_hand_run`, `fat_delete_hand_run`).
     ///
     /// ❌ Never call this from a test outside that list, and never from a lane: the FSKit
     /// `msdos` unmount is the kernel-panic surface. Attach once, detach once. `fs` must be one of the two `Legacy`

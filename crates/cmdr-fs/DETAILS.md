@@ -178,30 +178,30 @@ the next section.
   `PortabilityWarning`, the typed warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose
   for the user: no edge whitespace, control character, or invisible bidi, zero-width, or format character, so the name a
   review shows is the name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`;
-  the index and the app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker),
-  `filesystem_kind.rs`, `path_locations.rs` (how many PLACES a set of directories amounts to), `path_hash.rs` (the fixed
-  64-bit folder-path hash two resident maps key on instead of the path: search's importance weights and the media
-  coverage score cache), `git_meta` (what a git portal row's Size cell states), `restic_meta` (a restic snapshot row's
-  host, tags, and paths), `share_meta` (a share-list row's server-set description, and a SAVED share's place, status,
-  account, and pin as `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address, status, account, and
-  the row's own id; also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a
-  share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
-  `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule, and edits, plus
-  `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't ask": § "Finder tag
-  names"), `name_filter.rs` (the house `*.jpg, !*.tmp` filter: Synchronize folders and a copy's "Only some files" ask
-  it), `copy_filter.rs` (`CopyFilter`: that filter as a copy asks it, files only, a `._name` following `name`),
-  `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs` (the ONE
-  "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the SMB
-  spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's own key, which
-  the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS, lowercase on
-  Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper a log site
-  marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too; `LogDetail` for
-  external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own; `log_error`, the
-  `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause typed for it,
-  and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the crates' named doors
-  for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded OS folder, a
-  database's or log's own sibling; ❌ never app text, which crosses typed; the app keeps its own twin for launch text;
-  `app-path-std-bridge`'s ban doesn't match them), `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path`
+  the index and the app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker, and whose sync app
+  holds a path), `filesystem_kind.rs`, `path_locations.rs` (how many PLACES a set of directories amounts to),
+  `path_hash.rs` (the fixed 64-bit folder-path hash two resident maps key on instead of the path: search's importance
+  weights and the media coverage score cache), `git_meta` (what a git portal row's Size cell states), `restic_meta` (a
+  restic snapshot row's host, tags, and paths), `share_meta` (a share-list row's server-set description, and a SAVED
+  share's place, status, account, and pin as `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address,
+  status, account, and the row's own id; also home to `ServerProtocol` and `ShareListAccount`, which the app
+  re-exports), `share_list` (why a share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and
+  `ShareListRefusal`, the `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule,
+  and edits, plus `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't
+  ask": § "Finder tag names"), `name_filter.rs` (the house `*.jpg, !*.tmp` filter: Synchronize folders and a copy's
+  "Only some files" ask it), `copy_filter.rs` (`CopyFilter`: that filter as a copy asks it, files only, a `._name`
+  following `name`), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash),
+  `name_fold.rs` (the ONE "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict
+  buckets, the SMB spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's
+  own key, which the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS,
+  lowercase on Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper
+  a log site marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too;
+  `LogDetail` for external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own;
+  `log_error`, the `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause
+  typed for it, and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the
+  crates' named doors for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded
+  OS folder, a database's or log's own sibling; ❌ never app text, which crosses typed; the app keeps its own twin for
+  launch text; `app-path-std-bridge`'s ban doesn't match them), `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path`
   (`resolve_typed_with`: text a person or an agent typed, turned into an app path with each `..` answered by the volume
   through `TypedPathHost`; a relative input's leading `..`s go up by text; § "Typed `..`: the volume answers it"),
   `typed_destination` (`resolve_destination`: the transfer dialog's destination box as the place on its volume a write
@@ -866,6 +866,14 @@ it can't panic a release build.
   within a folder. The root is followed when it's a link, as `walkdir`'s default; a link below it never is. An
   unopenable folder is one `WalkError` at its own depth, and the walk goes on. **Each path comes out once**: a second
   row of one spelling (`listed_once.rs`) is an item no path reaches, kept in `Walk::unreached` instead of handed out.
+- **`remove_empty_dir` is the one way to remove a folder nobody means to empty.** macOS's `rmdir` calls a folder empty
+  that holds only `._` files, and deletes them, on APFS too, so a file that was skipped, kept, or arrived meanwhile went
+  with its folder. On a Mac it lists first and refuses with the OS's own "not empty"; Linux and Windows refuse by
+  themselves. A `._` file that lands between the look and the call still goes: nothing in macOS's API closes that gap. A
+  folder nobody may list stays, since what's in it can't be told. The cost is one open, read, and close per folder:
+  about 0.4 s over 20,000 empty folders on APFS (1.3 s → 1.7 s for the removals alone, medians of five alternating runs,
+  a shared 16-core Mac, macOS 27.2, 2027-01-02). The `operations-removals` check refuses a bare call here, in
+  `cmdr-local`, and in `cmdr-operations`.
 - **`remove_dir_all` is `std`'s algorithm over the tolerant stream**: descriptor-relative (`openat` `O_NOFOLLOW`,
   `unlinkat`), so a folder swapped for a link mid-delete can't redirect it (CVE-2022-21658); a link at the root is
   removed, never followed; a child that vanished meanwhile is fine.
@@ -3113,9 +3121,12 @@ would drift apart.
 
 ❌ Never a physical disk, and never a new FAT or exFAT image: an FSKit `msdos` unmount kernel-panicked a Mac
 (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`). `CreateFs::LegacyFat32` / `LegacyExFat` exist only for the hand-run
-modules the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture` and
-`cmdr-local`'s `fat_attributes_hand_run`), through `DiskImage::attach_legacy_fat_fixture`, one attach and one detach per
-test.
+modules the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture`,
+`cmdr-local`'s `fat_attributes_hand_run`, and `cmdr-operations`' `fat_merge_hand_run` and `fat_delete_hand_run`),
+through `DiskImage::attach_legacy_fat_fixture`, one attach and one detach per test. ❌ And never a bare `rmdir` on a
+folder there that holds only `._` files: a FAT32 test hung in the kernel on one and could no longer be stopped, so its
+image stayed mounted and kept the session lock (macOS 27.2.1, 2027-01-02, the refused `removeDirectory` was the last
+call in the `msdos` driver's log).
 
 - **The session.** `DiskImageSession::acquire()` takes an exclusive `flock` on `$TMPDIR/cmdr-disk-image-tests.lock` and
   hands back an `Arc`; every `DiskImage` holds a clone, so no image exists without the lock. The lock sits on its own

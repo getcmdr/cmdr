@@ -301,3 +301,18 @@ fn the_panic_net_removes_a_locked_or_deny_delete_copy() {
     assert!(!locked.exists() && !acl.exists(), "both copies are gone");
     assert!(!dir.exists(), "and so is the folder they were made in");
 }
+
+/// A `._` file that came into a folder the copy made is somebody else's, like any newcomer.
+#[test]
+fn the_panic_net_keeps_a_folder_somebody_put_a_dotted_file_into() {
+    let tmp = create_temp_dir("net-dotted");
+    let dir = tmp.join("made");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("._theirs"), b"the only copy").unwrap();
+
+    let mut tx = CopyTransaction::new();
+    tx.record_dir(dir.clone());
+    drop(tx);
+
+    assert_eq!(fs::read(dir.join("._theirs")).unwrap(), b"the only copy");
+}

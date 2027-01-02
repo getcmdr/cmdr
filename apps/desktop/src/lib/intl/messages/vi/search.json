@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Các từ trong tên tệp hoặc thư mục, hay ? và *",
+  "@search.placeholder.filename": {
+    "sourceHash": "f281c1a"
+  },
   "search.runHint": "Nhấn Enter để tìm kiếm",
   "@search.runHint": {
     "sourceHash": "406d32e"

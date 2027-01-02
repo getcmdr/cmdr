@@ -4,8 +4,9 @@
  * Pins:
  * - D1: Searching state renders the project's normal spinner (`.spinner`), not the
  *   glowing-dot pulse. The "Searching…" label sits underneath.
- * - D2: When `isSearching` is true post-debounce, the result list area is REPLACED
- *   by the spinner + label (no rows visible during the active fetch).
+ * - D2: When `isSearching` is true for a run somebody asked for, the result list area is
+ *   REPLACED by the spinner + label. An auto-applied run keeps the rows
+ *   (`QueryDialog.waiting.svelte.test.ts`).
  * - D3: Status bar is EMPTY while the content area shows "Searching…".
  * - D4: No-results state: content shows `No files match these criteria:` followed
  *   by a bulleted list of the active criteria. Status bar empty.

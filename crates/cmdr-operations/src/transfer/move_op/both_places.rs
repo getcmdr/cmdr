@@ -194,6 +194,20 @@ fn check(
     is_where_it_was_picked(source, original)
 }
 
+/// Whether `copy` holds what `original` does. Anything that can't be read on this device says no.
+pub(super) fn holds_the_bytes_of(copy: &Path, original: &Path) -> bool {
+    let Ok(size) = fs::symlink_metadata(original).map(|metadata| metadata.len()) else {
+        return false;
+    };
+    let same = read_on_device(&SystemFiles, original, |left| {
+        read_on_device(&SystemFiles, copy, |right| {
+            have_the_same_bytes(left, right, size, &|| false, &|_| {})
+        })
+        .map_err(|_| io::Error::other("the copy"))
+    });
+    same.unwrap_or(false)
+}
+
 /// [`check`] for two links, which lead to `leads_to`, both. ❌ Nothing here follows either of them: what's behind them
 /// is no part of the move.
 fn check_link(

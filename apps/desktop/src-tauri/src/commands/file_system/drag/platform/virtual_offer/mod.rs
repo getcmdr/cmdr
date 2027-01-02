@@ -154,7 +154,9 @@ pub(super) fn win32_code_for(error: &VolumeError) -> u32 {
         VolumeError::DeviceDisconnected(_) | VolumeError::NotConnected(_) | VolumeError::DeviceSessionReset(_) => {
             ERROR_DEVICE_NOT_CONNECTED
         }
-        VolumeError::ConnectionTimeout(_) | VolumeError::PauseOutlasted(_) => ERROR_SEM_TIMEOUT,
+        VolumeError::ConnectionTimeout(_) | VolumeError::AnswerCutOff(_) | VolumeError::PauseOutlasted(_) => {
+            ERROR_SEM_TIMEOUT
+        }
         VolumeError::Cancelled(_) => ERROR_CANCELLED,
         _ => ERROR_READ_FAULT,
     }

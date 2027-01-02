@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Palavras de nomes e pastas (ou * e ?)",
+  "@search.placeholder.filename": {
+    "sourceHash": "f281c1a"
+  },
   "search.runHint": "Pressione Enter para buscar",
   "@search.runHint": {
     "sourceHash": "406d32e"

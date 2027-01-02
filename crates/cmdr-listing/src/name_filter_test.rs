@@ -31,6 +31,16 @@ fn a_plain_pattern_matches_anywhere_in_the_name_ignoring_case() {
     assert!(!matches("xls", "Annual report.pdf"));
 }
 
+/// ⌘F reads plain text as words (#2674); the filter's stays one piece, its marks and spaces included.
+#[test]
+fn a_plain_pattern_with_a_space_is_one_piece_of_the_name() {
+    assert!(matches("holiday ph", "My holiday photos.zip"));
+    assert!(!matches("photos holiday", "My holiday photos.zip"));
+    assert!(!matches("holiday  ph", "My holiday photos.zip"));
+    assert!(matches("\"holiday", "My \"holiday\" photos.zip"));
+    assert!(!matches("\"holiday ph\"", "My holiday photos.zip"));
+}
+
 #[test]
 fn a_pattern_ignores_unicode_form() {
     // Decomposed "é" (e + U+0301) in the name, composed in the pattern, and back.

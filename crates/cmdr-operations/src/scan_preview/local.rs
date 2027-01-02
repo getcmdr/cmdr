@@ -22,6 +22,7 @@ use super::super::types::{
 };
 use super::name_tally::NameTally;
 use super::settle_failed_preview;
+use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::volume::CopyScanResult;
 
 /// Internal function that runs the scan preview in a background thread.
@@ -162,7 +163,10 @@ pub(crate) fn run_scan_preview(
             probe: &online_only_probe,
             seen: &online_only_seen,
         };
-        let sidecars = cmdr_fs::apple_double::SidecarRule::new();
+        let sidecars = match purpose {
+            ScanPreviewPurpose::Delete => SidecarRule::listing_all(),
+            ScanPreviewPurpose::Transfer | ScanPreviewPurpose::Compress => SidecarRule::new(),
+        };
         let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
         let ctx = WalkContext {
             // Whether an operation goes on without it is the operation's, whose own walk then asks.

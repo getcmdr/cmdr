@@ -56,7 +56,7 @@ pub(super) use dir_remap::apply_dir_remap;
 pub(super) use folder_metadata::apply_created_dirs_metadata;
 use rollback::roll_back_and_report;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
-pub(super) use settle::{JournalDestUnder, LoopTotals, leave_out_brought, leave_out_failed};
+pub(super) use settle::{JournalDestUnder, LoopTotals, leave_out_failed, leave_out_staged_nothing};
 use settle::{
     commit_journaling_created_dirs, fail_keeping_displaced_aside, leave_out_unwalked, leave_unreadable_out,
     stop_keeping_displaced_aside,

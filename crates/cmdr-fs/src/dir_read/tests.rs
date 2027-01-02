@@ -173,3 +173,39 @@ fn remove_dir_all_finishes_through_refused_closes() {
     platform::remove_dir_all_closing_with(&target, refuse_like_a_departed_drive).expect("remove");
     assert!(!target.exists());
 }
+
+#[test]
+fn an_empty_folder_goes_and_one_with_only_a_dotted_file_stays() {
+    use crate::os_error::OsErrorClass;
+    let dir = TestDir::new("remove_empty_dir");
+    let folder = dir.join("folder");
+    fs::create_dir(&folder).expect("mkdir");
+    fs::write(folder.join("._x"), b"the only copy").expect("write");
+
+    let refused = remove_empty_dir(&folder).expect_err("it holds a file");
+
+    assert_eq!(refused.kind(), io::ErrorKind::DirectoryNotEmpty);
+    // With the OS's own code, which a volume's caller reads it by.
+    assert_eq!(OsErrorClass::of_io(&refused), Some(OsErrorClass::NotEmpty));
+    fs::remove_file(folder.join("._x")).expect("still there");
+    remove_empty_dir(&folder).expect("empty now");
+    let gone = remove_empty_dir(&folder).expect_err("nothing there");
+    assert_eq!(gone.kind(), io::ErrorKind::NotFound);
+}
+
+/// Looking into a link looks into what it leads to, so the answer is about the link: never "gone" for
+/// a dangling one, never "not empty" for a full target.
+#[cfg(unix)]
+#[test]
+fn a_link_is_no_empty_folder_wherever_it_leads() {
+    let dir = fixture();
+    fs::create_dir(dir.join("empty")).expect("mkdir");
+    for target in ["sub", "empty", "nowhere", "a.txt"] {
+        let link = dir.join("link");
+        std::os::unix::fs::symlink(dir.join(target), &link).expect("symlink");
+        let refused = remove_empty_dir(&link).expect_err("a link");
+        assert_eq!(refused.kind(), io::ErrorKind::NotADirectory, "{target}");
+        fs::remove_file(&link).expect("the link stays");
+    }
+    assert!(dir.join("empty").exists() && dir.join("sub/b.txt").exists());
+}

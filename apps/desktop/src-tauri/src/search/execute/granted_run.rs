@@ -19,9 +19,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::entry::TagRef;
+use cmdr_search::RowMatcher;
 use cmdr_search::RowSet;
 use cmdr_search::arena::reconstruct_path_from_index;
-use cmdr_search::matcher::Candidate;
 use rayon::prelude::*;
 
 use super::coverage::{arena_for_coverage, coverage_kind, coverage_of, coverage_scopes};
@@ -85,7 +85,7 @@ fn run_granted(
     let volume_id = &target.volume_id;
     // The strict guard, whatever the index holds: the arena's own one turns on how many entries the whole
     // drive has.
-    if let Err(e) = CompiledQuery::compile(&query, Evaluator::LiveWalk, &NameRules::host()) {
+    if let Err(e) = CompiledQuery::compile(&query, Evaluator::LiveWalk, &NameRules::host(), None) {
         stream.fail(SearchRunError::Query, e.to_string());
         return;
     }
@@ -168,7 +168,7 @@ fn answer(
     let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
     let index = IndexSource(loaded);
     let source = OnlyInside {
-        left_out: rows_outside(query, &index, &scope, inside)?,
+        left_out: rows_outside(query, &index, &scope, inside, home_dir.as_deref())?,
         index,
     };
     let weights = weights_inside(&target.volume_id, loaded.mount_root.as_deref(), holding_outside);
@@ -205,6 +205,7 @@ fn rows_outside(
     index: &IndexSource<'_>,
     scope: &[(String, String)],
     inside: &Inside,
+    home_dir: Option<&str>,
 ) -> Result<RowSet, SearchError> {
     let arena = index.arena();
     let rows: Vec<usize> = match resolve_scope(index, scope)?.scope {
@@ -212,21 +213,18 @@ fn rows_outside(
         ResolvedScope::Ids(ids) => arena.subtree_rows(&ids.into_iter().collect()),
         ResolvedScope::Nothing => Vec::new(),
     };
-    let compiled = CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host())?;
+    let compiled = CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host(), home_dir)?;
     let prefix = index.path_prefix();
+    let matcher = RowMatcher::new(&compiled, arena, prefix, home_dir);
     let outside: Vec<usize> = rows
         .par_chunks(CHUNK_ROWS)
         .flat_map_iter(|chunk| {
             // A `Regex` of its own per chunk, as the engine's scan has.
-            let compiled = compiled.clone();
-            chunk.iter().copied().filter(move |&row| {
-                compiled.matches(&Candidate {
-                    name: arena.name(row),
-                    is_directory: arena.is_directory(row),
-                    size: arena.size(row),
-                    modified_at: arena.modified_at(row),
-                }) && !inside(&path_of(arena, row, prefix))
-            })
+            let mut matcher = matcher.for_chunk();
+            chunk
+                .iter()
+                .copied()
+                .filter(move |&row| matcher.matches(row) && !inside(&path_of(arena, row, prefix)))
         })
         .collect();
     let mut left_out = RowSet::default();

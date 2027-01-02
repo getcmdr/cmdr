@@ -23,7 +23,7 @@ Shared state, cancel, ETA, and settle contracts: `../../CLAUDE.md`. Copy + move:
 
 ## Must-knows
 
-- **Files first, then directories deepest-first**, so `remove_dir` always finds an empty one. **Not rollbackable**.
+- **Files first, then directories deepest-first**, so each is empty (`remove_empty_dir`). **Not rollbackable**.
 - **Both walkers reuse the scan-preview cache via `config.preview_id`** and emit identical events; on a hit an initial
   `phase: Deleting` event keeps the FE's denominator right.
 - **A `preview_id` alone authorizes nothing.** The LOCAL walker deletes `scan_result.files` as is, so bind with

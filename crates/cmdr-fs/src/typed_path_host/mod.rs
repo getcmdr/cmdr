@@ -155,6 +155,7 @@ impl GoToHost for AppHost {
                     Ok(is_directory) => Some(is_directory),
                     Err(
                         err @ (VolumeError::ConnectionTimeout(_)
+                        | VolumeError::AnswerCutOff(_)
                         | VolumeError::NotConnected(_)
                         | VolumeError::DeviceDisconnected(_)
                         | VolumeError::DeviceSessionReset(_)),

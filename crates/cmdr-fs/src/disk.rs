@@ -177,17 +177,10 @@ pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
 /// As [`metadata`].
 pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
     refuse_acting_through(path.as_ref())?;
-    platform::remove_file(&openable(path.as_ref())?)
-}
-
-/// `std::fs::remove_dir`: an empty folder.
-///
-/// # Errors
-///
-/// As [`metadata`].
-pub fn remove_dir(path: impl AsRef<Path>) -> io::Result<()> {
-    refuse_acting_through(path.as_ref())?;
-    fs::remove_dir(openable(path.as_ref())?)
+    platform::remove_file(&openable(path.as_ref())?)?;
+    #[cfg(any(test, feature = "testing"))]
+    crate::testing::sidecar_drive::take_its_sidecar(path.as_ref());
+    Ok(())
 }
 
 /// `std::fs::set_permissions`.

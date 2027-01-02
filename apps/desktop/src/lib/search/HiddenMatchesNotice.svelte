@@ -21,16 +21,18 @@
     interface Props {
         /** Matches only the toggle hid in the last run; 0 renders nothing. */
         count: number
+        /** Whether the count is the current text's. While it isn't, the line keeps its height and says nothing. */
+        isCurrent?: boolean
         /** The full list of hidden folder names as tooltip HTML (`system-dir-tooltip.ts`). */
         folderListTooltip: string
         /** Turns the toggle off and re-runs the search. */
         onShow: () => void
     }
 
-    const { count, folderListTooltip, onShow }: Props = $props()
+    const { count, isCurrent = true, folderListTooltip, onShow }: Props = $props()
 </script>
 
-<div class="hidden-matches" class:is-empty={count === 0} role="status">
+<div class="hidden-matches" class:is-empty={count === 0} class:is-waiting={!isCurrent} role="status">
     {#if count > 0}
         <span class="message type-caption" use:tooltip={{ html: folderListTooltip }}>
             {tString('search.hiddenInBoringFolders.message', { count, countText: formatNumber(count) })}
@@ -51,6 +53,11 @@
         border-bottom: 1px solid var(--color-border-subtle);
         background: var(--color-bg-secondary);
         flex-shrink: 0;
+    }
+
+    /* Hidden from the mouse and screen readers too, unlike a mere fade. */
+    .hidden-matches.is-waiting > :global(*) {
+        visibility: hidden;
     }
 
     /* Nothing to say: collapse completely. Still mounted, so the live region survives. */

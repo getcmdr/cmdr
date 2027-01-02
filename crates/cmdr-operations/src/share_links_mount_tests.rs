@@ -498,7 +498,7 @@ async fn smb_integration_no_single_call_through_a_real_mount_reaches_a_links_tar
         };
         use cmdr_fs::disk;
         refused("a removal", disk::remove_file(&link));
-        refused("a folder's removal", disk::remove_dir(at("empty")));
+        refused("a folder's removal", cmdr_fs::dir_read::remove_empty_dir(&at("empty")));
         refused("a rename", disk::rename(&link, at("elsewhere")));
         refused("a replace", disk::rename(at("a"), &link));
         refused(

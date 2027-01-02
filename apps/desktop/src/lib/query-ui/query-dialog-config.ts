@@ -214,6 +214,11 @@ export interface ResultsNoticeContext {
    */
   hasSearched: boolean
   /**
+   * Whether the rows on screen answer what the bar asks. While typing they can be the
+   * question's before, and a count that came with them has to go quiet.
+   */
+  rowsAreCurrent: boolean
+  /**
    * Re-runs the current query the way the ⏎ button does. For a notice whose action
    * changes a filter (Search's "Show them" under hidden matches): changing it alone
    * would leave the user looking at the answer that prompted the click.
@@ -272,6 +277,16 @@ export interface QueryDialogConfig<E = unknown> {
    * `queryUi.bar.runHint` default.
    */
   runHintCopy?: string
+  /**
+   * What the empty bar says in Filename mode, for a dialog whose text means more than one pattern
+   * (Search's words). Omit it to take the shared `queryUi.bar.placeholder.filename`.
+   */
+  filenamePlaceholder?: string
+  /**
+   * How long typing has to rest before the query runs by itself, for what the bar holds. Omit it to
+   * take the shared `SEARCH_AUTO_APPLY_DEBOUNCE_MS`.
+   */
+  autoApplyDelayMs?: (query: string) => number
   /**
    * Overrides the run button's tooltip and accessible name (filename / regex modes; AI
    * mode keeps its own). Search sets it so the button VOICES what Enter does that
@@ -351,7 +366,7 @@ export interface QueryDialogConfig<E = unknown> {
   loadMore: (page: QueryPage) => Promise<QueryAnswer | null>
 
   /**
-   * The bar emptied with no filter standing, so the runner dropped the results. A consumer
+   * The runner dropped the results (the bar emptied, or the mode, scope, or drive changed). A consumer
    * that remembers the run behind them for `loadMore` forgets it here.
    */
   onResultsCleared?: () => void

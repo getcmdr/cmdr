@@ -3,6 +3,10 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
+  "search.placeholder.filename": "Woorden uit namen en mappen, of * en ?",
+  "@search.placeholder.filename": {
+    "sourceHash": "f281c1a"
+  },
   "search.runHint": "Druk op Enter om te zoeken",
   "@search.runHint": {
     "sourceHash": "406d32e"

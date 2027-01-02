@@ -4,6 +4,7 @@ use super::{LocalPosixVolume, rename_local_exclusive};
 use crate::rename_volume_error;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::dir_read::hidden_loops::refuse_acting_through;
+use cmdr_fs::dir_read::remove_empty_dir;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{CancellationToken, VolumeError};
 use std::future::Future;
@@ -32,15 +33,15 @@ impl LocalPosixVolume {
                     );
                     VolumeError::from_io_at(&e, &abs_path)
                 })?;
-                let result = refuse_acting_through(&abs_path).and_then(|()| match metadata.is_dir() {
-                    true => std::fs::remove_dir(&abs_path),
-                    false => std::fs::remove_file(&abs_path),
-                });
+                let result = match metadata.is_dir() {
+                    true => remove_empty_dir(&abs_path),
+                    false => super::remove_leaf(&abs_path),
+                };
                 result.map_err(|e| {
                     log::warn!(
                         target: "local_posix",
                         "delete: {} {} failed: {} (kind={:?}, errno={:?})",
-                        if metadata.is_dir() { "remove_dir" } else { "remove_file" },
+                        if metadata.is_dir() { "remove_empty_dir" } else { "remove_file" },
                         LogPrivate::path(&abs_path),
                         e,
                         e.kind(),
@@ -64,8 +65,7 @@ impl LocalPosixVolume {
         Box::pin(async move {
             let abs_path = abs_path?;
             spawn_blocking(move || {
-                let removed = refuse_acting_through(&abs_path).and_then(|()| std::fs::remove_dir(&abs_path));
-                removed.map_err(|e| {
+                remove_empty_dir(&abs_path).map_err(|e| {
                     if e.kind() == io::ErrorKind::NotADirectory {
                         return VolumeError::NotFound(abs_path.to_string_lossy().into_owned());
                     }

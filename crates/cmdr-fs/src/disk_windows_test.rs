@@ -82,7 +82,7 @@ fn every_call_acts_on_the_file_it_names() {
 
     disk::create_dir(at("sub.")).unwrap();
     assert!(disk::is_dir(at("sub.")) && !disk::exists(at("sub")));
-    disk::remove_dir(at("sub.")).unwrap();
+    crate::dir_read::remove_empty_dir(&at("sub.")).unwrap();
 
     assert_eq!(std::fs::read_to_string(at("notes")).unwrap(), "the neighbor");
 }

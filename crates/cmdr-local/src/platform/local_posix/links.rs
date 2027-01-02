@@ -36,6 +36,14 @@ impl LocalPosixVolume {
         RealPath::of_native(real, |real| app_path_at(&cmdr_fs::name_fold::without_data_volume(real)))
     }
 
+    /// Whose File Provider folder `path` is in: a link may lead into one.
+    pub(super) async fn sync_app_at_impl(&self, path: &AppPath) -> Option<String> {
+        let native = self.os_path(path).ok()?;
+        spawn_blocking(move || cmdr_fs::file_provider::sync_app_holding(&native))
+            .await
+            .expect("spawn_blocking sync app closure doesn't panic and the task is uncancelable")
+    }
+
     /// `symlink(2)`: refuses an occupied name by itself, and stores the target
     /// as given. A filesystem with no links answers `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS`, or
     /// (Linux's exFAT and FAT) `EPERM`, all of which mean "can't hold it"

@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
 use cmdr_fs::pluralize::pluralize_grouped;
-use cmdr_fs::volume::{HttpEntityVersion, SourceVersion, StreamLength, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{HttpEntityVersion, HttpValidators, SourceVersion, StreamLength, VolumeError, VolumeReadStream};
 use http::StatusCode;
 
 use super::S3Volume;
@@ -102,19 +102,21 @@ impl S3ReadStream {
     /// Why a body that just ended is a cut rather than the end of the object:
     /// it stopped short of the length the server named. `None` for a whole
     /// body, or one whose length nobody named.
+    ///
+    /// A connection that broke mid-body is said the same way, so its cut names how far
+    /// it got, and one that broke once every byte was here ends cleanly.
     fn ended_short(&self) -> Option<VolumeError> {
         let total = self.total?;
         let reached = self.offset + self.read;
-        (reached < total).then(|| VolumeError::IoError {
-            message: ErrorDetail::path_then(
+        (reached < total).then(|| {
+            VolumeError::AnswerCutOff(ErrorDetail::path_then(
                 self.path.as_str(),
                 format!(
                     ": the server named {} and the body ended after {}",
                     pluralize_grouped(total, "byte"),
                     pluralize_grouped(reached, "byte")
                 ),
-            ),
-            raw_os_error: None,
+            ))
         })
     }
 }
@@ -128,6 +130,9 @@ impl VolumeReadStream for S3ReadStream {
                 // the whole body: a multi-GB download has no total ceiling.
                 let chunk = match tokio::time::timeout(REQUEST_BUDGET, body.chunk()).await {
                     Ok(Some(Ok(chunk))) => chunk,
+                    Ok(Some(Err(VolumeError::AnswerCutOff(_)))) if self.total.is_some() => {
+                        return self.ended_short().map(Err);
+                    }
                     Ok(Some(Err(e))) => return Some(Err(e)),
                     Ok(None) => return self.ended_short().map(Err),
                     Err(_elapsed) => return Some(Err(VolumeError::ConnectionTimeout(self.path.clone().into()))),
@@ -190,7 +195,12 @@ impl S3Volume {
         let modified_at = stored_mtime(opened.header(MTIME_HEADER), opened.header("last-modified"));
         let carried = carried_from_headers(opened.header(BTIME_HEADER), opened.header(MODE_HEADER));
         let version_of = |total: Option<u64>| {
-            total.and_then(|total| HttpEntityVersion::of(opened.header("etag"), opened.header("last-modified"), total))
+            let said = HttpValidators {
+                etag: opened.header("etag"),
+                last_modified: opened.header("last-modified"),
+                date: opened.header("date"),
+            };
+            HttpEntityVersion::of(said, total?)
         };
         match answered {
             Answered::Window { total, skip } => Ok(S3ReadStream {

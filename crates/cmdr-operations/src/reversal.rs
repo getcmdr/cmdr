@@ -416,7 +416,7 @@ pub(crate) fn reverse_copy_transaction(transaction: &mut CopyTransaction) -> Rev
 
 /// Remove a directory this operation created, but only once it's empty.
 ///
-/// **Establishes the emptiness itself** rather than reading it off `remove_dir`'s
+/// **Establishes the emptiness itself** rather than reading it off the removal's
 /// refusal, so a non-empty directory is reported as the honest `DirNotEmpty`
 /// instead of a generic failure. A directory holding something the operation
 /// didn't write (a file the user dropped in, a neighbour a drifted sibling kept
@@ -434,6 +434,10 @@ pub(crate) fn remove_local_dir_if_empty(dir: &Path, removals: &dyn Removals) -> 
         Ok(()) => ItemResult::Reversed,
         Err(RemovalRefusal::Io(e)) if e.kind() == io::ErrorKind::NotFound => {
             ItemResult::Skipped(SkipReason::AlreadyGone)
+        }
+        // Something arrived after the look above.
+        Err(RemovalRefusal::Io(e)) if e.kind() == io::ErrorKind::DirectoryNotEmpty => {
+            ItemResult::Skipped(SkipReason::DirNotEmpty)
         }
         Err(RemovalRefusal::Locked) => ItemResult::Skipped(SkipReason::Locked),
         Err(RemovalRefusal::Io(e)) => ItemResult::Skipped(refusal_reason(&e)),

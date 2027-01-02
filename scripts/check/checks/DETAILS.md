@@ -2408,6 +2408,11 @@ that deletes, renames, or replaces, per file, with what proves it's safe there. 
 `operations-removals-allowlist.json`, or one more of a name, fails, and the message points to
 `crates/cmdr-operations/src/removal/`. It takes ~0.1 s.
 
+**No entry allows a bare folder removal** (`remove_dir`, `rmdir`), here or in `cmdr-fs` and `cmdr-local`: macOS's takes
+a folder that holds only `._` files for empty and deletes them, so `cmdr_fs::dir_read::remove_empty_dir` is the one way.
+The few calls that are no person's folder, or Windows', are in `bareFolderRemovalsAllowed`, each with why. Not seen: the
+app's own crate, and an `unlinkat` with `AT_REMOVEDIR`.
+
 **It can't tell whether a reason is true.** It makes sure that somebody wrote one, and that a review sees it change. A
 reason names the proof (the stamp compared, the record that Cmdr made the file, the person's answer), ❌ not what the
 call does. `TODO: ` marks one that still needs its proof named, and the success message counts those.
@@ -2459,7 +2464,8 @@ this crate's usual test gate.
   `r#delete` or `.delete::<>()`.
 - What empties a file by writing it (`disk::create`, `truncate(true)`, a write in place on an object store).
 - Carbon's trash call and Finder's, which go by a looked-up symbol and an Apple event, and what a macro builds.
-- Everything below the engine: `cmdr-archive`, `cmdr-local`, `cmdr-operation-log`, and the backends.
+- Everything below the engine, bare folder removals aside: `cmdr-archive`, `cmdr-local`, `cmdr-operation-log`, and the
+  backends.
 
 ## Two-way module pairs
 
@@ -2598,9 +2604,10 @@ lane.
   every `diskImageHandRunTestAtoms` entry. A run that selects zero tests fails, since a moved module would otherwise
   read as a clean run.
 - **❌ Never the FAT/exFAT tests** (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture`, `cmdr-local`'s
-  `fat_attributes_hand_run`). An FSKit `msdos` unmount kernel-panicked a Mac
-  (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`), so they stay hand-run. The filter SUBTRACTS them rather than
-  merely not naming them, so nextest keeps them out whatever a later atom in the union spells.
+  `fat_attributes_hand_run`, `cmdr-operations`' `fat_merge_hand_run` and `fat_delete_hand_run`). An FSKit `msdos`
+  unmount kernel-panicked a Mac (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`), so they stay hand-run. The filter
+  SUBTRACTS them rather than merely not naming them, so nextest keeps them out whatever a later atom in the union
+  spells.
 - **No lock in the runner.** Each real-image test holds the machine-wide `flock` for its whole body, which keeps two
   worktrees' runs apart; the Go runner taking the same lock would block its own nextest processes. Within one run, the
   `disk-image` nextest group runs one test at a time.

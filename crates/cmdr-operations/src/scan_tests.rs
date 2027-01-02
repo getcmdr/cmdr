@@ -53,8 +53,8 @@ fn plain_walk_context<'a>() -> WalkContext<'a, String> {
 }
 
 /// A volume with native xattrs, where no `._` file is anyone's sidecar.
-pub(super) static NO_SIDECARS: std::sync::LazyLock<cmdr_fs::apple_double::SidecarRule> =
-    std::sync::LazyLock::new(|| cmdr_fs::apple_double::SidecarRule::with_probe(|_| false));
+pub(super) static NO_SIDECARS: std::sync::LazyLock<SidecarRule> =
+    std::sync::LazyLock::new(|| SidecarRule::with_probe(|_| false));
 
 fn walk_for_test(sources: &[PathBuf]) -> Vec<(PathBuf, CopyScanResult)> {
     let mut files = Vec::new();
