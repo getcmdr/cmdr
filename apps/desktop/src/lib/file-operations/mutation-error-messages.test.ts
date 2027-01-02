@@ -33,6 +33,7 @@ const VOLUME_CASES: VolumeError[] = [
   { type: 'readOnly', data: 'mounted read-only' },
   { type: 'storageFull', data: { message: 'STATUS_DISK_FULL' } },
   { type: 'connectionTimeout', data: 'no reply in 10s' },
+  { type: 'answerCutOff', data: '/a.bin' },
   { type: 'cancelled', data: 'Operation cancelled by user' },
   { type: 'isADirectory', data: '/Volumes/share/album' },
   { type: 'notADirectory', data: '/Volumes/share/album/notes' },

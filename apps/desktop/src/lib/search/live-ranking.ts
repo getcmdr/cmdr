@@ -19,6 +19,7 @@
  * a forked MATCHING rule would (`src-tauri/src/search/CLAUDE.md`).
  */
 
+import { joinPath } from '#lib/path/grammar.js'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { SearchMode } from '#lib/query-ui/query-filter-state.svelte.js'
 import { getPlatform } from '#lib/platform/index.js'
@@ -93,7 +94,7 @@ function typedPath({ query, mode, caseSensitive }: RankOptions): string | null {
 
 /** Whether `path` is `entry`'s whole path, in full or from `~` as its row shows it. */
 function isWholePath(entry: SearchResultEntry, path: string, caseSensitive: boolean): boolean {
-  const shown = path.startsWith('~') ? `${entry.parentPath}/${entry.name}` : entry.path
+  const shown = path.startsWith('~') ? joinPath(entry.parentPath, entry.name) : entry.path
   return fold(shown, caseSensitive) === path
 }
 

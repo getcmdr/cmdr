@@ -35897,6 +35897,18 @@ export type VolumeError =
   // Connection timed out.
   | { type: 'connectionTimeout'; data: string }
   /**
+   *  The server answered, and its answer ended before it was whole: the connection
+   *  broke mid-body, or the body stopped short of the length the server named.
+   *
+   *  A transport fault, and its own one, ❌ never a [`ConnectionTimeout`](Self::ConnectionTimeout):
+   *  a server that answers each time and always stops at the same byte has nothing more to
+   *  give, so the transfer engine asks a few times and then says the file came incomplete
+   *  (`cmdr-operations` `transfer/retry.rs`), where a silent server is given minutes. ❌ Nor a
+   *  [`DeviceDisconnected`](Self::DeviceDisconnected), which would take a healthy server offline
+   *  for everything else on it. WebDAV and S3.
+   */
+  | { type: 'answerCutOff'; data: string }
+  /**
    *  The server dropped a request that the operation's own pause left silent,
    *  and the backend has already waited for that pause to lift. Carries what
    *  the backend reported, for the technical-details panel.
@@ -35905,7 +35917,8 @@ export type VolumeError =
    *  server: the transfer engine runs the file again without spending one of
    *  its retry attempts, so any number of long pauses can't fail a file
    *  (`cmdr-operations` `transfer/retry.rs`). Raised by a WebDAV upload whose
-   *  streaming `PUT` the server cut off mid-pause (`cmdr-webdav` `writes.rs`).
+   *  streaming `PUT` the server cut off mid-pause (`cmdr-webdav` `writes.rs`), and
+   *  by the engine itself for a download (`transfer/checkpoint_stream.rs`).
    */
   | { type: 'pauseOutlasted'; data: string }
   /**

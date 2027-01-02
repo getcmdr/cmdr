@@ -27,7 +27,7 @@ import { hasRunnableQuery } from './query-gates'
 import type { QueryRunner, QueryRunnerDeps, RunOptions } from './query-runner-types'
 import { SEARCH_AUTO_APPLY_DEBOUNCE_MS, type QueryFilterState } from './query-filter-state.svelte'
 import type { LiveRunView, QueryStreamEnd, QueryStreamProgress, QueryStreamSource } from './query-stream'
-import { appendUnseen, MAX_LISTED_RESULTS, nextPageLimit, RESULTS_PAGE_SIZE } from './result-paging'
+import { appendUnseen, MAX_LISTED_RESULTS, nextPageLimit, type QueryAnswer, RESULTS_PAGE_SIZE } from './result-paging'
 
 /** How long the fields the AI touched stay flashed, so the user sees what changed. */
 export const AI_HIGHLIGHT_FLASH_MS = 1500
@@ -408,6 +408,33 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
     rowsGround = groundNow()
   }
 
+  /** Puts a one-shot run's answer on screen. The caller has checked that it's still the newest run's. */
+  function showAnswer(
+    config: QueryDialogConfig<E>,
+    answer: { result: QueryAnswer; asked: string; fromAiTranslation: boolean; fromAutoApply: boolean },
+  ): void {
+    const { result, asked, fromAiTranslation, fromAutoApply } = answer
+    // One row per path, the rule the live batches and the pages keep: the list keys
+    // its rows by path, and a stale index can answer with one path under two rows.
+    config.state.setResults(appendUnseen([], result.entries))
+    config.state.setTotalCount(result.totalCount)
+    config.state.setCursorIndex(0)
+    // D8: results just landed. ⏎ now owns "go-to-file" (when results > 0). Not when "Don't use the
+    // index" went on meanwhile: this is the index's answer, and ⏎ is the only way to the other one.
+    const isLastWord = !editIsWaiting() && !deps.getConfig().filterChipsExtras.skipIndex
+    if (isLastWord) config.state.setLastDialogEvent('results-arrived')
+    config.state.setLastRunQuery(asked)
+    // The list stays mounted between two answers, so it's still scrolled where the old one was.
+    if (fromAutoApply) deps.scrollCursorIntoView()
+    if (!fromAiTranslation) {
+      // Non-AI search completed cleanly. The AI strip belongs to the previous AI run, so
+      // drop it. AI runs go through `runAiSearch`, which sets the strip and then calls us
+      // with `fromAiTranslation = true`.
+      config.state.setLastAiPrompt(null)
+      config.state.setLastAiCaveat(null)
+    }
+  }
+
   /**
    * Runs the consumer's `runQuery` callback and writes the result into state.
    * `fromAiTranslation` is true only when invoked from `runAiSearch` after the translation
@@ -462,25 +489,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
       // A newer run started while this one was out (a ⏎ walk inside the debounce's
       // answer, or the bar emptied): its list is the one on screen, so this answer goes.
       if (generation !== runGeneration) return
-      // One row per path, the rule the live batches and the pages keep: the list keys
-      // its rows by path, and a stale index can answer with one path under two rows.
-      config.state.setResults(appendUnseen([], result.entries))
-      config.state.setTotalCount(result.totalCount)
-      config.state.setCursorIndex(0)
-      // D8: results just landed. ⏎ now owns "go-to-file" (when results > 0). Not when "Don't use the
-      // index" went on meanwhile: this is the index's answer, and ⏎ is the only way to the other one.
-      const isLastWord = !editIsWaiting() && !deps.getConfig().filterChipsExtras.skipIndex
-      if (isLastWord) config.state.setLastDialogEvent('results-arrived')
-      config.state.setLastRunQuery(asked)
-      // The list stays mounted between two answers, so it's still scrolled where the old one was.
-      if (fromAutoApply) deps.scrollCursorIntoView()
-      if (!fromAiTranslation) {
-        // Non-AI search completed cleanly. The AI strip belongs to the previous AI run, so
-        // drop it. AI runs go through `runAiSearch`, which sets the strip and then calls us
-        // with `fromAiTranslation = true`.
-        config.state.setLastAiPrompt(null)
-        config.state.setLastAiCaveat(null)
-      }
+      showAnswer(config, { result, asked, fromAiTranslation, fromAutoApply })
     } catch (err) {
       // Surface WHY nothing came back. The backend refuses some runs with an actionable
       // message ("Query too broad. Add a filename pattern, size, date, or type filter");

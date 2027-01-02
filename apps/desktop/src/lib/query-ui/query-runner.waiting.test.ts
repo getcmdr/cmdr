@@ -20,7 +20,7 @@ interface Rig {
   /** One per ask that's out, oldest first. */
   asks: { answer: (answer: QueryAnswer) => Promise<void>; fail: () => Promise<void> }[]
   type: (text: string) => void
-  setScope: (scope: string, folder?: string) => void
+  setScope: (place: { scope: string; folder?: string }) => void
   scrolled: () => number
 }
 
@@ -50,7 +50,7 @@ async function makeRig(): Promise<Rig> {
     config.state.setLastDialogEvent('query-edited')
     runner.scheduleSearch()
   }
-  const setScope = (scope: string, folder = '/Users/test') => {
+  const setScope: Rig['setScope'] = ({ scope, folder = '/Users/test' }) => {
     const extras = { ...config.filterChipsExtras, scope, defaultScope: { path: folder, label: '' } }
     config = { ...config, filterChipsExtras: extras }
   }
@@ -154,7 +154,7 @@ describe('what clears the rows at once', () => {
     const { runner, config, asks, type, setScope } = await makeRig()
     type('report inv')
     await vi.advanceTimersByTimeAsync(200)
-    setScope(scope, folder)
+    setScope({ scope, folder })
     runner.dropRowsFromElsewhere()
     expect(config.state.getResults()).toEqual([])
     // The ask that was out looked at the old place.
@@ -164,7 +164,7 @@ describe('what clears the rows at once', () => {
 
   it('leaves a search alone that already looks at the new place', async () => {
     const { runner, asks, setScope, config } = await makeRig()
-    setScope('/tmp')
+    setScope({ scope: '/tmp' })
     void runner.executeQuery()
     runner.dropRowsFromElsewhere()
     await asks[1].answer(NEW)
