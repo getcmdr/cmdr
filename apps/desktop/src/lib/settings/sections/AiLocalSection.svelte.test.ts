@@ -38,6 +38,7 @@ vi.mock('#lib/settings/index.js', async (importOriginal) => ({
 }))
 
 import AiLocalSection from './AiLocalSection.svelte'
+import { formatByteSize } from '#lib/units/index.js'
 
 const NOT_INSTALLED: AiRuntimeStatus = {
   serverState: 'notInstalled',
@@ -49,6 +50,7 @@ const NOT_INSTALLED: AiRuntimeStatus = {
   modelInstalled: false,
   modelName: 'Test model',
   modelSizeBytes: 2_000_000_000,
+  downloadSizeBytes: 2_000_000_000,
   downloadInProgress: false,
   localAiSupported: true,
   kvBytesPerToken: 1,
@@ -63,6 +65,15 @@ async function settle(): Promise<void> {
   await tick()
   flushSync()
 }
+
+describe('the not-installed note', () => {
+  it('states what the download really takes, the runtime included', async () => {
+    await mountLocal({ modelSizeBytes: 2_000_000_000, downloadSizeBytes: 3_000_000_000 })
+    const note = target.querySelector('.not-installed-text')?.textContent ?? ''
+    expect(note).toContain(formatByteSize(3_000_000_000))
+    expect(note).not.toContain(formatByteSize(2_000_000_000))
+  })
+})
 
 async function mountLocal(status: Partial<AiRuntimeStatus> = {}): Promise<void> {
   instance = mount(AiLocalSection, {

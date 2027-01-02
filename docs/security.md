@@ -98,7 +98,7 @@ The holes, which `Entitlements.release.plist` and `Entitlements.plist` both leav
   codebase is Apple's own `FileProvider.framework` (`crates/cmdr-file-tools/src/file_provider_actions/objc.rs`), which
   library validation permits.
 - ❗ **The llama.cpp dylibs under `Resources/resources/ai/` look like a counterexample and aren't.** `ai/extract.rs`
-  copies them to the AI data dir and `llama-server` runs as a CHILD PROCESS, so they load into its address space, never
+  puts them in the AI data dir and `llama-server` runs as a CHILD PROCESS, so they load into its address space, never
   into ours, and Cmdr's library validation has no say over them. They also carry our own Team ID, which library
   validation permits regardless. Check this again before bundling anything that would load INTO Cmdr.
 - ❌ **Never add `…allow-unsigned-executable-memory`, `…allow-jit`, `…allow-dyld-environment-variables`, or

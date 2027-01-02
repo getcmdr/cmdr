@@ -9,6 +9,10 @@
     "scripts/check/checks/registry.go": "append-only check registry (one CheckDefinition entry per check); line count tracks the number of checks, not splittable logic"
   },
   "files": {
+    "apps/desktop/scripts/download-llama-server.go": {
+      "lines": 909,
+      "reason": "every build, the release's sign job, and five check lanes run it as one file (`go run scripts/download-llama-server.go`), and fetching, signing, packaging, and pinning share one version, file list, and signature rule"
+    },
     "apps/desktop/src-tauri/src/file_viewer/materialize_test.rs": {
       "lines": 1208,
       "reason": "TODO: split off the pulls that are watched or given up (`SlowPhone`, `QuietMember`, and their tests, a third of the file) into a test file of their own"

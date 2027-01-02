@@ -37,7 +37,7 @@ func mirroredAssets(names []string, r manifest.Release) ([]string, error) {
 		need(f.Signature(), false)
 	}
 	for _, f := range r.Files {
-		if f.Binary() || f.Download() || f.Signed() {
+		if mirrored(f) {
 			need(f.Name, f.Optional)
 		}
 	}
@@ -51,6 +51,17 @@ func mirroredAssets(names []string, r manifest.Release) ([]string, error) {
 		return nil, fmt.Errorf("release %s is missing files the mirror needs: %s", version, strings.Join(missing, ", "))
 	}
 	return want, nil
+}
+
+// mirrored reports whether the mirror serves this file: what people download, what the updater and the
+// app fetch, and what the updater key signs.
+func mirrored(f manifest.File) bool {
+	return f.Binary() || f.Download() || f.Signed() || f.Kind == manifest.LlamaRuntime
+}
+
+// isLlamaRuntime reports whether name is r's local AI runtime.
+func isLlamaRuntime(r manifest.Release, name string) bool {
+	return slices.ContainsFunc(r.Files, func(f manifest.File) bool { return f.Kind == manifest.LlamaRuntime && f.Name == name })
 }
 
 // carried is r as the release carries its legs: the ones latestJSON names when it's given (the

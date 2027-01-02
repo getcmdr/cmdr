@@ -59,6 +59,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
       modelInstalled: false,
       modelName: 'Ministral 3B',
       modelSizeBytes: 0,
+      downloadSizeBytes: 0,
       downloadInProgress: false,
       localAiSupported: true,
       kvBytesPerToken: 0,

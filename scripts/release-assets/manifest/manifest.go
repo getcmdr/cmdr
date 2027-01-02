@@ -74,13 +74,17 @@ const (
 	// which no installer carries. Not a download, a build, or signed: nothing runs it, so it's
 	// outside the mirror, the checksums, and provenance.
 	Symbols Kind = "symbols"
+	// LlamaRuntime is the signed llama.cpp runtime local AI downloads. Installed apps pin one
+	// release's file by SHA-256, so it's on the mirror; nobody downloads it by hand, and it isn't a
+	// build of the app.
+	LlamaRuntime Kind = "llama-runtime"
 )
 
 // downloadKinds are the kinds people download from the website (and an MDM fetches): each is in
 // `checksums.txt`, on the EU mirror, and in `latest.json`'s `downloads` block.
 var downloadKinds = []Kind{DMG, Pkg, AppImage, Deb, NSIS, MSIX, GroupPolicy}
 
-var knownKinds = []Kind{DMG, Pkg, AppArchive, AppArchiveXz, RustSBOM, FrontendSBOM, AppImage, Deb, NSIS, MSIX, GroupPolicy, AdvisoryList, Symbols}
+var knownKinds = []Kind{DMG, Pkg, AppArchive, AppArchiveXz, RustSBOM, FrontendSBOM, AppImage, Deb, NSIS, MSIX, GroupPolicy, AdvisoryList, Symbols, LlamaRuntime}
 
 // Asset is one row: a file every release carries (or, if Optional, may carry).
 type Asset struct {
@@ -122,6 +126,8 @@ var Assets = []Asset{
 	{OS: MacOS, Arch: X86_64, Kind: DMG, File: "Cmdr_{version}_x64.dmg", Targets: []string{macIntel}},
 	{OS: MacOS, Arch: Universal, Kind: DMG, File: "Cmdr_{version}_universal.dmg", Targets: []string{macARM, macIntel}},
 	{OS: MacOS, Arch: Universal, Kind: Pkg, File: "Cmdr_{version}_universal.pkg", Optional: true, Targets: []string{macARM, macIntel}},
+	// Optional: an app pins a runtime that's already out, so a release without one breaks nobody.
+	{OS: MacOS, Arch: AArch64, Kind: LlamaRuntime, File: "Cmdr_{version}_llama-runtime_aarch64.tar.gz", Optional: true},
 	{OS: MacOS, Arch: AArch64, Kind: RustSBOM, File: "Cmdr_{version}_aarch64.rust.cdx.json", Targets: []string{macARM}},
 	{OS: MacOS, Arch: X86_64, Kind: RustSBOM, File: "Cmdr_{version}_x64.rust.cdx.json", Targets: []string{macIntel}},
 	{Kind: FrontendSBOM, File: "Cmdr_{version}_frontend.cdx.json"},

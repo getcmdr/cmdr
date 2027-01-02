@@ -48,6 +48,25 @@ func mirror(cfg config, b bucket) error {
 		return err
 	}
 
+	if files, err = withoutPublishedRuntimes(b, cfg.version, files, r); err != nil {
+		return err
+	}
+	if err := uploadAndVerify(cfg, b, dir, files, hashes); err != nil {
+		return err
+	}
+
+	if body != nil {
+		if err := checkManifest(body, r, cfg.host); err != nil {
+			return err
+		}
+		fmt.Printf("%s names only mirrored archives.\n", cfg.manifest)
+	}
+	fmt.Printf("Mirrored %d files of %s to %s.\n", len(files), tag, cfg.host)
+	return nil
+}
+
+// uploadAndVerify puts dir's files into the bucket, then reads each back through the public host.
+func uploadAndVerify(cfg config, b bucket, dir string, files []string, hashes map[string]string) error {
 	for _, name := range files {
 		if err := b.put(objectKey(cfg.version, name), filepath.Join(dir, name)); err != nil {
 			return err
@@ -62,15 +81,27 @@ func mirror(cfg config, b bucket) error {
 		}
 		fmt.Printf("Verified %s\n", url)
 	}
-
-	if body != nil {
-		if err := checkManifest(body, r, cfg.host); err != nil {
-			return err
-		}
-		fmt.Printf("%s names only mirrored archives.\n", cfg.manifest)
-	}
-	fmt.Printf("Mirrored %d files of %s to %s.\n", len(files), tag, cfg.host)
 	return nil
+}
+
+// withoutPublishedRuntimes drops a local AI runtime the mirror already holds. Installed apps pin its
+// bytes, and a tag built again signs it again with other bytes, so the first one up stays for good.
+func withoutPublishedRuntimes(b bucket, version string, files []string, r manifest.Release) ([]string, error) {
+	var out []string
+	for _, name := range files {
+		if isLlamaRuntime(r, name) {
+			exists, err := b.exists(objectKey(version, name))
+			if err != nil {
+				return nil, err
+			}
+			if exists {
+				fmt.Printf("Left %s as it is: apps may pin it.\n", objectKey(version, name))
+				continue
+			}
+		}
+		out = append(out, name)
+	}
+	return out, nil
 }
 
 // releaseAssets lists the release's asset names and GitHub's SHA-256 digest of each. `gh release

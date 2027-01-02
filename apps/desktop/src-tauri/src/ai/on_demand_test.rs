@@ -50,7 +50,7 @@ impl Drop for FakeServer {
 /// A manager whose model is fully installed in `dir` (the three files `is_fully_installed`
 /// looks for), with the local provider and idle unload on, as a default install runs.
 fn installed_manager(dir: &TestDir) -> ManagerState {
-    use super::super::extract::{LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
+    use super::super::runtime_files::{LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
     let model = super::super::get_default_model();
     for file in [LLAMA_SERVER_BINARY, REQUIRED_DYLIB, model.filename] {
         std::fs::write(dir.join(file), b"").expect("write an install file");

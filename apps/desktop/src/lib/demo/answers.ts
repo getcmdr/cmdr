@@ -319,6 +319,7 @@ export const appAnswers = {
     modelInstalled: false,
     modelName: '',
     modelSizeBytes: 0,
+    downloadSizeBytes: 0,
     downloadInProgress: false,
     localAiSupported: false,
     kvBytesPerToken: 0,

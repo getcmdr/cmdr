@@ -10855,6 +10855,8 @@ export type AiRuntimeStatus = {
   modelInstalled: boolean
   modelName: string
   modelSizeBytes: number
+  // What setting up local AI would download now: the model and the runtime, minus what's there.
+  downloadSizeBytes: number
   downloadInProgress: boolean
   localAiSupported: boolean
   kvBytesPerToken: number

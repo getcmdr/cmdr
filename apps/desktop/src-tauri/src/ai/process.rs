@@ -1,6 +1,6 @@
 //! llama-server process lifecycle management.
 
-use super::extract::LLAMA_SERVER_BINARY;
+use super::runtime_files::LLAMA_SERVER_BINARY;
 use std::fs;
 use std::path::Path;
 

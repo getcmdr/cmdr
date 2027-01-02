@@ -146,6 +146,8 @@ risk.
     needs code already running as the person, or the person's own hand.
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
+  - Another program running as the user can swap `llama-server`'s files between Cmdr's check and the launch. It could
+    run the same code itself, so nothing is gained. Accepted (same-user scope).
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.
     Accepted (same-user scope).
 
@@ -272,6 +274,12 @@ risk.
     makes Cmdr's own calls fail rather than leak. Availability, not confidentiality. Already listed on `/trust`.
 
 ### 6. The update channel and the release pipeline
+
+The local AI runtime is the other program Cmdr downloads, once `llama-runtime.json` pins one (until then it's in the
+app): `apps/desktop/src-tauri/src/ai/DETAILS.md` § The downloaded runtime. The app accepts only the archive whose
+SHA-256 is compiled into it, unpacks only the files it expects, and checks them again before every launch, so the
+mirror, the Cloudflare account, and the network can withhold it but not change it. A runtime from an older Cmdr has to
+carry our Developer ID. What's left: whoever can land a commit can change the pin, like any other code.
 
 - **Entry points**: `api.getcmdr.com/update-check` redirecting to `getcmdr.com/latest.json`; the archive download from
   `download.getcmdr.com` (an EU R2 bucket on the Cloudflare account, written by the release workflow with the repo's

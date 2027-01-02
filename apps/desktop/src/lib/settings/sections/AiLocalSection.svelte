@@ -50,6 +50,7 @@
     // The backend sends the model size as bytes; it's worded here so it follows the UI language and the
     // binary/SI setting like every other size.
     const modelSizeText = $derived(status ? formatByteSize(status.modelSizeBytes) : null)
+    const downloadSizeText = $derived(status ? formatByteSize(status.downloadSizeBytes) : null)
     let showDeleteConfirm = $state(false)
     let isDeleting = $state(false)
     let downloadProgress = $state<AiDownloadProgress | null>(null)
@@ -413,10 +414,10 @@
                 {serverRow.text} {#if serverRow.detail}<span class="status-detail">&middot; {serverRow.detail}</span>{/if}
             </span>
         </div>
-    {:else if status && modelSizeText}
+    {:else if status && downloadSizeText}
         <!-- Waits for the status: the model's name and size come from the backend, never a guessed default. -->
         <p class="not-installed-text type-caption">
-            {t('ai.local.notInstalled', { modelName: status.modelName, modelSize: modelSizeText })}
+            {t('ai.local.notInstalled', { modelName: status.modelName, modelSize: downloadSizeText })}
         </p>
     {/if}
 </div>

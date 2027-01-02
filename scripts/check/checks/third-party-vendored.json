@@ -85,7 +85,7 @@
       "license": "MIT",
       "license_url": "https://github.com/ggml-org/llama.cpp/blob/b7815/LICENSE",
       "url": "https://github.com/ggml-org/llama.cpp",
-      "changes": "None: the `llama-server` binary and its libraries from the prebuilt macOS release, re-signed with our certificate. In the macOS build only, like its parts below.",
+      "changes": "None: the `llama-server` binary and its libraries from the prebuilt macOS release, re-signed with our certificate. In the Apple silicon Mac build, or downloaded by it for local AI, like its parts below.",
       "files": ["apps/desktop/scripts/download-llama-server.go"],
       "license_texts": ["scripts/check/checks/third-party-licenses/vendored/llama.cpp.txt"],
       "version_in": "apps/desktop/scripts/download-llama-server.go"

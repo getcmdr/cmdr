@@ -23,8 +23,8 @@ const (
 // expectedAssets is every file a release carries (`docs/guides/releasing.md` § What a release
 // publishes), each with the size below which it can't be real: the files of r (the release asset
 // manifest, `scripts/release-assets/manifest`, as the release carries its legs), the signed files'
-// signatures, and the three files every release adds around them. withPkg asks for the optional
-// files too (the pkg is the only one).
+// signatures, and the three files every release adds around them. withPkg asks for the pkg too. The
+// other optional file, the local AI runtime, is never asked for: no app waits on its own release's.
 func expectedAssets(r manifest.Release, withPkg bool) map[string]int64 {
 	want := map[string]int64{
 		"latest.json":                         1,
@@ -33,7 +33,7 @@ func expectedAssets(r manifest.Release, withPkg bool) map[string]int64 {
 	}
 	for _, f := range r.Files {
 		switch {
-		case f.Optional && !withPkg:
+		case f.Optional && !(withPkg && f.Kind == manifest.Pkg):
 			continue
 		case f.SBOM():
 			want[f.Name] = minSBOMBytes

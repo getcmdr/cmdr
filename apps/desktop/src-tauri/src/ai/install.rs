@@ -6,21 +6,22 @@
 //! puts the files in place (or removes them) and then hands off to the server module
 //! for the initial health-checked launch.
 
-use super::download::{cleanup_partial, download_file};
-use super::extract::{LLAMA_SERVER_BINARY, is_runtime_extracted};
+use super::download::download_file;
+use super::extract::{RuntimeSource, is_runtime_installed, remove_runtime};
 use super::server::{
     LocalAiError, StartupOutcome, prepare_runtime, record_startup_outcome, spawn_and_track_server, stop_server,
     wait_for_server_health,
 };
 use super::state::{MANAGER, ManagerState, get_ai_dir, get_current_model, save_state};
 use super::{
-    AiExtracting, AiInstallComplete, AiInstalling, AiVerifying, get_default_model, get_model_by_id,
+    AiExtracting, AiInstallComplete, AiInstalling, AiVerifying, DownloadProgress, get_default_model, get_model_by_id,
     is_local_ai_supported,
 };
 use crate::ignore_poison::IgnorePoison;
 use std::fs;
+use std::path::Path;
 use std::sync::LazyLock;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Runtime};
 use tauri_specta::Event as _;
 use tokio::sync::Notify;
@@ -164,7 +165,7 @@ fn uninstall_ai_sync() {
 
         // Delete files
         let model = get_model_by_id(&m.state.installed_model_id).unwrap_or_else(get_default_model);
-        let _ = fs::remove_file(m.ai_dir.join(LLAMA_SERVER_BINARY));
+        remove_runtime(&m.ai_dir);
         let _ = fs::remove_file(m.ai_dir.join(model.filename));
 
         // Reset state
@@ -226,29 +227,19 @@ async fn do_download<R: Runtime>(app: &AppHandle<R>) -> Result<(), LocalAiError>
         }
     }
 
-    // Step 1: Put the app's llama-server in place (instant, no download needed). The start at the end
-    // does this too; doing it first means a problem shows before the big download.
-    if !is_runtime_extracted(&ai_dir) {
+    // Step 1: Put llama-server in place. The start at the end checks it again; doing it first means a
+    // problem shows before the big download.
+    if !is_runtime_installed(&ai_dir) {
         let _ = AiExtracting.emit(app);
     }
-    {
-        let manager = MANAGER.lock_ignore_poison();
-        let Some(ref m) = *manager else {
-            return Err(String::from("AI manager not initialized").into());
-        };
-        if m.child_pid.is_none() {
-            prepare_runtime(m)?;
-        }
-    }
-
-    // Check if cancelled before starting big download
+    let model_path = ai_dir.join(model.filename);
+    // A cancel here deletes nothing: the model may be whole, and an older runtime still works.
+    let runtime_bytes = put_runtime_in_place(app, &model_path, model.size_bytes).await?;
     if is_cancel_requested() {
-        cleanup_partial(&ai_dir, model);
         return Err(LocalAiError::Cancelled);
     }
 
-    // Step 2: Download GGUF model - this is the only network download
-    let model_path = ai_dir.join(model.filename);
+    // Step 2: Download the GGUF model
 
     // Track when this partial download started (for stale cleanup)
     {
@@ -270,7 +261,7 @@ async fn do_download<R: Runtime>(app: &AppHandle<R>) -> Result<(), LocalAiError>
         model.size_bytes,
         is_cancel_requested,
         |progress| {
-            let _ = progress.emit(app);
+            let _ = after_runtime(progress, runtime_bytes).emit(app);
         },
     )
     .await
@@ -359,6 +350,72 @@ async fn do_download<R: Runtime>(app: &AppHandle<R>) -> Result<(), LocalAiError>
     Ok(())
 }
 
+/// Puts the runtime in place: a copy from the app, or the pinned download. Answers how many bytes it
+/// downloaded. The download shows as the first part of the whole setup's progress.
+async fn put_runtime_in_place<R: Runtime>(
+    app: &AppHandle<R>,
+    model_path: &Path,
+    model_size: u64,
+) -> Result<u64, LocalAiError> {
+    let pin = {
+        let manager = MANAGER.lock_ignore_poison();
+        let Some(ref m) = *manager else {
+            return Err(String::from("AI manager not initialized").into());
+        };
+        match m.runtime_source {
+            Some(RuntimeSource::Pinned(pin)) => pin,
+            _ if m.child_pid.is_some() => return Ok(0),
+            _ => return prepare_runtime(m).map(|()| 0),
+        }
+    };
+    let model_there = fs::metadata(model_path).map_or(0, |m| m.len().min(model_size));
+    let started = Instant::now();
+    let mut last_emit = started;
+    let downloaded = super::runtime_fetch::install(
+        pin,
+        |m| m.cancel_requested,
+        move |bytes| {
+            if last_emit.elapsed() >= Duration::from_millis(200) {
+                last_emit = Instant::now();
+                let speed = (bytes as f64 / started.elapsed().as_secs_f64()) as u64;
+                let _ = runtime_progress(bytes, pin.size_bytes, model_there, model_size, speed).emit(app);
+            }
+        },
+    )
+    .await?;
+    Ok(downloaded)
+}
+
+/// The setup's progress while the runtime downloads: the model is still to come, apart from what an
+/// earlier try left of it.
+fn runtime_progress(bytes: u64, runtime_size: u64, model_there: u64, model_size: u64, speed: u64) -> DownloadProgress {
+    let bytes_downloaded = model_there + bytes;
+    let total_bytes = model_size + runtime_size;
+    DownloadProgress {
+        bytes_downloaded,
+        total_bytes,
+        speed,
+        eta_seconds: total_bytes
+            .saturating_sub(bytes_downloaded)
+            .checked_div(speed)
+            .unwrap_or(0),
+    }
+}
+
+/// The model's progress, counted on from the `runtime_bytes` downloaded before it.
+fn after_runtime(progress: DownloadProgress, runtime_bytes: u64) -> DownloadProgress {
+    DownloadProgress {
+        bytes_downloaded: progress.bytes_downloaded + runtime_bytes,
+        // Zero means the server didn't say.
+        total_bytes: if progress.total_bytes == 0 {
+            0
+        } else {
+            progress.total_bytes + runtime_bytes
+        },
+        ..progress
+    }
+}
+
 fn is_cancel_requested() -> bool {
     let manager = MANAGER.lock_ignore_poison();
     manager.as_ref().is_some_and(|m| m.cancel_requested)
@@ -388,6 +445,25 @@ mod tests {
                 refusal: ManagedAiRefusal::AiOff
             })
         );
+    }
+
+    /// The bar never jumps back or changes its total when the model's download takes over.
+    #[test]
+    fn the_runtimes_progress_runs_on_into_the_models() {
+        let during_runtime = runtime_progress(6, 6, 0, 2000, 2);
+        assert_eq!((during_runtime.bytes_downloaded, during_runtime.total_bytes), (6, 2006));
+        assert_eq!(during_runtime.eta_seconds, 1000);
+        let model = DownloadProgress {
+            bytes_downloaded: 1,
+            total_bytes: 2000,
+            speed: 2,
+            eta_seconds: 999,
+        };
+        let during_model = after_runtime(model, 6);
+        assert_eq!((during_model.bytes_downloaded, during_model.total_bytes), (7, 2006));
+
+        // A model an earlier try half downloaded already counts.
+        assert_eq!(runtime_progress(1, 6, 1000, 2000, 0).bytes_downloaded, 1001);
     }
 
     #[test]

@@ -103,6 +103,15 @@ func preflight(b bucket) error {
 	if err := b.put(preflightKey, f.Name()); err != nil {
 		return fmt.Errorf("the Cloudflare token can't write the %s bucket: %w", b.name, err)
 	}
+	// The mirror looks a local AI runtime up before it uploads one (`withoutPublishedRuntimes`), so
+	// both answers have to work.
+	for key, want := range map[string]bool{preflightKey: true, "preflight/never-uploaded.txt": false} {
+		if found, err := b.exists(key); err != nil {
+			return fmt.Errorf("the Cloudflare token can't look objects up in the %s bucket: %w", b.name, err)
+		} else if found != want {
+			return fmt.Errorf("the %s bucket says %s exists: %v, expected %v", b.name, key, found, want)
+		}
+	}
 	fmt.Printf("The Cloudflare token can write the %s bucket.\n", b.name)
 	return nil
 }
