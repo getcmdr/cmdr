@@ -44,7 +44,7 @@ export function phraseEnd(text: string, start: number): number {
 /** What the phrase between `start` and `end` says. */
 function readPhrase(text: string, start: number, end: number): string {
   const inside = text.slice(start + 1, end).replaceAll('""', '\0')
-  return inside.replace('"', '').replaceAll('\0', '"')
+  return inside.replaceAll('"', '').replaceAll('\0', '"')
 }
 
 /**
