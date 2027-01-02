@@ -9,7 +9,7 @@ import { namedTags, parseFilter, writeTags } from '#lib/file-explorer/pane/type-
 import { currentRedTagName } from '#lib/file-explorer/selection/system-color-tags.svelte.js'
 import type { QueryDialogEmptyExample } from '#lib/query-ui/query-dialog-config.js'
 import type { SearchMode } from '#lib/query-ui/query-filter-state.svelte.js'
-import { phraseEnd } from './words'
+import { asPhrase, hasWildcard, phraseEnd } from './words'
 
 export interface SearchText {
   /** The tags it names; a match carries any of them. */
@@ -32,15 +32,28 @@ function wordWithPhrasesEnd(text: string, start: number): number {
 
 /**
  * Splits the text. Where files have no Finder tags, `tag:` is plain text, as in the pane filter. Only
- * Filename mode has quoted phrases: in a regular expression, a quotation mark is one more letter.
+ * words in Filename mode have quoted phrases: in a pattern with `*` or `?`, or a regular expression, a
+ * quotation mark is one more letter.
  */
 export function readSearchText(text: string, mode: SearchMode): SearchText {
   if (!hasCapability('colorTags')) return { tags: [], name: text, hasTagWord: false }
-  const parsed = mode === 'filename' ? parseFilter(text, wordWithPhrasesEnd) : parseFilter(text)
+  const withPhrases = mode === 'filename' ? parseFilter(text, wordWithPhrasesEnd) : null
+  const parsed = withPhrases && !hasWildcard(withPhrases.name) ? withPhrases : parseFilter(text)
   const tags = namedTags(parsed)
   // `tag:` alone, still being typed. Its empty name would ask for every file there is.
   if (tags.length === 0 && parsed.name === '') return { tags, name: text, hasTagWord: parsed.hasTagWord }
   return { tags, name: parsed.name, hasTagWord: parsed.hasTagWord }
+}
+
+/**
+ * What quick find (⌘⇧F) puts in the bar for `typed`: its `tag:` words as tags, and the rest as one
+ * quoted phrase. ❗ Its rows land in a pane, where people select all and delete, so it has to find what
+ * the text found as one piece of one name, whatever is in it (`quick-find-equivalence.test.ts`).
+ */
+export function quickFindText(typed: string): string {
+  const { tags, name } = readSearchText(typed.trim(), 'regex')
+  if (hasWildcard(name)) return typed
+  return [writeTags(tags.map((tag) => ({ name: tag, isColor: false }))), asPhrase(name)].filter(Boolean).join(' ')
 }
 
 /**
