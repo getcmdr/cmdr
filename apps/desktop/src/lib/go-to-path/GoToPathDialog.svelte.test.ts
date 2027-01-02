@@ -980,6 +980,23 @@ describe('GoToPathDialog', () => {
       cleanup()
     })
 
+    it('an Enter that waits for its row isn’t lost to a Tab’s late answer', async () => {
+      let found: (value: unknown) => void = () => {}
+      let late: (value: unknown) => void = () => {}
+      findFoldersByNameMock.mockReturnValue(new Promise((done) => (found = done)))
+      completeTypedPathMock.mockReturnValueOnce(new Promise((done) => (late = done)))
+      const { target, onGo, cleanup } = await open('src/li')
+      await tab(target)
+      press(box(target), 'Enter')
+      late({ kind: 'filled', text: 'src/lib/' })
+      await flush()
+      found(answer([place('/home/me/src/lib')]))
+      await flush()
+      expect(box(target).value).toBe('src/li')
+      expect(onGo).toHaveBeenCalledExactlyOnceWith('/home/me/src/lib', 'listed')
+      cleanup()
+    })
+
     it('a slow answer never touches what was typed meanwhile', async () => {
       let late: (value: unknown) => void = () => {}
       completeTypedPathMock.mockReturnValueOnce(new Promise((done) => (late = done)))

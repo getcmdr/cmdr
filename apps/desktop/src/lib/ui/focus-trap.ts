@@ -286,7 +286,8 @@ function wrapTab(e: KeyboardEvent, node: HTMLElement, target: HTMLElement, enter
   }
   const index = tabbables.indexOf(target)
   const goingForward = !e.shiftKey
-  if (goingForward && target.hasAttribute(OWN_TAB_ATTRIBUTE)) return
+  const isPlain = !(e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing)
+  if (isPlain && target.hasAttribute(OWN_TAB_ATTRIBUTE)) return
   if (node.querySelector(REVERSED_ROW_SELECTOR) !== null) {
     // A reversed row makes the reading order differ from the DOM's, so the browser's own
     // mid-list step would walk that row backwards: every Tab moves here.

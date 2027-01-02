@@ -348,6 +348,8 @@
     /** Enter, and the "Go" button. */
     function confirmGo(): void {
         if (isGoing) return
+        // ❗ Enter means the text as it is: a Tab's late answer would change it, and end `lookup`'s wait.
+        completion.left()
         if (mode === 'name') lookup.enter()
         else if (mode === 'path') void goTo(typed, 'path')
         else if (mode === 'completed') {

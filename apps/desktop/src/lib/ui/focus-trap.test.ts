@@ -385,6 +385,18 @@ describe('a control with its own Tab', () => {
     trap.destroy?.()
   })
 
+  it.each(['altKey', 'ctrlKey', 'metaKey', 'isComposing'])('leaves a Tab with %s to the trap', (held) => {
+    const { container, buttons } = buildDialog(1)
+    const trap = trapFocus(container)
+    buttons[0].setAttribute(OWN_TAB_ATTRIBUTE, '')
+    buttons[0].focus()
+    const event = new KeyboardEvent('keydown', { key: 'Tab', [held]: true, bubbles: true, cancelable: true })
+    buttons[0].dispatchEvent(event)
+    // The last control: an unguarded Tab would walk out of the dialog.
+    expect(event.defaultPrevented).toBe(true)
+    trap.destroy?.()
+  })
+
   it('goes around from the last one', () => {
     const { container, buttons } = buildDialog(2)
     const trap = trapFocus(container)
