@@ -8,7 +8,7 @@
 //! the install-status / model-info facts derived from disk.
 
 use super::custom_headers::CloudCredentials;
-use super::extract::is_runtime_extracted;
+use super::extract::{BundledRuntime, is_runtime_extracted};
 use super::{AiState, ModelInfo, get_default_model, get_model_by_id};
 use crate::ignore_poison::IgnorePoison;
 use std::fs;
@@ -44,6 +44,9 @@ pub(super) static MANAGER: Mutex<Option<ManagerState>> = Mutex::new(None);
 pub(super) struct ManagerState {
     pub(super) ai_dir: PathBuf,
     pub(super) state: AiState,
+    /// The llama.cpp this app ships, which every start brings `ai_dir` up to. Set by `init`; `None`
+    /// where the app ships none (off macOS) and in unit tests.
+    pub(super) bundled_runtime: Option<BundledRuntime>,
     /// PID of the running llama-server process
     pub(super) child_pid: Option<u32>,
     /// Flag to cancel an in-progress download
@@ -116,6 +119,7 @@ pub(super) fn new_manager_state(ai_dir: PathBuf, state: AiState) -> ManagerState
     ManagerState {
         ai_dir,
         state,
+        bundled_runtime: None,
         child_pid: None,
         cancel_requested: false,
         download_in_progress: false,
@@ -254,15 +258,17 @@ pub(super) fn save_state(ai_dir: &Path, state: &AiState) {
     }
 }
 
-/// Returns true if AI is fully installed and ready to run.
-/// Requires binary, model, AND shared libraries to exist.
+/// Returns true if AI is fully installed and ready to run: the verified model, plus a runtime that's
+/// either in place or in the app, since a start puts it in place (`server::prepare_runtime`).
 pub(super) fn is_fully_installed(m: &ManagerState) -> bool {
     // Get model info based on installed model ID
     let model = get_model_by_id(&m.state.installed_model_id).unwrap_or_else(get_default_model);
     let model_path = m.ai_dir.join(model.filename);
     let model_exists = model_path.exists();
 
-    if !is_runtime_extracted(&m.ai_dir) {
+    let runtime_available =
+        is_runtime_extracted(&m.ai_dir) || m.bundled_runtime.as_ref().is_some_and(BundledRuntime::is_complete);
+    if !runtime_available {
         return false;
     }
 
@@ -275,7 +281,7 @@ pub(super) fn is_fully_installed(m: &ManagerState) -> bool {
             && meta.len() >= model.size_bytes
         {
             log::debug!("AI: model file size matches expected, marking as complete");
-            return true; // Binary, dylibs, and model all present
+            return true; // Runtime available, model complete
         }
         log::debug!("AI: model file exists but download not verified complete");
     }

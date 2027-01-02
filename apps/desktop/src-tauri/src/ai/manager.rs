@@ -61,6 +61,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
     let mut manager = MANAGER.lock_ignore_poison();
     let mut fresh = new_manager_state(ai_dir, state);
     fresh.events = Some(server_events(app.clone()));
+    fresh.bundled_runtime = super::extract::BundledRuntime::locate(app);
     *manager = Some(fresh);
 
     // Belt-and-suspenders: stop ALL llama-server processes from our AI directory,

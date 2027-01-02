@@ -47,6 +47,7 @@ const NOT_STORES: &[(&str, &[&str])] = &[
     ),
     ("compiled in", &["policies.json", "verbs.json"]),
     ("the app itself, where Homebrew or the command's link has it", &["cmdr"]),
+    ("in the app, beside the llama.cpp it ships", &[".version"]),
     (
         "in the cache, log, or temp folder, or in a test's",
         &[

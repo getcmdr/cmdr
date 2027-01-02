@@ -25,6 +25,9 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   order is (new binary with the old profile, or old binary with a profile listing only the new certificate). One list,
   `ORDERED_PHASES`, names the phases for both the sync and the "already written" test
   (`every_file_of_a_full_bundle_is_replaced`).
+- **The llama.cpp runtime's `.version` goes first and comes back last in its phase** (`AI_RUNTIME_VERSION`). Local AI
+  copies that folder out of the bundle and takes one with a version for whole. In directory order, a sync that stopped
+  partway could leave the new version over some old libraries, and local AI would record that mix as up to date for good.
 - **Unconditional deletion of stale files after sync.** Old files left behind could cause version mismatches or bloat.
   The deletion pass removes anything in the destination not in the source, then cleans empty directories bottom-up.
 - **Minisign verification before writing the tarball to disk.** Ensures integrity and authenticity; the public keys

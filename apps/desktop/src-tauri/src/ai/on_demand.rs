@@ -173,7 +173,12 @@ pub(super) async fn acquire_in(manager: ManagerLock, start: StartFn) -> Result<(
                     if let Err(e) = start(m) {
                         return Err(match e {
                             LocalAiError::Managed { refusal } => LeaseRefusal::Managed(refusal),
-                            _ => LeaseRefusal::Unavailable,
+                            LocalAiError::Unsupported => LeaseRefusal::Unavailable,
+                            other => {
+                                // The request only hears "unavailable", so the why is said here.
+                                crate::log_error!("AI: couldn't load the local model for a request: {other:?}");
+                                LeaseRefusal::Unavailable
+                            }
                         });
                     }
                 }

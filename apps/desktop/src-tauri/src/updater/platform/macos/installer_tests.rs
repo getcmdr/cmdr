@@ -418,3 +418,43 @@ fn every_file_of_a_full_bundle_is_replaced() {
         );
     }
 }
+
+/// Local AI copies the runtime out of a bundle that names its version, so a sync that stops partway
+/// must leave none: over a mix of two releases it would pass for a whole one.
+#[test]
+fn a_sync_that_stops_partway_leaves_the_ai_runtime_without_a_version() {
+    use std::os::unix::fs::PermissionsExt;
+    // SAFETY: (test) `geteuid` takes no arguments, shares no memory, and can't fail.
+    if unsafe { libc::geteuid() } == 0 {
+        return; // root reads it anyway
+    }
+    let staged = tempfile::tempdir().expect("create a staged bundle");
+    let installed = tempfile::tempdir().expect("create an installed bundle");
+    let version = Path::new(AI_RUNTIME_VERSION);
+    let runtime = version.parent().expect("it's in the runtime's folder");
+    for (bundle, content) in [(&staged, "new"), (&installed, "old")] {
+        fs::create_dir_all(bundle.path().join(runtime)).expect("create the runtime's folder");
+        for name in [".version", "libllama.0.dylib", "llama-server"] {
+            fs::write(bundle.path().join(runtime).join(name), content).expect("write a runtime file");
+        }
+    }
+    let unreadable = staged.path().join(runtime).join("llama-server");
+    fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o000)).expect("make it unreadable");
+
+    assert!(sync_bundle(staged.path(), installed.path()).is_err());
+    assert!(!installed.path().join(version).exists());
+
+    fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o644)).expect("make it readable");
+    sync_bundle(staged.path(), installed.path()).expect("the retried sync");
+    for name in [".version", "libllama.0.dylib", "llama-server"] {
+        let written = fs::read_to_string(installed.path().join(runtime).join(name)).expect("read a runtime file");
+        assert_eq!(written, "new", "{name}");
+    }
+}
+
+/// The path the sync treats apart is where the app really ships the file (`tauri.conf.json`).
+#[test]
+fn the_ai_runtime_names_its_version_where_the_sync_looks() {
+    let in_source = AI_RUNTIME_VERSION.strip_prefix("Resources/").expect("it's a resource");
+    assert!(Path::new(env!("CARGO_MANIFEST_DIR")).join(in_source).is_file());
+}

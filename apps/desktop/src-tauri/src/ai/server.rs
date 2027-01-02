@@ -7,14 +7,12 @@
 //! quiet-stop-vs-real-failure protocol ([`StartupOutcome`] + the cancel token) lives
 //! here. See `ai/DETAILS.md` § Startup flow.
 
-use super::extract::{extract_bundled_llama_server, is_runtime_extracted};
+use super::extract::ensure_runtime;
 use super::process::{
     SERVER_LOG_FILENAME, find_available_port, is_child_running, kill_and_reap_in_background, kill_stale_llama_servers,
     log_diagnostics, read_log_tail, spawn_llama_server,
 };
-use super::state::{
-    MANAGER, ManagerState, ServerEvent, ServerEvents, announce, get_ai_dir, is_fully_installed, save_state,
-};
+use super::state::{MANAGER, ManagerState, ServerEvent, ServerEvents, announce, is_fully_installed, save_state};
 use super::{get_default_model, get_model_by_id, is_local_ai_supported};
 use crate::ignore_poison::IgnorePoison;
 use crate::managed_policy::ManagedAiRefusal;
@@ -104,22 +102,17 @@ pub(super) fn forget_exited_server(m: &mut ManagerState) {
 /// Starts the local llama-server with the given context size: the person's Start, Load now,
 /// Try again, and the context size's Apply. Clears a Stop and a failed start, and returns
 /// immediately; the health check runs in the background.
+///
+/// `_app` keeps the command generic like `start_ai_download`, so both stay hand-typed (`ipc.rs`).
 #[tauri::command]
 #[specta::specta]
-pub fn start_ai_server<R: Runtime>(app: AppHandle<R>, ctx_size: u32) -> Result<(), LocalAiError> {
+pub fn start_ai_server<R: Runtime>(_app: AppHandle<R>, ctx_size: u32) -> Result<(), LocalAiError> {
     if let Err(refusal) = super::managed::local_ai_allowed(&crate::managed_policy::current()) {
         log::info!("AI server: the organization's policy refuses local AI ({refusal:?}), not starting");
         return Err(LocalAiError::Managed { refusal });
     }
     if !is_local_ai_supported() {
         return Err(LocalAiError::Unsupported);
-    }
-
-    // Recovery: re-extract the runtime if any of it is missing (before acquiring lock)
-    let ai_dir = get_ai_dir(&app);
-    if !is_runtime_extracted(&ai_dir) {
-        log::debug!("AI manager: runtime missing or incomplete, attempting re-extraction...");
-        extract_bundled_llama_server(&app, &ai_dir)?;
     }
 
     let mut manager = MANAGER.lock_ignore_poison();
@@ -208,6 +201,14 @@ pub(super) fn record_startup_outcome(outcome: &StartupOutcome, pid: u32) -> Opti
     m.events.clone()
 }
 
+/// Brings the runtime in `ai_dir` up to the one this app ships (`extract::ensure_runtime`). Takes
+/// the locked state, so no start can slip in between; the caller makes sure no server runs.
+pub(super) fn prepare_runtime(m: &ManagerState) -> Result<(), LocalAiError> {
+    ensure_runtime(m.bundled_runtime.as_ref(), &m.ai_dir)
+        .map(|_state| ())
+        .map_err(|e| LocalAiError::Failed { detail: e.to_string() })
+}
+
 /// Spawns llama-server and immediately tracks its PID in manager state.
 /// Must be called while holding the MANAGER lock.
 /// Returns (pid, port) for the caller to health-check asynchronously.
@@ -235,6 +236,9 @@ pub(super) fn spawn_and_track_server(m: &mut ManagerState) -> Result<(u32, u16, 
 
     // Belt-and-suspenders: stop any stale llama-servers before spawning a new one
     kill_stale_llama_servers(&m.ai_dir);
+
+    // After the sweep and before the spawn: the one moment nothing runs from these files.
+    prepare_runtime(m)?;
 
     let pid = spawn_llama_server(&m.ai_dir, model.filename, port, m.context_size)?;
 
@@ -479,5 +483,62 @@ mod tests {
         assert!(startup_task_owns_slot(Some(42), 42));
         // A newer startup took over (different PID): that task owns the flag, not us.
         assert!(!startup_task_owns_slot(Some(43), 42));
+    }
+
+    /// The start itself brings an older runtime up to the app's, so every way in gets it: launch,
+    /// Start, a request's on-demand load, and the end of a download.
+    #[cfg(unix)]
+    #[test]
+    fn a_start_replaces_an_older_runtime_first() {
+        use super::super::extract::{BundledRuntime, LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
+        use crate::test_support::TestDir;
+        use std::os::unix::fs::PermissionsExt;
+        let app = TestDir::new("ai_start_bundle");
+        let ai_dir = TestDir::new("ai_start");
+        let model = get_default_model();
+        for (dir, script) in [(&app, "#!/bin/sh\n# new\n"), (&ai_dir, "#!/bin/sh\n# older\n")] {
+            for name in [LLAMA_SERVER_BINARY, REQUIRED_DYLIB] {
+                std::fs::write(dir.join(name), script).expect("write a runtime file");
+                let executable = std::fs::Permissions::from_mode(0o755);
+                std::fs::set_permissions(dir.join(name), executable).expect("make it executable");
+            }
+        }
+        std::fs::write(app.join(".version"), "b2").expect("write the version");
+        std::fs::write(ai_dir.join(model.filename), "model").expect("write the model");
+
+        let mut m = super::super::state::new_manager_state(ai_dir.to_path_buf(), super::super::AiState::default());
+        m.bundled_runtime = BundledRuntime::at(app.to_path_buf());
+        let (pid, _port, _cancel) = spawn_and_track_server(&mut m).expect("start");
+        kill_and_reap_in_background(pid);
+
+        for name in [LLAMA_SERVER_BINARY, REQUIRED_DYLIB] {
+            let content = std::fs::read_to_string(ai_dir.join(name)).expect("read a runtime file");
+            assert_eq!(content, "#!/bin/sh\n# new\n", "{name}");
+        }
+        let kept = std::fs::read_to_string(ai_dir.join(model.filename)).expect("read the model");
+        assert_eq!(kept, "model");
+    }
+
+    /// A release that renames a library would otherwise leave every install reading as "not
+    /// installed", which no start gets past to fix.
+    #[test]
+    fn an_install_whose_runtime_only_the_app_holds_is_still_installed() {
+        use super::super::extract::{BundledRuntime, LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
+        use crate::test_support::TestDir;
+        let app = TestDir::new("ai_installed_bundle");
+        let ai_dir = TestDir::new("ai_installed");
+        for name in [LLAMA_SERVER_BINARY, REQUIRED_DYLIB, ".version"] {
+            std::fs::write(app.join(name), "b2").expect("write a bundled file");
+        }
+        std::fs::write(ai_dir.join(get_default_model().filename), "model").expect("write the model");
+        let state = super::super::AiState {
+            installed: true,
+            model_download_complete: true,
+            ..super::super::AiState::default()
+        };
+        let mut m = super::super::state::new_manager_state(ai_dir.to_path_buf(), state);
+        assert!(!is_fully_installed(&m));
+        m.bundled_runtime = BundledRuntime::at(app.to_path_buf());
+        assert!(is_fully_installed(&m));
     }
 }

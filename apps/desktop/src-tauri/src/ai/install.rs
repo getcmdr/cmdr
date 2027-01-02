@@ -7,9 +7,10 @@
 //! for the initial health-checked launch.
 
 use super::download::{cleanup_partial, download_file};
-use super::extract::{LLAMA_SERVER_BINARY, extract_bundled_llama_server, is_runtime_extracted};
+use super::extract::{LLAMA_SERVER_BINARY, is_runtime_extracted};
 use super::server::{
-    LocalAiError, StartupOutcome, record_startup_outcome, spawn_and_track_server, stop_server, wait_for_server_health,
+    LocalAiError, StartupOutcome, prepare_runtime, record_startup_outcome, spawn_and_track_server, stop_server,
+    wait_for_server_health,
 };
 use super::state::{MANAGER, ManagerState, get_ai_dir, get_current_model, save_state};
 use super::{
@@ -225,10 +226,19 @@ async fn do_download<R: Runtime>(app: &AppHandle<R>) -> Result<(), LocalAiError>
         }
     }
 
-    // Step 1: Extract llama-server from bundled archive (instant, no download needed)
+    // Step 1: Put the app's llama-server in place (instant, no download needed). The start at the end
+    // does this too; doing it first means a problem shows before the big download.
     if !is_runtime_extracted(&ai_dir) {
         let _ = AiExtracting.emit(app);
-        extract_bundled_llama_server(app, &ai_dir)?;
+    }
+    {
+        let manager = MANAGER.lock_ignore_poison();
+        let Some(ref m) = *manager else {
+            return Err(String::from("AI manager not initialized").into());
+        };
+        if m.child_pid.is_none() {
+            prepare_runtime(m)?;
+        }
     }
 
     // Check if cancelled before starting big download

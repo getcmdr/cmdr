@@ -244,6 +244,10 @@ const ORDERED_PHASES: &[&str] = &[
     "MacOS",
 ];
 
+/// Names the llama.cpp release in its folder. Local AI takes a folder that has it for a whole runtime
+/// (`ai/extract.rs`), so it goes before the rest of the folder changes and comes back after.
+const AI_RUNTIME_VERSION: &str = "Resources/resources/ai/.version";
+
 /// Syncs files from `src` (new Contents/) into `dest` (existing Contents/).
 ///
 /// [`ORDERED_PHASES`] first, then everything else (`sync_remaining`). After syncing, deletes files in
@@ -252,9 +256,24 @@ fn sync_bundle(src: &Path, dest: &Path) -> Result<(), SyncError> {
     // Collect all relative paths from the source for deletion pass
     let src_paths = collect_relative_paths(src)?;
 
+    // Gone until its folder is whole, so an interrupted sync can't pass for a complete runtime.
+    let ai_version = Path::new(AI_RUNTIME_VERSION);
+    match fs::remove_file(dest.join(ai_version)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => {
+            return Err(SyncError::from_io(
+                || format!("Couldn't remove {AI_RUNTIME_VERSION}"),
+                e,
+            ));
+        }
+        _ => {}
+    }
+
     // Phase 1: sync files in order (binary last to minimize signature inconsistency window)
     for phase in ORDERED_PHASES {
         sync_subtree(src, dest, Path::new(phase))?;
+        if ai_version.starts_with(phase) && src_paths.contains(ai_version) {
+            copy_file_creating_dirs(&src.join(ai_version), &dest.join(ai_version))?;
+        }
     }
 
     // Sync any remaining files not covered by the ordered phases above
@@ -269,7 +288,8 @@ fn sync_bundle(src: &Path, dest: &Path) -> Result<(), SyncError> {
 /// Recursively syncs a subtree from src to dest.
 fn sync_subtree(src_root: &Path, dest_root: &Path, relative: &Path) -> Result<(), SyncError> {
     let src_path = src_root.join(relative);
-    if !src_path.exists() {
+    // The version file is `sync_bundle`'s to write, once the rest of its phase is in.
+    if !src_path.exists() || relative == Path::new(AI_RUNTIME_VERSION) {
         return Ok(());
     }
 
