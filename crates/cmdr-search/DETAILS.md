@@ -395,7 +395,7 @@ one name. Text with a `*` or `?` compiles as the glob it always was (`asks_words
   `src/engine/tests/words.rs` pins the two against each other over random trees, roots, and platforms, and the host's
   `source_equivalence.rs` pins index against memory. `CompiledQuery::matches` takes the answer as a required argument,
   so a new caller can't forget the folders; `matches_name_alone` is the opt-out for queries that are never words.
-- **Its dialog twin** (`apps/desktop/src/lib/search/words.ts`) orders a finished live run. Both read
+- **Its dialog twin** (`apps/desktop/src/lib/search/words.ts`, `live-ranking.ts`) orders a finished live run. Both read
   `src/words_cases.json`.
 
 **What stays outside, and why:**
@@ -489,6 +489,12 @@ it meets, so on a Mac the same name ranks alike in either normal form.
 `Exact`, `Prefix`, and then `Other` for a name holding the phrase, `WordsInName` for one holding every word apart, and
 `SomeWordsAbove` for one whose folders supply some. The name alone decides: a match that lacks a word has it above. A
 lone word is its own phrase, so it ranks as the glob does.
+
+**The item whose whole path was typed leads them all** (`MatchQuality::WholePath`, `src/whole_path.rs`): absolute or
+from `~`, a separator at its end or not, in either normal form and the query's case rule. A name alone can't say it:
+folders named after a path (`-Users-test_user-projects-x`) hold every word of the home folder's. It orders, ❌ never
+matches, and a quoted path isn't one, so quick find keeps a glob's order. Text that doesn't start like a path costs a
+`None` check per match; a path compares the item's own name first and climbs only when that fits.
 
 ### The degradation contract
 

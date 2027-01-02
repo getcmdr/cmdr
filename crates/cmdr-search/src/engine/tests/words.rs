@@ -307,6 +307,80 @@ fn home_pasted_alone_finds_the_home_folder() {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct WholePathCases {
+    #[serde(rename = "wholePath")]
+    whole_path: Vec<WholePathCase>,
+}
+
+#[derive(serde::Deserialize)]
+struct WholePathCase {
+    text: String,
+    first: String,
+    others: Vec<String>,
+}
+
+/// The cases the dialog's re-rank of a walk (`lib/search/live-ranking.ts`) is held to as well.
+#[test]
+fn the_item_whose_whole_path_was_typed_comes_first() {
+    let cases: WholePathCases =
+        serde_json::from_str(include_str!("../../words_cases.json")).expect("the shared cases parse");
+    for WholePathCase { text, first, others } in &cases.whole_path {
+        // The item itself is the oldest, so dates can't help it.
+        let paths: Vec<&str> = std::iter::once(first).chain(others).map(String::as_str).collect();
+        let listed = found(&paths, text);
+        assert_eq!(listed.first(), Some(first), "{text:?}");
+        assert!(
+            others.iter().all(|other| listed.contains(other)),
+            "{text:?} found {listed:?}"
+        );
+    }
+}
+
+#[test]
+fn a_whole_path_leads_on_a_mounted_drive_and_under_windows_too() {
+    let index = arena_with(&[
+        "/sub/report.pdf",
+        "/sub/my volumes testshare sub report.pdf",
+        "/sub/c: sub report.pdf",
+    ]);
+    let first = |text, root, rules| found_under(&index, &asking(text, PatternType::Words), root, rules).remove(0);
+    let (share, drive) = ("/Volumes/testshare", "C:/");
+    for text in [
+        "/Volumes/testshare/sub/report.pdf",
+        "/volumes/testshare/sub/report.pdf/",
+    ] {
+        assert_eq!(
+            first(text, share, NameRules::MACOS),
+            "/Volumes/testshare/sub/report.pdf"
+        );
+    }
+    for text in ["C:\\sub\\report.pdf", "c:/Sub/report.pdf", "C:\\sub\\report.pdf\\"] {
+        assert_eq!(first(text, drive, NameRules::WINDOWS), "C:/sub/report.pdf", "{text:?}");
+    }
+    // Inside a home that is itself on the mount, `~` is the mount's folders and home's.
+    let in_home = first("~/mnt/sub/report.pdf", "/Users/test_user/mnt", NameRules::MACOS);
+    assert_eq!(in_home, "/Users/test_user/mnt/sub/report.pdf");
+}
+
+#[test]
+fn a_quoted_path_is_a_phrase_and_keeps_its_order() {
+    // Quick find (⌘⇧F) sends what's typed in quotation marks: its order must stay a `Glob`'s.
+    let index = arena_with(&["/zebra", "/a/zebra"]);
+    for text in ["/zebra", "zebra"] {
+        let quoted = found_under(
+            &index,
+            &asking(&format!("\"{text}\""), PatternType::Words),
+            "",
+            NameRules::MACOS,
+        );
+        assert_eq!(
+            quoted,
+            found_under(&index, &asking(text, PatternType::Glob), "", NameRules::MACOS)
+        );
+    }
+}
+
 #[test]
 fn a_words_query_keeps_the_other_filters() {
     let index = arena_with(&["/app/package/", "/app/package.json"]);

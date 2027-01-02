@@ -11,10 +11,11 @@ the in-memory arena it scans. Tauri-free and `cmdr-index`-free; Cmdr hosts it fr
   (`MemorySource`, the seam over rows in memory, ids in one defined order).
 - **engine.rs** (the scan, `ResolvedScope`, scope filter, sort, result rows), **matcher.rs**, **words.rs** (plain text
   as words), **row_matcher.rs** (the matcher over an arena's rows), **excludes.rs** (a query's excludes as `cmdr-scope`
-  rules), **ranking.rs**, **query.rs** (scope parsing, scope paths, summaries, local dates), **local_days.rs**
-  (`LocalDays`, the host's calendar), **types.rs** (wire types), **history.rs** (a recent search and its dedupe key),
-  **translate/** (natural language into a query, `translate/CLAUDE.md`), **run.rs** (a live run's registry,
-  `ResultStream`, and the one terminal report), **testing.rs** (fixtures).
+  rules), **ranking.rs**, **whole_path.rs** (a typed path's one item), **query.rs** (scope parsing, scope paths,
+  summaries, local dates), **local_days.rs** (`LocalDays`, the host's calendar), **types.rs** (wire types),
+  **history.rs** (a recent search and its dedupe key), **translate/** (natural language into a query,
+  `translate/CLAUDE.md`), **run.rs** (a live run's registry, `ResultStream`, and the one terminal report),
+  **testing.rs** (fixtures).
 
 ## Must-knows
 
@@ -45,5 +46,4 @@ the in-memory arena it scans. Tauri-free and `cmdr-index`-free; Cmdr hosts it fr
 - **Gate test scaffolding on `any(test, feature = "testing")`**: the host's tests use it.
 
 Why a crate, the invariants, the registered behavior changes, the seam, the arena, the compiled query, ranking and its
-costs, and the capped surface: `DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing,
-or advising.
+costs, and the capped surface: `DETAILS.md`. Read it before any non-trivial work here.

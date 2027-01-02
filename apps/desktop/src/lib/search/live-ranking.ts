@@ -21,6 +21,7 @@
 
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { SearchMode } from '#lib/query-ui/query-filter-state.svelte.js'
+import { getPlatform } from '#lib/platform/index.js'
 import { hasWildcard, parseWords } from './words'
 
 /**
@@ -28,6 +29,8 @@ import { hasWildcard, parseWords } from './words'
  * object, not an enum: `erasableSyntaxOnly` bans enums (`tsconfig.json` says why).
  */
 const MatchQuality = {
+  /** The text is this row's whole path. */
+  WholePath: -1,
   Exact: 0,
   Prefix: 1,
   /** Everything else, or for a search by words: the phrase typed is in the name. */
@@ -76,6 +79,24 @@ function classify(name: string, { phrase, words }: Stem): MatchQuality {
   return words.length === 0 || name.includes(phrase) ? MatchQuality.Other : MatchQuality.WordsInName
 }
 
+/**
+ * The text as a whole path, folded and without a separator at its end, or `null` when it doesn't start
+ * like one. Mirrors `whole_path.rs`. `~` needs no home folder here: a row below it shows `~` too.
+ */
+function typedPath({ query, mode, caseSensitive }: RankOptions): string | null {
+  if (mode !== 'filename' || hasWildcard(query)) return null
+  const windows = getPlatform() === 'windows'
+  const text = windows ? query.trim().replaceAll('\\', '/') : query.trim()
+  if (!/^~?\//.test(text) && !(windows && /^[a-z]:/i.test(text))) return null
+  return fold(text.replace(/\/+$/, ''), caseSensitive) || null
+}
+
+/** Whether `path` is `entry`'s whole path, in full or from `~` as its row shows it. */
+function isWholePath(entry: SearchResultEntry, path: string, caseSensitive: boolean): boolean {
+  const shown = path.startsWith('~') ? `${entry.parentPath}/${entry.name}` : entry.path
+  return fold(shown, caseSensitive) === path
+}
+
 /** The search the rows answer: its text, without any `tag:` word. */
 interface RankOptions {
   query: string
@@ -93,7 +114,11 @@ interface RankOptions {
 export function rankLiveResults(entries: SearchResultEntry[], options: RankOptions): SearchResultEntry[] {
   const stem = rankingStem(options)
   const bands = new Map<string, MatchQuality>()
-  for (const entry of entries) bands.set(entry.path, classify(fold(entry.name, options.caseSensitive), stem))
+  const path = typedPath(options)
+  for (const entry of entries) {
+    const whole = path !== null && isWholePath(entry, path, options.caseSensitive)
+    bands.set(entry.path, whole ? MatchQuality.WholePath : classify(fold(entry.name, options.caseSensitive), stem))
+  }
 
   return [...entries].sort((a, b) => {
     const band = (bands.get(a.path) ?? MatchQuality.Other) - (bands.get(b.path) ?? MatchQuality.Other)

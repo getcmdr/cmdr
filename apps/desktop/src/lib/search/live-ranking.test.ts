@@ -40,6 +40,16 @@ describe('the bands shared with the index', () => {
     expect(inOrder(bands.flat(), options)).toEqual(bands.flatMap((names) => [...names].reverse()))
   })
 
+  it.each(cases.wholePath)('puts the item whose whole path was typed first: $text', ({ text, first, others }) => {
+    // Oldest first, so the item itself can't lead on its date.
+    const rows = [first, ...others].map((path, index) => {
+      const cut = path.lastIndexOf('/')
+      const parentPath = path.slice(0, cut).replace(/^\/Users\/test_user(?=\/|$)/, '~') || '/'
+      return { ...entry(path.slice(cut + 1), index + 1), path, parentPath }
+    })
+    expect(rankLiveResults(rows, { query: text, mode: 'filename', caseSensitive: false })[0].path).toBe(first)
+  })
+
   it('has one band for a wildcard, a regex, or nothing typed', () => {
     for (const [query, mode] of [
       ['report*', 'filename'],

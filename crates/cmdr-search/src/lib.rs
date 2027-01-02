@@ -25,6 +25,7 @@ pub mod run;
 pub mod seam;
 pub mod translate;
 pub mod types;
+mod whole_path;
 mod words;
 
 #[cfg(test)]
