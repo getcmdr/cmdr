@@ -132,6 +132,7 @@ func TestVetNSISReadsThePayloadAndTheUninstallEntry(t *testing.T) {
 	}{
 		{"an app of another version inside", "stale-app-0.70.0-setup.exe", expect("0.70.0"), "packs a Cmdr of version 0.69.0"},
 		{"an uninstall entry naming another publisher", "other-publisher-0.70.0-setup.exe", expect("0.70.0"), `never writes "Test Publisher AB"`},
+		{"no third-party notices", "no-notices-0.70.0-setup.exe", expect("0.70.0"), "never writes THIRD-PARTY-NOTICES.md"},
 		{"an app by another publisher", "good-0.70.0-setup.exe", Expect{Version: "0.70.0", ProductName: "Cmdr", Publisher: "Someone Else"}, `published by "Test Publisher AB", not "Someone Else"`},
 	}
 	for _, c := range cases {

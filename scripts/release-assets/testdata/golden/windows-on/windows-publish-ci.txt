@@ -27,7 +27,7 @@ gh release upload Cmdr_0.61.0_security-advisories.json.sig
 ## Write the winget manifest: ok
 
 ## Keep the winget manifest: artifact winget-manifest
-  Rymd.Cmdr.installer.yaml e8f0484f0f12ca8b7264a4c2caca7eaf829afc6e3a0a50f791853c9fbdefc857
+  Rymd.Cmdr.installer.yaml f1754e75ec471142d8c10981b0246b1b832e549821383e530938d6547a37e142
   Rymd.Cmdr.locale.en-US.yaml fd864716c65e5fe3c5c51e9847b15d698f4ca7dae54fe278c6c6db3a439d3671
   Rymd.Cmdr.yaml a0c9fce03a6efa15b5dc2162883d34f6fbeae62c1f8fe320f01e5548c2d23ede
 
@@ -37,7 +37,7 @@ gh release upload Cmdr_0.61.0_security-advisories.json.sig
 
 ## Cmdr_0.61.0_security-advisories.json.sig 2a995dbb8e5a885cefc590e581717cac65d6623ba036a1f2fbc5e4212510c476
 
-## Cmdr_0.61.0_x64-setup.exe 38b0ab48f6b47ef018d56d79758e14cc5fa18be089fd50e1edc3d8aa0fb27e7b
+## Cmdr_0.61.0_x64-setup.exe e13daf337ed2b192feaefe716e4edda384d2319c471039b76681357dc88e5b8b
 
 ## Cmdr_0.61.0_x64-setup.exe.sig 60618f35e4d695d6b9b366c381eb150ab06d48577332d0ed9ebefe5bb2a384f1
 

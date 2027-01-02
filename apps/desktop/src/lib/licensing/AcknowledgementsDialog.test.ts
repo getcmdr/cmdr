@@ -11,13 +11,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, tick } from 'svelte'
 import AcknowledgementsDialog from './AcknowledgementsDialog.svelte'
-import { openExternalUrl } from '#lib/tauri-commands/index.js'
+import { getThirdPartyNoticesPath, openExternalUrl } from '#lib/tauri-commands/index.js'
+import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   openExternalUrl: vi.fn(() => Promise.resolve()),
+  getThirdPartyNoticesPath: vi.fn(() => Promise.resolve(null)),
 }))
+
+vi.mock('#lib/file-viewer/open-viewer.js', () => ({ openFileViewer: vi.fn(() => Promise.resolve()) }))
 
 vi.mock('./load-third-party-packages', () => ({
   loadThirdPartyPackages: vi.fn(() =>
@@ -69,6 +73,7 @@ function byText(target: HTMLElement, selector: string, text: string): HTMLElemen
 describe('AcknowledgementsDialog', () => {
   beforeEach(() => {
     vi.mocked(openExternalUrl).mockClear()
+    vi.mocked(openFileViewer).mockClear()
     document.body.innerHTML = ''
   })
 
@@ -88,13 +93,31 @@ describe('AcknowledgementsDialog', () => {
     expect(byText(target, 'span.package-name', 'mystery').tagName).toBe('SPAN')
   })
 
-  it('opens the notices file on GitHub from the footnote link', async () => {
+  it('opens the notices that shipped with the app from the footnote link', async () => {
+    vi.mocked(getThirdPartyNoticesPath).mockResolvedValueOnce('/app/Resources/THIRD-PARTY-NOTICES.md')
     const target = await mountLoaded()
-    const link = byText(target, 'a.link-button', 'THIRD-PARTY-NOTICES.md')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    byText(target, 'a.link-button', 'THIRD-PARTY-NOTICES.md').dispatchEvent(event)
 
-    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await vi.waitFor(() => {
+      expect(openFileViewer).toHaveBeenCalledWith('/app/Resources/THIRD-PARTY-NOTICES.md')
+    })
+    expect(event.defaultPrevented).toBe(true)
+    expect(openExternalUrl).not.toHaveBeenCalled()
+  })
 
-    expect(openExternalUrl).toHaveBeenCalledWith(NOTICES_URL)
+  it.each([
+    ['the build has no notices file', () => Promise.resolve(null)],
+    ['asking for it breaks down', () => Promise.reject(new Error('no answer'))],
+  ])('opens the notices on GitHub when %s', async (_case, answer) => {
+    vi.mocked(getThirdPartyNoticesPath).mockImplementationOnce(answer)
+    const target = await mountLoaded()
+    byText(target, 'a.link-button', 'THIRD-PARTY-NOTICES.md').click()
+
+    await vi.waitFor(() => {
+      expect(openExternalUrl).toHaveBeenCalledWith(NOTICES_URL)
+    })
+    expect(openFileViewer).not.toHaveBeenCalled()
   })
 
   it('lists the vendored credits first, under a heading of their own', async () => {

@@ -5583,6 +5583,11 @@ export const commands = {
       | 'notWorking'
       | null
     >('get_managed_license_state'),
+  /**
+   *  Where this build keeps `THIRD-PARTY-NOTICES.md`, or `null` when it's missing, so the
+   *  Acknowledgements dialog can show the copy that shipped, offline too.
+   */
+  getThirdPartyNoticesPath: () => __TAURI_INVOKE<string | null>('get_third_party_notices_path'),
   // Mark the expiration modal as shown (so it won't show again).
   markExpirationModalShown: () => __TAURI_INVOKE<void>('mark_expiration_modal_shown'),
   // Mark the commercial reminder as dismissed (resets the 30-day timer).

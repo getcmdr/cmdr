@@ -16,7 +16,7 @@ subject-path:
 
 ## Cmdr_0.61.0_security-advisories.json.sig 2a995dbb8e5a885cefc590e581717cac65d6623ba036a1f2fbc5e4212510c476
 
-## Cmdr_0.61.0_x64-setup.exe 38b0ab48f6b47ef018d56d79758e14cc5fa18be089fd50e1edc3d8aa0fb27e7b
+## Cmdr_0.61.0_x64-setup.exe e13daf337ed2b192feaefe716e4edda384d2319c471039b76681357dc88e5b8b
 
 ## Cmdr_0.61.0_x64-setup.exe.sig 60618f35e4d695d6b9b366c381eb150ab06d48577332d0ed9ebefe5bb2a384f1
 

@@ -77,6 +77,35 @@ mod tests {
         }
     }
 
+    /// Every license we ship under asks for its notices to travel with the app, and the Acknowledgements
+    /// dialog says they do. The shared file bundles them, and a platform file that set `bundle.resources`
+    /// could merge them away. The repo's copy has to be the source, so no second one can go stale.
+    #[test]
+    fn every_platform_bundles_the_third_party_notices() {
+        use crate::licensing::THIRD_PARTY_NOTICES;
+        let shared = parse(SHARED);
+        let source = format!("../../../{THIRD_PARTY_NOTICES}");
+        assert_eq!(
+            shared["bundle"]["resources"][&source],
+            Value::from(THIRD_PARTY_NOTICES),
+            "tauri.conf.json must put the repo's {THIRD_PARTY_NOTICES} at the top of the app's resources"
+        );
+        assert!(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(&source).is_file(),
+            "{source} isn't there"
+        );
+        for (file, platform) in [
+            ("tauri.macos.conf.json", MACOS),
+            ("tauri.linux.conf.json", LINUX),
+            ("tauri.windows.conf.json", WINDOWS),
+        ] {
+            assert!(
+                parse(platform)["bundle"].get("resources").is_none(),
+                "{file} must leave `bundle.resources` to tauri.conf.json"
+            );
+        }
+    }
+
     /// Each platform names its own installers, and the shared file names none.
     #[test]
     fn every_platform_lists_its_bundle_targets() {

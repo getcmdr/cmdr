@@ -34,7 +34,7 @@ func repoRoot(t *testing.T) string {
 func fakeRoot(t *testing.T) string {
 	t.Helper()
 	real, root := repoRoot(t), t.TempDir()
-	files := []string{msixDir + "/Package.appxmanifest", msixDir + "/identity.json", srcTauriDir + "/tauri.conf.json"}
+	files := []string{msixDir + "/Package.appxmanifest", msixDir + "/identity.json", srcTauriDir + "/tauri.conf.json", noticesName}
 	for _, logo := range logos {
 		files = append(files, srcTauriDir+"/icons/"+logo)
 	}
@@ -207,7 +207,7 @@ func TestAnMSIXHoldsTheUnstampedExeTheResourcesAndTheVersion(t *testing.T) {
 	for _, f := range zr.File {
 		names = append(names, f.Name)
 	}
-	for _, want := range []string{"AppxManifest.xml", "Cmdr.exe", "cmdr_explorer_command.dll", "resources/ai/llama-server", "Assets/StoreLogo.png"} {
+	for _, want := range []string{"AppxManifest.xml", "Cmdr.exe", "cmdr_explorer_command.dll", "resources/ai/llama-server", noticesName, "Assets/StoreLogo.png"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("the package has no %s: %v", want, names)
 		}
@@ -246,6 +246,7 @@ func TestVerifyMSIXCatchesAWrongPackage(t *testing.T) {
 		{"the template inside the package", func(stage, manifest string) {
 			must(t, copyFile(manifest, filepath.Join(stage, "Package.appxmanifest")))
 		}, "manifest template"},
+		{"no third-party notices", func(stage, _ string) { must(t, os.Remove(filepath.Join(stage, noticesName))) }, "ships no " + noticesName},
 		{"no Explorer handler", func(stage, _ string) { must(t, os.Remove(filepath.Join(stage, handlerDLL))) }, "has no " + handlerDLL},
 		{"a handler for another processor", func(stage, _ string) {
 			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), fakeDLL(pe.IMAGE_FILE_MACHINE_ARM64), 0o644))

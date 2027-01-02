@@ -925,6 +925,7 @@ export {
   commitLicense,
   getLicenseInfo,
   getManagedLicenseState,
+  getThirdPartyNoticesPath,
   onManagedLicenseChanged,
   getUpdateTerms,
   chooseUpdates,

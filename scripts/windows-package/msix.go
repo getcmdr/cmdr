@@ -229,8 +229,13 @@ func checkUnstamped(raw []byte, name string) error {
 	return fmt.Errorf("%s carries no Tauri bundle-type marker, so it isn't a Cmdr build this tool knows", name)
 }
 
+// noticesName is the third-party license file every build ships, at the package's root.
+const noticesName = "THIRD-PARTY-NOTICES.md"
+
 // stageResources copies what `tauri.conf.json`'s `bundle.resources` puts beside the exe in the
-// NSIS install (`resources/ai/*`), at the same relative paths, so the app finds them the same way.
+// NSIS install, at the same relative paths, so the app finds them the same way. Each entry maps a
+// source (a file, or a glob whose matches go into the target folder by name, as in Tauri's own
+// `ResourcePaths`) to its place.
 func stageResources(root, stage string) error {
 	raw, err := os.ReadFile(filepath.Join(root, srcTauriDir, "tauri.conf.json"))
 	if err != nil {
@@ -238,13 +243,13 @@ func stageResources(root, stage string) error {
 	}
 	var conf struct {
 		Bundle struct {
-			Resources []string `json:"resources"`
+			Resources map[string]string `json:"resources"`
 		} `json:"bundle"`
 	}
 	if err := json.Unmarshal(raw, &conf); err != nil {
 		return fmt.Errorf("tauri.conf.json: %w", err)
 	}
-	for _, pattern := range conf.Bundle.Resources {
+	for pattern, target := range conf.Bundle.Resources {
 		matches, err := filepath.Glob(filepath.Join(root, srcTauriDir, filepath.FromSlash(pattern)))
 		if err != nil {
 			return err
@@ -253,11 +258,11 @@ func stageResources(root, stage string) error {
 			return fmt.Errorf("tauri.conf.json's resource %q matches nothing: run the build's `beforeBuildCommand` first (it fetches resources/ai)", pattern)
 		}
 		for _, m := range matches {
-			rel, err := filepath.Rel(filepath.Join(root, srcTauriDir), m)
-			if err != nil {
-				return err
+			to := filepath.Join(stage, filepath.FromSlash(target))
+			if strings.Contains(pattern, "*") {
+				to = filepath.Join(to, filepath.Base(m))
 			}
-			if err := copyFile(m, filepath.Join(stage, rel)); err != nil {
+			if err := copyFile(m, to); err != nil {
 				return err
 			}
 		}
@@ -590,8 +595,8 @@ func runtimeImportProblems(symbols []string) []string {
 	return problems
 }
 
-// contentProblems checks the packed files: the exe unstamped, the Explorer handler, the logos, and
-// the resources.
+// contentProblems checks the packed files: the exe unstamped, the Explorer handler, the logos, the
+// resources, and the third-party notices.
 func contentProblems(pkg msixPackage) []string {
 	var problems []string
 	if exe, err := pkg.read(exeName); err != nil {
@@ -614,6 +619,9 @@ func contentProblems(pkg msixPackage) []string {
 	}
 	if !slices.ContainsFunc(slices.Collect(maps.Keys(pkg.files)), func(n string) bool { return strings.HasPrefix(n, "resources/") }) {
 		problems = append(problems, "it has none of the bundle's resources/")
+	}
+	if notices, err := pkg.read(noticesName); err != nil || len(notices) == 0 {
+		problems = append(problems, "it ships no "+noticesName+", which the licenses of what's inside ask for")
 	}
 	return problems
 }

@@ -26,8 +26,8 @@ Store accepts and asks of us: `docs/notes/windows-port/store-distribution.md`.
 - `cmdr_explorer_command.dll`: Explorer's "Open in Cmdr" handler (`crates/cmdr-explorer-command/`), which `msix`
   compiles itself with the C runtime inside (`buildHandler`). Here rather than a step in each workflow that packs, so no
   package goes out without it or with a stale one.
-- `resources/…`: what `tauri.conf.json`'s `bundle.resources` puts beside the exe in an NSIS install (`resources/ai/*`),
-  at the same relative paths, so the app resolves them the same way in both.
+- `resources/…` and `THIRD-PARTY-NOTICES.md`: what `tauri.conf.json`'s `bundle.resources` puts beside the exe in an NSIS
+  install, at the same relative paths, so the app resolves them the same way in both.
 - `Assets/StoreLogo.png`, `Square150x150Logo.png`, `Square44x44Logo.png`: from `apps/desktop/src-tauri/icons/`, which
   `tauri icon` makes from `brand/logos/cmdr.svg` (`docs/guides/updating-icon.md`).
 - `AppxManifest.xml`: `Package.appxmanifest` with the identity and version filled in. winapp renames it and adds the
@@ -35,8 +35,8 @@ Store accepts and asks of us: `docs/notes/windows-port/store-distribution.md`.
 
 `verify-msix` (also run at the end of `msix`) reopens the package and checks the identity, the `X.Y.Z.0` version, `x64`,
 the one application running `Cmdr.exe`, that exe unstamped, the Explorer handler (one class behind the menu item on each
-kind of place, and an x64 DLL that exports COM's two functions and needs no C++ runtime DLL), the logos and resources
-present, and no registry hive.
+kind of place, and an x64 DLL that exports COM's two functions and needs no C++ runtime DLL), the logos, the resources,
+and the third-party notices present, and no registry hive.
 
 ## The manifest, line by line
 
