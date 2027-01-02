@@ -1146,6 +1146,10 @@ impl Volume for LocalPosixVolume {
 
     /// A local write lands its chunks in order with `write_all`, so its
     /// progress count is a prefix of the file, and a failed write leaves it.
+    fn sync_app_at<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
+        Box::pin(self.sync_app_at_impl(path))
+    }
+
     fn continues_writes(&self) -> bool {
         true
     }

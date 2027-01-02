@@ -87,6 +87,7 @@ pub async fn move_volumes_with_progress(
     // A volume this move needs is already gone (a Retry while the NAS is still
     // down): wait for it before the first step fails on it
     // (`preflight::wait_for_gone_volumes`).
+    state.destination.note(&dest_volume, dest_path);
     super::preflight::wait_for_gone_volumes(
         &*events,
         operation_id,

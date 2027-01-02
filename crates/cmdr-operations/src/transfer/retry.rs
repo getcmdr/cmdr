@@ -61,7 +61,8 @@ pub(crate) const MAX_FRUITLESS_RUNS: u32 = 20;
 const LONGEST_HANG: Duration = Duration::from_secs(3 * 60);
 
 /// How often a write runs again on a volume with no server behind it: a phone,
-/// a local disk, a share the OS mounted.
+/// a local disk, a share the OS mounted. A folder whose sync app is busy gets a
+/// server's patience instead (`volume_outage_synced.rs`).
 ///
 /// Nothing brings an unplugged phone back while a copy waits, and a stale MTP
 /// handle is mended by the first run after it, so these keep two quick tries

@@ -178,30 +178,30 @@ the next section.
   `PortabilityWarning`, the typed warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose
   for the user: no edge whitespace, control character, or invisible bidi, zero-width, or format character, so the name a
   review shows is the name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`;
-  the index and the app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker),
-  `filesystem_kind.rs`, `path_locations.rs` (how many PLACES a set of directories amounts to), `path_hash.rs` (the fixed
-  64-bit folder-path hash two resident maps key on instead of the path: search's importance weights and the media
-  coverage score cache), `git_meta` (what a git portal row's Size cell states), `restic_meta` (a restic snapshot row's
-  host, tags, and paths), `share_meta` (a share-list row's server-set description, and a SAVED share's place, status,
-  account, and pin as `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address, status, account, and
-  the row's own id; also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a
-  share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
-  `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule, and edits, plus
-  `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't ask": § "Finder tag
-  names"), `name_filter.rs` (the house `*.jpg, !*.tmp` filter: Synchronize folders and a copy's "Only some files" ask
-  it), `copy_filter.rs` (`CopyFilter`: that filter as a copy asks it, files only, a `._name` following `name`),
-  `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash), `name_fold.rs` (the ONE
-  "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict buckets, the SMB
-  spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's own key, which
-  the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS, lowercase on
-  Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper a log site
-  marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too; `LogDetail` for
-  external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own; `log_error`, the
-  `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause typed for it,
-  and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the crates' named doors
-  for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded OS folder, a
-  database's or log's own sibling; ❌ never app text, which crosses typed; the app keeps its own twin for launch text;
-  `app-path-std-bridge`'s ban doesn't match them), `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path`
+  the index and the app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker, and whose sync app
+  holds a path), `filesystem_kind.rs`, `path_locations.rs` (how many PLACES a set of directories amounts to),
+  `path_hash.rs` (the fixed 64-bit folder-path hash two resident maps key on instead of the path: search's importance
+  weights and the media coverage score cache), `git_meta` (what a git portal row's Size cell states), `restic_meta` (a
+  restic snapshot row's host, tags, and paths), `share_meta` (a share-list row's server-set description, and a SAVED
+  share's place, status, account, and pin as `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address,
+  status, account, and the row's own id; also home to `ServerProtocol` and `ShareListAccount`, which the app
+  re-exports), `share_list` (why a share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and
+  `ShareListRefusal`, the `VolumeError::ShareListRefused` payload), `finder_tags.rs` (the Finder tag codec, name rule,
+  and edits, plus `read_tags` and `try_read_tags`, a local file's own tags, the second telling "none" from "couldn't
+  ask": § "Finder tag names"), `name_filter.rs` (the house `*.jpg, !*.tmp` filter: Synchronize folders and a copy's
+  "Only some files" ask it), `copy_filter.rs` (`CopyFilter`: that filter as a copy asks it, files only, a `._name`
+  following `name`), `numbered_names.rs` (the ONE ` (N)` numbering, `w (1).zip`, for every name that would clash),
+  `name_fold.rs` (the ONE "same name, spelled another way" key: NFC + lowercase, shared by share IDs, transfer conflict
+  buckets, the SMB spelling resolve, and cursor placement; beside it `normalize_for_comparison`, the local filesystem's
+  own key, which the drive index stores and the write engine matches sources under, per OS: NFD + lowercase on macOS,
+  lowercase on Windows, the name itself on Linux), `log_rollup`, `log_private` + `log_detail` (`LogPrivate`, the wrapper
+  a log site marks a user-derived value with, over the ONE marker table and lexer the app's span pass reads too;
+  `LogDetail` for external OS/server/CLI text as one Debug-quoted, 1 KiB-capped field, and `LoggedText` for our own;
+  `log_error`, the `LogError` a path-carrying error logs through, `error_detail`, the message field that keeps its cause
+  typed for it, and `log_json`, a value's JSON with its fields marked; § "Marked log values"), `native_text` (the
+  crates' named doors for a NATIVE path that arrives as text or an `OsString`: an env var, a tool's output, a hardcoded
+  OS folder, a database's or log's own sibling; ❌ never app text, which crosses typed; the app keeps its own twin for
+  launch text; `app-path-std-bridge`'s ban doesn't match them), `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path`
   (`resolve_typed_with`: text a person or an agent typed, turned into an app path with each `..` answered by the volume
   through `TypedPathHost`; a relative input's leading `..`s go up by text; § "Typed `..`: the volume answers it"),
   `typed_destination` (`resolve_destination`: the transfer dialog's destination box as the place on its volume a write

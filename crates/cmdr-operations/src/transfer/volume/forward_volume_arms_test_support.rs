@@ -522,6 +522,9 @@ macro_rules! forward_volume_arm {
             on_progress: &'a (dyn Fn(::cmdr_fs::volume::StreamWriteProgress) -> ::std::ops::ControlFlow<()> + Sync)
         ) -> Result<::cmdr_fs::volume::PublishedFile, ::cmdr_fs::volume::NotPublished>);
     };
+    ($i:ident $w:tt, sync_app_at) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, sync_app_at(path: &'a ::cmdr_fs::app_path::AppPath) -> Option<String>);
+    };
     ($i:ident $w:tt, continues_writes) => { $crate::forward_volume_methods!(@sync $i $w, continues_writes() -> bool); };
     ($i:ident $w:tt, continue_write_from_stream) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, continue_write_from_stream(

@@ -309,6 +309,7 @@ mod tag_rename;
 mod target_binding;
 mod target_names;
 mod transfer;
+mod transfer_destination;
 mod transfer_sides;
 mod transfer_tree;
 mod trash_landing;

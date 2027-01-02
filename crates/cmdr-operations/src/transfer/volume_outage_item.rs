@@ -7,12 +7,12 @@
 
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Duration;
 
 use super::super::super::state::WriteOperationState;
 use super::super::retry::WaitBudget;
-use super::super::transfer_probe::{TaskPhase, note_task_retry};
-use super::{OutageAnnounce, OutageEnd, StartedOn, TaskPhaseGuard, announce_wait, wait_out};
+use super::back_off::back_off;
+use super::synced::wait_for_sync_app;
+use super::{OutageAnnounce, OutageEnd, StartedOn, announce_wait, wait_out};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{BackendKind, ConnectionState, TransportFault, Volume, VolumeError};
@@ -23,8 +23,9 @@ use cmdr_fs::volume::{BackendKind, ConnectionState, TransportFault, Volume, Volu
 /// one that still reads live is given time and asked again. Once the work has
 /// stopped (`state.stop_work`: a cancel, or the failure drain) nothing waits,
 /// and the fault reads as the stop ([`OutageEnd::Cancelled`]).
-/// [`OutageEnd::NotWaitable`] for every other failure, which the caller reports
-/// as it always did.
+/// A sync app too busy for the transfer's destination is waited for as well
+/// (`volume_outage_synced.rs`). [`OutageEnd::NotWaitable`] for every other failure,
+/// which the caller reports as it always did.
 ///
 /// Any of `volumes` may be the one that failed. A caller that knows which asks
 /// [`wait_after_failure_of`].
@@ -50,6 +51,9 @@ pub(crate) async fn wait_after_failure_of(
 ) -> OutageEnd {
     if error.transport_fault().is_none() {
         return OutageEnd::NotWaitable;
+    }
+    if let Some(ended) = wait_for_sync_app(state, failed, error, budget, None).await {
+        return ended;
     }
     wait_after(state, volumes, Some((error, failed)), started_on, budget, None).await
 }
@@ -270,37 +274,4 @@ pub(super) fn gave_up(budget: &WaitBudget) -> OutageEnd {
     let waited = budget.stood_still_for();
     log::warn!(target: "copy", "volume outage: nothing moved for {waited:?} in spite of every try; giving up");
     OutageEnd::GaveUp { waited }
-}
-
-/// Waits `delay` before a run again: [`OutageEnd::Back`] once it's over,
-/// [`OutageEnd::Cancelled`] the moment the work stops. A pause parks here, and a
-/// Resume ends the wait at once with a fresh budget.
-async fn back_off(state: &Arc<WriteOperationState>, budget: &WaitBudget, delay: Duration) -> OutageEnd {
-    if delay.is_zero() {
-        return OutageEnd::Back;
-    }
-    note_task_retry();
-    let _phase = TaskPhaseGuard::enter(TaskPhase::WaitingToRetry);
-    let until = crate::rt::time::now() + delay;
-    loop {
-        if state.work_stopped() {
-            return OutageEnd::Cancelled;
-        }
-        if state.pause_gate.is_paused() {
-            if state.stop_or_park_async().await {
-                return OutageEnd::Cancelled;
-            }
-            budget.resumed(state);
-            return OutageEnd::Back;
-        }
-        let now = crate::rt::time::now();
-        if now >= until {
-            return OutageEnd::Back;
-        }
-        tokio::select! {
-            biased;
-            () = state.stop_work.cancelled() => return OutageEnd::Cancelled,
-            () = crate::rt::time::sleep_until(until.min(now + state.outage_policy.poll_every)) => {}
-        }
-    }
 }

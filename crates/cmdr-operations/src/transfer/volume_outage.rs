@@ -25,7 +25,8 @@
 //! Cancel. So a backend owns ONE attempt and the transfer owns the waiting. A
 //! volume with no session to lose (a local disk, an OS-mounted share, MTP)
 //! answers `None` and is never waited for: a write or a landing there gets two
-//! quick tries (`retry.rs`), any other call none.
+//! quick tries (`retry.rs`), any other call none. The exception is a folder whose
+//! sync app is too busy to answer (`volume_outage_synced.rs`).
 //!
 //! **The guarantees, each load-bearing:**
 //!
@@ -111,6 +112,12 @@ pub(crate) use item::{
     last_look, run_again, wait_after_failure, wait_after_failure_announced, wait_after_failure_of,
     wait_after_shortfall, wait_to_run_again,
 };
+
+#[path = "volume_outage_back_off.rs"]
+mod back_off;
+
+#[path = "volume_outage_synced.rs"]
+mod synced;
 
 #[path = "volume_outage_record.rs"]
 mod record;
@@ -278,11 +285,24 @@ where
     };
     loop {
         let failed = error.volume_error();
-        let ended = match announce {
-            Some(announce) => {
+        // Of several volumes, the error may know it was the destination.
+        let dest: Vec<_> = match error.is_the_destinations() {
+            true => volumes
+                .iter()
+                .copied()
+                .filter(|volume| state.destination.folder_on(volume).is_some())
+                .collect(),
+            false => Vec::new(),
+        };
+        let ended = match (
+            synced::wait_for_sync_app(state, &dest, failed, &budget, announce).await,
+            announce,
+        ) {
+            (Some(ended), _) => ended,
+            (None, Some(announce)) => {
                 wait_after_failure_announced(state, failed, volumes, &started_on, &budget, announce).await
             }
-            None => wait_after_failure(state, failed, volumes, &started_on, &budget).await,
+            (None, None) => wait_after_failure(state, failed, volumes, &started_on, &budget).await,
         };
         match ended {
             OutageEnd::Back => {}
@@ -309,6 +329,10 @@ where
 pub(crate) trait OutageFailure {
     fn volume_error(&self) -> &VolumeError;
     fn into_cancelled(self) -> Self;
+    /// Whether the error says itself that the destination failed. `false` for one that can't say.
+    fn is_the_destinations(&self) -> bool {
+        false
+    }
     /// The same failure, carrying the connection that ended the work. A failure
     /// with nowhere to keep it (a bare `VolumeError`) stays what it was.
     fn with_lost_connection(self, _lost: Option<LostConnection>) -> Self

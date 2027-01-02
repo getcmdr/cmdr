@@ -317,10 +317,11 @@ The full top-level inventory is here:
   what comparing a clash's files puts on the wire — all re-exported through `types`), `event_sinks.rs` (the collector
   sinks and the event builders), `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`,
   `transfer_sides.rs` (the two volumes a transfer runs between, the mount-table question, and the one boundary that
-  words a stop; tests in `transfer_sides_tests.rs`), `carry.rs` (moving one entry on its own volume, file by file where
-  the volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in
-  a move, § "Renames that run as moves"), `carry_on.rs` (+ `not_sure.rs`: what goes on past a failed item, and the list
-  of them, and `stayed.rs`: all of them and where they were headed, for a Retry, § "Carrying on past a file that fails";
+  words a stop; tests in `transfer_sides_tests.rs`), `transfer_destination.rs` (the volume and folder a transfer's files
+  go into, for a wait deep inside one item), `carry.rs` (moving one entry on its own volume, file by file where the
+  volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in a
+  move, § "Renames that run as moves"), `carry_on.rs` (+ `not_sure.rs`: what goes on past a failed item, and the list of
+  them, and `stayed.rs`: all of them and where they were headed, for a Retry, § "Carrying on past a file that fails";
   its wire types are `src/types/not_transferred.rs`), `mutation_error.rs` (the typed refusal an instant mutation
   returns), `instant_outage.rs` (an instant op's wait for a share that drops under its call, § "Managed instant ops"),
   `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by it, § "Names the

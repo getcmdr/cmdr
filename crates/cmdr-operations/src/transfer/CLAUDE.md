@@ -1,6 +1,6 @@
 # Transfer (copy + move)
 
-Shared state: `../../CLAUDE.md`. Frontend: `apps/desktop/src/lib/file-operations/transfer/CLAUDE.md`.
+Up: `../../CLAUDE.md`. Frontend: `apps/desktop/src/lib/file-operations/transfer/CLAUDE.md`.
 
 Local: `copy/`, `move_op/`, `copy_strategy.rs`. Cross-volume facade: `transfer::volume::<item>` (`volume/CLAUDE.md`).
 Drivers: `transfer_driver/CLAUDE.md`. Files and depth: `DETAILS.md`.
@@ -45,7 +45,7 @@ Drivers: `transfer_driver/CLAUDE.md`. Files and depth: `DETAILS.md`.
   deletes its own partial; ❌ never race a write against it. Tier 2 (`backend_abort`) skips cleanup. A cancel AND the
   concurrent driver's first failure fire `state.stop_work` (it DRAINS, ❌ never drops); only the intent tells them
   apart. DETAILS § "Two tiers of cancel".
-- **Retry is per-FILE** (`retry.rs`, reset only by its own NEW bytes): ❌ never higher, ❌ never on a `Cancelled`; a
-  cut-off landing RESUMES. Gone or silent servers are WAITED for (`volume_outage.rs`); ❌ only re-runnable calls use
-  `through_outages`. Volumes: `WriteOperationState::volume`. **The stall watchdog is GATED** (liveness `Dead`, SMB only,
-  AND `STALL_ABORT_AFTER`): ❌ never collapse the AND.
+- **Retry is per-FILE** (`retry.rs`, reset only by its own NEW bytes): ❌ never higher, ❌ never on a `Cancelled`;
+  cut-off landings RESUME. Lost servers and busy sync apps are WAITED for (`volume_outage.rs`); ❌ only re-runnable
+  calls use `through_outages`. Volumes: `WriteOperationState::volume`. **The stall watchdog is GATED** (liveness `Dead`,
+  SMB only, AND `STALL_ABORT_AFTER`): ❌ never collapse the AND.

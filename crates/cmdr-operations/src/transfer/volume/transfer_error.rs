@@ -232,6 +232,10 @@ impl OutageFailure for PathedVolumeError {
         self
     }
 
+    fn is_the_destinations(&self) -> bool {
+        self.role == PathRole::Destination
+    }
+
     fn with_lost_connection(mut self, lost: Option<LostConnection>) -> Self {
         if let Some(lost) = lost {
             self.cause = Some(Box::new(FailureCause::LostConnection(lost)));

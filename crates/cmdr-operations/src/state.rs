@@ -347,6 +347,9 @@ pub struct WriteOperationState {
     /// its upload). ❗ A cancel that finds this set can't
     /// say the file is as it was (`save_back/ending.rs`).
     pub(crate) landing_in_doubt: AtomicBool,
+    /// Where this transfer's files go, once it runs: what tells a write that timed out in a
+    /// sync app's folder from any other local one (`transfer/volume_outage_synced.rs`).
+    pub(crate) destination: super::transfer_destination::TransferDestination,
     /// The ` (recovered)` names landings gave the new bytes when they couldn't
     /// take their own after the way was cleared (`staged_write_landing.rs`'s
     /// `rescue`): complete files, possibly the only copy, that the stop's
@@ -507,6 +510,7 @@ impl WriteOperationState {
             in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
             landing_in_doubt: AtomicBool::new(false),
+            destination: super::transfer_destination::TransferDestination::default(),
             rescued_landings: std::sync::Mutex::new(Vec::new()),
             kept_originals: std::sync::Mutex::new(Vec::new()),
             in_flight_ledger: None,

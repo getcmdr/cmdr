@@ -64,10 +64,11 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   counter here.
 - **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), its lane's
   shared outage record in `volume_outage_record.rs` (`Outages`), and what every caller asks after a failure (which
-  volume let it down, whether that's worth waiting for, how much longer) in `volume_outage_item.rs`, with
-  `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
-  session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
-  in `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
+  volume let it down, whether that's worth waiting for, how much longer) in `volume_outage_item.rs`, a busy sync app's
+  wait in `volume_outage_synced.rs` (§ "Waiting for a busy sync app"), with `volume_outage_tests.rs` beside it and
+  `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose session a test drops and restores, like
+  the SMB share in `#398` (its arming API there, the `impl Volume` that fires it in
+  `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
   capabilities from its own arming flags and takes the trait default for the rest, so an inner double's knobs vanish
   under it), and `OutageVolume::forwarding` (`outage_volume_test_support_forwarding.rs`) is transparent (every answer is
   the inner volume's, through `forward_volume_methods!`' full forward, and only the session is the wrapper's), so an
@@ -2922,9 +2923,10 @@ connection to {server}", whatever the session reads. The next file would meet th
 "couldn't copy" entry per file.
 
 **A volume with no server behind it keeps two quick tries** (250 ms, then 1 s): a phone, a local disk, a share the OS
-mounted. Nothing plugs a phone back in while a copy waits, and the first run after a stale MTP handle mends it. Who gets
-which: `volume_outage_item.rs::unanswering_server`, by the failing side's `BackendKind`; a call that may have failed on
-a phone or on a server gets the phone's answer.
+mounted. The one exception is a sync app's folder (§ "Waiting for a busy sync app"). Nothing plugs a phone back in while
+a copy waits, and the first run after a stale MTP handle mends it. Who gets which:
+`volume_outage_item.rs::unanswering_server`, by the failing side's `BackendKind`; a call that may have failed on a phone
+or on a server gets the phone's answer.
 
 Pinned by `retry_tests.rs` (the arithmetic, on a paused clock), `volume/silent_server_tests.rs` (whole copies and moves,
 on every server kind), and `volume/strategy_retry_tests.rs` (the quick tries).
@@ -3309,6 +3311,33 @@ a different-size and a same-size file, and a late error in the concurrent window
 pins a performed landing answered by a late error landing once, in both drivers. A server that goes silent with its
 session live: `volume/silent_server_tests.rs` (in virtual time, over `silent_server_test_support.rs`'s `SilentServer`)
 and, with the real SMB client, `tests/backend_suites/smb_silent_server_test.rs`.
+
+### Waiting for a busy sync app
+
+**Decision** (`volume_outage_synced.rs`): a write into a folder that OneDrive, Dropbox, iCloud Drive, or another File
+Provider keeps in step, which failed with `ETIMEDOUT`, gets a server's patience: the same growing waits within the same
+`WaitBudget`, and the same line in the UI, naming the app.
+
+**Why**: such a folder is on this Mac's disk, but the app's own process answers for every create, write, and rename in
+it. While it's busy it can take minutes, and the OS gives the call up. The two quick tries of a local disk are over
+after a second, so one busy spell ended the whole copy.
+
+- **Who says so**: `Volume::sync_app_at`, which the local disk answers from the folder's place and the File Provider
+  marker (`cmdr_fs::file_provider::sync_app_holding`), asked only after such a fault. Every other volume says `None`.
+- **Where**: every call that's safe to run again and failed at the transfer's DESTINATION, which the drivers note as
+  they start (`../transfer_destination.rs`): a folder's create, the looks at a name, a file's write, its landing. A call
+  that lists both volumes counts when its error says it was the destination (`OutageFailure::is_the_destinations`).
+- ❗ **Asked before the server's wait**: beside a WebDAV source, a timeout that names neither side reads as the server's
+  silence, and the person waited for "Testnas" while OneDrive was busy.
+- ❗ **A spent budget is `NotWaitable`, ❌ never `GaveUp`**: that one names a lost server, and the copy would blame the
+  other end. The disk's own error is reported instead.
+- Everything else on this computer keeps its two quick tries: any other fault in such a folder, and a timeout in any
+  other folder.
+
+**Not covered**: a copy between two places on this computer runs on the native engine, which retries no file (§
+"Retrying one FILE", "Scope").
+
+Pinned by `volume/synced_folder_tests.rs`, on a paused clock.
 
 ### A direct connection switched off
 

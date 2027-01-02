@@ -303,6 +303,7 @@ pub async fn copy_volumes_with_progress(
     // Phase -1: a volume this copy needs is already gone (a Retry while the NAS
     // is still down): wait for it before the first step fails on it
     // (`preflight::wait_for_gone_volumes`).
+    state.destination.note(&dest_volume, dest_path);
     super::preflight::wait_for_gone_volumes(
         &*events,
         operation_id,
@@ -1114,6 +1115,9 @@ mod space_tests;
 #[cfg(test)]
 #[path = "copy_staged_write_tests.rs"]
 mod staged_write_tests;
+#[cfg(test)]
+#[path = "synced_folder_tests.rs"]
+mod synced_folder_tests;
 #[cfg(test)]
 #[path = "copy_tests/mod.rs"]
 mod tests;

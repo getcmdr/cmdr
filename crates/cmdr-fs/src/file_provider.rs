@@ -13,7 +13,7 @@
 //! entitlement. (A whole `domain_id_for_dir` call around it measured 13.9 µs on a
 //! busy machine, so budget for the read, not for the syscall alone.)
 //!
-//! Two consumers, two questions:
+//! Three consumers, three questions:
 //!
 //! - **"Is this directory a domain root?"** ([`domain_id_for_dir`]) — the index
 //!   scanner's exclusion policy, which walks and wants to know when it just
@@ -21,6 +21,8 @@
 //! - **"Is this path inside ANY domain?"** ([`FileProviderDomains`]) — the sync
 //!   badge, which wants to skip asking a provider about a file no provider owns.
 //!   An ancestor walk over the first question, memoized per directory.
+//! - **"Whose folder is this path in?"** ([`sync_app_holding`]) — a copy whose write
+//!   there timed out, which waits for that app and names it.
 //!
 //! **This is a private Apple xattr and an OPTIMIZATION, never a safety guarantee.**
 //! It's an implementation detail of `fileproviderd`, undocumented and not
@@ -90,6 +92,9 @@ pub fn domain_id_for_dir(path: &str) -> Option<String> {
 // can never pass; see the tests below.
 mod platform;
 use platform::read_domain_id_xattr;
+
+mod sync_app;
+pub use sync_app::sync_app_holding;
 
 /// Whether a path sits inside somebody's File Provider domain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
