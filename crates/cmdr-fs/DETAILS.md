@@ -866,6 +866,14 @@ it can't panic a release build.
   within a folder. The root is followed when it's a link, as `walkdir`'s default; a link below it never is. An
   unopenable folder is one `WalkError` at its own depth, and the walk goes on. **Each path comes out once**: a second
   row of one spelling (`listed_once.rs`) is an item no path reaches, kept in `Walk::unreached` instead of handed out.
+- **`remove_empty_dir` is the one way to remove a folder nobody means to empty.** macOS's `rmdir` calls a folder empty
+  that holds only `._` files, and deletes them, on APFS too, so a file that was skipped, kept, or arrived meanwhile went
+  with its folder. On a Mac it lists first and refuses with the OS's own "not empty"; Linux and Windows refuse by
+  themselves. A `._` file that lands between the look and the call still goes: nothing in macOS's API closes that gap. A
+  folder nobody may list stays, since what's in it can't be told. The cost is one open, read, and close per folder:
+  about 0.4 s over 20,000 empty folders on APFS (1.3 s → 1.7 s for the removals alone, medians of five alternating runs,
+  a shared 16-core Mac, macOS 27.2, 2027-01-02). The `operations-removals` check refuses a bare call here, in
+  `cmdr-local`, and in `cmdr-operations`.
 - **`remove_dir_all` is `std`'s algorithm over the tolerant stream**: descriptor-relative (`openat` `O_NOFOLLOW`,
   `unlinkat`), so a folder swapped for a link mid-delete can't redirect it (CVE-2022-21658); a link at the root is
   removed, never followed; a child that vanished meanwhile is fine.

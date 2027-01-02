@@ -207,9 +207,9 @@
       {
         "calls": {
           "remove_leaf": 1,
-          "remove_dir": 1
+          "remove_empty_dir": 1
         },
-        "safe": "The person's yes to this delete: only what its scan listed, with the mount table asked again first. A folder goes only when empty."
+        "safe": "The person's yes to this delete: only what its scan listed, with the mount table asked again first. A folder goes only once a look finds it empty, `._` files included."
       }
     ],
     "displaced_entry.rs": [
@@ -426,9 +426,9 @@
     "transfer/move_op/local_merge.rs": [
       {
         "calls": {
-          "remove_dir": 1
+          "remove_empty_dir": 1
         },
-        "safe": "A listing right before finds the source folder empty, and the OS refuses one that holds something."
+        "safe": "A look right before finds the source folder empty, `._` files included, and the OS refuses one that holds anything else."
       }
     ],
     "transfer/move_op/mod.rs": [

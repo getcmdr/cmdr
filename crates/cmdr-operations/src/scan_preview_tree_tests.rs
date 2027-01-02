@@ -126,6 +126,24 @@ async fn a_transfer_preview_of_a_local_selection_carries_its_tree_and_each_files
     }
 }
 
+/// The delete reuses its preview's list, so that names each `._name` the kernel keeps for an item too,
+/// where a transfer's leaves them out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_a_delete_preview_lists_the_sidecars_of_a_drive_that_keeps_them() {
+    let engine = TestOperations::new();
+    let dir = TestDir::new("preview_sidecars");
+    let _drive = cmdr_fs::testing::PlayedSidecarDrive::at(&dir);
+    let sources = seed(&dir);
+    fs::write(dir.join("src/photos/._a.jpg"), b"tags").unwrap();
+    for (tag, purpose, files) in [
+        ("sidecars-delete", ScanPreviewPurpose::Delete, 4),
+        ("sidecars-transfer", ScanPreviewPurpose::Transfer, 3),
+    ] {
+        let result = local_preview(&engine, tag, &sources, purpose).await;
+        assert_eq!(result.files.len(), files, "{tag}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_delete_or_compress_preview_builds_no_tree() {
     let engine = TestOperations::new();

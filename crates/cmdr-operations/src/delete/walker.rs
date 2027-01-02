@@ -96,8 +96,11 @@ fn remove_one_leaf(
         // Gone between the scan and its unlink: its absence is what this delete
         // is for, so carry on (`already_gone.rs`). No journal row: we removed nothing.
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            log::info!(
+            // macOS takes `._name` along with `name` on a drive that keeps tags there, so there it's every file.
+            let is_dotted = (path.file_name()).is_some_and(|name| name.as_encoded_bytes().starts_with(b"._"));
+            log::log!(
                 target: "already_gone",
+                if is_dotted { log::Level::Debug } else { log::Level::Info },
                 "op={operation_id}: {} vanished before its unlink; counting it as done",
                 cmdr_fs::log_private::LogPrivate::path(path)
             );
@@ -317,9 +320,9 @@ pub(crate) fn delete_files_with_progress_inner(
             ));
         }
 
-        // Only remove if empty (files should already be deleted)
+        // ❗ Only if empty: what the scan never listed stays, a `._` file too, which a bare `rmdir` sweeps.
         state.scope().host().announce(dir);
-        match fs::remove_dir(dir) {
+        match cmdr_fs::dir_read::remove_empty_dir(dir) {
             Ok(()) => state.endings.folder_removed(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(_) if state.stays_unreached_under(&crate::wire_paths::engine_text(dir)) => {}

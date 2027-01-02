@@ -53,6 +53,7 @@ const _: fn(&Stream) -> Option<DeviceId> = Stream::device;
 const _: fn(&RawEntry, &Path) -> io::Result<std::fs::Metadata> = RawEntry::metadata;
 const _: fn(&Path) -> io::Result<()> = remove_dir_all;
 const _: fn(&Path) -> SizedListing = list_with_sizes;
+const _: bool = RMDIR_TAKES_DOTTED_FILES;
 
 /// One listed entry: its `name`, its `kind` where the listing said, and its `metadata`
 /// (not following a link) on request.
@@ -63,6 +64,9 @@ pub(super) use imp::RawEntry;
 pub(super) use imp::Stream;
 /// `std::fs::remove_dir_all`'s contract over the tolerant reader.
 pub(super) use imp::remove_dir_all;
+
+/// Whether this OS's `rmdir` removes a folder that still holds files named `._…`, and them with it.
+pub(super) use imp::RMDIR_TAKES_DOTTED_FILES;
 
 /// The whole folder at a path with each entry's size and node id, in calls per folder, ❌ never
 /// one per entry. Only where a listing carries them and an entry's own read costs an open

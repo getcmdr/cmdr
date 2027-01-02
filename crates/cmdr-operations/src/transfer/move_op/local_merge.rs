@@ -52,7 +52,7 @@ pub(super) struct StagedTree<'a> {
 /// never landed at the destination) — without this, a skipped child would be
 /// silently lost when Phase 4 deletes the source. The same-FS caller passes
 /// `None`: it operates on the original tree directly and a skipped child simply
-/// leaves the source dir non-empty, so the `remove_dir` below won't fire. Its skips go straight
+/// leaves the source dir non-empty, so its removal below is refused. Its skips go straight
 /// into the operation's record (`endings.rs`); a staged tree's are counted once all of it is in
 /// place, by the file (`count_left_behind`).
 ///
@@ -462,11 +462,7 @@ impl LocalMerge<'_, '_> {
             unlocked_dir,
             ..
         } = dir;
-        if cmdr_fs::dir_read::read_dir(&source_dir)
-            .map(|mut d| d.next().is_none())
-            .unwrap_or(false)
-            && fs::remove_dir(&source_dir).is_ok()
-        {
+        if cmdr_fs::dir_read::remove_empty_dir(&source_dir).is_ok() {
             self.move_tx.record_removed_source_dir(source_dir);
             unlocked_dir.gone();
         }

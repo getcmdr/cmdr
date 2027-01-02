@@ -55,6 +55,10 @@ pub fn is_sidecar_name(name: &OsStr, volume_keeps_sidecars: bool, sibling_exists
 /// An unanswerable probe says `false`, so a doubt copies the file rather than
 /// dropping it. Off macOS there is no such kernel layer, so always `false`.
 pub fn volume_keeps_sidecars(path: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    if crate::testing::sidecar_drive::is_on_one(path) {
+        return true;
+    }
     #[cfg(target_os = "macos")]
     {
         native_xattrs(path).is_some_and(|native| !native)
@@ -127,6 +131,12 @@ impl SidecarRule {
     /// The rule against the real volume probe, [`volume_keeps_sidecars`].
     pub fn new() -> Self {
         Self::with_probe(volume_keeps_sidecars)
+    }
+
+    /// Leaves nothing out, for a delete: it takes each `._name` as an item it listed, since one whose
+    /// item is gone by then goes along with nothing and would keep its folder.
+    pub fn listing_all() -> Self {
+        Self::with_probe(|_| false)
     }
 
     /// The rule against an injected probe, so a test on APFS can play a FAT

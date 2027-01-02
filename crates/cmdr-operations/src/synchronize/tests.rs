@@ -316,6 +316,28 @@ async fn a_folder_goes_only_once_empty_and_a_new_file_keeps_it() {
     skipped(&events, &rig.path(Right, "old"), SkipReason::DirNotEmpty);
 }
 
+/// On the Mac's own disk a `._` file is one too: the kernel's `rmdir` would take it along.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_dotted_file_alone_in_a_folder_keeps_it() {
+    let rig = Rig::local_mem().await;
+    rig.file(Left, "old/a.txt", b"reviewed").await;
+    let steps = vec![
+        rig.delete(Left, "old", SyncDeleteHow::Permanent).await,
+        rig.delete(Left, "old/a.txt", SyncDeleteHow::Permanent).await,
+    ];
+    rig.file(Left, "old/._kept", b"the only copy").await;
+
+    let (events, _) = rig.run(steps).await;
+
+    completed_once(&events);
+    assert_eq!(rig.read(Left, "old/a.txt").await, None);
+    assert_eq!(
+        rig.read(Left, "old/._kept").await.as_deref(),
+        Some(&b"the only copy"[..])
+    );
+    skipped(&events, &rig.path(Left, "old"), SkipReason::DirNotEmpty);
+}
+
 /// A file changed inside a folder the plan deletes: it stays (`TargetChanged`),
 /// and so does its folder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

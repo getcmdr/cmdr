@@ -47,6 +47,15 @@ func RunOperationsRemovals(ctx *CheckContext) (CheckResult, error) {
 	if err != nil {
 		return CheckResult{}, err
 	}
+	bare, err := scanBareFolderRemovals(ctx.RootDir, calls)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	if len(bare) > 0 {
+		return CheckResult{}, fmt.Errorf("a bare folder removal, which on a Mac deletes the `._` files in a folder that holds nothing else:\n%s\n"+
+			"Call `cmdr_fs::dir_read::remove_empty_dir`, which refuses a folder that holds anything. No list entry allows one (`bareFolderRemovalsAllowed`)",
+			strings.Join(bare, "\n"))
+	}
 	allowlist, err := loadOperationsRemovalsAllowlist(ctx.RootDir)
 	if err != nil {
 		return CheckResult{}, err

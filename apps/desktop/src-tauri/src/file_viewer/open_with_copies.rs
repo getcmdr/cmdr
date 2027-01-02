@@ -180,7 +180,7 @@ fn remove_emptied(folder: &Path) -> std::io::Result<()> {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
         _ => {}
     }
-    std::fs::remove_dir(folder)
+    cmdr_fs::dir_read::remove_empty_dir(folder)
 }
 
 /// Whether `folder` was last touched before `started`. Its mtime moves when anything is

@@ -158,7 +158,7 @@ pub(super) struct WalkContext<'a, E> {
     /// Tallies online-only files as the walk meets them. `None` for every scan
     /// whose sources don't reach into a cloud drive. See [`OnlineOnlyWatch`].
     pub(super) online_only: Option<&'a OnlineOnlyWatch<'a>>,
-    /// Leaves out the AppleDouble sidecars (`._name`) a FAT, exFAT, or
+    /// For a copy or a move, leaves out the AppleDouble sidecars (`._name`) a FAT, exFAT, or
     /// stream-less SMB volume keeps beside each item: the kernel serves one as
     /// its sibling's xattrs, which the copy already carries, so walking it too
     /// would land a stray hidden file. Asked of every LISTED entry and never of

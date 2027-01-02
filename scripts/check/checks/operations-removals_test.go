@@ -24,6 +24,9 @@ func runOperationsRemovalsWith(t *testing.T, files map[string]string, accepted o
 	for rel, body := range files {
 		mustWrite(t, filepath.Join(root, operationsSrcDir, rel), body)
 	}
+	for _, dir := range bareFolderRemovalDirs[1:] {
+		mustWrite(t, filepath.Join(root, dir, "lib.rs"), "")
+	}
 	seeded, err := json.Marshal(accepted)
 	if err != nil {
 		t.Fatal(err)
@@ -193,9 +196,9 @@ func TestOperationsRemovals_ACallInANewFileFails(t *testing.T) {
 func TestOperationsRemovals_AHigherCountFailsAndNamesEverySite(t *testing.T) {
 	files := map[string]string{
 		"lib.rs":   "mod sweep;",
-		"sweep.rs": "fn f() {\n    cmdr_fs::disk::remove_file(a);\n    cmdr_fs::disk::remove_file(b);\n    cmdr_fs::disk::remove_dir(c);\n}",
+		"sweep.rs": "fn f() {\n    cmdr_fs::disk::remove_file(a);\n    cmdr_fs::disk::remove_file(b);\n    cmdr_fs::dir_read::remove_empty_dir(c);\n}",
 	}
-	accepted := map[string][]operationsRemovalGroup{"sweep.rs": removals(map[string]int{"remove_file": 1, "remove_dir": 3})}
+	accepted := map[string][]operationsRemovalGroup{"sweep.rs": removals(map[string]int{"remove_file": 1, "remove_empty_dir": 3})}
 	left, _, err := runOperationsRemovalsOn(t, files, accepted, false)
 	if err == nil {
 		t.Fatal("a second call passed")
@@ -205,7 +208,7 @@ func TestOperationsRemovals_AHigherCountFailsAndNamesEverySite(t *testing.T) {
 			t.Errorf("no %q in:\n%v", want, err)
 		}
 	}
-	if groups := left["sweep.rs"]; len(groups) != 1 || groups[0].Calls["remove_dir"] != 3 {
+	if groups := left["sweep.rs"]; len(groups) != 1 || groups[0].Calls["remove_empty_dir"] != 3 {
 		t.Errorf("a failing run changed the list: %v", left)
 	}
 }
@@ -306,7 +309,7 @@ func TestOperationsRemovals_ALowerCountTightensItself(t *testing.T) {
 		"empty.rs": "",
 	}
 	accepted := map[string][]operationsRemovalGroup{
-		"sweep.rs": append(removals(map[string]int{"remove_file": 3, "remove_dir": 1}), removals(map[string]int{".delete": 1})...),
+		"sweep.rs": append(removals(map[string]int{"remove_file": 3, "remove_empty_dir": 1}), removals(map[string]int{".delete": 1})...),
 		"empty.rs": removals(map[string]int{".delete": 1}),
 	}
 	left, res, err := runOperationsRemovalsOn(t, files, accepted, true)
@@ -365,5 +368,38 @@ func TestOperationsRemovals_CountsTheOpenOnes(t *testing.T) {
 	_, res, err := runOperationsRemovalsOn(t, files, map[string][]operationsRemovalGroup{"sweep.rs": open}, true)
 	if err != nil || !strings.Contains(res.Message, "1 marked `TODO`") {
 		t.Errorf("message %q, err %v", res.Message, err)
+	}
+}
+
+// On a Mac the bare call deletes a person's `._` files, so no list entry allows one.
+func TestOperationsRemovals_RefusesABareFolderRemoval(t *testing.T) {
+	list := map[string][]operationsRemovalGroup{"lib.rs": removals(map[string]int{"remove_dir": 1})}
+	_, _, err := runOperationsRemovalsOn(t, map[string]string{"lib.rs": "fn f() { std::fs::remove_dir(path); }"}, list, false)
+	if err == nil || !strings.Contains(err.Error(), operationsSrcDir+"/lib.rs:1") {
+		t.Errorf("err = %v, want the line named", err)
+	}
+}
+
+// The crates below the engine too, past the calls each file may have.
+func TestBareFolderRemovals_CountsPerFileBelowTheEngine(t *testing.T) {
+	const call = "fn f() { std::fs::remove_dir(path); }\n"
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{call, 0},
+		{call + call, 2},
+		{"#[cfg(test)]\nmod tests {\n" + call + call + "}\n" + call, 0},
+		// An allowance for a call that left would let a new one in.
+		{"fn f() {}\n", 1},
+	} {
+		root := t.TempDir()
+		mustWrite(t, filepath.Join(root, "crates/cmdr-local/src/lib.rs"), "")
+		mustWrite(t, filepath.Join(root, "crates/cmdr-fs/src/lib.rs"), "mod dir_read;")
+		mustWrite(t, filepath.Join(root, "crates/cmdr-fs/src/dir_read/mod.rs"), tc.body)
+		over, err := scanBareFolderRemovals(root, nil)
+		if err != nil || len(over) != tc.want {
+			t.Errorf("over = %v, %v, want %d, for:\n%s", over, err, tc.want, tc.body)
+		}
 	}
 }

@@ -103,10 +103,10 @@ pub fn remove_file_clearing_blockers(path: &Path) -> Result<(), RemovalRefusal> 
     remove_clearing(path, |p| crate::disk::remove_file(p))
 }
 
-/// `remove_dir` (empty only), and when that's refused, [`clear_blockers`] and
+/// [`remove_empty_dir`](crate::dir_read::remove_empty_dir), and when that's refused, [`clear_blockers`] and
 /// one retry, then [`open_parent_folder`] and one more.
 pub fn remove_dir_clearing_blockers(path: &Path) -> Result<(), RemovalRefusal> {
-    remove_clearing(path, |p| crate::disk::remove_dir(p))
+    remove_clearing(path, crate::dir_read::remove_empty_dir)
 }
 
 /// The removal, then on a refusal the item's own blockers, then its folder's

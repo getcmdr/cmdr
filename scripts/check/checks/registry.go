@@ -2331,9 +2331,9 @@ var AllChecks = []CheckDefinition{
 		App:         AppCrates,
 		Tech:        "🦀 Rust",
 		IsFast:      true,
-		// The golden fixtures and cmdr-fs's `Volume` trait ride along as for the check above.
+		// The golden fixtures ride along as for the check above. The two crates below hold no bare folder removal either.
 		Inputs: inputs(
-			[]string{"crates/cmdr-operations/src/**", "crates/cmdr-operations/tests/golden/**", "crates/cmdr-fs/src/volume/mod.rs"},
+			[]string{"crates/cmdr-operations/src/**", "crates/cmdr-operations/tests/golden/**", "crates/cmdr-fs/src/**", "crates/cmdr-local/src/**"},
 			runnerDataInputs("operations-removals-allowlist.json"),
 		),
 		Run: RunOperationsRemovals,

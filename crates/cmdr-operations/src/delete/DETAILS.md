@@ -545,7 +545,12 @@ Both walkers remove folders last, deepest first, and go on past one that won't g
   what the message adds. ❗ It says "everything else it could": an item no path reaches may have stayed too. A drive or
   a server that left keeps its own error.
 
-Cells: `deep_twins_tests.rs` (`a_delete_*`) and `folder_stayed.rs`.
+**A `._` file nobody listed keeps its folder too.** A folder goes through `cmdr_fs::dir_read::remove_empty_dir`, since
+macOS's own `rmdir` deletes the `._` files of a folder that holds nothing else. So the scan has to name every one of
+them, on a drive that keeps tags in `._name` as well, where the kernel deletes that file along with `name`: gone by its
+own turn counts as done, and it may also go first.
+
+Cells: `deep_twins_tests.rs` (`a_delete_*`), `dotted_files_tests.rs`, and `folder_stayed.rs`.
 
 ## An item that's already gone is done (`already_gone.rs`)
 

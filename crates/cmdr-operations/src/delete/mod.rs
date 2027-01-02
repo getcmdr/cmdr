@@ -77,6 +77,9 @@ mod delete_integration_test;
 mod delete_outage_tests;
 #[cfg(test)]
 mod delete_volume_reuse_tests;
+/// A delete takes each `._` file it listed and none it didn't.
+#[cfg(test)]
+mod dotted_files_tests;
 /// What a delete or trash says of each item: the message, the stopped one, and the history agree.
 #[cfg(test)]
 mod endings_tests;
