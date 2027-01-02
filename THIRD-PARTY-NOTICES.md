@@ -18158,7 +18158,7 @@ DEALINGS IN THE SOFTWARE.
 
 Covers: tauri 2.13.1, tauri-build 2.8.1, tauri-codegen 2.8.1, tauri-macros 2.8.1, tauri-runtime 2.13.1, tauri-runtime-wry 2.14.0, tauri-utils 2.11.1
 
-Text from: `LICENSE-MIT`
+Text from: `vendor/tauri/LICENSE-MIT`
 
 ```text
 MIT License

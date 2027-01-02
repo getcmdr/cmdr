@@ -171,6 +171,12 @@ The shipped Mac executable is stripped, which takes 63 MB off the app. `scripts/
 and leaves the symbols in (rustc 1.101.0, 2027-01-02). The script fails if stripping left more than a handful of
 function symbols.
 
+## The size budget
+
+`compile` fails the release when the arm64 executable is more than 2% over its budget, before anything is signed, and
+`sign` when the bundle or the DMG is, before the upload. The nightly catches it first. What to do when it's red:
+`scripts/mac-app-size/CLAUDE.md`.
+
 ## The release gate
 
 No update archive gets signed or published unless the macOS updater would install it. Since the updater requires Cmdr's

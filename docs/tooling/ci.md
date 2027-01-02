@@ -36,10 +36,10 @@ landings, like any other; answer it as a real finding (upgrade, or an `ignore` w
 
 `slow-checks.yml` also runs the long fuzz job (18 minutes per target, findings uploaded as `fuzz-artifacts`;
 `fuzz/DETAILS.md` § "Running and reproducing"), the write engine's generated-sequences target in two jobs of its own (§
-Slow checks cadence), Miri, property mutants, and the pre-release gates. Kani and Shuttle run on the landing path
-instead, as jobs of the Rust lane (§ Slow checks cadence). `ci.yml`'s `Full run (run_all)` job runs only on a `run_all`
-dispatch: the release's CI gate matches it by name to prove a run was full, so renaming it breaks releases
-(`docs/guides/releasing.md` § The CI gate).
+Slow checks cadence), Miri, property mutants, the pre-release gates, and the Mac app's size budget
+(`scripts/mac-app-size/CLAUDE.md`). Kani and Shuttle run on the landing path instead, as jobs of the Rust lane (§ Slow
+checks cadence). `ci.yml`'s `Full run (run_all)` job runs only on a `run_all` dispatch: the release's CI gate matches it
+by name to prove a run was full, so renaming it breaks releases (`docs/guides/releasing.md` § The CI gate).
 
 The website deploy is a job inside `ci.yml` (gated on the website checks passing), NOT a standalone workflow. There used
 to be a standalone `deploy-website.yml` on the same path filters; it deployed a second time per push and didn't wait for
