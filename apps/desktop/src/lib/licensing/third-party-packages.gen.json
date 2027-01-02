@@ -8,10 +8,40 @@
       "url": "https://github.com/andrsrxn/icons"
     },
     {
+      "name": "BoringSSL",
+      "version": "0.20251002.0",
+      "license": "Apache-2.0",
+      "url": "https://github.com/google/boringssl"
+    },
+    {
+      "name": "cpp-httplib",
+      "version": "0.30.1",
+      "license": "MIT",
+      "url": "https://github.com/yhirose/cpp-httplib"
+    },
+    {
       "name": "IconOven",
       "version": "",
       "license": "MIT",
       "url": "https://iconoven.com/icons"
+    },
+    {
+      "name": "JSON for Modern C++",
+      "version": "3.12.0",
+      "license": "MIT",
+      "url": "https://github.com/nlohmann/json"
+    },
+    {
+      "name": "llama.cpp",
+      "version": "b7815",
+      "license": "MIT",
+      "url": "https://github.com/ggml-org/llama.cpp"
+    },
+    {
+      "name": "llama.cpp's web page",
+      "version": "b7815",
+      "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND ISC",
+      "url": "https://github.com/ggml-org/llama.cpp/tree/b7815/tools/server/webui"
     },
     {
       "name": "Material Design Icons",
@@ -26,6 +56,12 @@
       "url": "https://github.com/google/material-design-icons"
     },
     {
+      "name": "miniaudio",
+      "version": "0.11.24",
+      "license": "MIT-0",
+      "url": "https://github.com/mackron/miniaudio"
+    },
+    {
       "name": "rarchive",
       "version": "092cfa75fa41b84962882815ed399e84a7968ea8",
       "license": "MIT",
@@ -36,6 +72,18 @@
       "version": "",
       "license": "CC-BY-4.0",
       "url": "https://github.com/selfhst/icons"
+    },
+    {
+      "name": "stb_image",
+      "version": "2.30",
+      "license": "MIT",
+      "url": "https://github.com/nothings/stb"
+    },
+    {
+      "name": "subprocess.h",
+      "version": "",
+      "license": "Unlicense",
+      "url": "https://github.com/sheredom/subprocess.h"
     },
     {
       "name": "with icons",

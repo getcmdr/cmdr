@@ -53,12 +53,13 @@ either signing mode fails `publish` instead of reaching `latest.json`. `vet-nsis
 its own module so the macOS path stays stdlib-only) then reads the installer without running it, since the version the
 signature names is all the updater checks: the stub's version resource and ProductName, every packed copy of the app
 (its version and CompanyName, found by decompressing the solid LZMA payload in `scripts/release-nsis/nsis/payload.go`),
-and the uninstall entry's strings (key, `DisplayVersion`, `Publisher`). It names the build (a stale or mixed-up bundle
-fails), not its integrity: a hostile build stamps what it likes, and provenance plus the updater signature prove origin.
-It also refuses an Authenticode-signed installer until task 50 pins a signer. It reads one block at a time, grown as
-bytes arrive, and refuses past 2 GiB decompressed or 10 minutes (`limits`): LZMA makes gigabytes from a few bytes.
-Fixtures: `scripts/release-nsis/nsis/testdata/gen.sh` (makensis, Tauri's layout); `CMDR_REAL_NSIS=<real installer>` runs
-it on a real tauri-cli build (passed on the builder's `Cmdr_0.61.0_x64-setup.exe`, 2026-11-18).
+the uninstall entry's strings (key, `DisplayVersion`, `Publisher`), and that it installs `THIRD-PARTY-NOTICES.md`. It
+names the build (a stale or mixed-up bundle fails), not its integrity: a hostile build stamps what it likes, and
+provenance plus the updater signature prove origin. It also refuses an Authenticode-signed installer until task 50 pins
+a signer. It reads one block at a time, grown as bytes arrive, and refuses past 2 GiB decompressed or 10 minutes
+(`limits`): LZMA makes gigabytes from a few bytes. Fixtures: `scripts/release-nsis/nsis/testdata/gen.sh` (makensis,
+Tauri's layout); `CMDR_REAL_NSIS=<real installer>` runs it on a real tauri-cli build (passed on the builder's
+`Cmdr_0.61.0_x64-setup.exe`, 2026-11-18).
 
 The advisory list is a row too (`AdvisoryList`, no OS, `Signed`): `shipped` adds it once some shipped update payload
 signs its version, `latest-json` writes `securityAdvisories` (after `downloads`, so everything before it prints as
@@ -97,6 +98,28 @@ runs on every distro and the CPU arch is the only axis that matters. Both x86_64
 compiled natively on its own GitHub runner (no cross-compiling). The open Linux gaps
 (`docs/notes/linux-gaps-2026-08-10.md`) gate the website's download button, not publishing the files: a self-builder
 finding them on the release page fits the roadmap's "Linux in alpha (self-build for now)".
+
+❗ **The AppImage hands out other people's libraries, which needs David's decision before the first one is published.**
+The `.deb` and the rpm only name system packages, so the distro ships those. The AppImage carries them: 167 libraries
+from 119 Ubuntu packages (`tauri build --bundles appimage` on Ubuntu 26.04 arm64 in the E2E image, unpacked and mapped
+with `dpkg -S`, 2027-01-02). What their licenses ask for, by our reading and not a lawyer's:
+
+- **`libayatana-indicator3` is GPL-3 alone** by Ubuntu's `copyright` file, and comes in behind the tray icon
+  (`libayatana-appindicator3`, itself LGPL-2.1 or LGPL-3). Shipping it inside one package with a BSL app is the open
+  question. Options: leave both libraries out (the `libappindicator` crate loads them at run time, so a system copy
+  still gives a tray icon), use a tray library without it, or get advice.
+- **About half hold LGPL code** (GTK, GLib, WebKitGTK, Pango, GStreamer, libsoup, and so on). It asks for the license
+  text, the library's source or a written offer for it, and that a user can swap the library. They're separate `.so`
+  files, which fits the last one. The source part needs a plan, like keeping the matching Ubuntu source packages per
+  release.
+- **The rest** (MIT, BSD, Apache-2.0, and the like) ask for their notices.
+
+Most credits travel already: linuxdeploy copies each package's `copyright` file to `usr/share/doc/<package>/` inside the
+AppImage. Missing on that build: `dconf-gsettings-backend`, `glib-networking`, `gsettings-desktop-schemas`, `gvfs`,
+`ibus-gtk3`, `libayatana-appindicator3-1`, `librsvg2-common`, and the typelibs' `-dev` packages (the GTK plugin copies
+those by path), plus the full GPL and LGPL texts, which Debian's files only point at (`/usr/share/common-licenses/`).
+The Linux release job can add both with `dpkg -S`; `THIRD-PARTY-NOTICES.md` can't list these, since the set depends on
+the machine that builds.
 
 ## Legs
 

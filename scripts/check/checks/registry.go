@@ -2040,8 +2040,10 @@ var AllChecks = []CheckDefinition{
 			// a credited file has to re-run the check that fails on it.
 			// `TestVendoredCreditsCoverOnlyFilesTheNoticesCheckFingerprints` fails on a
 			// credited file outside these globs.
-			runnerDataInputs("third-party-vendored.json"),
+			runnerDataInputs("third-party-vendored.json", "third-party-package-licenses.json"),
 			[]string{
+				"scripts/check/checks/third-party-licenses/**",
+				"apps/desktop/scripts/download-llama-server.go",
 				"apps/desktop/src-tauri/src/menu/provider_logos/**",
 				"apps/desktop/src/lib/ui/icons/BucketIcon.svelte",
 				"apps/desktop/src/lib/ui/icons/MonitorFilledIcon.svelte",

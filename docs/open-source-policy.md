@@ -24,9 +24,9 @@ part of the company's wider security policy, which is kept as an internal record
 - **Using open source**: a component comes from crates.io or the npm registry, its project is alive, and its release is
   at least three days old. Rust licenses must be on `deny.toml`'s allowlist, and adding one takes a commit with a
   reason. A new npm license shows up in the regenerated `THIRD-PARTY-NOTICES.md` diff, which we review before merging.
-- **Meeting license terms**: every release carries full attribution and license texts (`THIRD-PARTY-NOTICES.md` and the
-  app's credits screen) and machine-readable SBOMs. Modified open source lives in a named fork or in `vendor/`, with its
-  changes listed.
+- **Meeting license terms**: every release carries full attribution and license texts (`THIRD-PARTY-NOTICES.md`, inside
+  every build, and the app's credits screen) and machine-readable SBOMs. Modified open source lives in a named fork or
+  in `vendor/`, with its changes listed.
 - **Security assurance**: we check shipped components against public vulnerability databases daily and on every change,
   rank findings by CVSS severity, decide (fix, mitigate, or accept with a written reason), and record the decision where
   the code lives. We fix critical and high within 30 days and the rest within 90, and tell users as `SECURITY.md`

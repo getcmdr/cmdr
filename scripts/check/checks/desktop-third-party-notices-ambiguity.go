@@ -50,7 +50,9 @@ type crateSources struct {
 	// expression is the crate's declared license expression, which a pin has to
 	// repeat verbatim (`crateClarification.license`).
 	expression string
-	texts      []crateText
+	// authors is the manifest's list, for a crate that names no copyright holder.
+	authors []string
+	texts   []crateText
 }
 
 func (c *crateSources) key() string { return c.name + " " + c.version }
