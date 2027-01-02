@@ -1,6 +1,6 @@
 //! AI features. Two paths:
 //!
-//! - **Local LLM** via bundled `llama-server`. Requires Apple Silicon (M1+) because the
+//! - **Local LLM** via Cmdr's own `llama-server`. Requires Apple Silicon (M1+) because the
 //!   binary is ARM64-only. Gated by [`is_local_ai_supported`].
 //! - **Cloud AI** (OpenAI / Anthropic / Gemini / any OpenAI-compatible endpoint, BYOK).
 //!   Works on any hardware, including Intel Macs.
@@ -52,7 +52,11 @@ pub mod managed;
 pub mod manager;
 pub mod model_capabilities;
 pub mod on_demand;
+mod platform;
 mod process;
+mod runtime_fetch;
+mod runtime_files;
+mod runtime_pin;
 pub mod search_translation;
 pub mod server;
 /// Endpoints + model ids for every `client_real_*_test`. One line to edit when a provider
@@ -75,7 +79,7 @@ use serde::{Deserialize, Serialize};
 
 /// Returns true if local AI features (llama-server) can run on this machine.
 ///
-/// Requires a build that ships a model runtime (`PlatformCapabilities::local_ai`: the bundled
+/// Requires a build with a model runtime (`PlatformCapabilities::local_ai`: the
 /// llama-server is the macOS ARM64 build, so macOS only), Apple Silicon (M1+), and macOS 14 or
 /// later: the binary is built with `minos 14.0` (`vtool -show-build` on 0.57.0's bundle,
 /// 2026-10-29), so an older Mac would download the multi-GB model and then fail to start the

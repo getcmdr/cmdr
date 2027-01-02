@@ -8,7 +8,7 @@
 //! the install-status / model-info facts derived from disk.
 
 use super::custom_headers::CloudCredentials;
-use super::extract::{BundledRuntime, is_runtime_extracted};
+use super::extract::{RuntimeSource, is_runtime_installed};
 use super::{AiState, ModelInfo, get_default_model, get_model_by_id};
 use crate::ignore_poison::IgnorePoison;
 use std::fs;
@@ -44,9 +44,12 @@ pub(super) static MANAGER: Mutex<Option<ManagerState>> = Mutex::new(None);
 pub(super) struct ManagerState {
     pub(super) ai_dir: PathBuf,
     pub(super) state: AiState,
-    /// The llama.cpp this app ships, which every start brings `ai_dir` up to. Set by `init`; `None`
-    /// where the app ships none (off macOS) and in unit tests.
-    pub(super) bundled_runtime: Option<BundledRuntime>,
+    /// Where this app's llama.cpp comes from, which every start checks `ai_dir` against. Set by
+    /// `init`; `None` where there's none (off macOS) and in unit tests.
+    pub(super) runtime_source: Option<RuntimeSource>,
+    /// Held from a runtime's download to its commit (`runtime_fetch.rs`): the setup's and the
+    /// background one unpack into the same folder.
+    pub(super) runtime_fetching: Arc<tokio::sync::Mutex<()>>,
     /// PID of the running llama-server process
     pub(super) child_pid: Option<u32>,
     /// Flag to cancel an in-progress download
@@ -119,7 +122,8 @@ pub(super) fn new_manager_state(ai_dir: PathBuf, state: AiState) -> ManagerState
     ManagerState {
         ai_dir,
         state,
-        bundled_runtime: None,
+        runtime_source: None,
+        runtime_fetching: Arc::default(),
         child_pid: None,
         cancel_requested: false,
         download_in_progress: false,
@@ -261,18 +265,38 @@ pub(super) fn save_state(ai_dir: &Path, state: &AiState) {
 /// Returns true if AI is fully installed and ready to run: the verified model, plus a runtime that's
 /// either in place or in the app, since a start puts it in place (`server::prepare_runtime`).
 pub(super) fn is_fully_installed(m: &ManagerState) -> bool {
-    // Get model info based on installed model ID
-    let model = get_model_by_id(&m.state.installed_model_id).unwrap_or_else(get_default_model);
+    is_runtime_available(m) && is_model_complete(m, installed_model(m))
+}
+
+/// The model this install uses, the default when its id isn't known.
+pub(super) fn installed_model(m: &ManagerState) -> &'static ModelInfo {
+    get_model_by_id(&m.state.installed_model_id).unwrap_or_else(get_default_model)
+}
+
+/// Whether a start finds a runtime: in place, or in the app.
+fn is_runtime_available(m: &ManagerState) -> bool {
+    is_runtime_installed(&m.ai_dir)
+        || matches!(&m.runtime_source, Some(RuntimeSource::Bundled(bundled)) if bundled.is_complete())
+}
+
+/// How much setting up local AI downloads from here: the model and the runtime, minus what's there.
+pub(super) fn download_size_bytes(m: &ManagerState, model: &ModelInfo) -> u64 {
+    let model_bytes = if is_model_complete(m, model) {
+        0
+    } else {
+        model.size_bytes
+    };
+    let runtime_bytes = match &m.runtime_source {
+        Some(RuntimeSource::Pinned(pin)) if !is_runtime_available(m) => pin.size_bytes,
+        _ => 0,
+    };
+    model_bytes + runtime_bytes
+}
+
+/// Whether the model is there and verified complete, not a partial download.
+pub(super) fn is_model_complete(m: &ManagerState, model: &ModelInfo) -> bool {
     let model_path = m.ai_dir.join(model.filename);
     let model_exists = model_path.exists();
-
-    let runtime_available =
-        is_runtime_extracted(&m.ai_dir) || m.bundled_runtime.as_ref().is_some_and(BundledRuntime::is_complete);
-    if !runtime_available {
-        return false;
-    }
-
-    // Model must exist AND be verified complete (not a partial download)
     let model_complete = model_exists && m.state.model_download_complete;
 
     if model_exists && !m.state.model_download_complete {
@@ -281,7 +305,7 @@ pub(super) fn is_fully_installed(m: &ManagerState) -> bool {
             && meta.len() >= model.size_bytes
         {
             log::debug!("AI: model file size matches expected, marking as complete");
-            return true; // Runtime available, model complete
+            return true;
         }
         log::debug!("AI: model file exists but download not verified complete");
     }

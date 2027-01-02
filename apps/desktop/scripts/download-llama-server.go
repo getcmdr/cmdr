@@ -15,6 +15,15 @@
 // It codesigns each prepared binary with hardened runtime + secure timestamp so
 // Apple notarization passes.
 //
+// Each release also publishes the signed files as an archive of their own, which a later Cmdr
+// downloads in place of carrying them (`docs/guides/releasing.md` § The local AI runtime):
+//
+//	go run scripts/download-llama-server.go package <archive.tar.gz>
+//	go run scripts/download-llama-server.go pin <url>
+//
+// `package` runs in the signing job. `pin` runs by hand once the release is out: it checks the
+// published archive and writes it into the app as the only runtime it will download.
+//
 // The script is idempotent: it skips work if the marker file matches the
 // expected version and layout.
 //
@@ -29,6 +38,7 @@ import (
 	"crypto/sha256"
 	"debug/macho"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -36,6 +46,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -76,11 +87,8 @@ const MarkerFile = "src-tauri/resources/ai/.version"
 
 func main() {
 	if len(os.Args) > 1 {
-		if os.Args[1] != "sign" || len(os.Args) > 2 {
-			fail("parse arguments", fmt.Errorf("unknown arguments %q; the only subcommand is `sign`", os.Args[1:]))
-		}
-		if err := signPrepared(); err != nil {
-			fail("sign llama-server", err)
+		if err := runSubcommand(os.Args[1:]); err != nil {
+			fail(os.Args[1], err)
 		}
 		return
 	}
@@ -116,6 +124,18 @@ func main() {
 	if err := prepareForDarwin(); err != nil {
 		fail("prepare llama-server", err)
 	}
+}
+
+func runSubcommand(args []string) error {
+	switch {
+	case args[0] == "sign" && len(args) == 1:
+		return signPrepared()
+	case args[0] == "package" && len(args) == 2:
+		return packagePrepared(args[1])
+	case args[0] == "pin" && len(args) == 2:
+		return pinPublished(args[1])
+	}
+	return fmt.Errorf("unknown arguments %q; the subcommands are `sign`, `package <archive>`, and `pin <url>`", args)
 }
 
 func fail(stage string, err error) {
@@ -211,23 +231,307 @@ func signPrepared() error {
 	if identity == "" {
 		return fmt.Errorf("APPLE_SIGNING_IDENTITY is not set")
 	}
+	names, err := preparedFiles()
+	if err != nil {
+		return err
+	}
+	var paths []string
+	for _, name := range names {
+		paths = append(paths, filepath.Join(DestDir, name))
+	}
+	return signAll(paths, identity)
+}
+
+// preparedFiles lists the runtime's files in DestDir by name, sorted. It refuses anything but a
+// complete copy of the expected version.
+func preparedFiles() ([]string, error) {
 	if !isPrepared(MarkerFile) || isSymlink(DestDir) {
-		return fmt.Errorf("%s doesn't hold llama-server %s; run this script without arguments first", DestDir, Version)
+		return nil, fmt.Errorf("%s doesn't hold llama-server %s; run this script without arguments first", DestDir, Version)
 	}
 	entries, err := os.ReadDir(DestDir)
 	if err != nil {
-		return fmt.Errorf("list %s: %w", DestDir, err)
+		return nil, fmt.Errorf("list %s: %w", DestDir, err)
 	}
-	var paths []string
+	var names []string
 	for _, entry := range entries {
 		if entry.Type().IsRegular() && isRuntimeFile(entry.Name()) {
-			paths = append(paths, filepath.Join(DestDir, entry.Name()))
+			names = append(names, entry.Name())
 		}
 	}
-	if len(paths) == 0 {
-		return fmt.Errorf("found nothing to sign in %s", DestDir)
+	if !slices.Contains(names, ServerBinary) {
+		return nil, fmt.Errorf("%s holds no %s", DestDir, ServerBinary)
 	}
-	return signAll(paths, identity)
+	return names, nil
+}
+
+// TeamRequirement is what every published runtime file must satisfy: our Developer ID, like
+// `RUNTIME_FILE_REQUIREMENT` in `crates/cmdr-update-trust/src/code_signature.rs`.
+const TeamRequirement = `anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6]` +
+	` and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "83H6YAQMNP"`
+
+// packagePrepared writes the signed files in DestDir as the archive the app downloads, refusing any
+// that our Developer ID didn't sign: an unsigned one would be pinned and then run nowhere.
+func packagePrepared(archivePath string) error {
+	names, err := preparedFiles()
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if err := verifyTeamSignature(filepath.Join(DestDir, name)); err != nil {
+			return err
+		}
+	}
+	out, err := os.Create(archivePath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = out.Close() }()
+	if err := writeRuntimeArchive(out, DestDir, names); err != nil {
+		return fmt.Errorf("write %s: %w", archivePath, err)
+	}
+	return out.Close()
+}
+
+// verifyTeamSignature requires an intact signature from our Developer ID with the hardened runtime,
+// which is what makes macOS refuse to load anyone else's library into llama-server.
+func verifyTeamSignature(path string) error {
+	if out, err := exec.Command("codesign", "--verify", "--strict", "-R="+TeamRequirement, path).CombinedOutput(); err != nil {
+		return fmt.Errorf("%s isn't signed by our Developer ID: %w: %s", path, err, out)
+	}
+	hardened, err := hasHardenedRuntime(path)
+	if err != nil {
+		return err
+	}
+	if !hardened {
+		return fmt.Errorf("%s is signed without the hardened runtime", path)
+	}
+	return nil
+}
+
+// hasHardenedRuntime reads the signature's flags from `codesign -d`'s `CodeDirectory` line.
+func hasHardenedRuntime(path string) (bool, error) {
+	cmd := exec.Command("codesign", "-d", "--verbose=2", path)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return false, fmt.Errorf("read the signature of %s: %w: %s", path, err, out)
+	}
+	return signatureFlagsHardened(string(out)), nil
+}
+
+// signatureFlagsHardened finds `CS_RUNTIME` (0x10000) in the `flags=0x…` field.
+func signatureFlagsHardened(description string) bool {
+	_, rest, found := strings.Cut(description, " flags=0x")
+	if !found {
+		return false
+	}
+	var flags uint64
+	if _, err := fmt.Sscanf(rest, "%x", &flags); err != nil {
+		return false
+	}
+	return flags&0x10000 != 0
+}
+
+// writeRuntimeArchive writes the named files of dir as a flat `.tar.gz`. The same files always give
+// the same bytes: no times, owners, or folder entries.
+func writeRuntimeArchive(w io.Writer, dir string, names []string) error {
+	gz, err := gzip.NewWriterLevel(w, gzip.BestCompression)
+	if err != nil {
+		return err
+	}
+	tw := tar.NewWriter(gz)
+	for _, name := range names {
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		header := &tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: 0o755, Size: int64(len(content)), Format: tar.FormatUSTAR}
+		if err := tw.WriteHeader(header); err != nil {
+			return err
+		}
+		if _, err := tw.Write(content); err != nil {
+			return err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	return gz.Close()
+}
+
+// PinFile is the app's pin, compiled in by `src/ai/runtime_pin.rs`. It holds `null` while the app
+// carries the runtime itself.
+const PinFile = "src-tauri/llama-runtime.json"
+
+// TauriConfig lists what the app carries.
+const TauriConfig = "src-tauri/tauri.conf.json"
+
+// BundledResource is TauriConfig's line that carries the runtime in the app.
+const BundledResource = "      \"resources/ai/*\": \"resources/ai/\",\n"
+
+// MirrorHost is the only host the app takes a runtime from.
+const MirrorHost = "https://download.getcmdr.com/"
+
+// runtimePin mirrors `PinnedRuntime` in `src/ai/runtime_pin.rs`.
+type runtimePin struct {
+	Release   string       `json:"release"`
+	URL       string       `json:"url"`
+	SizeBytes int64        `json:"sizeBytes"`
+	SHA256    string       `json:"sha256"`
+	Files     []pinnedFile `json:"files"`
+}
+
+type pinnedFile struct {
+	Name      string `json:"name"`
+	SizeBytes int64  `json:"sizeBytes"`
+	SHA256    string `json:"sha256"`
+}
+
+// pinPublished makes the archive at url the app's only runtime, and stops the app carrying one. It
+// trusts GitHub's digest of the release asset and the signatures, never the mirror: a mirror alone could
+// serve an older runtime of ours.
+func pinPublished(url string) error {
+	if runtime.GOOS != "darwin" {
+		return fmt.Errorf("checking the signatures needs macOS")
+	}
+	if !strings.HasPrefix(url, MirrorHost) {
+		return fmt.Errorf("the app only takes a runtime from %s", MirrorHost)
+	}
+	dir, err := os.MkdirTemp("", "llama-runtime-pin-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	archivePath := filepath.Join(dir, "runtime.tar.gz")
+	if err := downloadFile(url, archivePath); err != nil {
+		return fmt.Errorf("download: %w", err)
+	}
+	unpacked := filepath.Join(dir, "unpacked")
+	if err := os.Mkdir(unpacked, 0o755); err != nil {
+		return err
+	}
+	pin, err := describeArchive(archivePath, unpacked)
+	if err != nil {
+		return err
+	}
+	published, err := githubDigest(strings.TrimPrefix(url, MirrorHost))
+	if err != nil {
+		return err
+	}
+	if pin.SHA256 != published {
+		return fmt.Errorf("the mirror serves SHA-256 %s, but the release's asset is %s", pin.SHA256, published)
+	}
+	pin.Release, pin.URL = Version, url
+	for _, file := range pin.Files {
+		if err := verifyTeamSignature(filepath.Join(unpacked, file.Name)); err != nil {
+			return err
+		}
+	}
+	if err := writePin(pin, PinFile, TauriConfig); err != nil {
+		return err
+	}
+	fmt.Printf("Pinned %s (%d files, %d bytes)\n", url, len(pin.Files), pin.SizeBytes)
+	return nil
+}
+
+// githubDigest answers GitHub's SHA-256 of a mirrored release asset, named `v<version>/<file>`.
+func githubDigest(key string) (string, error) {
+	tag, name, ok := strings.Cut(key, "/")
+	if !ok || strings.Contains(name, "/") {
+		return "", fmt.Errorf("%q isn't a mirrored release asset (`v<version>/<file>`)", key)
+	}
+	out, err := exec.Command("gh", "release", "view", tag, "-R", "getcmdr/cmdr", "--json", "assets").Output()
+	if err != nil {
+		return "", fmt.Errorf("read release %s: %w", tag, err)
+	}
+	return assetDigest(out, name)
+}
+
+// assetDigest finds name's SHA-256 in `gh release view --json assets`.
+func assetDigest(release []byte, name string) (string, error) {
+	var parsed struct {
+		Assets []struct {
+			Name   string `json:"name"`
+			Digest string `json:"digest"`
+		} `json:"assets"`
+	}
+	if err := json.Unmarshal(release, &parsed); err != nil {
+		return "", err
+	}
+	for _, asset := range parsed.Assets {
+		if digest, ok := strings.CutPrefix(asset.Digest, "sha256:"); ok && asset.Name == name {
+			return digest, nil
+		}
+	}
+	return "", fmt.Errorf("the release has no %s with a SHA-256", name)
+}
+
+// describeArchive unpacks a runtime archive into dir and measures it. It holds the archive to what
+// the app accepts: runtime files only, flat, each once.
+func describeArchive(archivePath, dir string) (runtimePin, error) {
+	info, err := os.Stat(archivePath)
+	if err != nil {
+		return runtimePin{}, err
+	}
+	pin := runtimePin{SizeBytes: info.Size()}
+	if pin.SHA256, err = computeSHA256(archivePath); err != nil {
+		return runtimePin{}, err
+	}
+	f, err := os.Open(archivePath)
+	if err != nil {
+		return runtimePin{}, err
+	}
+	defer func() { _ = f.Close() }()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return runtimePin{}, err
+	}
+	tr := tar.NewReader(gz)
+	seen := map[string]bool{}
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return runtimePin{}, err
+		}
+		if hdr.Typeflag != tar.TypeReg || filepath.Base(hdr.Name) != hdr.Name || !isRuntimeFile(hdr.Name) || seen[hdr.Name] {
+			return runtimePin{}, fmt.Errorf("the archive holds %q, which isn't a runtime file the app would take", hdr.Name)
+		}
+		seen[hdr.Name] = true
+		path := filepath.Join(dir, hdr.Name)
+		if err := writeFile(path, tr, 0o755); err != nil {
+			return runtimePin{}, err
+		}
+		sum, err := computeSHA256(path)
+		if err != nil {
+			return runtimePin{}, err
+		}
+		pin.Files = append(pin.Files, pinnedFile{Name: hdr.Name, SizeBytes: hdr.Size, SHA256: sum})
+	}
+	if !seen[ServerBinary] {
+		return runtimePin{}, fmt.Errorf("the archive holds no %s", ServerBinary)
+	}
+	return pin, nil
+}
+
+// writePin writes the pin, then takes the runtime out of the app's resources. A later pin finds it
+// gone already. `runtime_pin_test.rs` refuses an app with both or neither.
+func writePin(pin runtimePin, pinFile, tauriConfig string) error {
+	body, err := json.MarshalIndent(pin, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(pinFile, append(body, '\n'), 0o644); err != nil {
+		return err
+	}
+	config, err := os.ReadFile(tauriConfig)
+	if err != nil {
+		return err
+	}
+	without := strings.Replace(string(config), BundledResource, "", 1)
+	return os.WriteFile(tauriConfig, []byte(without), 0o644)
 }
 
 // isRuntimeFile reports whether an archive entry is one the app needs at runtime.

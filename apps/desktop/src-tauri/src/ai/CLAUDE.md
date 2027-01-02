@@ -1,8 +1,8 @@
 # AI subsystem
 
-AI over a local LLM or a remote provider. Three modes: Off,
+Three modes: Off,
 Cloud AI (BYOK, any OpenAI-compatible endpoint), and Local LLM (on-device llama-server, Apple Silicon only).
-`ai.provider` is the single source of truth for whether AI is on.
+`ai.provider` alone says whether AI is on.
 
 Frontend counterpart: `apps/desktop/src/lib/ai/CLAUDE.md`.
 
@@ -10,8 +10,8 @@ Frontend counterpart: `apps/desktop/src/lib/ai/CLAUDE.md`.
 
 The local-AI lifecycle is split by concern around ONE shared singleton: `state.rs` owns the
 `Mutex<Option<ManagerState>>` and `ai-state.json`, and `manager.rs` (facade), `install.rs`, `server.rs`,
-`connection_check.rs`, `on_demand.rs` (idle unload), and `stream_registry.rs` borrow through its `MANAGER` lock; ❌ no second copy of that
-state. `download.rs`, `extract.rs`, and `process.rs` are stateless leaves. Layers: `client` → `on_demand` → `server` → `state`, ❌ never upward.
+`connection_check.rs`, `runtime_fetch.rs`, `on_demand.rs` (idle unload), and `stream_registry.rs` borrow through its `MANAGER` lock; ❌ no second copy of that
+state. `download.rs`, `extract.rs`, `runtime_pin.rs`, and `process.rs` are stateless leaves. Layers: `client` → `on_demand` → `server` → `runtime_fetch` → `state`, ❌ never upward.
 
 `client.rs` is the cloud-side `genai` client (`AiBackend`; routing, error classing, transport in
 `client/{routing,classify,http}.rs`), logged via `llm_log/CLAUDE.md`; `cloud_consent.rs`, `effects.rs` (stops above `ai`, handed in), `managed.rs` (MDM),
@@ -46,8 +46,8 @@ and the test-only `smoke_providers.rs`.
   orphans llama-servers. Keep `wait_for_server_health`'s stops.
 - **Every local request holds a `LocalLease`** (`on_demand`) to its end, a stream's too, or an idle unload cuts it
   short. Internal stops use `server::stop_server`: the `stop_ai_server` command is the sticky Stop. DETAILS.md § Idle unload.
-- **Every start runs `prepare_runtime` first**, which swaps in the app's llama.cpp. ❌ Never write its files in place.
-  DETAILS.md § Runtime updates.
+- **Every start runs `prepare_runtime` first**, which swaps in or verifies llama.cpp. ❌ Never write its files in place, or
+  run one that matches neither the pin nor our signature. DETAILS.md § The downloaded runtime.
 - **Two install flags both required** (`installed` AND size-verified `model_download_complete`).
 - **`configure_ai` must NOT block** (it freezes startup). It and `start_ai_server` use `tauri::async_runtime::spawn`,
   not `tokio::spawn`: both may run before tokio is ready.

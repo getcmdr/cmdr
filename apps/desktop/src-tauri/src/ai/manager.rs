@@ -22,8 +22,8 @@
 use super::custom_headers::CloudCredentials;
 use super::process::{kill_process, kill_stale_llama_servers};
 use super::state::{
-    MANAGER, ServerEvent, ServerEvents, get_ai_dir, get_cloud_config, get_current_model, is_fully_installed,
-    load_state, new_manager_state, save_state,
+    MANAGER, ServerEvent, ServerEvents, download_size_bytes, get_ai_dir, get_cloud_config, get_current_model,
+    is_fully_installed, load_state, new_manager_state, save_state,
 };
 use super::{
     AiServerDown, AiServerReady, AiStarting, AiStatus, AiTranslateError, AiTranslateErrorKind, is_local_ai_supported,
@@ -61,7 +61,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
     let mut manager = MANAGER.lock_ignore_poison();
     let mut fresh = new_manager_state(ai_dir, state);
     fresh.events = Some(server_events(app.clone()));
-    fresh.bundled_runtime = super::extract::BundledRuntime::locate(app);
+    fresh.runtime_source = super::extract::RuntimeSource::locate(app);
     *manager = Some(fresh);
 
     // Belt-and-suspenders: stop ALL llama-server processes from our AI directory,
@@ -422,6 +422,8 @@ pub struct AiRuntimeStatus {
     pub model_installed: bool,
     pub model_name: String,
     pub model_size_bytes: u64,
+    /// What setting up local AI would download now: the model and the runtime, minus what's there.
+    pub download_size_bytes: u64,
     pub download_in_progress: bool,
     pub local_ai_supported: bool,
     pub kv_bytes_per_token: u64,
@@ -448,6 +450,7 @@ pub fn get_ai_runtime_status() -> AiRuntimeStatus {
                 model_installed: is_fully_installed(m),
                 model_name: model.display_name.to_string(),
                 model_size_bytes: model.size_bytes,
+                download_size_bytes: download_size_bytes(m, model),
                 download_in_progress: m.download_in_progress,
                 local_ai_supported: is_local_ai_supported(),
                 kv_bytes_per_token: model.kv_bytes_per_token,
@@ -464,6 +467,7 @@ pub fn get_ai_runtime_status() -> AiRuntimeStatus {
             model_installed: false,
             model_name: model.display_name.to_string(),
             model_size_bytes: model.size_bytes,
+            download_size_bytes: model.size_bytes,
             download_in_progress: false,
             local_ai_supported: is_local_ai_supported(),
             kv_bytes_per_token: model.kv_bytes_per_token,

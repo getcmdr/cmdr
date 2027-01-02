@@ -7,11 +7,12 @@
 //! quiet-stop-vs-real-failure protocol ([`StartupOutcome`] + the cancel token) lives
 //! here. See `ai/DETAILS.md` § Startup flow.
 
-use super::extract::ensure_runtime;
+use super::extract::{PinnedState, RuntimeSource, ensure_pinned_runtime, ensure_runtime};
 use super::process::{
     SERVER_LOG_FILENAME, find_available_port, is_child_running, kill_and_reap_in_background, kill_stale_llama_servers,
     log_diagnostics, read_log_tail, spawn_llama_server,
 };
+use super::runtime_fetch::{FetchError, refresh_in_background};
 use super::state::{MANAGER, ManagerState, ServerEvent, ServerEvents, announce, is_fully_installed, save_state};
 use super::{get_default_model, get_model_by_id, is_local_ai_supported};
 use crate::ignore_poison::IgnorePoison;
@@ -41,6 +42,17 @@ pub enum LocalAiError {
 impl From<String> for LocalAiError {
     fn from(detail: String) -> Self {
         Self::Failed { detail }
+    }
+}
+
+impl From<FetchError> for LocalAiError {
+    fn from(error: FetchError) -> Self {
+        match error {
+            FetchError::Cancelled => Self::Cancelled,
+            other => Self::Failed {
+                detail: other.to_string(),
+            },
+        }
     }
 }
 
@@ -201,12 +213,24 @@ pub(super) fn record_startup_outcome(outcome: &StartupOutcome, pid: u32) -> Opti
     m.events.clone()
 }
 
-/// Brings the runtime in `ai_dir` up to the one this app ships (`extract::ensure_runtime`). Takes
-/// the locked state, so no start can slip in between; the caller makes sure no server runs.
+/// Makes sure the runtime in `ai_dir` is one this app may run: its own release, copied out of the app
+/// (`extract::ensure_runtime`), or the downloaded one, checked against its pin
+/// (`extract::ensure_pinned_runtime`). Without the pinned one it also starts downloading it; an older
+/// runtime of ours serves meanwhile. Takes the locked state, so no start can slip in between; the
+/// caller makes sure no server runs.
 pub(super) fn prepare_runtime(m: &ManagerState) -> Result<(), LocalAiError> {
-    ensure_runtime(m.bundled_runtime.as_ref(), &m.ai_dir)
-        .map(|_state| ())
-        .map_err(|e| LocalAiError::Failed { detail: e.to_string() })
+    let prepared = match &m.runtime_source {
+        Some(RuntimeSource::Pinned(pin)) => {
+            let state = ensure_pinned_runtime(pin, &m.ai_dir, super::runtime_pin::is_from_an_earlier_cmdr);
+            if !matches!(state, Ok(PinnedState::Current)) {
+                refresh_in_background(pin);
+            }
+            state.map(|_state| ())
+        }
+        Some(RuntimeSource::Bundled(bundled)) => ensure_runtime(Some(bundled), &m.ai_dir).map(|_state| ()),
+        None => ensure_runtime(None, &m.ai_dir).map(|_state| ()),
+    };
+    prepared.map_err(|e| LocalAiError::Failed { detail: e.to_string() })
 }
 
 /// Spawns llama-server and immediately tracks its PID in manager state.
@@ -490,7 +514,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_start_replaces_an_older_runtime_first() {
-        use super::super::extract::{BundledRuntime, LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
+        use super::super::extract::{BundledRuntime, RuntimeSource};
+        use super::super::runtime_files::{LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
         use crate::test_support::TestDir;
         use std::os::unix::fs::PermissionsExt;
         let app = TestDir::new("ai_start_bundle");
@@ -507,7 +532,7 @@ mod tests {
         std::fs::write(ai_dir.join(model.filename), "model").expect("write the model");
 
         let mut m = super::super::state::new_manager_state(ai_dir.to_path_buf(), super::super::AiState::default());
-        m.bundled_runtime = BundledRuntime::at(app.to_path_buf());
+        m.runtime_source = BundledRuntime::at(app.to_path_buf()).map(RuntimeSource::Bundled);
         let (pid, _port, _cancel) = spawn_and_track_server(&mut m).expect("start");
         kill_and_reap_in_background(pid);
 
@@ -523,7 +548,8 @@ mod tests {
     /// installed", which no start gets past to fix.
     #[test]
     fn an_install_whose_runtime_only_the_app_holds_is_still_installed() {
-        use super::super::extract::{BundledRuntime, LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
+        use super::super::extract::{BundledRuntime, RuntimeSource};
+        use super::super::runtime_files::{LLAMA_SERVER_BINARY, REQUIRED_DYLIB};
         use crate::test_support::TestDir;
         let app = TestDir::new("ai_installed_bundle");
         let ai_dir = TestDir::new("ai_installed");
@@ -538,7 +564,7 @@ mod tests {
         };
         let mut m = super::super::state::new_manager_state(ai_dir.to_path_buf(), state);
         assert!(!is_fully_installed(&m));
-        m.bundled_runtime = BundledRuntime::at(app.to_path_buf());
+        m.runtime_source = BundledRuntime::at(app.to_path_buf()).map(RuntimeSource::Bundled);
         assert!(is_fully_installed(&m));
     }
 }

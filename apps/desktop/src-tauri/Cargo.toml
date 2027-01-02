@@ -298,6 +298,10 @@ jiff = "1.0.3"
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }
 # Device ID hashing for fair-use license tracking
 sha2 = "0.11"
+# Unpacking the local AI runtime's archive (`ai/runtime_pin.rs`). Both already in the lockfile for
+# `cmdr-update-trust`.
+flate2 = "1"
+tar = "0.4"
 # The grant file's MAC (`grants/store/file.rs`). Already in the lockfile (0.13.0, published 2026-03-29, same
 # `digest` as `sha2` 0.11).
 hmac = "0.13"

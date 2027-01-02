@@ -8,9 +8,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"cmdr/scripts/release-assets/manifest"
 )
 
 func writeFile(t *testing.T, name, body string) string {
@@ -119,3 +122,32 @@ func TestVerifyPublicAcceptsTheSameBytesAndRefusesOthers(t *testing.T) {
 }
 
 func noPause(int) {}
+
+// A tag built again carries a runtime with other bytes, and installed apps pin the first one's.
+func TestAPublishedRuntimeIsNeverOverwritten(t *testing.T) {
+	const runtime, dmg = "Cmdr_0.67.0_llama-runtime_aarch64.tar.gz", "Cmdr_0.67.0_aarch64.dmg"
+	status := http.StatusNotFound
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || !strings.HasSuffix(r.URL.Path, "/objects/v0.67.0/"+runtime) {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(status)
+	}))
+	defer server.Close()
+	b := bucket{api: server.URL, account: "acc", name: "test", token: "t", http: server.Client(), pause: func(int) {}}
+	files := []string{dmg, runtime}
+	for _, c := range []struct {
+		status int
+		want   []string
+	}{{http.StatusNotFound, files}, {http.StatusOK, []string{dmg}}} {
+		status = c.status
+		got, err := withoutPublishedRuntimes(b, "0.67.0", files, manifest.For("0.67.0"))
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("HTTP %d: got %v, %v", c.status, got, err)
+		}
+	}
+	status = http.StatusForbidden
+	if got, err := withoutPublishedRuntimes(b, "0.67.0", files, manifest.For("0.67.0")); err == nil {
+		t.Errorf("an answer nobody understands: got %v, want an error", got)
+	}
+}

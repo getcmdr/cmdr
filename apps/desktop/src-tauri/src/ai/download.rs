@@ -1,7 +1,6 @@
 //! AI model download utilities with progress reporting and resume support.
 
-use super::extract::{LLAMA_SERVER_BINARY, remove_dylibs};
-use super::{DownloadProgress, ModelInfo};
+use super::DownloadProgress;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -119,14 +118,6 @@ where
     });
 
     Ok(())
-}
-
-/// Cleans up partial download files (binary and model).
-pub fn cleanup_partial(ai_dir: &Path, model: &ModelInfo) {
-    let _ = fs::remove_file(ai_dir.join(LLAMA_SERVER_BINARY));
-    let _ = fs::remove_file(ai_dir.join(model.filename));
-    // Also remove any dylibs that were extracted
-    remove_dylibs(ai_dir);
 }
 
 #[cfg(test)]

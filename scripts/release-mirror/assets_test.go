@@ -149,3 +149,18 @@ func TestCheckManifestRefusesAnyURLOffTheMirror(t *testing.T) {
 		}
 	}
 }
+
+// Installed apps pin one release's runtime and fetch it from here, so a release that has one mirrors
+// it, and one that hasn't (every release before it) still mirrors the rest.
+func TestTheLocalAIRuntimeIsMirroredWhenTheReleaseHasOne(t *testing.T) {
+	const runtime = "Cmdr_0.67.0_llama-runtime_aarch64.tar.gz"
+	names := fullRelease("0.67.0", false)
+	without, err := mirroredAssets(names, manifest.For("0.67.0"))
+	if err != nil || slices.Contains(without, runtime) {
+		t.Fatalf("without one: %v, %v", without, err)
+	}
+	with, err := mirroredAssets(append(names, runtime), manifest.For("0.67.0"))
+	if err != nil || !slices.Contains(with, runtime) {
+		t.Fatalf("with one: %v, %v", with, err)
+	}
+}

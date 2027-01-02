@@ -48,6 +48,16 @@ const RELEASE_REQUIREMENT: &str = concat!(
     r#" and certificate leaf[subject.OU] = "83H6YAQMNP""#,
 );
 
+/// What a file of the local AI runtime (`llama-server` and its libraries) must satisfy: our Developer
+/// ID, whatever its identifier. `codesign` names each after its file, and llama.cpp renames those.
+/// Same certificate clauses as [`RELEASE_REQUIREMENT`].
+const RUNTIME_FILE_REQUIREMENT: &str = concat!(
+    "anchor apple generic",
+    " and certificate 1[field.1.2.840.113635.100.6.2.6]",
+    " and certificate leaf[field.1.2.840.113635.100.6.1.13]",
+    r#" and certificate leaf[subject.OU] = "83H6YAQMNP""#,
+);
+
 // `Security/CSCommon.h`; `security-framework-sys` doesn't export the code-signing statuses.
 const ERR_SEC_CS_UNSIGNED: i32 = -67062;
 const ERR_SEC_CS_REQ_FAILED: i32 = -67050;
@@ -59,6 +69,14 @@ const ERR_SEC_CS_STATIC_CODE_NOT_FOUND: i32 = -67068;
 /// every update archive before it's signed: see `DETAILS.md`.
 pub fn verify_release_bundle(bundle: &Path) -> Result<(), CodeSignatureRefusal> {
     verify_bundle_against(bundle, RELEASE_REQUIREMENT)
+}
+
+/// Refuses `file` unless it's a Mach-O carrying a valid Apple code signature from Cmdr's Developer ID.
+///
+/// For a local AI runtime an earlier Cmdr installed, whose exact bytes this one doesn't know. ❌ Never
+/// for an update: any program of ours passes.
+pub fn verify_runtime_file(file: &Path) -> Result<(), CodeSignatureRefusal> {
+    verify_bundle_against(file, RUNTIME_FILE_REQUIREMENT)
 }
 
 /// The check with the requirement injected, so tests can prove the validity half on an ad-hoc
@@ -96,6 +114,49 @@ mod tests {
     fn the_release_requirement_compiles() {
         use security_framework::os::macos::code_signing::SecRequirement;
         assert!(RELEASE_REQUIREMENT.parse::<SecRequirement>().is_ok());
+        assert!(RUNTIME_FILE_REQUIREMENT.parse::<SecRequirement>().is_ok());
+    }
+
+    /// Apple's own binary, and the same one signed by nobody in particular.
+    #[test]
+    fn a_runtime_file_somebody_else_signed_is_refused() {
+        assert_eq!(
+            verify_runtime_file(Path::new("/usr/bin/true")),
+            Err(CodeSignatureRefusal::NotOurs)
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let app = ad_hoc_signed_fixture(dir.path());
+        assert_eq!(
+            verify_runtime_file(&app.join("Contents/MacOS/Fixture")),
+            Err(CodeSignatureRefusal::NotOurs)
+        );
+    }
+
+    /// Opt-in, against a real release's files: `CMDR_RUNTIME_DIR=/Applications/Cmdr.app/Contents/Resources/resources/ai`.
+    #[test]
+    #[ignore = "needs a released runtime; set CMDR_RUNTIME_DIR to run"]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a test listing a folder; this crate links no `cmdr-fs`"
+    )]
+    fn a_released_runtime_passes_and_a_changed_copy_doesnt() {
+        let runtime = std::env::var("CMDR_RUNTIME_DIR").expect("set CMDR_RUNTIME_DIR");
+        for entry in fs::read_dir(&runtime).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "dylib") || path.ends_with("llama-server") {
+                assert_eq!(verify_runtime_file(&path), Ok(()), "{}", path.display());
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let copy = dir.path().join("llama-server");
+        let mut bytes = fs::read(Path::new(&runtime).join("llama-server")).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0xFF;
+        fs::write(&copy, bytes).unwrap();
+        assert!(matches!(
+            verify_runtime_file(&copy),
+            Err(CodeSignatureRefusal::Invalid { .. })
+        ));
     }
 
     /// ❗ The core guarantee: whoever holds only the updater key can sign an archive, but can only

@@ -45,6 +45,44 @@ func (b bucket) put(key, path string) error {
 	return fmt.Errorf("couldn't upload %s after %d tries: %w", key, uploadTries, last)
 }
 
+// exists reports whether the bucket holds `key`. It asks the API, ❌ never the public host, whose edge
+// would cache the "not found" and then hide the upload that follows.
+func (b bucket) exists(key string) (bool, error) {
+	var last error
+	for try := 1; try <= uploadTries; try++ {
+		var found bool
+		if found, last = b.existsOnce(key); last == nil {
+			return found, nil
+		}
+		if try < uploadTries {
+			b.wait(try)
+		}
+	}
+	return false, fmt.Errorf("couldn't look up %s after %d tries: %w", key, uploadTries, last)
+}
+
+func (b bucket) existsOnce(key string) (bool, error) {
+	url := fmt.Sprintf("%s/accounts/%s/r2/buckets/%s/objects/%s", b.api, b.account, b.name, key)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Authorization", "Bearer "+b.token)
+	req.Header.Set("cf-r2-jurisdiction", "eu")
+	resp, err := b.http.Do(req)
+	if err != nil || resp == nil {
+		return false, fmt.Errorf("no answer: %v", err)
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return true, nil
+	case http.StatusNotFound:
+		return false, nil
+	}
+	return false, fmt.Errorf("HTTP %d", resp.StatusCode)
+}
+
 func (b bucket) wait(try int) {
 	if b.pause != nil {
 		b.pause(try)

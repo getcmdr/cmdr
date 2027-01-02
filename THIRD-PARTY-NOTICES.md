@@ -42,7 +42,7 @@ Don't edit it by hand; edit those lists or the generator at
   - Files: `apps/desktop/scripts/download-llama-server.go`
 - **llama.cpp** b7815 by the ggml authors, MIT, <https://github.com/ggml-org/llama.cpp>
   - License: <https://github.com/ggml-org/llama.cpp/blob/b7815/LICENSE>
-  - Changes: None: the `llama-server` binary and its libraries from the prebuilt macOS release, re-signed with our certificate. In the macOS build only, like its parts below.
+  - Changes: None: the `llama-server` binary and its libraries from the prebuilt macOS release, re-signed with our certificate. In the Apple silicon Mac build, or downloaded by it for local AI, like its parts below.
   - Files: `apps/desktop/scripts/download-llama-server.go`
 - **llama.cpp's web page** b7815 by the ggml authors and the authors of the 117 npm packages its license text lists, MIT AND Apache-2.0 AND BSD-3-Clause AND ISC, <https://github.com/ggml-org/llama.cpp/tree/b7815/tools/server/webui>
   - License: <https://github.com/ggml-org/llama.cpp/blob/b7815/tools/server/webui/package-lock.json>

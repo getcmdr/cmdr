@@ -113,7 +113,8 @@ script, Vite plugin, and crate `build.rs`, and the 2026-10-15 incident tabletop 
   was the release's critical path, 52 min in v0.55.0's run against 33 for aarch64). Then it installs the Tauri CLI with
   `pnpm install --ignore-scripts`, and fetches llama-server again (pinned by SHA-256). Only then does it set up the
   signing keychain and the notarization key, sign the llama-server binaries (`download-llama-server.go sign`, since the
-  bundler signs the app but not the resources it copies in), and run `tauri bundle`, which bundles, signs, notarizes,
+  bundler signs the app but not the resources it copies in), package those as the local AI runtime (aarch64 job only, §
+  The local AI runtime), and run `tauri bundle`, which bundles, signs, notarizes,
   staples, and updater-signs. It repacks the DMG with LZMA and signs it again (`scripts/macos-repack.sh`,
   `scripts/release-assets/DETAILS.md` § Smaller downloads). The universal job then builds the installer package from its
   own DMG (§ The installer package). It deletes the signing material, checks the app's entitlements and profile,
@@ -1233,6 +1234,8 @@ arches (`aarch64`, `x64`, `universal`):
   fetch is not an app download and would inflate the per-version counts.
 - `Cmdr_<version>_universal.pkg`: the signed, notarized installer package for MDM deployment, once the installer
   certificate is set up (§ The installer package). Universal only: an MDM pushes one package to every Mac.
+- `Cmdr_<version>_llama-runtime_aarch64.tar.gz`: the signed llama.cpp runtime local AI runs (§ The local AI runtime).
+  Optional, and on the EU mirror.
 - Three CycloneDX SBOMs, uploaded by the `attest` job: `Cmdr_<version>_aarch64.rust.cdx.json` and
   `Cmdr_<version>_x64.rust.cdx.json` (the Rust crate graph per target triple) and `Cmdr_<version>_frontend.cdx.json`
   (the npm packages whose code is in the built frontend). Details in § Provenance and SBOM attestations.
@@ -1299,6 +1302,36 @@ Decided by David on 2026-11-04 in #805: switch directly, no waiting period.
   and re-run the website deploy (`workflow_dispatch`); then revert the `BASE_URL` line in `publish` before the next
   release. A rollback to 0.59.0 or older (§ The tag guard, and rolling back) republishes a GitHub-URL manifest by
   itself.
+
+## The local AI runtime
+
+Local AI runs our signed build of llama.cpp. `apps/desktop/src-tauri/llama-runtime.json` says where an app gets it:
+`null` means it's in the bundle, anything else is a published archive the app downloads and checks against the SHA-256s
+there. How the app does that: `apps/desktop/src-tauri/src/ai/DETAILS.md` § The downloaded runtime.
+
+The pin names signed bytes, which exist only once a release has signed them, so **an app always pins a runtime an
+earlier release published**:
+
+- **Every release publishes one.** The aarch64 `sign` job packages the llama.cpp files it signed
+  (`download-llama-server.go package`), has Apple notarize them, and uploads
+  `Cmdr_<version>_llama-runtime_aarch64.tar.gz`; `publish` mirrors it. A failure there is a red step in a green release:
+  installed apps use an older one, so nothing breaks, but there's nothing new to pin.
+- **Pinning it** is a commit on `main` after the release is out. It needs no credentials, so an agent can do it:
+  1. `cd apps/desktop && go run scripts/download-llama-server.go pin https://download.getcmdr.com/v<version>/Cmdr_<version>_llama-runtime_aarch64.tar.gz`.
+     It requires GitHub's digest of the asset, and our Developer ID and the hardened runtime on every file, writes the
+     pin, and drops `resources/ai/*` from `tauri.conf.json`.
+  2. Prove it on a Mac: `CMDR_RUNTIME_ARCHIVE=<that file>` with the opt-in test `a_signed_archive_installs_and_runs`,
+     then set up local AI in a dev build, from nothing and over an existing install.
+  3. Land it. The next release's app uses it.
+- **The first pin is the switch** that takes llama.cpp out of the app. With it, also:
+  - Say on `/trust` that local AI downloads its runtime from `download.getcmdr.com`: `networkConnections` and
+    `allowlistHosts` in `apps/website/src/lib/trust.ts`, and the `llama-server` line in `trust.astro`.
+  - Drop `go run scripts/download-llama-server.go &&` from `tauri.conf.json`'s two `before*Command`s, the Intel line
+    from the pipeline's "Write the bundle overlay", and the macOS bundle test at the end of `ai/extract_test.rs`.
+- **Bumping llama.cpp after that** takes two releases: bump `Version` in the script, release, pin. For a security fix,
+  the first of them can be a release that holds only the bump.
+- ❌ **Never delete or replace a `llama-runtime` object in the bucket**: installed apps pin its bytes, and have no other
+  source. `release-mirror` leaves one that's there alone, even when a tag is built again with another signature.
 
 ## Provenance and SBOM attestations
 

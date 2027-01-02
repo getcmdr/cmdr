@@ -700,6 +700,38 @@ jobs:
         run: go run scripts/download-llama-server.go sign
         working-directory: ./apps/desktop
 
+      # The same signed files as an archive of their own, which a later Cmdr pins by SHA-256 and
+      # downloads with its model. Notarized here, since an app that doesn't carry them doesn't get
+      # them notarized either (nothing to staple: a bare Mach-O holds no ticket). Never fails the
+      # release: installed apps pin an archive that's already out. `docs/guides/releasing.md` § The
+      # local AI runtime.
+      - name: Package and notarize the local AI runtime
+        id: llama-runtime
+        if: matrix.arch == 'aarch64'
+        continue-on-error: true
+        timeout-minutes: 10 # The app's own notarization still has to fit in the job.
+        working-directory: ./apps/desktop
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/llama-runtime"
+          mkdir -p "$OUT/files"
+          go run scripts/download-llama-server.go package "$OUT/Cmdr_${TAG#v}_llama-runtime_aarch64.tar.gz"
+          # notarytool takes no `.tar.gz`, so it gets the archive's own files as a zip.
+          tar -xzf "$OUT/Cmdr_${TAG#v}_llama-runtime_aarch64.tar.gz" -C "$OUT/files"
+          ditto -c -k "$OUT/files" "$OUT/notarize.zip"
+          # `--wait` exits 0 whatever Apple decided, so the decision is read from the JSON status.
+          RESULT=$(xcrun notarytool submit "$OUT/notarize.zip" --key "$HOME/private_keys/AuthKey_${APPLE_API_KEY}.p8" \
+            --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 9m --output-format json)
+          STATUS=$(jq -r .status <<< "$RESULT")
+          if [ "$STATUS" != Accepted ]; then
+            echo "::error::Apple's notary service answered $STATUS for the local AI runtime."
+            exit 1
+          fi
+
       # Before bundling, like the llama-server binaries: the bundler copies the signed extension in
       # and signs the app around it. The overlay is only here so dev and E2E bundles carry none.
       - name: Sign the Finder extension
@@ -782,14 +814,19 @@ jobs:
       # (`Entitlements.release.plist` says what they're for). `files` merges with the base config's.
       # `Info.release.plist` merges over `Info.plist` and claims `cmdr://` links, which only a
       # published build may do (`apps/desktop/src-tauri/src/settings_link/DETAILS.md`).
+      # The Intel app leaves out the Apple silicon llama.cpp, which it can't run (`null` drops the
+      # key from the base config's map).
       - name: Write the bundle overlay
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          jq -n --arg appex "$RUNNER_TEMP/finder-extension/CmdrFinderExtension.appex" --arg cli "$RUNNER_TEMP/cmdr-cli/cmdr" \
+          jq -n --arg arch "$ARCH" --arg appex "$RUNNER_TEMP/finder-extension/CmdrFinderExtension.appex" --arg cli "$RUNNER_TEMP/cmdr-cli/cmdr" \
             --arg ents "$GITHUB_WORKSPACE/apps/desktop/src-tauri/Entitlements.release.plist" \
             --arg profile "$GITHUB_WORKSPACE/apps/desktop/src-tauri/macos/embedded.provisionprofile" \
             --arg plist "$GITHUB_WORKSPACE/apps/desktop/src-tauri/Info.release.plist" \
-            '{bundle: {macOS: {entitlements: $ents, infoPlist: $plist, files: {"PlugIns/CmdrFinderExtension.appex": $appex, "Helpers/cmdr": $cli, "embedded.provisionprofile": $profile}}}}' \
+            '{bundle: {macOS: {entitlements: $ents, infoPlist: $plist, files: {"PlugIns/CmdrFinderExtension.appex": $appex, "Helpers/cmdr": $cli, "embedded.provisionprofile": $profile}}}}
+              | if $arch == "x86_64" then .bundle.resources = {"resources/ai/*": null} else . end' \
             > "$RUNNER_TEMP/finder-extension/tauri.overlay.json"
 
       - name: Bundle, sign, and notarize
@@ -1112,6 +1149,7 @@ jobs:
           ASSET_ARCH: ${{ matrix.asset-arch }}
           MODE: ${{ needs.guard.outputs.update-signing }}
           PKG_BUILT: ${{ steps.pkg.outcome == 'success' }}
+          RUNTIME_BUILT: ${{ steps.llama-runtime.outcome == 'success' }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
@@ -1199,6 +1237,12 @@ jobs:
           for file in "$STAGE"/*; do
             upload "$file"
           done
+
+          # Nothing in this release waits on the local AI runtime, so it never fails the step either.
+          if [ "$RUNTIME_BUILT" = true ]; then
+            upload "$RUNNER_TEMP/llama-runtime/Cmdr_${VERSION}_llama-runtime_aarch64.tar.gz" \
+              || echo "::warning::This release carries no local AI runtime to pin (docs/guides/releasing.md § The local AI runtime)."
+          fi
 
           # The pkg last, once the DMG it was built from is proven on the release. A pkg that
           # doesn't make it never fails this step (the build is up either way); the

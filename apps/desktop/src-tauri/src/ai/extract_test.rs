@@ -1,5 +1,6 @@
 //! The runtime in the AI data directory following the app's, through crashes and failures.
 
+use super::super::runtime_pin::testing::runtime;
 use super::*;
 use crate::test_support::TestDir;
 
@@ -331,4 +332,182 @@ fn the_bundle_holds_a_version_and_the_required_library_as_a_real_file() {
         assert!(metadata.is_file(), "{name} is a real file");
     }
     assert!(BundledRuntime::at(bundled).is_some_and(|runtime| runtime.is_complete()));
+}
+
+// The downloaded runtime. `runtime_pin_test.rs` covers what its archive may hold.
+
+fn pinned_install(pin: &PinnedRuntime, archive: &[u8], ai_dir: &Path) {
+    stage_pinned(pin, archive, ai_dir).expect("stage");
+    commit_pinned(ai_dir, false).expect("commit");
+}
+
+/// The signature check, answering for files holding one of `ours`.
+fn signs(ours: &'static [&'static str]) -> impl Fn(&Path) -> bool {
+    move |file| fs::read_to_string(file).is_ok_and(|content| ours.contains(&content.as_str()))
+}
+
+const SIGNS_NOTHING: fn(&Path) -> bool = |_| false;
+
+/// Today's users: a runtime copied out of the app, which then stops carrying one. Offline, it keeps
+/// working for as long as it takes.
+#[test]
+fn a_runtime_from_before_the_update_runs_until_the_pinned_one_is_here() {
+    let (pin, archive) = runtime("b2");
+    let ai_dir = unrecorded_install();
+    let before = names(&ai_dir);
+    for _ in 0..2 {
+        let state = ensure_pinned_runtime(&pin, &ai_dir, signs(&["before"])).expect("keep it");
+        assert_eq!(state, PinnedState::Older);
+        assert_eq!(names(&ai_dir), before, "nothing changed");
+    }
+
+    pinned_install(&pin, &archive, &ai_dir);
+    assert_holds(&ai_dir, "b2", &[REQUIRED_DYLIB]);
+    let state = ensure_pinned_runtime(&pin, &ai_dir, SIGNS_NOTHING).expect("check");
+    assert_eq!(state, PinnedState::Current);
+}
+
+/// What #2713 left, with a record of its own, goes the same way. So does the next pin after this one.
+#[test]
+fn a_recorded_runtime_of_another_release_is_older_too() {
+    let (_dir, app) = bundle("b1", "b1", &[REQUIRED_DYLIB]);
+    let ai_dir = unrecorded_install();
+    ensure_runtime(Some(&app), &ai_dir).expect("the app's own, before the update");
+    let (pin, archive) = runtime("b2");
+    assert_eq!(
+        ensure_pinned_runtime(&pin, &ai_dir, signs(&["b1"])).expect("keep it"),
+        PinnedState::Older
+    );
+    pinned_install(&pin, &archive, &ai_dir);
+
+    let (next, next_archive) = runtime("b3");
+    assert_eq!(
+        ensure_pinned_runtime(&next, &ai_dir, signs(&["b2"])).expect("keep it"),
+        PinnedState::Older
+    );
+    pinned_install(&next, &next_archive, &ai_dir);
+    assert_holds(&ai_dir, "b3", &[REQUIRED_DYLIB]);
+
+    // And back to a Cmdr that carries its runtime.
+    assert_eq!(
+        ensure_runtime(Some(&app), &ai_dir).expect("replace"),
+        RuntimeState::Replaced
+    );
+    assert_holds(&ai_dir, "b1", &[REQUIRED_DYLIB]);
+}
+
+/// The last check before it runs: bytes that changed on the disk never do. Nothing is deleted over it,
+/// since the check itself may have failed, and the download repairs it.
+#[test]
+fn a_runtime_that_changed_is_refused_until_a_download_replaces_it() {
+    let (pin, archive) = runtime("b2");
+    for name in [LLAMA_SERVER_BINARY, REQUIRED_DYLIB] {
+        let ai_dir = unrecorded_install();
+        pinned_install(&pin, &archive, &ai_dir);
+        let before = names(&ai_dir);
+        fs::write(ai_dir.join(name), "b9").expect("swap in bytes of the same size");
+
+        let result = ensure_pinned_runtime(&pin, &ai_dir, signs(&["b2"]));
+        assert!(matches!(result, Err(RuntimeError::Untrusted)), "{name}: {result:?}");
+        assert_eq!(names(&ai_dir), before);
+
+        pinned_install(&pin, &archive, &ai_dir);
+        assert_holds(&ai_dir, "b2", &[REQUIRED_DYLIB]);
+    }
+}
+
+/// Every file counts, since `llama-server` could load any library beside it.
+#[test]
+fn an_older_runtime_with_one_file_that_isnt_ours_is_refused() {
+    let (pin, _) = runtime("b2");
+    let ai_dir = unrecorded_install();
+    for name in ["libextra.dylib", "libextra.DYLIB"] {
+        fs::write(ai_dir.join(name), "planted").expect("plant a library");
+        let result = ensure_pinned_runtime(&pin, &ai_dir, signs(&["before"]));
+        assert!(matches!(result, Err(RuntimeError::Untrusted)), "{name}");
+        fs::remove_file(ai_dir.join(name)).expect("remove it");
+    }
+}
+
+/// A downgrade to a Cmdr from before the record, a new setup there, and an update: our record of the
+/// pinned runtime sits beside that version's files.
+#[test]
+fn a_runtime_of_ours_beside_a_stale_record_is_older() {
+    let (pin, archive) = runtime("b2");
+    let ai_dir = unrecorded_install();
+    pinned_install(&pin, &archive, &ai_dir);
+    for name in [LLAMA_SERVER_BINARY, REQUIRED_DYLIB] {
+        fs::write(ai_dir.join(name), "before").expect("install the older one over it");
+    }
+    let state = ensure_pinned_runtime(&pin, &ai_dir, signs(&["before"])).expect("keep it");
+    assert_eq!(state, PinnedState::Older);
+}
+
+#[test]
+fn a_library_beside_the_pinned_runtime_goes_before_it_runs() {
+    let (pin, archive) = runtime("b2");
+    let ai_dir = unrecorded_install();
+    pinned_install(&pin, &archive, &ai_dir);
+    fs::write(ai_dir.join("libextra.dylib"), "planted").expect("plant a library");
+    ensure_pinned_runtime(&pin, &ai_dir, SIGNS_NOTHING).expect("check");
+    assert_holds(&ai_dir, "b2", &[REQUIRED_DYLIB]);
+}
+
+/// A downloaded runtime waits for the running server to end.
+#[test]
+fn a_download_that_lands_while_the_server_runs_waits_for_the_next_start() {
+    let (pin, archive) = runtime("b2");
+    let ai_dir = unrecorded_install();
+    for _ in 0..2 {
+        stage_pinned(&pin, &archive, &ai_dir).expect("stage");
+        commit_pinned(&ai_dir, true).expect("commit");
+        assert_eq!(read(&ai_dir, LLAMA_SERVER_BINARY), "before");
+    }
+    let state = ensure_pinned_runtime(&pin, &ai_dir, SIGNS_NOTHING).expect("the next start");
+    assert_eq!(state, PinnedState::Current);
+    assert_holds(&ai_dir, "b2", &[REQUIRED_DYLIB]);
+}
+
+/// A bad download changes nothing and leaves nothing behind.
+#[test]
+fn a_download_that_isnt_the_pinned_one_leaves_the_install_alone() {
+    let (pin, _) = runtime("b2");
+    let (_, other) = runtime("b9");
+    let ai_dir = unrecorded_install();
+    let before = names(&ai_dir);
+    assert!(matches!(
+        stage_pinned(&pin, &other, &ai_dir),
+        Err(RuntimeError::Unpack(UnpackError::WrongArchive))
+    ));
+    assert_eq!(names(&ai_dir), before);
+}
+
+/// A record is data on the disk: one naming a path out moves nothing there.
+#[test]
+fn a_committed_record_cant_move_files_out_of_the_folder() {
+    let outer = TestDir::new("ai_record");
+    let ai_dir = outer.join("ai");
+    let ready = ai_dir.join(READY_DIR);
+    fs::create_dir_all(&ready).expect("create the folders");
+    fs::write(ai_dir.join("evil.dylib"), "planted").expect("plant a file");
+    let record = r#"{"version":"b2","files":[{"name":"../evil.dylib","size":7}]}"#;
+    fs::write(ready.join(RECORD_FILE), record).expect("write the record");
+    finish_replacement(&ai_dir).expect("finish");
+    assert!(!outer.join("evil.dylib").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_downloaded_runtime_can_run_and_ignores_the_archives_own_modes() {
+    use std::os::unix::fs::PermissionsExt;
+    let (pin, archive) = runtime("b2"); // Its entries say setuid and world-writable.
+    let ai_dir = unrecorded_install();
+    pinned_install(&pin, &archive, &ai_dir);
+    for file in &pin.files {
+        let mode = fs::metadata(ai_dir.join(&file.name))
+            .expect("stat")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o7777, 0o755, "{}", file.name);
+    }
 }
