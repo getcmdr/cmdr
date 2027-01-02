@@ -16,6 +16,7 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   (`license_adjustments`), decides which revoke (`classifyAdjustment`, pure), and lists them for the dashboard. §
   Refunds.
 - **`license-backup.ts`**: the daily R2 snapshot of the ledger and the key store. § License backups.
+- **`refund-comparison.ts`**: the daily, read-only comparison of the ledger with Paddle (§ Comparing with Paddle).
 - **`sale-notices.ts`**: `notifySale` (the email to David for each sale) and `POST /admin/sale-notices` (its backfill
   and retry). § Sale notices.
 - **`license.ts`**: short-code and license-key generation, the `LicenseType` enum, `isPaddleTransactionId` /
@@ -37,13 +38,13 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   (`classifyAdjustment`), `update-window.test.ts`, `updates-until-migration.test.ts` (migration `0037` on a real
   SQLite), `update-window-schemas.test.ts` (§ Update window), `sale-notices.test.ts` (the sandbox and recipient gates),
   `device-tracking.test.ts`, `webhook-paddle.test.ts` (first delivery, duplicate, retry after a failed email, concurrent
-  delivery, SMTP2Go reporting a failed send in a 200), `refused-lookup.test.ts` (§ Trusting Paddle's answer and §
-  Refused lookups), `admin-licenses.test.ts` (the states, the orphan and missing-code reconciliation),
-  `signing-keys.test.ts` (which key signs for whom), and the real-runtime suites that run the built Worker in workerd
-  (`../../DETAILS.md` § Test runtimes): `production-runtime.test.ts` (minting, manual validation, revocation) and
-  `webhook-runtime.test.ts` (the purchase and refund paths end to end, with Paddle and SMTP2Go stubbed at the socket),
-  `key-rotation-runtime.test.ts` (a server switched to `k2`), plus `sale-notice-runtime.test.ts` (the sale notice and
-  its backfill route, same harness shape).
+  delivery, SMTP2Go reporting a failed send in a 200), `refund-comparison.test.ts`, `refused-lookup.test.ts` (§ Trusting
+  Paddle's answer and § Refused lookups), `admin-licenses.test.ts` (the states, the orphan and missing-code
+  reconciliation), `signing-keys.test.ts` (which key signs for whom), and the real-runtime suites that run the built
+  Worker in workerd (`../../DETAILS.md` § Test runtimes): `production-runtime.test.ts` (minting, manual validation,
+  revocation) and `webhook-runtime.test.ts` (the purchase and refund paths end to end, with Paddle and SMTP2Go stubbed
+  at the socket), `key-rotation-runtime.test.ts` (a server switched to `k2`), plus `sale-notice-runtime.test.ts` (the
+  sale notice and its backfill route, same harness shape).
 
 ## Data flow
 
@@ -535,7 +536,8 @@ Paddle's reason and amount. `GET /admin/licenses` returns each beside its licens
 stays the source for the money itself.
 
 **Paddle setup:** both notification destinations (live and sandbox) must subscribe to `adjustment.created` and
-`adjustment.updated` next to `transaction.completed`. Without them nothing arrives and nothing fails.
+`adjustment.updated` next to `transaction.completed`. Without them nothing arrives, and only the daily comparison (§
+Comparing with Paddle) says so.
 
 **Validation error granularity:** `paddle-api.ts` throws `PaddleApiError` on everything but a verdict (§ Trusting
 Paddle's answer) and returns `null` when Paddle says there's no such transaction. That's what lets `/validate` answer
@@ -590,9 +592,62 @@ ledger's name and end of updates. Decision (David, 2027-01-02).
 **So tracking refunds matters more.** A missed refund webhook always left a refunded one-time license `active`, because
 Paddle keeps its transaction `completed`; here we sign that `active` from our own record, so the ledger is the only
 check left. What would show a missed one today: Paddle's own delivery log, or an ops alert once three webhooks in a
-digest window fail their signature (`../report-digest.ts`). Nothing compares the ledger with Paddle's adjustments, so a
-missing event subscription or a delivery that ran out of retries goes unseen:
-[the daily comparison](https://github.com/getcmdr/cmdr/issues/2703) is open.
+digest window fail their signature (`../report-digest.ts`), and, within a day, § Comparing with Paddle.
+
+## Comparing with Paddle
+
+`refund-comparison.ts` compares the ledger with Paddle once a day and tells David about every mismatch. It's what
+notices a refund webhook that never arrived: a missing event subscription, or a delivery that ran out of retries.
+
+**❗ It only alerts. ❌ Never make it revoke, reinstate, or edit a license or an adjustment** (David, 2027-01-02): it
+writes its own position (`refund_comparison`, migration `0040`) and `license-mismatch` ops events, nothing else. A test
+compares both ledger tables before and after.
+
+**What it reports** (`MismatchKind`), each naming the transaction, like a `sale-notice-failed` alert does, and the
+adjustment:
+
+- `refunded-but-active`: an approved full refund or a chargeback in Paddle (`classifyAdjustment`, the webhook's own
+  rule), and a license nobody revoked. The one that costs money.
+- `adjustment-missing`, `adjustment-outdated`: Paddle has an adjustment, or a newer status, that we never heard of. The
+  license may be fine; the webhook isn't.
+- `purchase-not-paid`: a working license whose purchase Paddle canceled, never got paid for, or doesn't know.
+- `purchase-is-subscription`: a one-time license in the ledger that's a subscription in Paddle. Where Paddle refuses the
+  lookup, we'd sign it `active` after a cancellation.
+- `revoked-without-refund`: a revoked purchase with no approved full refund or chargeback on record.
+
+**A canceled subscription isn't a mismatch**: the ledger doesn't say whether one runs, `/validate` asks Paddle each
+time, and a refused lookup never answers for a subscription.
+
+**What to do about one**: check the purchase in Paddle's dashboard first. If its webhook is at fault, replay the
+notification (Paddle's `POST /notifications/{id}/replay`, for 90 days), which runs the usual `processAdjustment`, and
+check that the destination subscribes to both `adjustment.*` events (§ Refunds, Paddle setup). With no notification to
+replay there's no tool: `/admin/revoke` refuses `txn_` ids, so changing the ledger by hand is David's call.
+
+**How often**: an unfixed mismatch alerts again after a week, except the kinds that leave no paid-back license working
+(`alertsOnlyOnce`), which may have no fix. A run sends at most `maxAlertsPerRun`, then says how many wait for the next
+pass; `refunded-but-active` always goes.
+
+**How it runs:**
+
+- **On the three-hour tick, before the digest**, so a mismatch is in that tick's email. It does its work on the first
+  tick of the UTC day; the later ones retry after a failure or go on with a long pass.
+- **Every pass reads everything, oldest first**: all of Paddle's adjustments, then all our purchases. That's the overlap
+  between two passes, and it's whole on purpose. Paddle can only sort adjustments by id, so a window by date would miss
+  a refund approved, or a chargeback decided, long after it was created.
+- **Bounded**: `maxRequestsPerRun` requests of 50 adjustments or 30 purchases. A longer pass saves its place after each
+  page and goes on at the next tick.
+- **A change from the last hour waits for the next pass**, since its webhook may be on the way.
+- **Alerts are stored before the place is saved**, with `insertOpsEvent`, which throws: a run that dies in between
+  repeats a page, never skips one.
+- **An answer it can't read throws**, ❌ never counts as "no refunds".
+
+**When it stops working**: a failed run alerts on its first failure (`cron-failure`, and healthchecks.io). On the 12:00
+UTC tick, `checkRefundComparisonFreshness` throws when today's pass hasn't finished, for a run that was stopped halfway
+or a pass that can't keep up (then raise `maxRequestsPerRun`). A tick that never ran is healthchecks.io's
+(`../../DETAILS.md` § Cron alarms).
+
+**The Paddle key** needs `adjustment.read` and `transaction.read`. Without one, Paddle answers 403 and the alert names
+it.
 
 ## Device tracking (fair use)
 

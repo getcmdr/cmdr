@@ -3,9 +3,9 @@
 Everything money touches: the Paddle webhook (fulfill a purchase, revoke on a refund), `/activate`, `/validate`, and the
 hand-issued licenses behind `/admin/generate` and `/admin/revoke`. `licensing.ts` holds the routes and mounts
 `manual-licenses.ts` plus `admin-licenses.ts` (dashboard list). Leaves: `license.ts` (codes, signing, ids),
-`signing-keys.ts` (who signs), `license-issuance.ts` (D1 ledger), `refunds.ts` (refund and chargeback adjustments),
-`license-backup.ts`, `sale-notices.ts` (David's email per sale, DETAILS § Sale notices), `paddle.ts` (HMAC verify),
-`paddle-api.ts`, and `device-tracking.ts`.
+`signing-keys.ts` (who signs), `license-issuance.ts` (D1 ledger), `refunds.ts` (refunds, chargebacks),
+`refund-comparison.ts` (daily Paddle check; ❌ alerts only), `license-backup.ts`, `sale-notices.ts` (David's email per
+sale), `paddle.ts` (HMAC verify), `paddle-api.ts`, and `device-tracking.ts`.
 
 ## Must-knows
 

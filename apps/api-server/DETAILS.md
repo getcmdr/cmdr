@@ -263,10 +263,10 @@ other namespaces).
 
 `ops-events.ts` writes the operational notices to the D1 `ops_events` table: `cron-failure`, `board-add-failed`,
 `board-rating-failed`, `csp-violation`, `eviction`, `eviction-blocked`, `intake-rejected`, `admin-auth-rejected`,
-`webhook-signature-rejected`, `sale-notice-failed` (`src/licensing/DETAILS.md` § Sale notices), `ci-health` (§ CI
-health), and the signup kinds (`SIGNUP_KINDS`, and `NOT_A_SIGNUP`, the SQL filter both readers use). The three-hour
-digest mails the alerts (§ Cron handler job 2) and leaves the signups for the morning brief to count. Nothing else
-watches a channel: there is no Discord integration.
+`webhook-signature-rejected`, `sale-notice-failed` (`src/licensing/DETAILS.md` § Sale notices), `license-mismatch` (same
+file, § Comparing with Paddle), `ci-health` (§ CI health), and the signup kinds (`SIGNUP_KINDS`, and `NOT_A_SIGNUP`, the
+SQL filter both readers use). The three-hour digest mails the alerts (§ Cron handler job 2) and leaves the signups for
+the morning brief to count. Nothing else watches a channel: there is no Discord integration.
 
 - **Rejected requests are counted, not logged one by one** (`countOpsEvent`): a repeat adds to the unnotified row with
   the same kind and message (`occurrences`, migration `0024`), so a burst is one digest line and one small row, and the
@@ -421,7 +421,9 @@ through `runCronJob`, which isolates one job's failure from the rest and raises 
    Severity, Impact, and Size the triage agent wrote on each card it triaged (§ Card ratings), and `syncFeedbackReplies`
    copies each feedback card's "owes a reply" onto `answered_at` (§ Feedback replies). Then `handleCiHealth` reads
    GitHub Actions and records a `ci-health` ops event on any change (§ CI health), and `handleStuckRenovatePrs`
-   refreshes `stuck_renovate_prs` (§ Stuck Renovate PRs), both before the digest so it's in this tick's email.
+   refreshes `stuck_renovate_prs` (§ Stuck Renovate PRs), both before the digest so it's in this tick's email. So does
+   `compareRefundsWithPaddle`, which works once a day and has no tick of grace, with its watchdog on the 12:00 UTC tick
+   (`src/licensing/DETAILS.md` § Comparing with Paddle).
 2. **Report digest** (every invocation, right after the board, so it can link the cards just filed):
    `handleReportDigest` (`report-digest.ts`) sends ZERO OR ONE email covering every release-build crash, error report
    (hand-written and auto-sent), amendment, and feedback message whose `notified_at` is NULL, then stamps exactly those
@@ -628,6 +630,8 @@ triage value live in the other columns, and there's no privacy reason to lose th
 - **`usage_rollup`** (migration `0039`): four rows of counts, replaced every night from `heartbeat`, `install_summary`,
   and `analytics_event`. No install ids, so there's nothing in it to find or delete for a privacy request, and what a
   sweep or a deletion takes from the source tables leaves these counts with the next run.
+- **`refund_comparison`** (migration `0040`): one row with how far the daily comparison got. Paddle ids and times, no
+  personal data.
 - **`cron_job_streaks`**: a row lives only while a cron job keeps throwing; its next clean run deletes it. A job label
   and a tick time, no personal data. § Cron alarms.
 - **`license_adjustments`**: never swept, for the same audit reason; it's how we know a license was revoked by a refund.

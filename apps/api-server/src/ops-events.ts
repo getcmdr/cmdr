@@ -22,6 +22,7 @@ export type OpsEventKind =
   | 'admin-auth-rejected'
   | 'webhook-signature-rejected'
   | 'sale-notice-failed'
+  | 'license-mismatch'
   | 'ci-health'
   | 'beta-signup'
   | 'newsletter-signup'
@@ -33,11 +34,16 @@ export const SIGNUP_KINDS: readonly OpsEventKind[] = ['beta-signup', 'newsletter
 /** SQL that keeps every non-signup `ops_events` row, for the digest's alerts and the brief's alert count. */
 export const NOT_A_SIGNUP = `kind NOT IN (${SIGNUP_KINDS.map((kind) => `'${kind}'`).join(', ')})`
 
+/** Write one event, or throw. For a job whose whole point is the alert, so it retries rather than lose one. */
+export async function insertOpsEvent(db: D1Database, kind: OpsEventKind, message: string): Promise<void> {
+  await db.prepare(`INSERT INTO ops_events (kind, message) VALUES (?, ?)`).bind(kind, message).run()
+}
+
 /** Write one event. A no-op without a database (some route tests), and never throws. */
 export async function recordOpsEvent(db: D1Database | undefined, kind: OpsEventKind, message: string): Promise<void> {
   if (!db) return
   try {
-    await db.prepare(`INSERT INTO ops_events (kind, message) VALUES (?, ?)`).bind(kind, message).run()
+    await insertOpsEvent(db, kind, message)
   } catch (e) {
     console.error(`Ops event (${kind}) could not be recorded: ${message}`, e)
   }

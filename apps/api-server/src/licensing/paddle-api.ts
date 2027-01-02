@@ -19,7 +19,7 @@ export interface ValidationResponse {
 /**
  * Configuration for Paddle API
  */
-interface PaddleConfig {
+export interface PaddleConfig {
   apiKey: string
   environment: 'sandbox' | 'live'
 }
@@ -265,6 +265,54 @@ function readSubscription(data: Record<string, unknown>): {
     throw unreadable('subscription', 'no billing period')
   }
   return { status, expiresAt: endsAt }
+}
+
+/** One hung request must not hold up the cron tick it runs in. */
+const listTimeoutMs = 20_000
+
+export interface PaddlePage {
+  data: Record<string, unknown>[]
+  hasMore: boolean
+}
+
+/**
+ * One page of a Paddle list, for the daily comparison (`refund-comparison.ts`). Throws
+ * `PaddleApiError` on anything but a page we can read: an unreadable one must never pass for an empty
+ * one, which would say "no refunds". Page on with `after`, set to the last id.
+ */
+export async function listPaddlePage(
+  config: PaddleConfig,
+  list: 'adjustments' | 'transactions',
+  query: Record<string, string>,
+): Promise<PaddlePage> {
+  const baseUrl = config.environment === 'sandbox' ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com'
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/${list}?${new URLSearchParams(query).toString()}`, {
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+      signal: AbortSignal.timeout(listTimeoutMs),
+    })
+  } catch (error) {
+    throw new PaddleApiError(`Paddle API unreachable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+
+  const body = await readBody(response)
+  if (!response.ok) {
+    const hint = response.status === 403 ? `. Does the API key have the ${list.slice(0, -1)}.read permission?` : ''
+    throw new PaddleApiError(
+      `Paddle API returned HTTP ${String(response.status)} for the ${list} list (${refusalReason(body)})${hint}`,
+    )
+  }
+
+  const page = parseJson(body)?.json as
+    | { data?: unknown; meta?: { pagination?: { has_more?: unknown } | null } | null }
+    | null
+    | undefined
+  const hasMore = page?.meta?.pagination?.has_more
+  if (!Array.isArray(page?.data) || typeof hasMore !== 'boolean' || (hasMore && page.data.length === 0)) {
+    throw new PaddleApiError(`Paddle API sent a page of ${list} we can't read`)
+  }
+  return { data: recordList(page.data), hasMore }
 }
 
 /**

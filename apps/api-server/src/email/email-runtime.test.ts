@@ -88,6 +88,10 @@ afterEach(() => {
 async function stubbedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   if (smtp2go.handles(url)) return await smtp2go.answer(url, input, init)
+  // The daily comparison reads this list on the first tick (`refund-comparison.ts`).
+  if (url.startsWith('https://api.paddle.com/adjustments?')) {
+    return Response.json({ data: [], meta: { pagination: { has_more: false } } })
+  }
   if (url.startsWith('https://api.paddle.com/transactions/')) {
     return Response.json({ data: paddleTransaction })
   }

@@ -35,6 +35,7 @@ import {
 } from './scheduled'
 import { cronFailureMessage, recordOpsEvent } from './ops-events'
 import { pingCronHealth } from './cron-health'
+import { checkRefundComparisonFreshness, compareRefundsWithPaddle } from './licensing/refund-comparison'
 import { EVERY_TICK_ALERT_AFTER, clearCronStreak, recordCronFailure } from './cron-streaks'
 import { fileCrashCards, fileErrorReportCards, fileFeedbackCards, postAmendmentsToBoard } from './report-outbox'
 import { handleReportDigest } from './report-digest'
@@ -177,9 +178,13 @@ export default {
     await runEveryTick('CI health', () => handleCiHealth(env))
     // Before the digest too, which mails a PR the tick it gets stuck.
     await runEveryTick('Stuck Renovate PRs', () => handleStuckRenovatePrs(env))
+    // Before the digest, which mails what it finds. Does its work once a day, on the first tick that can, and
+    // alerts on its first failure: nothing else would notice a refund we never heard of.
+    await run('Refund comparison', () => compareRefundsWithPaddle(env, new Date(event.scheduledTime)))
     // Once a day, after the rollup's last retry: says so when last night's numbers never arrived.
     if (new Date(event.scheduledTime).getUTCHours() === 12) {
       await run('Usage rollup freshness', () => checkUsageRollupFreshness(env, new Date(event.scheduledTime)))
+      await run('Refund comparison freshness', () => checkRefundComparisonFreshness(env, new Date(event.scheduledTime)))
     }
     await runEveryTick('Report digest', () => handleReportDigest(env, new Date(event.scheduledTime)))
 

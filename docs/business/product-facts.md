@@ -39,8 +39,8 @@ new Mac activates with no server either. So "what if the company stops?" has a c
 air-gapped install works with a pasted key. The flip side: a revoked or refunded license on a Mac that never reaches the
 server keeps saying Commercial. Online, a full refund or chargeback revokes it at the next weekly check; a partial
 refund doesn't (`apps/api-server/src/licensing/DETAILS.md` § Refunds). That hangs on Paddle's refund webhook reaching
-us: a missed one leaves a refunded license active, and nothing checks for it yet (§ Refused lookups there). Mechanics:
-`apps/desktop/src-tauri/src/licensing/DETAILS.md` § Offline policy.
+us: a missed one leaves a refunded license active until David acts on the alert from a daily comparison with Paddle (§
+Comparing with Paddle there). Mechanics: `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Offline policy.
 
 ## Onboarding exists and is decent
 
