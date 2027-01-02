@@ -3,9 +3,9 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
-  "search.placeholder.filename": "Palavras do nome ou das pastas superiores, ou padrão (com * e ?)",
+  "search.placeholder.filename": "Palavras de nomes e pastas (ou * e ?)",
   "@search.placeholder.filename": {
-    "sourceHash": "f60677b"
+    "sourceHash": "f281c1a"
   },
   "search.runHint": "Pressione Enter para buscar",
   "@search.runHint": {

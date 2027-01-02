@@ -3,9 +3,9 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
-  "search.placeholder.filename": "Slova z názvu nebo z nadřazených složek, nebo vzor s * a ?",
+  "search.placeholder.filename": "Slova z názvů a složek, nebo * a ?",
   "@search.placeholder.filename": {
-    "sourceHash": "f60677b"
+    "sourceHash": "f281c1a"
   },
   "search.runHint": "Hledání spustíte klávesou Enter",
   "@search.runHint": {

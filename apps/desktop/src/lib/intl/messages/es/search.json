@@ -3,9 +3,9 @@
   "@search.dialog.title": {
     "sourceHash": "49c266b"
   },
-  "search.placeholder.filename": "Palabras del nombre o de sus carpetas, o un patrón con * y ?",
+  "search.placeholder.filename": "Palabras de nombres y carpetas, o * y ?",
   "@search.placeholder.filename": {
-    "sourceHash": "f60677b"
+    "sourceHash": "f281c1a"
   },
   "search.runHint": "Pulsa Intro para buscar",
   "@search.runHint": {
