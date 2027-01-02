@@ -30,17 +30,26 @@ fn both_settings_read_from_their_flat_keys() {
 /// the mode on.
 #[test]
 fn closing_the_window_keeps_cmdr_when_the_mode_or_agents_are_on() {
-    assert!(!closes_to_background(false, false));
-    assert!(closes_to_background(true, false));
-    assert!(closes_to_background(false, true), "agents on, mode off");
-    assert!(closes_to_background(true, true));
+    assert!(!closes_to_background(false, false, || true));
+    assert!(closes_to_background(true, false, || true));
+    assert!(closes_to_background(false, true, || true), "agents on, mode off");
+    assert!(closes_to_background(true, true, || true));
+}
+
+/// With no menu bar item to show, a close quits whatever the settings say, or Cmdr would run with no
+/// way back in or out (Linux with no tray library).
+#[test]
+fn closing_the_window_quits_where_the_menu_bar_item_cant_show() {
+    assert!(!closes_to_background(true, true, || false));
+    assert!(!closes_to_background(true, false, || false));
+    assert!(!closes_to_background(false, true, || false));
 }
 
 /// A close that keeps Cmdr running with no window leaves the menu bar item up, the mode on or not:
 /// agents stored on with the mode off is the case that once left an invisible process.
 #[test]
 fn a_close_with_agents_on_and_the_mode_off_leaves_the_menu_bar_item_up() {
-    assert!(closes_to_background(false, true));
+    assert!(closes_to_background(false, true, || true));
     assert!(item_after_close(false), "agents on, mode off: the item must show");
     assert!(item_after_close(true));
 }

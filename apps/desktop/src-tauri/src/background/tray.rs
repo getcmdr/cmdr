@@ -180,6 +180,9 @@ fn run_worker(app: &AppHandle<Wry>, woken: &Receiver<()>) {
 pub(crate) fn follow(app: &AppHandle<Wry>, shown: bool) {
     let present = app.tray_by_id(TRAY_ID).is_some();
     if shown && !present {
+        if !super::platform::tray_available() {
+            return; // It said so itself, once.
+        }
         if let Err(e) = put_up(app) {
             log::warn!(target: LOG_TARGET, "couldn't put the menu bar item up: {e}");
         }

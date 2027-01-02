@@ -85,6 +85,11 @@ pub(crate) fn on_run_event(app: &AppHandle<Wry>, event: &RunEvent) {
     }
 }
 
+/// Part of the OS, so always there.
+pub(crate) fn tray_available() -> bool {
+    true
+}
+
 pub(crate) fn tray_style() -> TrayStyle {
     TrayStyle {
         template_icon: true,

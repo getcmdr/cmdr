@@ -99,27 +99,39 @@ compiled natively on its own GitHub runner (no cross-compiling). The open Linux 
 (`docs/notes/linux-gaps-2026-08-10.md`) gate the website's download button, not publishing the files: a self-builder
 finding them on the release page fits the roadmap's "Linux in alpha (self-build for now)".
 
-❗ **The AppImage hands out other people's libraries, which needs David's decision before the first one is published.**
-The `.deb` and the rpm only name system packages, so the distro ships those. The AppImage carries them: 167 libraries
-from 119 Ubuntu packages (`tauri build --bundles appimage` on Ubuntu 26.04 arm64 in the E2E image, unpacked and mapped
-with `dpkg -S`, 2027-01-02). What their licenses ask for, by our reading and not a lawyer's:
+### What the AppImage hands out
 
-- **`libayatana-indicator3` is GPL-3 alone** by Ubuntu's `copyright` file, and comes in behind the tray icon
-  (`libayatana-appindicator3`, itself LGPL-2.1 or LGPL-3). Shipping it inside one package with a BSL app is the open
-  question. Options: leave both libraries out (the `libappindicator` crate loads them at run time, so a system copy
-  still gives a tray icon), use a tray library without it, or get advice.
-- **About half hold LGPL code** (GTK, GLib, WebKitGTK, Pango, GStreamer, libsoup, and so on). It asks for the license
-  text, the library's source or a written offer for it, and that a user can swap the library. They're separate `.so`
-  files, which fits the last one. The source part needs a plan, like keeping the matching Ubuntu source packages per
-  release.
+The `.deb` and the rpm only name system packages, so the distro ships those. The AppImage carries them: about 170
+libraries from about 110 Ubuntu packages (`tauri build --bundles appimage` on Ubuntu 26.04 arm64 in the E2E image,
+unpacked, 2027-01-02). What their licenses ask for, by our reading and not a lawyer's:
+
+- **No tray library, decided** (David, 2027-01-02). `libayatana-indicator3` is GPL-3 alone by Ubuntu's `copyright` file,
+  and the rest of that family holds GPL-3 files too (`libayatana-ido3`, `libdbusmenu`). Handing those out in one package
+  with a BSL app is the risky part, and nothing needs it: Cmdr loads the system's copy at run time and does without a
+  tray icon where there's none (`apps/desktop/src-tauri/src/background/DETAILS.md` § "No tray library on Linux"). How
+  the bundler is kept from adding them: `apps/desktop/src-tauri/DETAILS.md` § "The Linux tray library".
+- ❗ **Open, and due before the first AppImage is published: the LGPL libraries' source.** About half the packages hold
+  LGPL code (GTK, GLib, WebKitGTK, Pango, GStreamer, libsoup, and so on). It asks for the license text, the library's
+  source or a written offer for it, and that a user can swap the library. They're separate `.so` files, which fits the
+  last one. The source part needs a plan, like keeping the matching Ubuntu source packages per release.
 - **The rest** (MIT, BSD, Apache-2.0, and the like) ask for their notices.
+
+**The gate**: `./scripts/linux-package.sh vet-appimage <AppImage>` unpacks the AppImage and refuses one with any file of
+the tray family (an unversioned `.so` and a typelib too), or with a package whose every license is the GPL alone. ❗ The
+Linux release job (#286) has to run it on what it built; until then it's run by hand. It can't judge a package with a
+free-form `copyright` or none, nor one that mixes the GPL in, which many do for tools and tests, so read those when the
+builder's distro changes.
+
+❗ **Build the AppImage on a machine without the tray library's `-dev` package.** linuxdeploy's GTK plugin copies every
+typelib it finds, so the gate refuses an AppImage from the E2E image as is (`libayatana-appindicator3-dev` brings
+three). Nothing in the build needs that package. Purging `libayatana*`, `gir1.2-ayatana*`, `libdbusmenu*`, and
+`gir1.2-dbusmenu*` first gives one that passes.
 
 Most credits travel already: linuxdeploy copies each package's `copyright` file to `usr/share/doc/<package>/` inside the
 AppImage. Missing on that build: `dconf-gsettings-backend`, `glib-networking`, `gsettings-desktop-schemas`, `gvfs`,
-`ibus-gtk3`, `libayatana-appindicator3-1`, `librsvg2-common`, and the typelibs' `-dev` packages (the GTK plugin copies
-those by path), plus the full GPL and LGPL texts, which Debian's files only point at (`/usr/share/common-licenses/`).
-The Linux release job can add both with `dpkg -S`; `THIRD-PARTY-NOTICES.md` can't list these, since the set depends on
-the machine that builds.
+`ibus-gtk3`, `librsvg2-common`, and the typelibs' `-dev` packages (the GTK plugin copies those by path), plus the full
+GPL and LGPL texts, which Debian's files only point at (`/usr/share/common-licenses/`). The Linux release job can add
+both with `dpkg -S`; `THIRD-PARTY-NOTICES.md` can't list these, since the set depends on the machine that builds.
 
 ## Legs
 

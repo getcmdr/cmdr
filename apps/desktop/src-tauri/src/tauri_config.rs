@@ -173,6 +173,40 @@ mod tests {
         );
     }
 
+    /// tauri-cli puts the GPL-3 tray libraries in the AppImage, and a hard dependency on them in the deb and
+    /// the rpm, when it reads `tray-icon` off the app's own `tauri` entry. It doesn't read an inherited one's
+    /// features (`DETAILS.md` § "The Linux tray library"), so the packages recommend the library themselves.
+    #[test]
+    fn linux_packages_leave_the_tray_library_to_the_system() {
+        let manifest: Vec<&str> = include_str!("../Cargo.toml")
+            .lines()
+            .filter(|line| line.starts_with("tauri = ") && line.contains("tray-icon"))
+            .collect();
+        assert_eq!(manifest.len(), 1, "one `tauri` entry with the tray, on one line");
+        assert!(
+            manifest[0].contains("workspace = true"),
+            "`tauri` must stay inherited from the workspace, or the AppImage carries GPL-3 libraries"
+        );
+        let linux = parse(LINUX);
+        for package in ["deb", "rpm"] {
+            let config = &linux["bundle"]["linux"][package];
+            assert!(
+                config["depends"].is_null(),
+                "the {package} must not require the tray library"
+            );
+            assert!(
+                config["recommends"][0]
+                    .as_str()
+                    .is_some_and(|name| name.contains("appindicator")),
+                "the {package} must recommend the tray library"
+            );
+        }
+        assert!(
+            linux["bundle"]["linux"]["appimage"].is_null(),
+            "the AppImage takes no extra files"
+        );
+    }
+
     /// tauri-build fails the build when the `tauri` dependency's features disagree with the
     /// effective config's (`tauri-build` `manifest::check`), and Cargo.toml turns
     /// `macos-private-api` on for every target. So the key stays shared.

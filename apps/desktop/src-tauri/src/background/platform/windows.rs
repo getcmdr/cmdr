@@ -18,6 +18,11 @@ pub(crate) fn launched_as_login_item() -> bool {
 
 pub(crate) fn on_run_event(_app: &AppHandle<Wry>, _event: &RunEvent) {}
 
+/// Part of the OS, so always there.
+pub(crate) fn tray_available() -> bool {
+    true
+}
+
 pub(crate) fn tray_style() -> TrayStyle {
     TrayStyle {
         template_icon: false,

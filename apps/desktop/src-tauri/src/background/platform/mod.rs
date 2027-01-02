@@ -28,6 +28,7 @@ fn _signatures() {
     let _: fn(&AppHandle<Wry>, &WebviewWindow<Wry>) = prepare_rebuilt_window;
     let _: fn() -> bool = launched_as_login_item;
     let _: fn(&AppHandle<Wry>, &RunEvent) = on_run_event;
+    let _: fn() -> bool = tray_available;
     let _: fn() -> TrayStyle = tray_style;
 }
 
@@ -44,5 +45,8 @@ pub(crate) use imp::leave_dock;
 pub(crate) use imp::on_run_event;
 /// The OS-only steps `setup` runs for the first main window, for a rebuilt one.
 pub(crate) use imp::prepare_rebuilt_window;
+/// Whether this system can show the item at all. Without it nothing may leave Cmdr with no window: the
+/// item is the only way back in and out.
+pub(crate) use imp::tray_available;
 /// The tray icon's look and clicks.
 pub(crate) use imp::tray_style;

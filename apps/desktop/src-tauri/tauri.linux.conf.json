@@ -4,9 +4,11 @@
     "targets": ["deb", "rpm", "appimage"],
     "linux": {
       "deb": {
+        "recommends": ["libayatana-appindicator3-1 | libappindicator3-1"],
         "desktopTemplate": "linux/cmdr.desktop.hbs"
       },
       "rpm": {
+        "recommends": ["libayatana-appindicator3.so.1()(64bit)"],
         "desktopTemplate": "linux/cmdr.desktop.hbs"
       }
     }
