@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} з {countText} папки. Продовжуйте вводити, щоб звузити список.} few {{shown} з {countText} папок. Продовжуйте вводити, щоб звузити список.} many {{shown} з {countText} папок. Продовжуйте вводити, щоб звузити список.} other {{shown} з {countText} папки. Продовжуйте вводити, щоб звузити список.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Шлях доповнено: {path}",
   "@goToPath.dialog.filledIn": {

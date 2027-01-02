@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, other {{shown} trên {countText} thư mục. Gõ tiếp để thu hẹp danh sách.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Đã điền {path}",
   "@goToPath.dialog.filledIn": {

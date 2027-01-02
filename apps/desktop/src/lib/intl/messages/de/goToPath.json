@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} von {countText} Ordner. Tippe weiter, um die Liste einzugrenzen.} other {{shown} von {countText} Ordnern. Tippe weiter, um die Liste einzugrenzen.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "{path} eingetragen",
   "@goToPath.dialog.filledIn": {

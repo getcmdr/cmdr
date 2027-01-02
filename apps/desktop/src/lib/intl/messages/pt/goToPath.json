@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} de {countText} pasta. Continue digitando para refinar a lista.} many {{shown} de {countText} pastas. Continue digitando para refinar a lista.} other {{shown} de {countText} pastas. Continue digitando para refinar a lista.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Caminho preenchido: {path}",
   "@goToPath.dialog.filledIn": {

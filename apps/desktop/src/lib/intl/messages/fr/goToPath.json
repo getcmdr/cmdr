@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} dossier sur {countText}. Continuez la saisie pour affiner la liste.} many {{shown} dossiers sur {countText}. Continuez la saisie pour affiner la liste.} other {{shown} dossiers sur {countText}. Continuez la saisie pour affiner la liste.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Chemin complété : {path}",
   "@goToPath.dialog.filledIn": {

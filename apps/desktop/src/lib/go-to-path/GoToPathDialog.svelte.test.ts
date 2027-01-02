@@ -929,7 +929,7 @@ describe('GoToPathDialog', () => {
       const { target, cleanup } = await open('~/d')
       await tab(target)
       expect(target.querySelector('#go-to-path-hint')?.textContent).toContain(
-        '2 of 1,234 folders. Type on to narrow them down.',
+        '2 of 1,234 folders. Keep typing to narrow them down.',
       )
       cleanup()
     })

@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, other {{countText} 个文件夹中显示 {shown} 个。继续输入可缩小范围。}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "已填入 {path}",
   "@goToPath.dialog.filledIn": {

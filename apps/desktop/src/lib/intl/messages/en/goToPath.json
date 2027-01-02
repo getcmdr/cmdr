@@ -124,7 +124,7 @@
     "screenshot": "go-to-path.png",
     "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of folders, or a line under the list."
   },
-  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} of {countText} folder. Type on to narrow them down.} other {{shown} of {countText} folders. Type on to narrow them down.}}",
+  "goToPath.dialog.firstFolders": "{count, plural, one {{shown} of {countText} folder. Keep typing to narrow them down.} other {{shown} of {countText} folders. Keep typing to narrow them down.}}",
   "@goToPath.dialog.firstFolders": {
     "description": "Line under the list in the \"Go to folder\" dialog when more folders start with the typed path than the list shows (ten at most). Typing more letters leaves fewer of them.",
     "placeholders": {

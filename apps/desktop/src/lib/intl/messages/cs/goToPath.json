@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} z {countText} složky. Pište dál a seznam se zúží.} few {{shown} z {countText} složek. Pište dál a seznam se zúží.} many {{shown} z {countText} složky. Pište dál a seznam se zúží.} other {{shown} z {countText} složek. Pište dál a seznam se zúží.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Doplněno: {path}",
   "@goToPath.dialog.filledIn": {

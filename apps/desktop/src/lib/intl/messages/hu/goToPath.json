@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{countText} mappából {shown} látszik. Írj tovább, hogy szűkítsd a listát.} other {{countText} mappából {shown} látszik. Írj tovább, hogy szűkítsd a listát.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Beírva: {path}",
   "@goToPath.dialog.filledIn": {

@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} из {countText} папки. Продолжайте ввод, чтобы сузить список.} few {{shown} из {countText} папок. Продолжайте ввод, чтобы сузить список.} many {{shown} из {countText} папок. Продолжайте ввод, чтобы сузить список.} other {{shown} из {countText} папки. Продолжайте ввод, чтобы сузить список.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "Путь дополнен: {path}",
   "@goToPath.dialog.filledIn": {

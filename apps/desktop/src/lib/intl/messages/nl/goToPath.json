@@ -73,7 +73,7 @@
   },
   "goToPath.dialog.firstFolders": "{count, plural, one {{shown} van {countText} map. Typ verder om de lijst korter te maken.} other {{shown} van {countText} mappen. Typ verder om de lijst korter te maken.}}",
   "@goToPath.dialog.firstFolders": {
-    "sourceHash": "1ee9fa5"
+    "sourceHash": "014baf4"
   },
   "goToPath.dialog.filledIn": "{path} ingevuld",
   "@goToPath.dialog.filledIn": {
