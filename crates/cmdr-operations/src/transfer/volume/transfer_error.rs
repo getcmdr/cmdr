@@ -586,9 +586,14 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             required,
             available,
         },
+        // The server answers, and this file always ends early (`retry::MAX_CUT_OFF_RUNS`): ❌ no lost connection.
+        error @ VolumeError::AnswerCutOff(_) if role == PathRole::Source => WriteOperationError::ReadError {
+            path: context_path.to_string(),
+            message: ErrorDetail::of(error),
+        },
         // A pause the server outlasted gets here only when the per-file retry
         // didn't run the file again (the work stopped): the connection WAS cut.
-        VolumeError::ConnectionTimeout(_) | VolumeError::PauseOutlasted(_) => {
+        VolumeError::ConnectionTimeout(_) | VolumeError::AnswerCutOff(_) | VolumeError::PauseOutlasted(_) => {
             WriteOperationError::ConnectionInterrupted {
                 path: context_path.to_string(),
             }

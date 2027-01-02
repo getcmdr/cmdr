@@ -2884,16 +2884,17 @@ write that can be carried on from its last confirmed byte (§ "Carrying a file o
 (`crates/cmdr-fs/src/volume/transport_fault.rs`), the ONE classifier the retry, the outage wait below, the
 unanswered-create settle (`interrupted_landing::create_went_unanswered`), and the local engine's
 `error_classification.rs` all ask, so none keeps its own list. An exhaustive match, so a new variant can't inherit a
-retry by falling into a wildcard — adding one forces the decision; its `TransportFault` names the kind (timeout,
-connection lost, session reset, stale handle, pause outlasted, transport errno). Retryable: `ConnectionTimeout` (where
-`smb2`'s `SendTimeout`, response `Timeout`, and `CreditStarvation` all land, via `ErrorKind::TimedOut`),
-`DeviceDisconnected` (a server's session is rebuilt in place by the next section's wait; on MTP the device really is
-gone, and its two quick tries fail immediately), `DeviceSessionReset` (its own doc says retrying works),
-`StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts (EPIPE, ECONNRESET,
-ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write onto an OS-mounted
-share reports the blip as an errno rather than a typed backend error; the local engine maps the same set to
-`ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything else is
-a decision or a fact about the data: re-running the write fails the same way and only delays the report.
+retry by falling into a wildcard — adding one forces the decision; its `TransportFault` names the kind (timeout, cut
+off, connection lost, session reset, stale handle, pause outlasted, transport errno). Retryable: `ConnectionTimeout`
+(where `smb2`'s `SendTimeout`, response `Timeout`, and `CreditStarvation` all land, via `ErrorKind::TimedOut`),
+`AnswerCutOff` (a WebDAV or S3 answer that ended before it was whole), `DeviceDisconnected` (a server's session is
+rebuilt in place by the next section's wait; on MTP the device really is gone, and its two quick tries fail
+immediately), `DeviceSessionReset` (its own doc says retrying works), `StaleDestinationHandle`, and an `IoError` whose
+errno's class `OsErrorClass::is_transport` accepts (EPIPE, ECONNRESET, ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN,
+ENETUNREACH, EHOSTUNREACH) — the case where a write onto an OS-mounted share reports the blip as an errno rather than a
+typed backend error; the local engine maps the same set to `ConnectionInterrupted`. `Cancelled` and `NotConnected`
+(nothing is dialing it) are never faults. ❌ Everything else is a decision or a fact about the data: re-running the
+write fails the same way and only delays the report.
 
 **❌ A cancel is never retryable, and outranks a retryable error.** Every wait checks `work_stopped` first, the backoff
 is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
@@ -2903,7 +2904,7 @@ failure takes the same path: it never starts another attempt, and its stop is dr
 started the drain.
 
 **Bounded by the item's own budget** (`retry.rs::WaitBudget`, one per file, and one per call that waits: a listing, a
-rename, a one-pass landing). Three limits, whichever comes first:
+rename, a one-pass landing). Four limits, whichever comes first:
 
 - **Time stood still**: `OutagePolicy::budget`, 15 minutes. The clock starts at the first failure, runs through waits
   and hung runs, and stops while bytes move. ❗ Only a byte the file never had before starts it over. Bytes sent again
@@ -2915,6 +2916,10 @@ rename, a one-pass landing). Three limits, whichever comes first:
 - **Runs that gain nothing**: `MAX_FRUITLESS_RUNS` (20). Time alone can't end a loop that costs none: a server back at
   once every time, or a file sent over and over. The waits between them are 250 ms, then the reconnect cadence (2, 4, 8,
   15, and every 30 s), eight minutes in all; a server that came back gets its first run at once.
+- **Answers cut off without a new byte**: `MAX_CUT_OFF_RUNS` (5), half a minute of waits. ❗ It ends as
+  `OutageEnd::NotWaitable`, ❌ never `GaveUp`: the server answers every time, so nothing is lost. The file ends as a
+  `ReadError` at its source, whose technical details say how much of it came. A body that always ends at the same byte
+  (a broken file on the server, a proxy's size limit) took eight minutes per file to fail, as a lost connection.
 - **A person**: a Cancel ends it, and a Pause that ended starts the budget over, whichever step it fell in
   (`HumanWaitClock::pauses_ended`), since somebody looked and said go on.
 
@@ -2943,7 +2948,8 @@ a stream that lived through a pause is the pause's (`CheckpointStream::judged_by
 chunks after the resume, since the socket hands over what it had buffered first. The next stream is a new one, so it
 takes a new pause to earn another. Pinned by
 `volume/strategy_retry_tests.rs::pauses_the_server_outlasted_spend_no_attempt` and, for a download,
-`volume/silent_server_tests.rs::a_download_the_server_cut_during_a_pause_costs_no_patience`.
+`volume/silent_server_tests.rs::a_download_the_server_cut_during_a_pause_costs_no_patience`; cut bodies, listings, and
+files replaced meanwhile in `tests/backend_suites/webdav_cut_download_test.rs`.
 
 **So does finding out that a destination needs a file's length** (`retry::resends_measured`,
 `VolumeError::LengthRequired`): the file runs again once, measured first. `volume/DETAILS.md` § "A source of unknown
@@ -3411,15 +3417,15 @@ watchdog, tier 2), then lands as usual.
 `SourceVersion::comparable` (its own "same file" rule) and takes the trait's default `resume_read_stream`: the offset
 open, kept only when the new stream's version passes the rule (S3, WebDAV, NFS). SMB, SFTP, and a local disk prove the
 version inside their own override. Sources that resume: SMB (smb2's `FileVersion`: identity, length, both times; a
-compound small-file read names none), S3 and WebDAV (`cmdr_fs::volume::HttpEntityVersion`: a strong ETag, else the date,
-and the length; a weak ETag never counts), NFS (`fsid`, `fileid`, length, both times), SFTP (length and date,
-best-effort: a same-size rewrite inside the second passes), a local disk (device, inode, length, both times to the
-nanosecond), and `InMemoryVolume`. MTP, ADB, archives, and the git portal name no version and start over. Destinations
-that continue: a local disk (`write_all` in order, so its progress is a prefix), SMB (a FLUSH checkpoint every 64 MiB,
-proven by identity and creation time before it carries on: `crates/cmdr-smb/DETAILS.md` § "Carrying an upload on",
-measurements included), and `InMemoryVolume::with_continuable_writes`. So a DOWNLOAD to the Mac and an UPLOAD to an SMB
-share carry on. SFTP, WebDAV, NFS, and S3 destinations say no until one can name a proven offset (S3: a multipart
-upload's completed parts could be).
+compound small-file read names none), S3 and WebDAV (`cmdr_fs::volume::HttpEntityVersion`: a strong ETag, else a date
+older than the answer, and the length; a weak ETag never counts), NFS (`fsid`, `fileid`, length, both times), SFTP
+(length and date, best-effort: a same-size rewrite inside the second passes), a local disk (device, inode, length, both
+times to the nanosecond), and `InMemoryVolume`. MTP, ADB, archives, and the git portal name no version and start over.
+Destinations that continue: a local disk (`write_all` in order, so its progress is a prefix), SMB (a FLUSH checkpoint
+every 64 MiB, proven by identity and creation time before it carries on: `crates/cmdr-smb/DETAILS.md` § "Carrying an
+upload on", measurements included), and `InMemoryVolume::with_continuable_writes`. So a DOWNLOAD to the Mac and an
+UPLOAD to an SMB share carry on. SFTP, WebDAV, NFS, and S3 destinations say no until one can name a proven offset (S3: a
+multipart upload's completed parts could be).
 
 Pinned by `volume/copy_resume_tests.rs` (server-free, through the real pipeline: carried on from ~320 KiB with the
 source read once over, a file rewritten during the outage refused with nothing left, a destination that can't continue

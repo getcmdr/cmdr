@@ -1045,9 +1045,17 @@ async fn a_read_resumes_on_its_named_file_and_refuses_a_rewritten_one() {
     let bytes = fixture_large_bytes(300_000);
     volume.create_file(&path, &bytes).await.expect(FIXTURE);
 
-    let first = volume.open_read_stream(&path).await.expect(FIXTURE);
-    let version = first.source_version().expect("a GET names its file's version");
-    drop(first);
+    // Within the second the file was written, the server's answer proves nothing yet.
+    let mut version = None;
+    for _ in 0..30 {
+        version = volume.open_read_stream(&path).await.expect(FIXTURE).source_version();
+        if version.is_some() {
+            break;
+        }
+        // allowed-test-sleep: paces the asks until the server's own clock has passed that second.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    let version = version.expect("a GET names its file's version");
     let mut rest = volume
         .resume_read_stream(&path, &version, 120_000)
         .await

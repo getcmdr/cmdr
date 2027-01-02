@@ -3207,7 +3207,7 @@ pub use publish::{GivenAccess, NotPublished, PublishOnto, PublishedFile, Unsure}
 pub use real_path::RealPath;
 pub use server_side::{AsListed, RenameWork, ServerCopyProgress, SubtreeTally};
 pub use share_link::{ShareLink, ShareLinkExpiry};
-pub use source_version::{HttpEntityVersion, SourceVersion};
+pub use source_version::{HttpEntityVersion, HttpValidators, SourceVersion};
 pub use supported_dates::SupportedDates;
 // The app-path schemes live beside the translation they feed; re-exported here
 // so callers keep `volume::sftp_app_root` and friends.

@@ -257,13 +257,15 @@ impl CheckpointStream {
     /// ❗ Any pause this stream lived through counts, ❌ not only one right before
     /// the failing read: what the socket had buffered still arrives after the
     /// resume, and the cut behind it. A stream is opened anew after each, so every
-    /// free one takes a pause of its own. ❗ A server's timeout alone: a session
+    /// free one takes a pause of its own. ❗ A server's timeout or cut alone: a session
     /// that's gone is waited for, and a phone's faults have their own kinds.
     async fn judged_by_the_pause(&mut self, error: VolumeError) -> VolumeError {
         let paused =
             self.state.pause_gate.is_paused() || self.state.human_wait.pauses_ended() != self.pauses_ended_before;
         match error {
-            VolumeError::ConnectionTimeout(detail) if paused && self.source_volume.backend_kind().is_server() => {
+            VolumeError::ConnectionTimeout(detail) | VolumeError::AnswerCutOff(detail)
+                if paused && self.source_volume.backend_kind().is_server() =>
+            {
                 self.state.park_while_paused().await;
                 VolumeError::PauseOutlasted(detail)
             }

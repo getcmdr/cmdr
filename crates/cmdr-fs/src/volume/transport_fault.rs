@@ -19,6 +19,10 @@ pub enum TransportFault {
     /// A deadline passed with no answer: the connection is likely dead and the
     /// socket doesn't know it yet ([`VolumeError::ConnectionTimeout`]).
     Timeout,
+    /// The server answered, and the answer ended before it was whole
+    /// ([`VolumeError::AnswerCutOff`]). Asking again may bring the rest, and a few
+    /// tries that don't say there's no rest to bring.
+    CutOff,
     /// The session or device went away mid-operation
     /// ([`VolumeError::DeviceDisconnected`]).
     ConnectionLost,
@@ -52,6 +56,7 @@ impl TransportFault {
         match self {
             Self::SwitchedOff => false,
             Self::Timeout
+            | Self::CutOff
             | Self::ConnectionLost
             | Self::SessionReset
             | Self::StaleHandle
@@ -80,6 +85,7 @@ impl VolumeError {
     pub fn transport_fault(&self) -> Option<TransportFault> {
         match self {
             Self::ConnectionTimeout(_) => Some(TransportFault::Timeout),
+            Self::AnswerCutOff(_) => Some(TransportFault::CutOff),
             Self::DeviceDisconnected(_) => Some(TransportFault::ConnectionLost),
             Self::DeviceSessionReset(_) => Some(TransportFault::SessionReset),
             Self::StaleDestinationHandle(_) => Some(TransportFault::StaleHandle),

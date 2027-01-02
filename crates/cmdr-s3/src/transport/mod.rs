@@ -626,8 +626,8 @@ fn operation_of(request: &S3Request) -> &'static str {
 /// A connection that couldn't be made or was cut before an answer is the volume
 /// being gone, which is what starts the reconnect loop; a timeout is its own
 /// variant, ❌ never read as a lost server (a slow page isn't one). A body cut
-/// mid-way is the timeout's variant too: the server had just answered, and asked
-/// again, one that's really gone refuses the connection, which starts the loop.
+/// mid-way is `AnswerCutOff`: the server had just answered, and asked again, one
+/// that's really gone refuses the connection, which starts the loop.
 /// An answer past [`MAX_ANSWER_BODY`] is an `IoError`, like a body that won't parse.
 pub(crate) fn map_exchange_error(err: &ExchangeError, volume_id: &VolumeId, path: &str) -> VolumeError {
     match err {
@@ -659,7 +659,7 @@ pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, pa
             cmdr_fs::log_detail::LogDetail(&err.to_string()),
             path = LogPrivate::path(path)
         );
-        return VolumeError::ConnectionTimeout(ErrorDetail::path_then(path, ": the body was cut off"));
+        return VolumeError::AnswerCutOff(ErrorDetail::path(path));
     }
     VolumeError::IoError {
         message: err.to_string().into(),

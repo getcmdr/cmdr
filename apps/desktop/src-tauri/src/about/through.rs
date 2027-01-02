@@ -421,6 +421,7 @@ fn why_of(error: &VolumeError) -> UnknownWhy {
         VolumeError::DeviceDisconnected(_)
         | VolumeError::NotConnected(_)
         | VolumeError::ConnectionTimeout(_)
+        | VolumeError::AnswerCutOff(_)
         | VolumeError::DeviceSessionReset(_) => UnknownWhy::Unreachable,
         VolumeError::NotSupported => UnknownWhy::VolumeCantTell,
         _ => UnknownWhy::Unparseable,

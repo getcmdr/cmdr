@@ -78,6 +78,7 @@ impl DestinationRefusal {
         match self {
             Self::Unresolved(TypedPathRefusal::Unanswered(
                 VolumeError::ConnectionTimeout(_)
+                | VolumeError::AnswerCutOff(_)
                 | VolumeError::NotConnected(_)
                 | VolumeError::DeviceDisconnected(_)
                 | VolumeError::DeviceSessionReset(_),

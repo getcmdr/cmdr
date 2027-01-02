@@ -20,6 +20,10 @@ fn transport_blips_are_transport_faults() {
         Some(TransportFault::Timeout)
     );
     assert_eq!(
+        VolumeError::AnswerCutOff("/a.bin".into()).transport_fault(),
+        Some(TransportFault::CutOff)
+    );
+    assert_eq!(
         VolumeError::DeviceDisconnected("session lost".into()).transport_fault(),
         Some(TransportFault::ConnectionLost)
     );
@@ -46,6 +50,7 @@ fn only_a_switched_off_connection_is_a_fault_that_never_passes() {
     assert!(!TransportFault::SwitchedOff.may_pass());
     for fault in [
         TransportFault::Timeout,
+        TransportFault::CutOff,
         TransportFault::ConnectionLost,
         TransportFault::SessionReset,
         TransportFault::StaleHandle,

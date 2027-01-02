@@ -1,6 +1,6 @@
 //! Two servers' dialects, one parser.
 
-use super::{PropfindEntry, decode_href, parse_multistatus, parse_rfc3339};
+use super::{PropfindEntry, Unreadable, decode_href, every_propstat_succeeded, parse_multistatus, parse_rfc3339};
 
 const NEXTCLOUD: &str = r#"<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns">
@@ -302,9 +302,9 @@ fn a_proppatch_answer_says_whether_every_property_took() {
 <d:multistatus xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/remote.php/webdav/m9spike/fold</d:href><d:propstat><d:prop><d:lastmodified/><nc:creation_time/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#;
     let refused = r#"<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/x</d:href><d:propstat><d:prop><d:lastmodified/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><nc:creation_time/></d:prop><d:status>HTTP/1.1 403 Forbidden</d:status></d:propstat></d:response></d:multistatus>"#;
-    assert_eq!(super::every_propstat_succeeded(took).ok(), Some(true));
-    assert_eq!(super::every_propstat_succeeded(refused).ok(), Some(false));
-    assert!(super::every_propstat_succeeded("<html/>").is_err());
+    assert_eq!(every_propstat_succeeded(took).ok(), Some(true));
+    assert_eq!(every_propstat_succeeded(refused).ok(), Some(false));
+    assert!(every_propstat_succeeded("<html/>").is_err());
 }
 
 /// A `response` with a status of its own and no `propstat`: a `507` says the listing ends
@@ -325,4 +325,28 @@ fn only_a_507_of_a_responses_own_says_the_listing_ends_early() {
             .iter()
             .all(|entry| !entry.cut_short)
     );
+}
+
+/// An answer with no length of its own (an HTTP/1.0 proxy's) ends with its connection, so a cut one
+/// looks like a whole one to the transport. Read as complete, the rows that never came would look
+/// deleted to whoever asked.
+#[test]
+fn an_answer_cut_anywhere_is_never_a_whole_listing() {
+    let whole = APACHE.trim_end();
+    assert!(parse_multistatus(whole).is_ok());
+    let opened = whole.find("<D:response").expect("its first row");
+    for (end, _) in whole.char_indices().skip(1) {
+        let cut = parse_multistatus(&whole[..end]).expect_err("a cut answer");
+        if end >= opened {
+            assert!(matches!(cut, Unreadable::CutOff), "cut at byte {end}: {cut:?}");
+        }
+    }
+}
+
+#[test]
+fn a_cut_proppatch_answer_never_reads_as_applied() {
+    let whole = r#"<D:multistatus xmlns:D="DAV:"><D:response><D:propstat><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:status>HTTP/1.1 403 Forbidden</D:status></D:propstat></D:response></D:multistatus>"#;
+    assert!(!every_propstat_succeeded(whole).expect("a whole answer"));
+    let cut = &whole[..whole.find("</D:propstat>").expect("the first one's end") + "</D:propstat>".len()];
+    assert!(every_propstat_succeeded(cut).is_err());
 }

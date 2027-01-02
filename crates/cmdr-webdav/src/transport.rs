@@ -16,7 +16,7 @@ use url::Url;
 
 use crate::chunking::ChunkedUploads;
 use crate::errors::{WebdavConnectError, classify_connect_error};
-use crate::propfind::{PropfindEntry, every_propstat_succeeded, parse_multistatus};
+use crate::propfind::{PropfindEntry, Unreadable, every_propstat_succeeded, parse_multistatus};
 use crate::urls::join_remote;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::liveness::Liveness;
@@ -300,7 +300,8 @@ impl WebdavClient {
         };
         Ok(match parse_multistatus(&String::from_utf8_lossy(&body)) {
             Ok(entries) => PropfindOutcome::Entries(entries),
-            Err(_) => PropfindOutcome::NotMultistatus,
+            Err(Unreadable::NotMultistatus) => PropfindOutcome::NotMultistatus,
+            Err(Unreadable::CutOff) => PropfindOutcome::CutOff,
         })
     }
 
@@ -477,6 +478,8 @@ pub(crate) enum PropfindOutcome {
     Entries(Vec<PropfindEntry>),
     /// A 207 whose body wasn't a `multistatus`.
     NotMultistatus,
+    /// A 207 whose `multistatus` ends before it's closed.
+    CutOff,
     /// A 207 whose body ran past `limit` bytes; the rest was never read.
     TooLarge { limit: usize },
     /// Anything but a 207, for `errors::map_refusal`.

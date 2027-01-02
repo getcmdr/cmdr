@@ -76,10 +76,12 @@ pub(crate) async fn wait_to_run_again(
     budget: &WaitBudget,
 ) -> OutageEnd {
     let ended = wait_after_failure_of(state, failed, error, volumes, started_on, budget).await;
-    // A pause the server outlasted is the file runner's to resend, for free.
+    // A pause the server outlasted is the file runner's to resend, for free, and an answer
+    // that's always cut off had its tries.
     let quick = ended == OutageEnd::NotWaitable
         && error.is_a_fault_that_may_pass()
         && error.transport_fault() != Some(TransportFault::PauseOutlasted)
+        && !is_a_cut_off(error)
         && volumes.iter().all(|volume| reads_live(volume));
     if !quick {
         return ended;
@@ -89,6 +91,10 @@ pub(crate) async fn wait_to_run_again(
     };
     log::warn!(target: "copy", "running it again in {delay:?} after {error}", error = LogError(error));
     back_off(state, budget, delay).await
+}
+
+fn is_a_cut_off(error: &VolumeError) -> bool {
+    error.transport_fault() == Some(TransportFault::CutOff)
 }
 
 /// Whether nothing is known to be wrong with `volume`'s connection: its session
@@ -157,7 +163,10 @@ fn unanswering_server<'a>(
     volumes: &[&Arc<dyn Volume>],
 ) -> Option<&'a Arc<dyn Volume>> {
     let may_be_a_server = match error.transport_fault()? {
-        TransportFault::Timeout | TransportFault::ConnectionLost | TransportFault::OsTransport(_) => true,
+        TransportFault::Timeout
+        | TransportFault::CutOff
+        | TransportFault::ConnectionLost
+        | TransportFault::OsTransport(_) => true,
         TransportFault::SessionReset
         | TransportFault::StaleHandle
         | TransportFault::PauseOutlasted
@@ -201,6 +210,16 @@ async fn wait_after(
             let Some(silent) = fault.and_then(|(error, failed)| unanswering_server(error, failed, volumes)) else {
                 return ended;
             };
+            // ❗ `NotWaitable`, ❌ never a `GaveUp`, which names a lost server: this one answers
+            // every time, so the caller reports the file that came incomplete.
+            if fault.is_some_and(|(error, _)| is_a_cut_off(error)) && budget.cut_off_for_good(&state.outage_policy) {
+                log::warn!(
+                    target: "copy",
+                    "volumeName={:?} keeps cutting its answer off at the same place; giving up",
+                    LogPrivate::volume(silent.name()),
+                );
+                return OutageEnd::NotWaitable;
+            }
             Some(silent)
         }
         OutageEnd::GaveUp { .. } | OutageEnd::Cancelled => return ended,

@@ -189,8 +189,8 @@ keys and the rights. `integration_test.rs` pins both servers' answers.
 - ❗ **A length is the server's or the caller's, ❌ never a guessed `0`.** An answer with no length (a proxy that
   stripped `Content-Length`) declares the caller's hint (`open_read_stream_with_hint`), else `Unknown`. A body that ends
   before the length the server named (a 206's `Content-Range`) fails instead of ending cleanly, and so does one whose
-  connection broke (`transport::map_transport_error`): both as `ConnectionTimeout`, which the copy engine fetches again
-  from where it got to. Why that variant: `crates/cmdr-webdav/DETAILS.md` § "The error table". The copy engine holds the
+  connection broke (`transport::map_transport_error`): both as `AnswerCutOff`, which the copy engine fetches again from
+  where it got to. Why that variant: `crates/cmdr-webdav/DETAILS.md` § "The error table". The copy engine holds the
   hinted length to account (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source is held to its declared
   length"). #538, pinned by `get_length_test.rs` against `FakeS3`.
 - **`read_range`** asks for exactly `[offset, offset + len)` and drops the response once the window is full, so a server

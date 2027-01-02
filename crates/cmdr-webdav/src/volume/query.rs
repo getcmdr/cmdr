@@ -4,6 +4,7 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::Presence;
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::volume::listing_progress::{Pace, REPORT_EVERY};
 use cmdr_fs::volume::{ListingProgress, SpaceInfo, VolumeError};
 use log::debug;
@@ -58,6 +59,7 @@ impl WebdavVolume {
                 message: "the server answered 207 without a multistatus body".into(),
                 raw_os_error: None,
             }),
+            PropfindOutcome::CutOff => Err(VolumeError::AnswerCutOff(ErrorDetail::path(remote))),
             PropfindOutcome::TooLarge { limit } => Err(VolumeError::IoError {
                 // allowed-pluralize-noun: `limit` is a cap in mebibytes, never 1.
                 message: format!("the server's listing ran past {limit} bytes").into(),

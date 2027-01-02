@@ -175,8 +175,7 @@ pub(crate) fn map_bare_status(status: StatusCode, path: &str, attempted: Attempt
 /// being gone, which is what starts the reconnect loop; a timeout is its own
 /// variant so the transfer layer can retry rather than remount.
 ///
-/// ❗ A body cut mid-way is the timeout's variant too, ❌ not
-/// `DeviceDisconnected`: the server had just answered, and it may only have lost
+/// ❗ A body cut mid-way is `AnswerCutOff`, ❌ not `DeviceDisconnected`: the server had just answered, and it may only have lost
 /// patience with a body a pause left unread. Losing the client over that would
 /// take the volume offline under everything else on it. Asked again, a server
 /// that's really gone refuses the connection, and that starts the loop.
@@ -198,7 +197,7 @@ pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, pa
             cmdr_fs::log_detail::LogDetail(&err.to_string()),
             path = LogPrivate::path(path)
         );
-        return VolumeError::ConnectionTimeout(ErrorDetail::path_then(path, ": the body was cut off"));
+        return VolumeError::AnswerCutOff(ErrorDetail::path(path));
     }
     VolumeError::IoError {
         message: err.to_string().into(),

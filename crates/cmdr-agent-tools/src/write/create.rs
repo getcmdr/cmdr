@@ -267,6 +267,7 @@ fn refusal(error: MutationError, parent: &Location) -> Failure<CreateRefusal> {
             VolumeError::NotConnected(_)
             | VolumeError::DeviceDisconnected(_)
             | VolumeError::DeviceSessionReset(_)
+            | VolumeError::AnswerCutOff(_)
             | VolumeError::ConnectionTimeout(_) => Failure::Tool(CreateRefusal::VolumeUnreachable {
                 volume_id: parent.volume_id.clone(),
             }),

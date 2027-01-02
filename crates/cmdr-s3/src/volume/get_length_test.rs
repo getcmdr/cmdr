@@ -73,7 +73,7 @@ async fn a_ranged_read_that_ends_before_its_named_length_fails() {
     let drained = drain(&mut stream).await;
 
     assert!(
-        matches!(drained, Err(VolumeError::ConnectionTimeout(_))),
+        matches!(drained, Err(VolumeError::AnswerCutOff(_))),
         "8 bytes named, 3 sent: the end of the body is a cut, not the end of the file: {drained:?}"
     );
 }
@@ -102,6 +102,6 @@ async fn a_body_cut_by_its_connection_is_a_fault_that_may_pass() {
     let mut stream = volume.open_read_stream(&at(&volume, "ten.bin")).await.unwrap();
     let drained = drain(&mut stream).await;
 
-    assert!(matches!(drained, Err(VolumeError::ConnectionTimeout(_))), "{drained:?}");
+    assert!(matches!(drained, Err(VolumeError::AnswerCutOff(_))), "{drained:?}");
     assert_eq!(volume.connection_state(), Some(ConnectionState::Direct));
 }
