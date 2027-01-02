@@ -15,7 +15,6 @@ use crate::volume_registry::get_volume_manager;
 use cmdr_fs::deadline::DeadlineError;
 use cmdr_fs::name_fold::Folding;
 use cmdr_fs::typed_path_host::RESOLVE_DEADLINE;
-use cmdr_listing::Listings;
 
 /// Resolves the dialog's `input` against the focused pane's `base_dir`, read as `read_as` says.
 /// Serves the live as-you-type answers, the actual jump, and the clipboard-prefill check.
@@ -61,7 +60,7 @@ pub async fn find_folders_by_name(
     by_name::find(
         crate::visits_host::visits().cloned(),
         known_drives(),
-        pane_listings().clone(),
+        listings().clone(),
         asked,
         wait,
     )
@@ -118,7 +117,7 @@ pub async fn complete_typed_path(
         ask,
         question,
     };
-    let collator = pane_listings().collator();
+    let collator = listings().collator();
     let order = |a: &str, b: &str| collator.compare(a, b);
     Ok(completions
         .answer(asked, &go_to_path::registry(), folding_of, order)
@@ -140,11 +139,6 @@ async fn folding_of(path: String) -> Folding {
         volume.case_sensitive
     });
     if tells_case { Folding::Exact } else { Folding::Folded }
-}
-
-/// The panes' listings: the rows on screen, and the order names sort in.
-fn pane_listings() -> &'static Listings {
-    listings()
 }
 
 /// Reads the persisted recent-path entries (newest first).
