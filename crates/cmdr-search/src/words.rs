@@ -35,7 +35,10 @@ pub(crate) struct ParsedWords {
 /// - `"…"` keeps a phrase together, and `""` inside one is a quotation mark. A phrase
 ///   nobody closed runs to the end, so the list holds still while it's typed. A `"`
 ///   further into a word is a letter like any other (`12"`).
-/// - A path starting with `home_dir` starts with `~` instead, as the rows show it.
+/// - A path below `home_dir` starts with `~` instead, as the rows show it. Home alone stays as
+///   typed: its own row goes by its name, in the folder above it.
+/// - Text that comes to no word (`/`, a lone `"`) is one phrase as typed, ❌ never a query that
+///   asks nothing: that one answers with every file there is.
 pub(crate) fn parse_words(text: &str, rules: &NameRules, home_dir: Option<&str>) -> ParsedWords {
     let separates = |c: char| c.is_whitespace() || c == '/' || (c == '\\' && rules.backslash_separates);
     let mut words: Vec<String> = Vec::new();
@@ -46,10 +49,15 @@ pub(crate) fn parse_words(text: &str, rules: &NameRules, home_dir: Option<&str>)
         }
     };
 
-    let mut rest = text.trim();
+    // Spaces alone are text too.
+    let typed = Some(text.trim()).filter(|trimmed| !trimmed.is_empty()).unwrap_or(text);
+    let mut rest = typed;
     let mut starts_a_path = true;
     while let Some(first) = rest.chars().next() {
-        if starts_a_path && let Some(below) = below_home(rest, rules, home_dir) {
+        if starts_a_path
+            && let Some(below) = below_home(rest, rules, home_dir)
+            && !(phrase.is_empty() && below.chars().all(separates))
+        {
             add("~".to_string());
             phrase.push('~');
             rest = below;
@@ -73,6 +81,9 @@ pub(crate) fn parse_words(text: &str, rules: &NameRules, home_dir: Option<&str>)
         }
     }
 
+    if words.is_empty() {
+        words.push(typed.to_string());
+    }
     // `src/` is a word with a separator after it, and the folder `src` is exactly that.
     let phrase = match words.as_slice() {
         [only] => only.clone(),

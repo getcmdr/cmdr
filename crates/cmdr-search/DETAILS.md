@@ -385,10 +385,11 @@ one name. Text with a `*` or `?` compiles as the glob it always was (`asks_words
 - **Splitting** (`parse_words`): whitespace and `/` separate, `\` too where no name can hold one
   (`NameRules::backslash_separates`). `"…"` is a phrase within one name; it opens only at a word's start, `""` inside is
   a quotation mark, and one nobody closed runs to the end, so the list holds still while it's typed. Text that comes to
-  no word (`/`, `"`) filters nothing, and the broad-query guard counts it that way. Past 64 words it's one phrase.
+  no word (`/`, `"`) is one phrase as typed, ❌ never no filter, which would list every file. Past 64 words it's one
+  phrase too.
 - **The folders are the ones the row shows.** Under home that's `~`, so neither `Users` nor the account's name matches
-  everything a person owns, and a pasted absolute path has its home prefix read as `~` too. On a mounted volume the
-  mount's own folders count (`Volumes`, `testshare`).
+  everything a person owns, and a pasted absolute path has its home prefix read as `~` too (home alone stays as typed,
+  and finds the home folder's own row). On a mounted volume the mount's own folders count (`Volumes`, `testshare`).
 - **Two ways to read them, one answer.** A walk has the path as text (`Words::above_path`, through the same
   `query::home_relative` the row's parent path goes through); the arena climbs parent ids (`row_matcher.rs`).
   `src/engine/tests/words.rs` pins the two against each other over random trees, roots, and platforms, and the host's

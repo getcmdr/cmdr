@@ -12,8 +12,12 @@
     { "text": "\"12\"\" vinyl\"", "words": ["12\" vinyl"], "phrase": "12\" vinyl" },
     { "text": "12\" vinyl", "words": ["12\"", "vinyl"], "phrase": "12\" vinyl" },
     { "text": "\"a b\"c", "words": ["a b", "c"], "phrase": "a bc" },
-    { "text": "\"\"", "words": [], "phrase": "" },
-    { "text": " / ", "words": [], "phrase": "/" }
+    { "text": "\"\"", "words": ["\"\""], "phrase": "\"\"" },
+    { "text": "\"", "words": ["\""], "phrase": "\"" },
+    { "text": " / ", "words": ["/"], "phrase": "/" },
+    { "text": "\"  a b  \"", "words": ["  a b  "], "phrase": "  a b  " },
+    { "text": "a\u0085b\u00a0c\u3000d", "words": ["a", "b", "c", "d"], "phrase": "a\u0085b\u00a0c\u3000d" },
+    { "text": "\ufeffa\ufeffb", "words": ["\ufeffa\ufeffb"], "phrase": "\ufeffa\ufeffb" }
   ],
   "bands": [
     {

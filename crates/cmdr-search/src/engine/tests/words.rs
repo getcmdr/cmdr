@@ -211,6 +211,102 @@ fn one_word_finds_exactly_what_plain_text_found() {
     }
 }
 
+/// Text and names out of whatever reads specially somewhere: quotation marks, separators, spaces,
+/// both normal forms, letters whose case folds oddly, a newline, and regex syntax.
+fn odd_text(most: usize) -> impl Strategy<Value = String> {
+    let piece = prop::sample::select(vec![
+        "a",
+        "A",
+        "b",
+        "\"",
+        "\"\"",
+        "/",
+        "\\",
+        " ",
+        "  ",
+        "\u{a0}",
+        "\u{feff}",
+        "~",
+        "tag:",
+        "tag:red",
+        "caf\u{e9}",
+        "cafe\u{301}",
+        "CAF\u{c9}",
+        "\u{df}",
+        "\u{130}",
+        "\u{3c3}",
+        "\u{3c2}",
+        "\u{1f600}",
+        "\n",
+        ".",
+        "(",
+        "[a]",
+        "^",
+        "$",
+        "+",
+        "|",
+        "{",
+        "#",
+        "-",
+        "/Users/test_user",
+        "*",
+        "?",
+    ]);
+    prop::collection::vec(piece, 1..most).prop_map(|pieces| pieces.concat())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4_000))]
+
+    /// Quick find (⌘⇧F) puts its rows where people select all and delete, so the quoted phrase it
+    /// sends has to find what the same text found as a `Glob`, name for name, on every system.
+    /// `asPhrase` in the app's `words.ts` is what writes that phrase.
+    #[test]
+    fn a_quoted_phrase_finds_exactly_what_the_text_found_as_a_glob(
+        text in odd_text(6),
+        around in prop::collection::vec((odd_text(4), odd_text(4)), 1..6),
+        case_sensitive in any::<Option<bool>>(),
+        rules in prop::sample::select(vec![NameRules::MACOS, NameRules::LINUX, NameRules::WINDOWS]),
+    ) {
+        let sent = if text.contains(['*', '?']) { text.clone() } else { format!("\"{}\"", text.replace('"', "\"\"")) };
+        let compile = |text: &str, pattern_type| {
+            let query = SearchQuery { case_sensitive, ..asking(text, pattern_type) };
+            CompiledQuery::compile(&query, Evaluator::LiveWalk, &rules, Some(HOME)).expect("the query compiles")
+        };
+        let (glob, phrase) = (compile(&text, PatternType::Glob), compile(&sent, PatternType::Words));
+        for (before, after) in around {
+            for name in [format!("{before}{text}{after}"), format!("{before}{after}"), text.to_uppercase(), text.to_lowercase(), before.clone()] {
+                let candidate = Candidate { name: &name, is_directory: false, size: None, modified_at: None };
+                let by_glob = glob.matches_name_alone(&candidate);
+                // Folders holding every word must make no difference to one phrase.
+                let by_phrase = phrase.matches(&candidate, |words| words.all());
+                prop_assert_eq!(by_phrase, by_glob, "{:?} sent as {:?}, over {:?}", text, sent, name);
+            }
+        }
+    }
+}
+
+#[test]
+fn text_that_comes_to_no_word_never_lists_everything() {
+    let index = arena_with(&["/a/notes.txt", "/a/say \"hi\".txt"]);
+    for rules in [NameRules::MACOS, NameRules::LINUX, NameRules::WINDOWS] {
+        for text in ["/", " / ", "\"", "\"\"", "//"] {
+            let words = found_under(&index, &asking(text, PatternType::Words), "", rules);
+            let glob = found_under(&index, &asking(text.trim(), PatternType::Glob), "", rules);
+            assert_eq!(words, glob, "{text:?}");
+            assert!(words.len() < 2, "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn home_pasted_alone_finds_the_home_folder() {
+    let paths = ["/Users/test_user/notes~.txt", "/Users/test_user/a.txt"];
+    for text in ["/Users/test_user", "/Users/test_user/"] {
+        assert_eq!(found(&paths, text), ["/Users/test_user"], "{text:?}");
+    }
+}
+
 #[test]
 fn a_words_query_keeps_the_other_filters() {
     let index = arena_with(&["/app/package/", "/app/package.json"]);

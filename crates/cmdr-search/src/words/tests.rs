@@ -15,9 +15,17 @@ fn whitespace_and_slashes_separate_words() {
     assert_eq!(split("app1/package.json"), ["app1", "package.json"]);
     assert_eq!(split("/src//lib/"), ["src", "lib"]);
     assert_eq!(split("app1 app1"), ["app1"]);
-    for nothing in ["", "   ", "/", " / ", "\"", "\"\""] {
-        assert_eq!(split(nothing), Vec::<String>::new(), "{nothing:?}");
+}
+
+/// It found next to nothing before there were words, and asking nothing would list every file.
+#[test]
+fn text_that_comes_to_no_word_is_looked_for_as_typed() {
+    for text in ["/", "//", "\"", "\"\"", "   "] {
+        assert!(!split(text).is_empty(), "{text:?}");
     }
+    assert_eq!(split(" / "), ["/"]);
+    assert_eq!(split("\""), ["\""]);
+    assert_eq!(split("   "), ["   "]);
 }
 
 #[test]
@@ -45,7 +53,11 @@ fn a_path_from_home_starts_with_a_tilde() {
     assert_eq!(split("/users/TEST_USER/projects"), ["~", "projects"]);
     assert_eq!(split("package /Users/test_user/projects"), ["package", "~", "projects"]);
     assert_eq!(split("~/projects"), ["~", "projects"]);
-    assert_eq!(split("/Users/test_user"), ["~"]);
+    assert_eq!(split("package /Users/test_user"), ["package", "~"]);
+    // Home itself: its row reads `test_user` in `/Users`, and no name there holds a `~`.
+    for home in ["/Users/test_user", "/Users/test_user/"] {
+        assert_eq!(split(home), ["Users", "test_user"]);
+    }
     // Somebody else's folder, and home's name further down a path, are as typed.
     assert_eq!(split("/Users/test_userid/x"), ["Users", "test_userid", "x"]);
     assert_eq!(split("/mnt/Users/test_user/x"), ["mnt", "Users", "test_user", "x"]);
