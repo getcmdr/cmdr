@@ -72,5 +72,9 @@ pub(super) async fn wait_for_sync_app(
     }
     let ended = back_off(state, budget, delay).await;
     budget.stop_waiting_if_it_moves(false);
+    // Or the progress would say so until its next tick.
+    if let (OutageEnd::Back, Some(announce)) = (ended, announce) {
+        announce_wait(state, announce);
+    }
     Some(ended)
 }
