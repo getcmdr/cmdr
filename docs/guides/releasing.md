@@ -1749,8 +1749,8 @@ xz reader; call it R) has been out for at least a week, and steps 1–3 passed.
    Without one every update download comes from the bucket: slower, still correct.
 5. **Set the switch** for the real version, with the same test change.
 6. **After that release**, check that installs of R move to it. If they don't, unset the switch and release again:
-   everyone then gets gzip, which every version reads. An install whose xz update fails takes the gzip one on its next
-   check by itself.
+   everyone then gets gzip, which every version reads. An install whose xz update fails takes the gzip one right away by
+   itself.
 
 ❌ Never drop the gzip archives: a Mac that was off for a year still asks for them. Raising the xz dictionary past 64
 MiB needs this same wait, since the app refuses an archive that wants more than 80 MiB to decode. An ARM64 filter in

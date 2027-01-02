@@ -67,10 +67,9 @@ struct UpdateSlots {
     /// restarts, so the background loop can't re-download a fake every run; a newer version
     /// still goes through, so a real fix can arrive.
     not_genuine: std::collections::HashSet<semver::Version>,
-    /// Installing an xz archive failed this session, so checks ask for the gzip one until Cmdr
-    /// restarts. Every release has both, and without this an install whose Mac can't unpack xz
-    /// would pick it on every check and stay on its version.
-    avoid_xz: bool,
+    /// The gzip archive of the release offered as xz (every release with one has both), for
+    /// [`or_from_gzip`].
+    gzip_fallback: Option<UpdateInfo>,
 }
 
 /// A verified download waiting for `install_update`: the offer it answers, where its bytes are,
@@ -298,7 +297,11 @@ where
 {
     // Every check replaces the last offer, so a download can only fetch what the newest check
     // offered under the newest policy.
-    state.slots().offered = None;
+    {
+        let mut slots = state.slots();
+        slots.offered = None;
+        slots.gzip_fallback = None;
+    }
 
     // Ahead of the policy: the organization's update keys can't hold a package back (the Store
     // and Windows' own Store policies, or whoever deploys the package, do), so answering "turned
@@ -347,8 +350,7 @@ where
     state.license.hear_from_server().await;
     // A refusal here is required data gone wrong (this install's entry doesn't read): the same
     // "couldn't read the server's answer" a manifest that doesn't parse gets, never "up to date".
-    let platform_keys = keys_to_ask_for(state, platform_keys);
-    let answer = manifest::check_manifest(&manifest, current_version, &platform_keys).map_err(|refusal| {
+    let answer = manifest::check_manifest(&manifest, current_version, platform_keys).map_err(|refusal| {
         crate::server_request::ServerRequestError::BadResponse {
             detail: refusal.to_string(),
         }
@@ -383,7 +385,10 @@ where
                     staged_withdrawn: handoff::withdraw_if_refused(state, &policy),
                 });
             }
-            state.slots().offered = Some(update);
+            let gzip_fallback = gzip_beside(&manifest, current_version, platform_keys, &update);
+            let mut slots = state.slots();
+            slots.offered = Some(update);
+            slots.gzip_fallback = gzip_fallback;
             Ok(UpdateCheckOutcome::Available { version })
         }
         Err(UpdateRefusal::AboveCeiling(ceiling)) => {
@@ -402,14 +407,25 @@ where
     }
 }
 
-/// `platform_keys`, without the xz ones after an xz install failed (`UpdateSlots::avoid_xz`).
-fn keys_to_ask_for(state: &UpdateState, platform_keys: &[String]) -> Vec<String> {
-    let avoid_xz = state.slots().avoid_xz;
-    platform_keys
+/// The same release's gzip archive, when `offered` is its xz one.
+fn gzip_beside(
+    manifest: &manifest::UpdateManifest,
+    current_version: &str,
+    platform_keys: &[String],
+    offered: &UpdateInfo,
+) -> Option<UpdateInfo> {
+    if !offered.platform_key.ends_with(install_kind::XZ_KEY_SUFFIX) {
+        return None;
+    }
+    let gzip_keys: Vec<String> = platform_keys
         .iter()
-        .filter(|key| !(avoid_xz && key.ends_with(install_kind::XZ_KEY_SUFFIX)))
+        .filter(|key| !key.ends_with(install_kind::XZ_KEY_SUFFIX))
         .cloned()
-        .collect()
+        .collect();
+    match manifest::check_manifest(manifest, current_version, &gzip_keys) {
+        Ok(manifest::ManifestAnswer::Update(gzip)) => Some(gzip),
+        _ => None,
+    }
 }
 
 /// Reports whether the running bundle sits somewhere an update can be written into, or `None`
@@ -490,7 +506,12 @@ impl From<crate::server_request::ServerRequestError> for UpdateDownloadError {
 pub async fn download_update(state: State<'_, UpdateState>) -> Result<(), UpdateDownloadError> {
     // `check_for_update` never offers to an install it skips, so there's nothing to download.
     let kind = install_kind::current().map_err(|_| UpdateDownloadError::NothingOffered)?;
-    let (offer, bytes, verified) = download_verified(&state, kind).await?;
+    download_offered(&state, kind).await
+}
+
+/// Downloads and verifies the offered update, and records it for the install.
+async fn download_offered(state: &UpdateState, kind: InstallKind) -> Result<(), UpdateDownloadError> {
+    let (offer, bytes, verified) = download_verified(state, kind).await?;
 
     let temp_dir = download_dir();
     std::fs::create_dir_all(&temp_dir).map_err(|e| UpdateDownloadError::Disk {
@@ -628,7 +649,14 @@ pub struct UpdateInstalled {
 #[specta::specta]
 pub async fn install_update(state: State<'_, UpdateState>) -> Result<UpdateInstalled, UpdateInstallError> {
     match install_kind::current() {
-        Ok(InstallKind::MacAppBundle) => install_into_bundle(&state).await,
+        Ok(kind @ InstallKind::MacAppBundle) => {
+            or_from_gzip(
+                &state,
+                || install_into_bundle(&state),
+                || download_offered(&state, kind),
+            )
+            .await
+        }
         Ok(InstallKind::WindowsNsis | InstallKind::LinuxAppImage) => {
             handoff::stage(&state, env!("CARGO_PKG_VERSION"), |entry| async move {
                 advisories::fetch_signed_list(&entry).await
@@ -664,6 +692,36 @@ pub struct HandoffPlan {
     pub manifest: serde_json::Value,
 }
 
+/// Installs, and when an xz archive didn't, downloads the same release's gzip one and installs that.
+///
+/// At once rather than on the next check: that's hours away, so an install whose Mac can't unpack xz
+/// and that never stays open so long would sit on its version for good. The gzip download passes the
+/// same policy, license, and signature checks as any other. Once: it has no fallback of its own.
+async fn or_from_gzip<I, D>(
+    state: &UpdateState,
+    install: impl Fn() -> I,
+    download: impl FnOnce() -> D,
+) -> Result<UpdateInstalled, UpdateInstallError>
+where
+    I: Future<Output = Result<UpdateInstalled, UpdateInstallError>>,
+    D: Future<Output = Result<(), UpdateDownloadError>>,
+{
+    let first = install().await;
+    let Err(UpdateInstallError::Failed { detail }) = &first else {
+        return first;
+    };
+    let Some(gzip) = state.slots().gzip_fallback.take() else {
+        return first;
+    };
+    log::warn!("The xz update didn't install, so trying the gzip one: {detail}");
+    state.slots().offered = Some(gzip);
+    if let Err(e) = download().await {
+        log::warn!("Couldn't download the gzip update either: {e:?}");
+        return first;
+    }
+    install().await
+}
+
 /// The macOS install: extracts the tarball and syncs it into the running bundle.
 async fn install_into_bundle(state: &UpdateState) -> Result<UpdateInstalled, UpdateInstallError> {
     let (staged, policy) = staged_to_install(state).await?;
@@ -692,7 +750,7 @@ async fn install_into_bundle(state: &UpdateState) -> Result<UpdateInstalled, Upd
     .and_then(|installed| installed);
     security_events::on_install_result(&offered, result.as_ref().map(|vetted| &vetted.version));
     if let Err(error) = &result {
-        note_install_refusal(state, &update, error);
+        note_install_refusal(state, &offered, error);
     }
     let security_notice = result?.security_notice;
     note_installed_into_bundle(state, update);
@@ -712,18 +770,10 @@ fn note_installed_into_bundle(state: &UpdateState, update: UpdateInfo) {
     state.slots().installed = Some(update);
 }
 
-/// A bundle refused for its code signature marks its version as not genuine for the session, and an
-/// xz archive that didn't install sends the next check to the gzip one.
-fn note_install_refusal(state: &UpdateState, offered: &UpdateInfo, error: &UpdateInstallError) {
-    match error {
-        UpdateInstallError::UntrustedCodeSignature { .. } => {
-            state.slots().not_genuine.insert(offered.version.clone());
-        }
-        UpdateInstallError::Failed { .. } if offered.platform_key.ends_with(install_kind::XZ_KEY_SUFFIX) => {
-            log::warn!("The xz update didn't install, so the next check takes the gzip one");
-            state.slots().avoid_xz = true;
-        }
-        _ => {}
+/// A bundle refused for its code signature marks its version as not genuine for the session.
+fn note_install_refusal(state: &UpdateState, offered: &semver::Version, error: &UpdateInstallError) {
+    if matches!(error, UpdateInstallError::UntrustedCodeSignature { .. }) {
+        state.slots().not_genuine.insert(offered.clone());
     }
 }
 

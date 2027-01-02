@@ -117,8 +117,9 @@ minisign check comes before either is unpacked, and the limits on unpacking are 
 (`crates/cmdr-update-trust/DETAILS.md` § The extraction). The downloaded file is called
 `Cmdr.app.tar.gz` either way.
 
-An xz update that fails to install makes the next checks of the session ask for gzip (`UpdateSlots::avoid_xz`), so a Mac
-that can't unpack xz for some reason still moves on.
+When an xz archive doesn't install, the same `install_update` downloads the release's gzip one and installs that
+(`or_from_gzip`), so a Mac that can't unpack xz for some reason still moves on. ❌ Don't leave it to the next check: that's
+three hours away by default, and someone who never keeps Cmdr open so long would get xz again every time.
 
 ## Managed policy (MDM)
 

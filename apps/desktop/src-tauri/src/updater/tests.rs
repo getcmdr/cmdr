@@ -137,41 +137,72 @@ fn manifest_offering(version: &str) -> manifest::UpdateManifest {
     manifest::parse(body.to_string().as_bytes()).expect("a well-formed manifest")
 }
 
-/// An xz update that doesn't install must not hold this Mac on its version: the next check takes the
-/// gzip archive. Only a failed xz install does that, never a policy's answer or a failed gzip one.
-#[tokio::test]
-async fn a_failed_xz_install_sends_the_next_check_to_gzip() {
+/// Runs a check against a release with an xz archive, then an install that answers `first` for the
+/// offered archive and succeeds for any other. Answers the result and the keys it tried, in order.
+async fn install_from_xz_release(
+    keys: &[&str],
+    first: Result<(), UpdateInstallError>,
+    gzip_download: Result<(), UpdateDownloadError>,
+) -> (Result<UpdateInstalled, UpdateInstallError>, Vec<String>) {
     let state = UpdateState::new();
-    let keys = ["darwin-aarch64-xz".to_string(), TEST_KEY.to_string()];
-    let offered_key = async || {
-        let body = serde_json::json!({
-            "version": "0.53.0",
-            "platforms": {
-                TEST_KEY: { "url": "https://example.invalid/Cmdr.app.tar.gz", "signature": "sig" },
-                "darwin-aarch64-xz": { "url": "https://example.invalid/Cmdr.app.tar.xz", "signature": "sig" },
-            },
-        });
-        let manifest = manifest::parse(body.to_string().as_bytes()).expect("a well-formed manifest");
-        run_check(UpdateCheckTrigger::Poll, &state, None, RUNNING, &keys, || async {
-            Ok(manifest)
-        })
-        .await
-        .expect("an injected manifest always lands");
-        state.slots().offered.clone().expect("an offer")
-    };
-    let failed = UpdateInstallError::Failed { detail: "x".into() };
+    let body = serde_json::json!({
+        "version": "0.53.0",
+        "platforms": {
+            TEST_KEY: { "url": "https://example.invalid/Cmdr.app.tar.gz", "signature": "sig" },
+            "darwin-aarch64-xz": { "url": "https://example.invalid/Cmdr.app.tar.xz", "signature": "sig" },
+        },
+    });
+    let manifest = manifest::parse(body.to_string().as_bytes()).expect("a well-formed manifest");
+    let keys: Vec<String> = keys.iter().map(|key| (*key).to_string()).collect();
+    run_check(UpdateCheckTrigger::Poll, &state, None, RUNNING, &keys, || async {
+        Ok(manifest)
+    })
+    .await
+    .expect("an injected manifest always lands");
+    let tried = std::cell::RefCell::new(Vec::new());
+    let result = or_from_gzip(
+        &state,
+        || async {
+            let key = state.slots().offered.clone().expect("an offer").platform_key;
+            tried.borrow_mut().push(key);
+            if tried.borrow().len() == 1 {
+                first.clone()?;
+            }
+            Ok(UpdateInstalled { security_notice: None })
+        },
+        || async { gzip_download },
+    )
+    .await;
+    (result, tried.into_inner())
+}
 
-    let xz = offered_key().await;
-    assert_eq!(xz.platform_key, "darwin-aarch64-xz");
-    let gzip = test_offer("0.53.0", "https://example.invalid/Cmdr.app.tar.gz");
-    note_install_refusal(&state, &gzip, &failed);
-    note_install_refusal(&state, &xz, &UpdateInstallError::BlockedByPolicy);
-    assert_eq!(offered_key().await.platform_key, "darwin-aarch64-xz");
+/// An xz update that doesn't install must not hold this Mac on its version, and waiting for the next
+/// check would: it's hours away. So the same install takes the release's gzip archive.
+#[tokio::test]
+async fn a_failed_xz_install_takes_the_gzip_archive_at_once() {
+    const XZ_KEY: &str = "darwin-aarch64-xz";
+    let failed = || UpdateInstallError::Failed { detail: "x".into() };
 
-    note_install_refusal(&state, &xz, &failed);
-    let fallback = offered_key().await;
-    assert_eq!(fallback.platform_key, TEST_KEY);
-    assert!(fallback.url.ends_with(".tar.gz"));
+    let (result, tried) = install_from_xz_release(&[XZ_KEY, TEST_KEY], Err(failed()), Ok(())).await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(tried, [XZ_KEY, TEST_KEY]);
+
+    // The gzip one can't be had: the first answer stands.
+    let offline = Err(UpdateDownloadError::BlockedByPolicy);
+    let (result, tried) = install_from_xz_release(&[XZ_KEY, TEST_KEY], Err(failed()), offline).await;
+    assert_eq!(result, Err(failed()));
+    assert_eq!(tried, [XZ_KEY]);
+
+    // Nothing to fall back from: a good install, an answer that isn't a failure, and a gzip offer.
+    for (keys, first) in [
+        (vec![XZ_KEY, TEST_KEY], Ok(())),
+        (vec![XZ_KEY, TEST_KEY], Err(UpdateInstallError::BlockedByPolicy)),
+        (vec![TEST_KEY], Err(failed())),
+    ] {
+        let (result, tried) = install_from_xz_release(&keys, first.clone(), Ok(())).await;
+        assert_eq!(result.map(|_| ()), first);
+        assert_eq!(tried, [keys[0]]);
+    }
 }
 
 /// A manifest whose entry for this install doesn't read is the server's answer gone wrong, never
@@ -735,12 +766,12 @@ async fn a_version_refused_for_its_code_signature_is_not_fetched_again_this_sess
     let state = UpdateState::new();
     note_install_refusal(
         &state,
-        &test_offer("0.53.0", "https://example.invalid/Cmdr.app.tar.gz"),
+        &semver::Version::new(0, 53, 0),
         &UpdateInstallError::UntrustedCodeSignature { detail: "x".into() },
     );
     note_install_refusal(
         &state,
-        &test_offer("0.53.1", "https://example.invalid/Cmdr.app.tar.gz"),
+        &semver::Version::new(0, 53, 1),
         &UpdateInstallError::Failed { detail: "x".into() },
     );
     offer(&state, "0.53.0", "https://example.invalid/Cmdr.app.tar.gz");
