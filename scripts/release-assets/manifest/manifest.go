@@ -236,11 +236,13 @@ func For(version string) Release {
 // ForShipping is `For` with another shipping list (tests, and the Windows-on dry run's).
 func ForShipping(version string, shipping []Shipping) Release {
 	oses, _ := shippedFor(version, shipping)
-	r := Resolve(version, shipped(Assets, oses))
-	r.Files = slices.DeleteFunc(r.Files, func(f File) bool {
-		return (f.Kind == MSIX && !storePackageShips(version, shipping)) ||
-			(f.Kind == AppArchiveXz && !xzUpdatesShip(version, shipping))
-	})
+	r := ForOSes(version, oses...)
+	if xzUpdatesShip(version, shipping) {
+		r = Resolve(version, shipped(Assets, oses))
+	}
+	if !storePackageShips(version, shipping) {
+		r.Files = slices.DeleteFunc(r.Files, func(f File) bool { return f.Kind == MSIX })
+	}
 	return r
 }
 

@@ -72,7 +72,9 @@ func TestRepackUpdateHoldsTheSameTar(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	raw, err := os.ReadFile(xz)
-	must(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.HasPrefix(raw, []byte("\xfd7zXZ\x00")) {
 		t.Fatalf("not an xz file: % x", raw[:min(len(raw), 6)])
 	}
@@ -88,7 +90,9 @@ func TestRepackRefusesADamagedInput(t *testing.T) {
 	gz, xz := filepath.Join(dir, "Cmdr.app.tar.gz"), filepath.Join(dir, "out.app.tar.xz")
 	macRun(t, "/usr/bin/tar", "-czf", gz, "-C", appFolder(t), "Cmdr.app")
 	raw, err := os.ReadFile(gz)
-	must(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	must(t, os.WriteFile(gz, raw[:len(raw)/2], 0o644))
 	if out, err := repack("update", gz, xz); err == nil {
 		t.Errorf("a cut archive was repacked:\n%s", out)
