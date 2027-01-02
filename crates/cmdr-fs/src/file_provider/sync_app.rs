@@ -39,6 +39,7 @@ fn sync_app_holding_with(home: &Path, path: &Path, domain_id: &dyn Fn(&Path) -> 
     })
 }
 
+// File Provider folders are macOS's, and the cell makes a POSIX symlink.
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;

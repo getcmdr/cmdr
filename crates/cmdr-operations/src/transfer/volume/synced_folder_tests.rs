@@ -15,11 +15,20 @@ use tokio::time::Instant;
 
 const SECOND: Duration = Duration::from_secs(1);
 const MINUTE: Duration = Duration::from_secs(60);
+#[cfg(unix)]
+const TIMED_OUT: i32 = libc::ETIMEDOUT;
+#[cfg(unix)]
+const UNREACHABLE: i32 = libc::EHOSTUNREACH;
+/// `WSAETIMEDOUT` and `WSAEHOSTUNREACH`.
+#[cfg(windows)]
+const TIMED_OUT: i32 = 10060;
+#[cfg(windows)]
+const UNREACHABLE: i32 = 10065;
 const BYTES: &[u8] = b"the bytes that have to arrive whole";
 
 /// What the OS says of a file its sync app didn't get to in time.
 fn timed_out() -> VolumeError {
-    os_error(if cfg!(windows) { 10060 } else { libc::ETIMEDOUT })
+    os_error(TIMED_OUT)
 }
 
 fn os_error(errno: i32) -> VolumeError {
@@ -212,7 +221,7 @@ async fn a_pause_parks_the_wait_for_a_sync_app() {
 /// Any other local folder, and any other fault in a synced one, keeps the two quick tries.
 #[tokio::test(start_paused = true)]
 async fn nothing_else_on_this_computer_is_waited_for() {
-    let unreachable = os_error(if cfg!(windows) { 10065 } else { libc::EHOSTUNREACH });
+    let unreachable = os_error(UNREACHABLE);
     for (dest, error) in [(disk("Macintosh HD"), timed_out()), (synced(), unreachable)] {
         let copying = Copying::to(busy(dest, FaultyOp::WriteFromStream, usize::MAX, error));
         let began = Instant::now();
