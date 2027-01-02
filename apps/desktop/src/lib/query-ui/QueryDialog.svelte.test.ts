@@ -391,6 +391,34 @@ describe('QueryDialog recent-items dropdown', () => {
     cleanup()
   })
 
+  it('never says nothing matched for a picked search that has not run yet', async () => {
+    const { overlay, state, calls, config, cleanup } = mountQueryDialog({
+      recentEntries: [RECENT_ENTRY],
+      initialQuery: '*.jpg',
+      runQueryResult: { entries: [SAMPLE_RESULT], totalCount: 1 },
+    })
+    // What both real consumers do: load the entry, whose rows nobody has looked for yet.
+    config.onActivateRecent = (entry) => {
+      state.setQuery(entry.query)
+      state.setResults([])
+      state.setTotalCount(0)
+    }
+    await settle()
+    dispatchKey(overlay, 'Enter')
+    await settle()
+    expect(calls.runQuery).toBe(1)
+
+    dispatchKey(overlay, 'y', { meta: true })
+    await tick()
+    document.body.querySelector<HTMLElement>('.recent-popover .result-row')?.click()
+    await settle()
+
+    expect(state.getQuery()).toBe(RECENT_ENTRY.query)
+    expect(calls.runQuery).toBe(1)
+    expect(overlay.querySelector('.no-results')).toBeNull()
+    cleanup()
+  })
+
   it('holds ↓ on the last row while more results are still to come, instead of looping to the top', async () => {
     const { overlay, state, cleanup } = mountQueryDialog({
       initialQuery: '*.jpg',

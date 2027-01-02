@@ -140,6 +140,7 @@
         getAnchor: () => queryFieldElement,
         onActivate: (entry) => {
             config.onActivateRecent(entry)
+            runner.setHasSearched(false) // It's loaded, not run, so the list mustn't say nothing matched.
             // D8: hand ⏎ back to "run-search" so the very next Enter runs the loaded query.
             config.state.setLastDialogEvent('query-edited')
         },
