@@ -7,7 +7,7 @@ the verified installer and hand it to the Tauri updater plugin as Restart quits 
 ## File map
 
 - `mod.rs` (the five Tauri commands, `UpdateState`, typed outcomes; tests in `tests.rs`), `install_kind.rs` (which
-  install this is and why some never update), `handoff.rs` (staging the installer, the exit hand-off), `manifest.rs`
+  install this is and why some never update), `gzip_fallback.rs`, `handoff.rs` (staging the installer, the exit hand-off), `manifest.rs`
   (re-exports `crates/cmdr-update-manifest/CLAUDE.md`, the reader the release gate also runs), `fetch.rs` (the bounded
   manifest and artifact requests), `signature.rs` (both keys, the signed version), `license_gate.rs`, `advisories.rs`,
   `security_events.rs`, `mock_check.rs` (debug and E2E).
