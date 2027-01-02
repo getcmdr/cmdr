@@ -188,6 +188,21 @@ async fn a_bare_call_takes_the_defaults() {
     assert_eq!(fake.seen.lock().expect("the log")[0].2, AGENT_WAIT_DEFAULT);
 }
 
+/// ⌘F reads plain text as words (#2674). An agent's text stays one piece of one name.
+#[tokio::test]
+async fn an_agents_plain_text_is_never_words() {
+    for params in [
+        json!({ "pattern": "app1 package" }),
+        json!({ "pattern": "app1 package", "patternType": "glob" }),
+    ] {
+        let fake = FakeSearch::answering(Ok(settled()));
+        call(&host_over(&fake), params).await;
+        let query = fake.query();
+        assert_eq!(query.name_pattern.as_deref(), Some("app1 package"));
+        assert_eq!(query.pattern_type, PatternType::Glob);
+    }
+}
+
 #[tokio::test]
 async fn a_scope_is_parsed_against_the_hosts_home_folder() {
     let fake = FakeSearch::answering(Ok(settled()));

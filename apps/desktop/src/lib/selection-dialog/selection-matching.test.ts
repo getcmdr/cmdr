@@ -30,6 +30,14 @@ describe('matchEntries: glob mode', () => {
     expect(matchEntries(fromNames(list), list.length, q)).toEqual([0])
   })
 
+  it('reads plain text as the whole name, where ⌘F reads words (#2674)', () => {
+    const list = ['my holiday photos', 'photos holiday', 'holiday photos', '"holiday photos"']
+    const match = (pattern: string) =>
+      matchEntries(fromNames(list), list.length, { pattern, kind: 'glob', caseSensitive: false })
+    expect(match('holiday photos')).toEqual([2])
+    expect(match('"holiday photos"')).toEqual([3])
+  })
+
   it('returns [] on an empty pattern', () => {
     const list = ['a.txt', 'b.txt']
     const q: SelectionMatchQuery = { pattern: '', kind: 'glob', caseSensitive: false }
