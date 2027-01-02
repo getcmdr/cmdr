@@ -5,7 +5,7 @@ use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering as Atomic};
 use std::time::{Duration, Instant};
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 use super::super::over;
@@ -44,6 +44,9 @@ fn listed(answer: PathCompletion) -> (Vec<String>, u32) {
     (folders.into_iter().map(|folder| folder.path).collect(), total)
 }
 
+/// A pane's folder that's a path on every OS: `/x` is none on Windows.
+const ON_A_SERVER: &str = "sftp://testnas.local:22/srv";
+
 /// Any path is on `volume`, within `budget`.
 fn host_on(volume: Arc<dyn Volume>, budget: Duration) -> AppHost {
     over(move |_| Some(Arc::clone(&volume)), budget)
@@ -77,7 +80,8 @@ async fn the_folders_on_the_disk_complete_and_files_dont() {
 /// The dialog on a Mac opens on a pane that can stand on `~` as such.
 #[tokio::test]
 async fn the_home_folder_completes_as_a_tilde() {
-    assert_eq!(tab("~", "~", &disk()).await, filled("~/"));
+    let separator = std::path::MAIN_SEPARATOR;
+    assert_eq!(tab("~", "~", &disk()).await, filled(&format!("~{separator}")));
 }
 
 #[cfg(unix)]
@@ -98,7 +102,7 @@ async fn a_folder_on_a_server_completes_from_its_pane() {
         server.create_directory(&path).await.expect("a folder");
     }
     let host = host_on(Arc::new(server), Duration::from_secs(10));
-    let base = "sftp://testnas.local:22/srv";
+    let base = ON_A_SERVER;
     assert_eq!(tab("./mu", base, &host).await, filled("./music/"));
     let (paths, total) = listed(tab("./me", base, &host).await);
     assert_eq!(total, 2);
@@ -109,10 +113,7 @@ async fn a_folder_on_a_server_completes_from_its_pane() {
 #[tokio::test]
 async fn a_server_that_isnt_connected_has_nothing_to_offer() {
     let host = over(|_| None, Duration::from_secs(10));
-    assert_eq!(
-        tab("./a", "sftp://testnas.local:22/srv", &host).await,
-        PathCompletion::Nothing
-    );
+    assert_eq!(tab("./a", ON_A_SERVER, &host).await, PathCompletion::Nothing);
 }
 
 /// ❗ "No answer" is not "nothing": the dialog moves on from the second, and says the first.
@@ -120,7 +121,7 @@ async fn a_server_that_isnt_connected_has_nothing_to_offer() {
 async fn a_hung_drive_answers_in_time_that_it_didnt() {
     let host = host_on(Arc::new(WedgedVolume::new("Hung share")), Duration::from_millis(50));
     let started = Instant::now();
-    assert_eq!(tab("/x/a", "/", &host).await, PathCompletion::NoAnswer);
+    assert_eq!(tab("./a", ON_A_SERVER, &host).await, PathCompletion::NoAnswer);
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "took {:?}",
@@ -136,11 +137,11 @@ async fn a_read_nobody_waits_for_ends_at_once() {
     let started = Instant::now();
     let (first, second, ()) = tokio::join!(
         async {
-            let ask = asked("/x/a", "/", CompletionAsk::Fill, "first");
+            let ask = asked("./a", ON_A_SERVER, CompletionAsk::Fill, "first");
             completions.answer(ask, &hung(), ignores_case, str::cmp).await
         },
         async {
-            let ask = asked("/x/ab", "/", CompletionAsk::Fill, "second");
+            let ask = asked("./ab", ON_A_SERVER, CompletionAsk::Fill, "second");
             completions.answer(ask, &hung(), ignores_case, str::cmp).await
         },
         async {
@@ -208,7 +209,7 @@ fn a_phones_row_goes_under_the_folder_it_was_listed_in() {
             format!("mtp://test-phone/65537/DCIM/{pick}/Camera"),
         ),
     ] {
-        let row = AppPathBuf::from_wire(&row).expect("a row");
+        let row = AppPathBuf::parse(&row, PathFlavor::Posix).expect("a row");
         let placed = row_under(&folder, &row).expect("a path");
         assert_eq!(placed.wire(), expected);
     }

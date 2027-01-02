@@ -8,11 +8,29 @@ import { withPlatform } from '#lib/platform/test-platform.js'
 vi.mock('#lib/ipc/bindings.js', () => ({
   commands: {
     resolveGoToPath: vi.fn(),
+    completeTypedPath: vi.fn(),
   },
 }))
 
 import { commands } from '#lib/ipc/bindings.js'
-import { resolveGoToPath } from './go-to-path'
+import { completeTypedPath, resolveGoToPath } from './go-to-path'
+
+describe('completeTypedPath wrapper', () => {
+  const asked = { input: '~\\doc', baseDir: 'C:/', ask: 'fill', question: 'q1' } as const
+
+  it('sends the text as typed, so the answer keeps the separators somebody uses', async () => {
+    onTestFinished(withPlatform('windows'))
+    const filled = { kind: 'filled', text: '~\\Documents\\' } as const
+    vi.mocked(commands.completeTypedPath).mockResolvedValueOnce({ status: 'ok', data: filled })
+    expect(await completeTypedPath(asked)).toEqual(filled)
+    expect(commands.completeTypedPath).toHaveBeenCalledWith('~\\doc', 'C:/', 'fill', 'q1')
+  })
+
+  it('reads a missed deadline as no answer, which isn’t “nothing fits”', async () => {
+    vi.mocked(commands.completeTypedPath).mockResolvedValueOnce({ status: 'error', error: { type: 'timedOut' } })
+    expect(await completeTypedPath(asked)).toEqual({ kind: 'noAnswer' })
+  })
+})
 
 describe('resolveGoToPath wrapper', () => {
   beforeEach(() => {
