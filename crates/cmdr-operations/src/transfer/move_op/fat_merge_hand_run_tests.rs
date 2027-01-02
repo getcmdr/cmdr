@@ -26,14 +26,14 @@ use crate::types::{ConflictResolution, WriteOperationConfig, WriteOperationError
 const TAG: &str = "user.cmdr-test";
 
 /// The drive, and a folder on the Mac's own disk.
-struct Rig {
-    drive: PathBuf,
+pub(super) struct Rig {
+    pub(super) drive: PathBuf,
     mac: TestDir,
 }
 
 impl Rig {
     /// A folder of its own on each side for the cell `name`: the Mac's, the drive's.
-    fn cell(&self, name: &str) -> (PathBuf, PathBuf) {
+    pub(super) fn cell(&self, name: &str) -> (PathBuf, PathBuf) {
         let sides = (self.mac.join(name), self.drive.join(name));
         std::fs::create_dir(&sides.0).expect("mkdir");
         std::fs::create_dir(&sides.1).expect("mkdir");
@@ -41,7 +41,7 @@ impl Rig {
     }
 }
 
-fn on_a_drive(fs: CreateFs, label: &str, cells: impl FnOnce(&Rig)) {
+pub(super) fn on_a_drive(fs: CreateFs, label: &str, cells: impl FnOnce(&Rig)) {
     let session = DiskImageSession::acquire();
     let image = DiskImage::attach_legacy_fat_fixture(&session, fs, label).expect("attach");
     let rig = Rig {
@@ -54,7 +54,7 @@ fn on_a_drive(fs: CreateFs, label: &str, cells: impl FnOnce(&Rig)) {
 }
 
 /// `rel` in `folder`, holding `text`, tagged with it too.
-fn tagged(folder: &Path, rel: &str, text: &str) {
+pub(super) fn tagged(folder: &Path, rel: &str, text: &str) {
     let at = folder.join(rel);
     std::fs::create_dir_all(at.parent().expect("a parent")).expect("mkdir");
     std::fs::write(&at, text).expect("write");
@@ -70,7 +70,7 @@ fn read(folder: &Path, rel: &str) -> String {
 }
 
 /// Every name in `folder`, as the drive lists them.
-fn listed(folder: &Path) -> Vec<String> {
+pub(super) fn listed(folder: &Path) -> Vec<String> {
     cmdr_fs::dir_read::read_dir(folder)
         .expect("lists")
         .map(|entry| entry.expect("an entry").file_name().into_string().expect("UTF-8"))
@@ -78,7 +78,7 @@ fn listed(folder: &Path) -> Vec<String> {
 }
 
 /// The names in `folder` but for `._name` files, sorted.
-fn names(folder: &Path) -> Vec<String> {
+pub(super) fn names(folder: &Path) -> Vec<String> {
     let mut names = listed(folder);
     names.retain(|name| !name.starts_with("._"));
     names.sort();
@@ -350,7 +350,7 @@ fn a_merge_that_stops_halfway(rig: &Rig) {
 }
 
 /// The items of [`seed_both_orders`], short names and ones too long for a slot another file freed.
-const BOTH_ORDERS: [&str; 6] = [
+pub(super) const BOTH_ORDERS: [&str; 6] = [
     "a",
     "b",
     "c",
@@ -372,7 +372,7 @@ fn lists_both_orders(folder: &Path) -> (bool, bool) {
 }
 
 /// [`BOTH_ORDERS`] in `folder`, each written beside its name and renamed onto it, as a copy does.
-fn seed_both_orders(folder: &Path) {
+pub(super) fn seed_both_orders(folder: &Path) {
     for (at, name) in BOTH_ORDERS.iter().enumerate() {
         let temp = format!(".a-temp-file-with-a-name-of-some-length-{at}");
         tagged(folder, &temp, name);

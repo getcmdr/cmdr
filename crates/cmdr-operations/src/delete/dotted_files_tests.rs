@@ -5,10 +5,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::super::event_sinks::{CollectorEventSink, OperationEventSink};
-use super::super::state::{CachedScanResult, FileInfo};
+use super::super::state::{CachedScanResult, FileInfo, OperationIntent};
 use super::super::testing::TestOperations;
 use super::super::transfer::move_op::test_support::OnAnnounce;
 use super::super::types::{ScanPreviewPurpose, WriteOperationConfig, WriteOperationError};
@@ -165,6 +166,62 @@ fn a_dotted_file_that_arrives_meanwhile_keeps_its_folder() {
     assert!(holds_items);
     assert!(sink.complete.lock_ignore_poison().is_empty(), "never done over it");
     assert_eq!(fs::read_to_string(&late).expect("still there"), "the only copy");
+}
+
+/// Cancelled after any number of items, whichever half of a pair was out by then: the next delete
+/// finishes the folder.
+#[test]
+fn a_delete_cancelled_anywhere_is_finished_by_the_next() {
+    for stop_at in 1..=8 {
+        let root = TestDir::new("delete-dotted-cancel");
+        let _drive = PlayedSidecarDrive::at(&root);
+        let folder = tagged_folder(&root);
+        let hook = OnAnnounce::new();
+        let engine = TestOperations::with(|b| b.own_writes(hook.clone()));
+        let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+        let (intent, seen) = (Arc::clone(&state), AtomicUsize::new(0));
+        hook.set(move |_| {
+            if seen.fetch_add(1, Ordering::Relaxed) + 1 == stop_at {
+                intent.intent().set_for_test(OperationIntent::Stopped);
+            }
+        });
+
+        let ended = delete_files_with_progress_inner(
+            &CollectorEventSink::new(),
+            &OperationId::from_wire("op-dotted"),
+            &state,
+            std::slice::from_ref(&folder),
+            &WriteOperationConfig::default(),
+        );
+
+        assert!(
+            matches!(ended, Err(WriteOperationError::Cancelled { .. })),
+            "{stop_at}: {ended:?}"
+        );
+        assert!(folder.exists(), "{stop_at}");
+        let (_, again) = delete(&TestOperations::new(), &folder, &WriteOperationConfig::default());
+        again.unwrap_or_else(|e| panic!("{stop_at}: {e:?}"));
+        assert!(!folder.exists(), "{stop_at}");
+    }
+}
+
+/// An empty folder nobody may list never got as far as its removal: the scan refuses it, with
+/// everything still there.
+#[cfg(unix)]
+#[test]
+fn a_folder_nobody_may_list_refuses_the_delete_before_anything_goes() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let root = TestDir::new("delete-dotted-unlistable");
+    let folder = tagged_folder(&root);
+    let closed = folder.join("closed");
+    fs::create_dir(&closed).expect("folder");
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o300)).expect("chmod");
+
+    let (_, ended) = delete(&TestOperations::new(), &folder, &WriteOperationConfig::default());
+
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).expect("chmod");
+    assert!(matches!(ended, Err(WriteOperationError::IoError { .. })), "{ended:?}");
+    assert!(folder.join("x").exists() && folder.join("sub/._in").exists());
 }
 
 /// The volume walker over such a drive.

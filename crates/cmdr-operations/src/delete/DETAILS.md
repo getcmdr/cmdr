@@ -550,7 +550,8 @@ macOS's own `rmdir` deletes the `._` files of a folder that holds nothing else. 
 them, on a drive that keeps tags in `._name` as well, where the kernel deletes that file along with `name`: gone by its
 own turn counts as done, and it may also go first.
 
-Cells: `deep_twins_tests.rs` (`a_delete_*`), `dotted_files_tests.rs`, and `folder_stayed.rs`.
+Cells: `deep_twins_tests.rs` (`a_delete_*`), `dotted_files_tests.rs`, and `folder_stayed.rs`; on real FAT32 and exFAT
+images, by hand, `../transfer/move_op/fat_delete_hand_run_tests.rs`.
 
 ## An item that's already gone is done (`already_gone.rs`)
 

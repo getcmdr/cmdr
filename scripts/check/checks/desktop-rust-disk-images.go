@@ -64,6 +64,7 @@ var diskImageHandRunTestAtoms = []string{
 	"indexing::tests::external_drive_fixture::",
 	"fat_attributes_hand_run::",
 	"fat_merge_hand_run::",
+	"fat_delete_hand_run::",
 }
 
 // diskImageLaneFilter builds the lane's nextest filterset: the union of

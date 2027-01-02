@@ -135,6 +135,14 @@ test-group = 'disk-image'
 slow-timeout = { period = "90s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# A delete of tagged folders on a real FAT32 and exFAT image (`crates/cmdr-operations/src/transfer/move_op/fat_delete_hand_run_tests.rs`):
+# hand-run like the merge above, every cell on one attach and one detach, the same 90 s for the same reason.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and FSKit `msdos` have no Linux counterpart
+filter = 'test(fat_delete_hand_run::)'
+test-group = 'disk-image'
+slow-timeout = { period = "90s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The APFS/HFS+ disk-image harness's own real-image tests (`cmdr_fs::testing::disk_images`,
 # macOS-only, `#[ignore]`d — run via `--run-ignored`). Serialized in the `disk-image`
 # group; ACROSS runs (two worktrees), the harness's session lock keeps them apart. The

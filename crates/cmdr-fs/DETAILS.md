@@ -3122,11 +3122,11 @@ would drift apart.
 ❌ Never a physical disk, and never a new FAT or exFAT image: an FSKit `msdos` unmount kernel-panicked a Mac
 (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`). `CreateFs::LegacyFat32` / `LegacyExFat` exist only for the hand-run
 modules the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture`,
-`cmdr-local`'s `fat_attributes_hand_run`, and `cmdr-operations`' `fat_merge_hand_run`), through
-`DiskImage::attach_legacy_fat_fixture`, one attach and one detach per test. ❌ And never a bare `rmdir` on a folder
-there that holds only `._` files: a FAT32 test hung in the kernel on one and could no longer be stopped, so its image
-stayed mounted and kept the session lock (macOS 27.2.1, 2027-01-02, the refused `removeDirectory` was the last call in
-the `msdos` driver's log).
+`cmdr-local`'s `fat_attributes_hand_run`, and `cmdr-operations`' `fat_merge_hand_run` and `fat_delete_hand_run`),
+through `DiskImage::attach_legacy_fat_fixture`, one attach and one detach per test. ❌ And never a bare `rmdir` on a
+folder there that holds only `._` files: a FAT32 test hung in the kernel on one and could no longer be stopped, so its
+image stayed mounted and kept the session lock (macOS 27.2.1, 2027-01-02, the refused `removeDirectory` was the last
+call in the `msdos` driver's log).
 
 - **The session.** `DiskImageSession::acquire()` takes an exclusive `flock` on `$TMPDIR/cmdr-disk-image-tests.lock` and
   hands back an `Arc`; every `DiskImage` holds a clone, so no image exists without the lock. The lock sits on its own

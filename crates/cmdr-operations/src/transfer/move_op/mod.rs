@@ -612,6 +612,10 @@ mod named_move_tests;
 #[path = "move_deep_tree_tests.rs"]
 mod move_deep_tree_tests;
 
+/// A delete of tagged folders on the same two, beside the merge whose rig it shares. Hand-run.
+#[cfg(all(test, target_os = "macos"))]
+#[path = "fat_delete_hand_run_tests.rs"]
+mod fat_delete_hand_run;
 /// A folder merge on a real FAT32 and exFAT image, whose `._name` files the kernel moves along (macOS). Hand-run.
 #[cfg(all(test, target_os = "macos"))]
 #[path = "fat_merge_hand_run_tests.rs"]
