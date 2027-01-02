@@ -13,7 +13,7 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
 - UI pieces (`QueryBar`, `ModeChips`, `AiPromptStrip`, `QueryResults` (states + cells over `#lib/ui/ColumnList`, with
   `QueryStatusBar` under them), `EmptyState`, `recent-items/*`), helpers (`result-column-widths.ts`,
   `result-path-text.ts`, `ai-summary.ts`, `apply-ai-filters.ts`), `query-filter-state.svelte.ts`, and `filter-chips/`.
-  Subsets and adapters: DETAILS § Files.
+  More: DETAILS § Files.
 
 ## Must-knows
 
@@ -31,7 +31,7 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
 - **Three silent-failure traps**: count-only OFF re-runs via `runFromButton()`, ❌ not `scheduleSearch()` (a stale count
   stays); ❌ never swallow a `runQuery` rejection (it reads as "nothing matched"); ❌ never wipe state from a lifecycle
   hook (it survives unmount by design, `⌘N` being the ONLY sanctioned reset).
-- **Reopen re-derives results, not the empty state**: a restored NON-AI session sets `runOnMount`, AI must NOT (cost).
+- **Reopen re-derives results**: a restored NON-AI session sets `runOnMount`, AI must NOT (cost).
 - **The query field is a hand-assembled combobox, NOT a house/Ark `Combobox`** (Ark filters on one input; this needs
   two). Every key `RecentItemsPopover` claims must `stopPropagation()`; picking LOADS, never runs.
 - **The result rows are `#lib/ui/ColumnList`**, which owns the measured tracks, the cursor, and virtual scrolling.
@@ -42,9 +42,10 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
   Never gate the list on `isSearching` alone, or a live run hides every row it finds. Auto-apply takes `runQuery`, never
   the stream; Escape STOPS a run before closing, and `cancelLive()` answers ONCE per run, or a run whose terminal event
   never comes traps the dialog. DETAILS § Streaming.
+- **While typing, old rows stay until the next answer, ❗ as nobody's**: whatever acts on, counts, or reads out a row
+  asks `runner.rowsAreCurrent`. DETAILS § While typing.
 - **Every list PAGES** (30 rows, +200 as its end scrolls into view, `result-paging.ts`). `config.loadMore` re-asks the
-  LAST RUN's question, ❌ never re-reads `state` (an unrun edit would splice another query's rows in); a page only
-  appends unseen rows, by path. DETAILS § Paging.
+  LAST RUN's question, ❌ never re-reads `state`; a page only appends unseen rows, by path. DETAILS § Paging.
 - **AI mode never auto-applies** (cost); filename/regex do, behind `search.autoApply` (debounced, IME-gated). An AI
   translation overwrites `query` + `mode`, so `getLastAiPrompt()` holds what the user typed.
 - **Type-in-AI is leave-alone-if-null; size/date reset first. ❌ Don't "consistency-fix" this**: each AI run resets
@@ -52,5 +53,4 @@ Primitives shared by Search and Selection. Chips: `filter-chips/CLAUDE.md`. Cons
 - **The `AiPromptStrip` MIRRORS chip state, never the truth**; its first-person voice is a SANCTIONED
   no-first-person-copy exception.
 
-Nothing-to-run gating, the two `QueryResults` render gates, architecture, flows, and decisions: `DETAILS.md`. Read it
-before any non-trivial work here: editing, planning, reorganizing, or advising.
+Read `DETAILS.md` before any non-trivial work here: editing, planning, reorganizing, or advising.

@@ -45,9 +45,10 @@
      * (the dropdown's open flag + focus restore), `query-shortcuts.ts` (modifier-key routing),
      * and `result-actions.ts` (what ⏎ / clicks / footer buttons do with the results).
      */
-    import { onMount, onDestroy, tick } from 'svelte'
+    import { onMount, onDestroy, tick, untrack } from 'svelte'
     import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
     import { iconCacheVersion } from '#lib/icon-cache.js'
+    import { dependOn } from '#lib/utils/reactivity.js'
     import QueryBar from './QueryBar.svelte'
     import ModeChips from './ModeChips.svelte'
     import FilterChips from './filter-chips/FilterChips.svelte'
@@ -59,7 +60,9 @@
     import { deriveEnterAction, type SearchMode } from './query-filter-state.svelte'
     import type { QueryDialogConfig } from './query-dialog-config'
     import { hasRunnableQuery, shouldShowRunHint } from './query-gates'
+    import type { QueryResultsAPI } from './query-results-api'
     import { createQueryRunner } from './query-runner.svelte'
+    import { createSearchingNote } from './searching-note.svelte'
     import { createRecentPopover } from './recent-popover.svelte'
     import { routeModifierShortcut } from './query-shortcuts'
     import { queryKeyAria, queryKeyLabel } from './query-keys'
@@ -72,7 +75,6 @@
     } from './result-actions'
     import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
-    import type { ColumnListCursorKeyOptions } from '#lib/ui/column-list-types.js'
     import Switch from '#lib/ui/Switch.svelte'
     import Button from '#lib/ui/Button.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
@@ -87,18 +89,6 @@
     /* eslint-disable prefer-const -- $props destructuring keeps types clean with const */
     let { config }: Props = $props()
     /* eslint-enable prefer-const */
-
-    /** Shape of the `bind:this` ref for `QueryResults.svelte` — only the exported method we call. */
-    interface QueryResultsAPI {
-        scrollCursorIntoView(): void
-        cursorTarget(event: KeyboardEvent, from: number, options?: ColumnListCursorKeyOptions): number | null
-        // The query field is a combobox over the result list: focus stays in the field while
-        // ↑/↓ move the cursor, so the cursor row reaches a screen reader only as its
-        // `aria-activedescendant`. All three read through `QueryResults`, which owns the list.
-        readonly listboxId: string
-        isListShown(): boolean
-        cursorOptionId(): string | undefined
-    }
 
     let queryInputElement: HTMLInputElement | undefined = $state()
     let dialogElement: HTMLDivElement | undefined = $state()
@@ -140,7 +130,8 @@
         getAnchor: () => queryFieldElement,
         onActivate: (entry) => {
             config.onActivateRecent(entry)
-            runner.setHasSearched(false) // It's loaded, not run, so the list mustn't say nothing matched.
+            // Loaded, not run: no rows, no "nothing matched", and nothing still out may answer for it.
+            runner.forgetRun()
             // D8: hand ⏎ back to "run-search" so the very next Enter runs the loaded query.
             config.state.setLastDialogEvent('query-edited')
         },
@@ -203,9 +194,18 @@
     const enterAction = $derived(
         deriveEnterAction({
             lastEvent: config.state.getLastDialogEvent(),
-            resultsCount: results.length,
+            resultsCount: runner.rowsAreCurrent ? results.length : 0,
         }),
     )
+
+    const searchingNote = createSearchingNote(() => isSearching)
+
+    // The pane's folder or drive can change under the dialog with no edit here to notice it.
+    $effect.pre(() => {
+        const extras = config.filterChipsExtras
+        dependOn(mode, extras.scope, extras.defaultScope.path, extras.scopePresets.volumeRoot)
+        untrack(runner.dropRowsFromElsewhere)
+    })
 
     const showRunHint = $derived(
         shouldShowRunHint({
@@ -467,6 +467,7 @@
         config.state.switchMode(newMode)
         // Switching mode preserves the typed query; only re-trigger auto-apply for non-AI modes.
         if (newMode !== 'ai') searchAfterFilterEdit()
+        else runner.dropRowsFromElsewhere()
     }
 
     /**
@@ -474,14 +475,12 @@
      * still inside its auto-apply debounce answers first: the set is the one the bar asks for.
      */
     function runPrimaryAction(): void {
-        const settling = runner.settleAutoApply()
-        if (!settling) {
-            activatePrimary(config)
-            return
+        const act = (): void => {
+            if (!unmounted && runner.rowsAreCurrent) activatePrimary(config)
         }
-        void settling.then(() => {
-            if (!unmounted) activatePrimary(config)
-        })
+        const settling = runner.settleAutoApply()
+        if (settling) void settling.then(act)
+        else act()
     }
 
     /** New query, the mode chips, the Enter combinations, recent items, the numbered modes: `query-shortcuts.ts`. */
@@ -534,7 +533,7 @@
         })
         if (next === undefined || next === null) return false
         e.preventDefault()
-        if (next < 0) return true
+        if (next < 0 || !runner.rowsAreCurrent) return true
         const from = config.state.getCursorIndex()
         // ↓ off the last row wraps to the top, but only off the list's REAL end. With more
         // rows to come it holds on the last one, which has already asked for them.
@@ -548,6 +547,7 @@
 
     /** Mouse hover writes the cursor so mouse + keyboard share one cursor (cursor model). */
     function handleHover(index: number): void {
+        if (!runner.rowsAreCurrent) return
         const r = config.state.getResults()
         if (index < 0 || index >= r.length) return
         if (config.state.getCursorIndex() !== index) {
@@ -588,6 +588,7 @@
     }
 
     function openRowMenu(entry: SearchResultEntry): void {
+        if (!runner.rowsAreCurrent) return
         config.onRowMenu(entry)
     }
 
@@ -602,9 +603,11 @@
         {#if config.secondaryAction}
             <Button
                 variant="secondary"
-                disabled={config.inputsDisabled || results.length === 0}
+                disabled={config.inputsDisabled ||
+                    results.length === 0 ||
+                    (searchingNote.isDue && !runner.rowsAreCurrent)}
                 onclick={() => {
-                    activateSecondaryAtCursor(config)
+                    if (runner.rowsAreCurrent) activateSecondaryAtCursor(config)
                 }}
                 tooltipContent={config.secondaryAction.tooltip}
                 keyHint={enterAction === 'go-to-file' ? queryKeyLabel(config.secondaryAction.shortcut) : undefined}
@@ -763,7 +766,11 @@
         />
 
         {#if config.resultsNotice}
-            {@render config.resultsNotice({ hasSearched: runner.hasSearched, rerun: runner.runFromButton })}
+            {@render config.resultsNotice({
+                hasSearched: runner.hasSearched,
+                rowsAreCurrent: runner.rowsAreCurrent,
+                rerun: runner.runFromButton,
+            })}
         {/if}
 
         <!-- Zone 3: the results. `.results-container` inside is the only `flex: 1 1 auto`
@@ -776,6 +783,9 @@
             isIndexReady={config.isIndexReady}
             {isSearching}
             hasSearched={runner.hasSearched}
+            answerDue={runner.answerDue}
+            rowsAreCurrent={runner.rowsAreCurrent}
+            searchingIsSlow={searchingNote.isDue}
             {query}
             {sizeFilter}
             {dateFilter}
@@ -794,7 +804,7 @@
             aiBlocked={config.aiBlocked ?? false}
             showPathColumn={config.showPathColumn}
             onResultClick={(index: number) => {
-                activateResultAt(config, index)
+                if (runner.rowsAreCurrent) activateResultAt(config, index)
             }}
             onHover={handleHover}
             onPickExample={pickExample}

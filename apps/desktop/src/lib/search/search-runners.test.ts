@@ -236,3 +236,24 @@ describe('a search by tag', () => {
     expect(await sent()).not.toHaveProperty('tags')
   })
 })
+
+describe('the notes beside the rows', () => {
+  const hiding = (count: number) => ({ entries: [], totalCount: 0, targetVolumeId: 'root', hiddenInSystemDirs: count })
+
+  it('stay until the next answer, and go when it fails', async () => {
+    const runners = makeRunners()
+    setQuery('report')
+    searchFiles.mockResolvedValueOnce(hiding(5))
+    await runners.runQuery({ limit: 30 })
+
+    searchFiles.mockResolvedValueOnce(hiding(2))
+    const next = runners.runQuery({ limit: 30 })
+    expect(getHiddenInSystemDirs()).toBe(5)
+    await next
+    expect(getHiddenInSystemDirs()).toBe(2)
+
+    searchFiles.mockRejectedValueOnce(new Error('no'))
+    await expect(runners.runQuery({ limit: 30 })).rejects.toThrow()
+    expect(getHiddenInSystemDirs()).toBe(0)
+  })
+})

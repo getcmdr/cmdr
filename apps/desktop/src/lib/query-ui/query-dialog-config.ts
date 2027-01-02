@@ -214,6 +214,11 @@ export interface ResultsNoticeContext {
    */
   hasSearched: boolean
   /**
+   * Whether the rows on screen answer what the bar asks. While typing they can be the
+   * question's before, and a count that came with them has to go quiet.
+   */
+  rowsAreCurrent: boolean
+  /**
    * Re-runs the current query the way the ⏎ button does. For a notice whose action
    * changes a filter (Search's "Show them" under hidden matches): changing it alone
    * would leave the user looking at the answer that prompted the click.
@@ -361,7 +366,7 @@ export interface QueryDialogConfig<E = unknown> {
   loadMore: (page: QueryPage) => Promise<QueryAnswer | null>
 
   /**
-   * The bar emptied with no filter standing, so the runner dropped the results. A consumer
+   * The runner dropped the results (the bar emptied, or the mode, scope, or drive changed). A consumer
    * that remembers the run behind them for `loadMore` forgets it here.
    */
   onResultsCleared?: () => void

@@ -451,7 +451,7 @@
     })
 </script>
 
-{#snippet resultsNotices({ hasSearched, rerun }: ResultsNoticeContext)}
+{#snippet resultsNotices({ hasSearched, rowsAreCurrent, rerun }: ResultsNoticeContext)}
     <!-- The wait, and then the verdict. `hasSearched` retires the hint the moment
          `QueryResults` starts speaking for the same wait itself, so the dialog never
          says it twice. -->
@@ -470,6 +470,7 @@
          the toggle off, then the same run again. -->
     <HiddenMatchesNotice
         count={getHiddenInSystemDirs()}
+        isCurrent={rowsAreCurrent}
         folderListTooltip={lifecycle.systemDirExcludeTooltip}
         onShow={() => {
             setExcludeSystemDirs(false)
