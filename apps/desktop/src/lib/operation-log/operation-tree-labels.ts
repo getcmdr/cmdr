@@ -151,7 +151,10 @@ export function treeRowTips(row: OperationTreeRow, kind: OpKind, mayBeDeletedFor
   if (mayBeDeletedForGood && row.outcome === 'done' && row.role !== 'contents' && row.otherEnd === null) {
     tips.push(tString('operationLog.tree.mayBeDeletedForGood'))
   }
-  if (row.unexpandable !== null) tips.push(tString(unexpandableNotice(row.unexpandable)))
+  // A folder that was empty when it was made, kept because something has arrived since: "was empty"
+  // right after "still holds items" reads as a contradiction.
+  const keptAsNotEmpty = row.unexpandable === 'empty' && row.skipReason === 'dirNotEmpty'
+  if (row.unexpandable !== null && !keptAsNotEmpty) tips.push(tString(unexpandableNotice(row.unexpandable)))
   if (row.otherEnd !== null) {
     const path = displayPath(row.otherEnd)
     tips.push(

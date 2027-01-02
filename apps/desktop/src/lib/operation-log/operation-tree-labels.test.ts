@@ -138,6 +138,13 @@ describe('treeRowTips', () => {
     const capped = folderRow(1, { expandable: false, unexpandable: 'capped' })
     expect(treeRowTips(capped, 'trash')[0]).toContain('this operation held a folder of over 50,000 files')
   })
+
+  it('never calls a folder empty beside saying that it still holds items', () => {
+    const empty = { expandable: false, unexpandable: 'empty' } as const
+    expect(treeRowTips(folderRow(1, empty), 'createFolder')).toEqual(['This folder was empty.'])
+    const kept = folderRow(1, { ...empty, outcome: 'skipped', skipReason: 'dirNotEmpty' })
+    expect(treeRowTips(kept, 'createFolder')).toEqual(['This folder still holds items, so Cmdr kept it.'])
+  })
 })
 
 describe('the words never blame the person or reach for "error" and "failed"', () => {
