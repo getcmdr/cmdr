@@ -37,7 +37,7 @@ gh release edit v0.61.0 --latest
 
 ## Cmdr_0.61.0_security-advisories.json.sig 2a995dbb8e5a885cefc590e581717cac65d6623ba036a1f2fbc5e4212510c476
 
-## Cmdr_0.61.0_x64-setup.exe 38b0ab48f6b47ef018d56d79758e14cc5fa18be089fd50e1edc3d8aa0fb27e7b
+## Cmdr_0.61.0_x64-setup.exe e13daf337ed2b192feaefe716e4edda384d2319c471039b76681357dc88e5b8b
 
 ## Cmdr_0.61.0_x64-setup.exe.sig 60618f35e4d695d6b9b366c381eb150ab06d48577332d0ed9ebefe5bb2a384f1
 
@@ -45,18 +45,18 @@ gh release edit v0.61.0 --latest
 
 ## Cmdr_0.61.0_x64.pdb e198895bf8f93fabe4219c9f9725efb840396db26d623b92871458ebdbf4276a
 
-## checksums.txt 8c077a512c999ded648b92e2bbe8956ea2ef02b33df4e7f6969c4c188cc68da8
+## checksums.txt 697b024e238305c1bb140e50616ed3df166b25b1c0d586a637e2869cd2a434da
 bcd899796479d2edca05d947801bf9bc059aa96bc90057b2370a4156a735ee7c  Cmdr_0.61.0_aarch64.dmg
 729582e883d080a470a6159e5523d33d1922b468ac49f76d723080c16b7efb1d  Cmdr_0.61.0_universal.dmg
 4de0136d0edd7f3ac12e946aca01cc5291f8868130b1f7892328d1387640c0c5  Cmdr_0.61.0_universal.pkg
-38b0ab48f6b47ef018d56d79758e14cc5fa18be089fd50e1edc3d8aa0fb27e7b  Cmdr_0.61.0_x64-setup.exe
+e13daf337ed2b192feaefe716e4edda384d2319c471039b76681357dc88e5b8b  Cmdr_0.61.0_x64-setup.exe
 5993ceea6f1f22132aea573b7d7eeb7d5ebc6a80f0abc726b5e4d43be6d1e893  Cmdr_0.61.0_x64.dmg
 1672a9ffeb7487e11739ca9e2e7f908210becb117e2323bc437e99f5d28a3806  Cmdr_0.61.0_x64.msix
 80632ea5b75e296d02dc0c75bf1e97f294796c717b2a3bbe733dca86fb015b79  cmdr-group-policy-0.61.0.zip
 
 ## cmdr-group-policy-0.61.0.zip 80632ea5b75e296d02dc0c75bf1e97f294796c717b2a3bbe733dca86fb015b79
 
-## latest.json 290f404e63ab586fce16326468fb6f93e8bcc10b7ee359712b3e6837e669be63
+## latest.json 241282288ed614fca144ad4e270a50f195b56b00142519e78a134db39788ac3c
 {
   "version": "0.61.0",
   "dmgSizes": {
@@ -118,7 +118,7 @@ bcd899796479d2edca05d947801bf9bc059aa96bc90057b2370a4156a735ee7c  Cmdr_0.61.0_aa
       "arch": "x86_64",
       "kind": "nsis",
       "file": "Cmdr_0.61.0_x64-setup.exe",
-      "size": 60785
+      "size": 60831
     },
     {
       "os": "windows",

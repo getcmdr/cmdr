@@ -173,6 +173,8 @@ export const appAnswers = {
   getLicenseStatus: () => ({ type: 'personal', showCommercialReminder: false }),
   needsLicenseValidation: off,
   getManagedLicenseState: none,
+  // A page bundles no notices file, so the Acknowledgements link opens the one on GitHub.
+  getThirdPartyNoticesPath: none,
   getUpdateTerms: none,
   getManagedPolicy: () => ({
     managed: false,

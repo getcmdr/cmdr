@@ -39,6 +39,8 @@ import (
 
 // Version is the llama.cpp release version.
 // Check for new versions at: https://github.com/ggml-org/llama.cpp/releases
+// A bump fails `pnpm check third-party-notices` until its credits are re-read against the new
+// release: `scripts/check/checks/DETAILS.md` § Vendored credits.
 const Version = "b7815"
 
 // ExpectedSHA256 checksum of the upstream release archive.

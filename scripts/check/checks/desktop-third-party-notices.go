@@ -78,8 +78,8 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 	// Missing is a legitimate first-run state, not an error.
 	original, _ := os.ReadFile(noticesPath)
 
-	// First, since it's only a file read: a broken credit fails before cargo-about runs.
-	vendored, err := loadVendoredCredits(ctx.RootDir)
+	// First, since these only read files: a broken credit fails before cargo-about runs.
+	vendored, licenses, err := loadHandKeptLists(ctx.RootDir)
 	if err != nil {
 		return CheckResult{}, err
 	}
@@ -89,7 +89,7 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 		return CheckResult{}, err
 	}
 
-	rust, err := collectRustCrates(ctx, cargoAboutDir)
+	rust, err := collectRustCrates(ctx, cargoAboutDir, licenses)
 	if err != nil {
 		return CheckResult{}, err
 	}
@@ -98,7 +98,11 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 	if ambiguities := findLicenseAmbiguities(rust.crateList(), pinnedCrates()); len(ambiguities) > 0 {
 		return CheckResult{}, licenseAmbiguityError(ambiguities)
 	}
-	npm, err := collectNpmPackages(ctx)
+	npm, npmTexts, err := collectNpmPackages(ctx, licenses)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	texts, err := joinLicenseTexts(rust.texts, npmTexts, vendoredTexts(vendored))
 	if err != nil {
 		return CheckResult{}, err
 	}
@@ -106,7 +110,7 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 	packagesPath := filepath.Join(ctx.RootDir, packagesJSONPath)
 	originalPackages, _ := os.ReadFile(packagesPath)
 
-	generated := renderNotices(rust, npm, vendored)
+	generated := renderNotices(rust.packages, npm, vendored, texts)
 	generatedPackages, err := renderPackagesJSON(rust.packages, npm, vendored)
 	if err != nil {
 		return CheckResult{}, err
@@ -114,8 +118,7 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 
 	changed := !bytes.Equal(generated, original) || !bytes.Equal(generatedPackages, originalPackages)
 
-	summary := fmt.Sprintf("%d Rust crates, %d npm packages, %d vendored credits, %d license texts",
-		len(rust.packages), len(npm), len(vendored), len(rust.texts))
+	summary := noticesSummary(rust.packages, npm, vendored, texts, licenses)
 
 	if ctx.CI && changed {
 		// A duplicate the scan above can't see (a file name outside
@@ -143,6 +146,26 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 		return SuccessWithChanges(fmt.Sprintf("%s regenerated (%s)", NoticesFileName, summary)), nil
 	}
 	return Success(fmt.Sprintf("%s in sync (%s)", NoticesFileName, summary)), nil
+}
+
+// loadHandKeptLists reads the vendored credits and the license texts packages don't ship.
+func loadHandKeptLists(rootDir string) ([]vendoredCredit, *packageLicenses, error) {
+	vendored, err := loadVendoredCredits(rootDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	licenses, err := loadPackageLicenses(rootDir)
+	return vendored, licenses, err
+}
+
+// noticesSummary counts what the notices credit, and names hand-kept texts nothing needs anymore.
+func noticesSummary(rust, npm []attributedPackage, vendored []vendoredCredit, texts []licenseText, licenses *packageLicenses) string {
+	summary := fmt.Sprintf("%d Rust crates, %d npm packages, %d vendored credits, %d license texts, %d packages naming no copyright holder",
+		len(rust), len(npm), len(vendored), len(texts), unnamedPackages(texts))
+	if unused := licenses.unused(); len(unused) > 0 {
+		summary += fmt.Sprintf("; %s no longer needs its entry for %s", packageLicensesPath, strings.Join(unused, ", "))
+	}
+	return summary
 }
 
 // firstDifference names the first line where a committed generated file and a fresh
@@ -224,7 +247,11 @@ type licenseText struct {
 	// that moved for no visible reason.
 	SourcePath string
 	UsedBy     []string
-	sortKey    string
+	// NoHolder marks the license's standard text with its copyright line left
+	// blank, and Authors what those packages' manifests say instead.
+	NoHolder bool
+	Authors  []string
+	sortKey  string
 }
 
 // crateClarification pins which file(s) a crate's notice text is read from.
@@ -444,7 +471,8 @@ type aboutPackage struct {
 	Repository string `json:"repository"`
 	Homepage   string `json:"homepage"`
 	// ManifestPath locates the crate's sources for the license-ambiguity scan.
-	ManifestPath string `json:"manifest_path"`
+	ManifestPath string   `json:"manifest_path"`
+	Authors      []string `json:"authors"`
 }
 
 type aboutOutput struct {
@@ -464,7 +492,7 @@ type aboutOutput struct {
 	} `json:"crates"`
 }
 
-func collectRustCrates(ctx *CheckContext, cargoAboutDir string) (rustCollection, error) {
+func collectRustCrates(ctx *CheckContext, cargoAboutDir string, licenses *packageLicenses) (rustCollection, error) {
 	tauriDir := filepath.Join(ctx.RootDir, "apps", "desktop", "src-tauri")
 
 	configPath, err := writeAboutConfig(ctx.RootDir)
@@ -508,7 +536,7 @@ func collectRustCrates(ctx *CheckContext, cargoAboutDir string) (rustCollection,
 			License: crate.License,
 			URL:     firstNonEmpty(crate.Package.Repository, crate.Package.Homepage),
 		})
-		sources := &crateSources{name: crate.Package.Name, version: crate.Package.Version, expression: crate.License}
+		sources := &crateSources{name: crate.Package.Name, version: crate.Package.Version, expression: crate.License, authors: crate.Package.Authors}
 		if crate.Package.ManifestPath != "" {
 			sources.dir = filepath.Dir(crate.Package.ManifestPath)
 		}
@@ -546,15 +574,11 @@ func collectRustCrates(ctx *CheckContext, cargoAboutDir string) (rustCollection,
 	if collection.texts, err = shareLicenseTexts(collection.texts); err != nil {
 		return rustCollection{}, err
 	}
-	for i := range collection.texts {
-		text := &collection.texts[i]
-		text.sortKey = text.ID + "\x00" + strings.Join(text.UsedBy, ",")
+	if collection.texts, err = nameCopyrightHolders(collection.texts, collection.crates, licenses); err != nil {
+		return rustCollection{}, err
 	}
 
 	sortPackages(collection.packages)
-	sort.Slice(collection.texts, func(i, j int) bool {
-		return collection.texts[i].sortKey < collection.texts[j].sortKey
-	})
 	return collection, nil
 }
 
@@ -681,7 +705,7 @@ func renderClarifications() string {
 
 // --- rendering ---
 
-func renderNotices(rust rustCollection, npm []attributedPackage, vendored []vendoredCredit) []byte {
+func renderNotices(rust, npm []attributedPackage, vendored []vendoredCredit, texts []licenseText) []byte {
 	var b strings.Builder
 
 	b.WriteString("# Third-party notices\n\n")
@@ -691,27 +715,35 @@ func renderNotices(rust rustCollection, npm []attributedPackage, vendored []vend
 	b.WriteString("Questions about licenses or open source in Cmdr: write to <legal@getcmdr.com>. How we handle them is in\n")
 	b.WriteString("`docs/open-source-policy.md`.\n\n")
 	b.WriteString("Generated by `pnpm check third-party-notices` from `Cargo.lock`, `pnpm-lock.yaml`, and the hand-kept\n")
-	b.WriteString("`" + vendoredCreditsPath + "`. Don't edit it by hand; edit that list or the generator at\n")
+	b.WriteString("`" + vendoredCreditsPath + "` and\n`" + packageLicensesPath + "`.\n")
+	b.WriteString("Don't edit it by hand; edit those lists or the generator at\n")
 	b.WriteString("`scripts/check/checks/desktop-third-party-notices.go` instead.\n\n")
 
-	fmt.Fprintf(&b, "- Rust crates: %d\n", len(rust.packages))
+	fmt.Fprintf(&b, "- Rust crates: %d\n", len(rust))
 	fmt.Fprintf(&b, "- npm packages: %d\n", len(npm))
 	fmt.Fprintf(&b, "- Icons and other files: %d\n", len(vendored))
-	fmt.Fprintf(&b, "- Distinct license texts: %d\n\n", len(rust.texts))
+	fmt.Fprintf(&b, "- Distinct license texts: %d\n\n", len(texts))
 
 	writeVendoredSection(&b, vendored)
-	writePackageSection(&b, "Rust crates", rust.packages)
+	writePackageSection(&b, "Rust crates", rust)
 	writePackageSection(&b, "npm packages", npm)
 
 	b.WriteString("## License texts\n\n")
 	b.WriteString("Each distinct text is reproduced once, with the packages it covers and the file it was read from.\n")
 	b.WriteString("Many differ only in their copyright line, which is exactly what these licenses require to be\n")
 	b.WriteString("carried along.\n\n")
-	for _, text := range rust.texts {
+	for _, text := range texts {
 		fmt.Fprintf(&b, "### %s\n\n", text.ID)
 		fmt.Fprintf(&b, "Covers: %s\n\n", strings.Join(text.UsedBy, ", "))
 		if text.SourcePath != "" {
 			fmt.Fprintf(&b, "Text from: `%s`\n\n", text.SourcePath)
+		}
+		if text.NoHolder {
+			b.WriteString("These packages name no copyright holder that we could find, so this is the license's standard text with\n")
+			b.WriteString("its copyright line left blank.\n\n")
+		}
+		if len(text.Authors) > 0 {
+			fmt.Fprintf(&b, "Authors, as the packages list them: %s\n\n", strings.Join(text.Authors, "; "))
 		}
 		b.WriteString("```text\n")
 		b.WriteString(strings.TrimRight(text.Text, "\n"))

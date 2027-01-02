@@ -32,11 +32,11 @@ tap bump) would break a release.
   - **Formatting.** The same whole-repo commands as the CI lanes. If they'd fail, it formats those files and commits
     them as `style: apply formatter output`.
   - **License notices** (`scripts/git-hooks/prepush_checks.go`, through the check runner). When the pushed range changes
-    `Cargo.lock`, `pnpm-lock.yaml`, `deny.toml`, or the vendored credits, it runs `desktop-third-party-notices`
-    (`--fresh`, about a minute) and commits a rewritten `THIRD-PARTY-NOTICES.md` or `third-party-packages.gen.json` as
-    `chore(deps): regenerate third-party notices`. Stale notices turned `main` red 26 times in three months
-    (`docs/notes/ci-health-2026-10.md`). The range is remote tip..pushed commit; for a new branch, or a remote tip this
-    clone doesn't have, it's what the pushed commit adds over every remote-tracking ref
+    `Cargo.lock`, `pnpm-lock.yaml`, `deny.toml`, or the hand-kept credits and license texts, it runs
+    `desktop-third-party-notices` (`--fresh`, about a minute) and commits a rewritten `THIRD-PARTY-NOTICES.md` or
+    `third-party-packages.gen.json` as `chore(deps): regenerate third-party notices`. Stale notices turned `main` red 26
+    times in three months (`docs/notes/ci-health-2026-10.md`). The range is remote tip..pushed commit; for a new branch,
+    or a remote tip this clone doesn't have, it's what the pushed commit adds over every remote-tracking ref
     (`git log <sha> --not --remotes`).
 
   Both run when a pushed commit **is** the checked-out `HEAD` commit, whatever the refs are called, since that's when

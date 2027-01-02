@@ -29,7 +29,8 @@ var noticesInputs = map[string]bool{
 	"Cargo.lock":     true,
 	"pnpm-lock.yaml": true,
 	"deny.toml":      true,
-	"scripts/check/checks/third-party-vendored.json": true,
+	"scripts/check/checks/third-party-vendored.json":         true,
+	"scripts/check/checks/third-party-package-licenses.json": true,
 }
 
 // checkRunner runs the repo's check runner with args and returns its combined output.

@@ -1,0 +1,144 @@
+{
+  "comment": "License texts for crates and npm packages that ship without a usable one, each read from the package's own repo or release, never written from memory. `packages` takes a name, or `name version` where versions differ. A license file the package ships itself wins over this list. Rules: scripts/check/checks/DETAILS.md § License texts a package doesn't ship.",
+  "texts": [
+    {
+      "packages": ["@ark-ui/svelte"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/ark-ui-svelte.txt",
+      "source": "https://github.com/chakra-ui/ark/blob/378fc519d3d4b4ece4b4cf69c0995b537b412cae/LICENSE"
+    },
+    {
+      "packages": ["alloc-stdlib"],
+      "license": "BSD-3-Clause",
+      "file": "scripts/check/checks/third-party-licenses/packages/alloc-stdlib.txt",
+      "source": "https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE"
+    },
+    {
+      "packages": ["awaitable-error"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/awaitable-error.txt",
+      "source": "https://github.com/NobodyXu/awaitable/blob/637d6b1bffdae213d2132f4554d95e98be4d5318/LICENSE"
+    },
+    {
+      "packages": ["binrw", "binrw_derive"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/binrw.txt",
+      "source": "https://github.com/jam1garner/binrw/blob/db9ef7bece9525057001edd260439fa2748287df/LICENSE"
+    },
+    {
+      "packages": [
+        "block2 0.5.1",
+        "objc-sys",
+        "objc2 0.5.2",
+        "objc2-app-kit 0.2.2",
+        "objc2-foundation 0.2.2",
+        "objc2-web-kit 0.2.2"
+      ],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/objc2-0.5.txt",
+      "source": "https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt"
+    },
+    {
+      "packages": ["brotli-decompressor"],
+      "license": "BSD-3-Clause",
+      "file": "scripts/check/checks/third-party-licenses/packages/brotli-decompressor.txt",
+      "source": "https://docs.rs/crate/brotli-decompressor/6.4.2/source/LICENSE"
+    },
+    {
+      "packages": ["delegate"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/delegate.txt",
+      "source": "https://github.com/kobzol/rust-delegate/blob/b129d4cbf4cc499eff7743365dcb0fe5d8d2e820/LICENSE-MIT"
+    },
+    {
+      "packages": ["dlopen2", "dlopen2_derive"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/dlopen2.txt",
+      "source": "https://github.com/OpenByteDev/dlopen2/blob/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE"
+    },
+    {
+      "packages": ["Inflector"],
+      "license": "BSD-2-Clause",
+      "file": "scripts/check/checks/third-party-licenses/packages/inflector.txt",
+      "source": "https://github.com/whatisinternet/inflector/blob/a4a95eac75043f4bffb127c7c8ec886b5b106053/LICENSE.md"
+    },
+    {
+      "packages": ["instant-clip-tokenizer"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/instant-clip-tokenizer.txt",
+      "source": "https://github.com/instant-labs/instant-clip-tokenizer/blob/1744064fbbc5345ba89f4999ecff23a4d169ab2d/LICENSE"
+    },
+    {
+      "packages": ["integer-sqrt"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/integer-sqrt.txt",
+      "source": "https://github.com/derekdreery/integer-sqrt-rs/blob/282d0d4e26fd41d888894f5578b9d7553f7be0c8/LICENSE-MIT"
+    },
+    {
+      "packages": ["libappindicator-sys"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/libappindicator-sys.txt",
+      "source": "https://github.com/tauri-apps/libappindicator-rs/blob/d9cfa26a20f9f1f91869d0253acd7d5adeda9999/LICENSE-MIT"
+    },
+    {
+      "packages": ["lofty", "lofty_attr", "ogg_pager"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/lofty.txt",
+      "source": "https://github.com/Serial-ATA/lofty-rs/blob/bdd04c1ee9e89ed1972a8eb9bf6320746748f896/LICENSE-MIT"
+    },
+    {
+      "packages": ["mac-notification-sys"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/mac-notification-sys.txt",
+      "source": "https://github.com/h4llow3En/mac-notification-sys/blob/84e2028314b03e481a7f6890973a992b0c733301/LICENSE-MIT"
+    },
+    {
+      "packages": ["openssh-sftp-protocol-error"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/awaitable-error.txt",
+      "source": "https://github.com/openssh-rust/openssh-sftp-client/blob/8ef16040b12736202cb672550886d60df2efd747/LICENSE"
+    },
+    {
+      "packages": ["rustic_core"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/rustic-core.txt",
+      "source": "https://github.com/rustic-rs/rustic_core/blob/cf55e9d274205774585bfed844cb23d1391cf76a/LICENSE-MIT"
+    },
+    {
+      "packages": ["siphasher"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/siphasher.txt",
+      "source": "https://docs.rs/crate/siphasher/1.0.3/source/COPYING"
+    },
+    {
+      "packages": ["specta", "specta-macros", "specta-serde", "specta-tags", "specta-typescript"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/specta.txt",
+      "source": "https://github.com/specta-rs/specta/blob/b7c56762fa56dff8d56675c5041a72362125e4ab/LICENSE"
+    },
+    {
+      "packages": ["tauri-plugin"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/tauri-plugin.txt",
+      "source": "https://github.com/tauri-apps/tauri/blob/9379ff12ec0d87b969bb3e845acc5e34f19f5b31/LICENSE-MIT"
+    },
+    {
+      "packages": ["tauri-specta", "tauri-specta-macros"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/tauri-specta.txt",
+      "source": "https://github.com/specta-rs/tauri-specta/blob/de67c3009b3a8c20f43ae499bffadf5e03180dd3/LICENSE"
+    },
+    {
+      "packages": ["webview2-com", "webview2-com-macros", "webview2-com-sys"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/webview2-com.txt",
+      "source": "https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE"
+    },
+    {
+      "packages": ["zune-inflate"],
+      "license": "MIT",
+      "file": "scripts/check/checks/third-party-licenses/packages/zune-inflate.txt",
+      "source": "https://github.com/etemesi254/zune-image/blob/a9e2feeb0e51fe5b8142e7dea0735ec19ccd36ee/LICENSE-MIT"
+    }
+  ]
+}

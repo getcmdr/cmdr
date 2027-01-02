@@ -20,6 +20,8 @@ func completeCredit(t *testing.T, root string) vendoredCredit {
 	if err := os.WriteFile(full, []byte("<svg/>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	licenseText := thirdPartyLicensesDir + "/vendored/cc-by-4.0.txt"
+	writeLicenseText(t, root, licenseText, "Attribution 4.0 International\n")
 	return vendoredCredit{
 		Name:       "selfh.st icons",
 		Author:     "selfh.st",
@@ -28,6 +30,20 @@ func completeCredit(t *testing.T, root string) vendoredCredit {
 		URL:        "https://github.com/selfhst/icons",
 		Changes:    "None.",
 		Files:      []string{path},
+
+		LicenseTexts: []string{licenseText},
+	}
+}
+
+// writeLicenseText writes a license text, or any other repo-relative file, under root.
+func writeLicenseText(t *testing.T, root, file, text string) {
+	t.Helper()
+	full := filepath.Join(root, filepath.FromSlash(file))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -212,7 +228,7 @@ func TestRenderNoticesCreditsVendoredMaterialInFull(t *testing.T) {
 		Changes:    "Recolored to the Android green.",
 		Files:      []string{"icons/a.svg", "icons/b.svg"},
 	}
-	out := string(renderNotices(rustCollection{}, nil, []vendoredCredit{credit}))
+	out := string(renderNotices(nil, nil, []vendoredCredit{credit}, nil))
 
 	for _, needle := range []string{
 		"- Icons and other files: 1",
@@ -223,6 +239,55 @@ func TestRenderNoticesCreditsVendoredMaterialInFull(t *testing.T) {
 	} {
 		if !strings.Contains(out, needle) {
 			t.Errorf("rendered notices missing %q, got:\n%s", needle, out)
+		}
+	}
+}
+
+// The binary we download can move to a new release without any credit changing
+// hands, so the credit holds on to the file that names the version.
+func TestValidateVendoredCreditsRejectsAVersionTheDownloadLeftBehind(t *testing.T) {
+	root := t.TempDir()
+	credit := completeCredit(t, root)
+	credit.Version, credit.VersionIn = "b7815", "scripts/download.go"
+	writeLicenseText(t, root, credit.VersionIn, `const Version = "b7815"`)
+	if err := validateVendoredCredits([]vendoredCredit{credit}, root); err != nil {
+		t.Fatalf("a matching version failed: %v", err)
+	}
+	writeLicenseText(t, root, credit.VersionIn, `const Version = "b9000"`)
+	err := validateVendoredCredits([]vendoredCredit{credit}, root)
+	if err == nil || !strings.Contains(err.Error(), `no longer names version "b7815"`) {
+		t.Errorf("a version bump left the credit behind: %v", err)
+	}
+}
+
+func TestValidateVendoredCreditsNeedsALicenseTextItCanShip(t *testing.T) {
+	root := t.TempDir()
+	for name, tc := range map[string]struct {
+		file, text, want string
+	}{
+		"none":          {"", "", "`license_texts` is empty"},
+		"empty":         {thirdPartyLicensesDir + "/a.txt", " \n", "is empty"},
+		"outside":       {"docs/a.txt", "MIT", "isn't under"},
+		"a code fence":  {thirdPartyLicensesDir + "/b.txt", "```", "code fence"},
+		"no such file":  {thirdPartyLicensesDir + "/c.txt", "", "isn't a file in the repo"},
+		"two in one id": {thirdPartyLicensesDir + "/d.txt", "MIT", ""},
+	} {
+		credit := completeCredit(t, root)
+		credit.License = "MIT AND ISC"
+		credit.LicenseTexts = nil
+		if tc.file != "" {
+			credit.LicenseTexts = []string{tc.file}
+			if tc.text != "" {
+				writeLicenseText(t, root, tc.file, tc.text)
+			}
+		}
+		err := validateVendoredCredits([]vendoredCredit{credit}, root)
+		if tc.want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: got %v, want %q", name, err, tc.want)
 		}
 	}
 }

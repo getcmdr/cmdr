@@ -13,6 +13,9 @@ import (
 	"unicode/utf16"
 )
 
+// noticesName is the third-party license file every build ships (`tauri.conf.json`'s resources).
+const noticesName = "THIRD-PARTY-NOTICES.md"
+
 // Expect is what a release's NSIS installer must say about itself: the release's version, and the
 // app's name and publisher as the repo's Tauri config has them (`ExpectFromRepo`).
 type Expect struct {
@@ -59,7 +62,8 @@ func ExpectFromRepo(root, version string) (Expect, error) {
 //     version and the publisher in its version resource, and there's at least one;
 //   - the script's uninstall entry, as far as its string table shows it: the
 //     `…\CurrentVersion\Uninstall\<product>` key, `DisplayVersion` and the version, and `Publisher`
-//     and the publisher.
+//     and the publisher;
+//   - the script installs the third-party notices (`noticesName`).
 //
 // It names the release's build, not its integrity: a hostile build stamps whatever it likes into
 // all three. What it catches is a stale or mixed-up bundle; what proves where the installer came
@@ -93,6 +97,9 @@ func Vet(path string, want Expect) error {
 		if !headerHasString(p.header, s) {
 			return fmt.Errorf("its script never writes %q, so its uninstall entry can't name %s %s by %s", s, want.ProductName, want.Version, want.Publisher)
 		}
+	}
+	if !headerHasString(p.header, noticesName) {
+		return fmt.Errorf("its script never writes %s, which the licenses of what's inside ask for", noticesName)
 	}
 	return nil
 }

@@ -18,6 +18,7 @@ mod release_date;
 #[cfg(all(test, debug_assertions))]
 mod rotation_rehearsal_test;
 mod status_listeners;
+mod third_party_notices;
 mod update_slot;
 mod update_terms;
 #[cfg(all(test, debug_assertions))]
@@ -39,6 +40,9 @@ pub use managed_activation::{ManagedLicenseChanged, on_managed_key_changed, star
 #[cfg(any(debug_assertions, feature = "playwright-e2e"))]
 pub(crate) use mock::mocks_ended_updates;
 pub use status_listeners::on_status_changed;
+#[cfg(test)]
+pub use third_party_notices::THIRD_PARTY_NOTICES;
+pub use third_party_notices::third_party_notices_path;
 pub use update_slot::UpdateTermsChanged;
 pub use update_terms::{
     HeldUpdateNote, UpdateTerms, choose_updates, learn_release_date, mark_update_question_shown, note_held_update,

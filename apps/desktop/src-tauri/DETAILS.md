@@ -229,6 +229,14 @@ Merge Patch (RFC 7396), in the CLI and again in tauri-build and `generate_contex
 override (the wrapper's instance config, the release's Finder-extension overlay), so an override still wins (verified on
 tauri-utils 2.10.2's config parser and tauri-cli 2.12.4's config loader, source read 2026-11-11).
 
+**`bundle.resources`** is shared, and each platform puts it in its own resource folder: `Cmdr.app/Contents/Resources/` on
+macOS, beside `Cmdr.exe` on Windows (`scripts/windows-package/msix.go` copies the same map into the Store package), and
+`/usr/lib/Cmdr/` in the deb, the rpm, and the AppImage. It holds `resources/ai/` and the repo root's
+`THIRD-PARTY-NOTICES.md`, which the licenses of what we ship ask to travel with the app (about 1.1 MB, 0.1 compressed).
+It's a map because a list files a path outside `src-tauri` under `_up_/_up_/_up_/`. ❌ Don't set `bundle.resources` in a
+platform file: a merge could drop the notices. `tauri_config.rs` fails when either happens, and `windows-package` and
+`vet-nsis` refuse a Windows package without the file.
+
 - **macOS**: the main window's overlay chrome (`titleBarStyle`, `trafficLightPosition`, `hiddenTitle`,
   `acceptFirstMouse`, which tauri-runtime-wry and wry apply only on macOS), `bundle.macOS` (signing identity,
   `minimumSystemVersion`, entitlements, extra bundle files), and `bundle.targets` `app`, `dmg`.

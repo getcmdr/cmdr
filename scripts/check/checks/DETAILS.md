@@ -24,7 +24,8 @@ recipe for adding one is § "Adding a new check". Only the layout rules live her
   auto-removing it). `macos-availability-selectors.json` is a sibling JSON that isn't an allowlist: it's the SDK's own
   answer, cached so the Linux CI lanes can enforce it (§ "macOS availability"). Neither is `third-party-vendored.json`,
   the hand-kept credit list `third-party-notices` merges into its outputs; its loader and validator live in
-  `third-party-vendored.go` (§ "Vendored credits").
+  `third-party-vendored.go` (§ "Vendored credits"), or `third-party-package-licenses.json` (§ "License texts a package
+  doesn't ship").
 - **Not every file here is a registry check.** `e2e-durations.go` is embedded in the two E2E checks (§ "E2E test
   duration flagger" has the why), `docs_graph.go` is a shared library behind both `docs-reachable` and the
   `--docs-graph` renderer in `../docs_graph_render.go`, and three files carve the Playwright lane into stages so
@@ -2825,28 +2826,62 @@ How it decides:
 
 ## Vendored credits
 
-`third-party-vendored.json` credits the third-party material Cmdr ships as files that no lockfile knows about: icon
-sets, fonts, code snippets copied in. Vendoring something means adding or extending its credit in the same commit.
-`third-party-notices` loads the list (`third-party-vendored.go`) before cargo-about runs, then merges it into both
-outputs: a full entry per credit at the top of `THIRD-PARTY-NOTICES.md`, and a `vendored` list in
+`third-party-vendored.json` credits the third-party material Cmdr ships that no lockfile knows about: icon sets, fonts,
+code snippets copied in, and the prebuilt `llama-server`. Vendoring something means adding or extending its credit in
+the same commit. `third-party-notices` loads the list (`third-party-vendored.go`) before cargo-about runs, then merges
+it into both outputs: a full entry per credit at the top of `THIRD-PARTY-NOTICES.md`, and a `vendored` list in
 `third-party-packages.gen.json` that the Acknowledgements dialog renders first, with the same row markup as the lockfile
 lists.
 
 Each credit carries `name`, `author`, `license` (an SPDX id), `license_url`, `url` (the source), `changes`, and `files`
-(repo-relative), plus an optional `version`. The dialog row shows name, version, license, and URL; the rest lives in the
-notices file.
+(repo-relative), `license_texts` (the license files to reproduce, under `third-party-licenses/`), plus an optional
+`version` and `version_in`. The dialog row shows name, version, license, and URL; the rest lives in the notices file.
 
 - **Why the extra fields**: CC BY 4.0 asks an attribution for the creator, the source, a link to the license, and
   whether the material was changed, and Apache 2.0 asks that a changed file be marked as changed. `changes` is required
   even when nothing changed, so "as published" is a statement rather than a forgotten field.
 - **Validation fails the check and lists every problem at once**: an empty required field, a `license` outside
   `vendoredLicenses` (it catches the README spelling, `CC BY 4.0`; add an id there when material under a new license
-  ships), two names equal ignoring case, an empty `files`, and a path that isn't a clean repo-relative file on disk. An
-  unknown field fails the parse, so a typo like `licence_url` doesn't read as a missing link.
+  ships; join several with `AND`), two names equal ignoring case, an empty `files` or `license_texts`, and a path that
+  isn't a clean repo-relative file on disk. An unknown field fails the parse, so a typo like `licence_url` doesn't read
+  as a missing link.
 - **A credited file must sit inside the check's `Inputs`**, or deleting it cache-skips the very check that fails on it.
   The registry entry lists `apps/desktop/src-tauri/src/menu/provider_logos/**` for today's logos, and
   `TestVendoredCreditsCoverOnlyFilesTheNoticesCheckFingerprints` fails on a credit for a file elsewhere until its glob
   is added.
+
+- **`llama-server` and what's inside it** (macOS build only). We ship upstream's prebuilt release, so its credits are
+  hand-kept, and `version_in` holds them to the release `apps/desktop/scripts/download-llama-server.go` names: a bump
+  there fails this check until somebody re-reads them. How, for release `<tag>`:
+  1. `llama-server --license` prints upstream's own list with the texts (llama.cpp, cpp-httplib, BoringSSL, JSON for
+     Modern C++ on `b7815`).
+  2. That list leaves out code which names its own license in a source file. In a checkout of `<tag>`, look through
+     `vendor/` for what `tools/server` and `tools/mtmd` include (stb_image, miniaudio, subprocess.h), and grep `src/`
+     and `ggml/src/` for `copyright` and `adapted from` (llamafile, YaRN, ggllm.cpp, all in `llama.cpp.txt`).
+  3. The binary also embeds a web page built from npm packages. Build `tools/server/webui` from its lockfile in a
+     container (`npm ci --ignore-scripts`, `vite build`) with a Rollup plugin whose `generateBundle` lists the client
+     chunks' `modules`, add the packages its CSS imports (Tailwind, tw-animate-css), and collect those packages' license
+     files. That's `llama.cpp-web-page.txt`.
+
+## License texts a package doesn't ship
+
+MIT, BSD, ISC, and Zlib ask for the copyright notice itself, and cargo-about gives a crate whose license file it can't
+find or recognize the SPDX template, which names nobody (ISC's names the wrong party).
+`desktop-third-party-notices-holders.go` replaces it, from the first source that has the text:
+
+1. **A license file in the crate's root.** cargo-about's detector passes over quite a few: every `windows-*` crate's
+   indented `license-mit`, the Tauri plugins' `LICENSE_MIT`, a file holding two licenses.
+2. **`third-party-package-licenses.json`**: texts read from the package's own repo at the commit the release was built
+   from (`.cargo_vcs_info.json` in the crate names it), each with its `source` link. An entry goes by name, so it
+   survives version bumps; use `"<name> <version>"` where versions differ (`objc2` 0.5 names a holder, 0.6 doesn't). ❌
+   Never write a name from memory, and never turn a manifest's `authors` into a copyright line: Cargo defines the field
+   as who made the package, which isn't who holds the rights.
+3. **Neither**: the standard text stays, the notices say that these packages name no copyright holder, and the
+   manifests' authors are listed as authors. The check's summary counts them.
+
+An entry nothing needs anymore is named in the summary and fails nothing, so a dependency bump never stops on it. npm
+packages take the same route, reading each installed copy; one with no text anywhere, under a license no crate left on
+its standard text, fails with what to do.
 
 ## Apps and check counts
 

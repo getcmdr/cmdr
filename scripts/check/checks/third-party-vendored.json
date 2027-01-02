@@ -8,7 +8,11 @@
       "license_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE",
       "url": "https://github.com/Templarian/MaterialDesign",
       "changes": "The `mdi:dropbox` icon, filled with Dropbox blue (`#0061fe`) and given an attribution comment.",
-      "files": ["apps/desktop/src-tauri/src/menu/provider_logos/dropbox.svg"]
+      "files": ["apps/desktop/src-tauri/src/menu/provider_logos/dropbox.svg"],
+      "license_texts": [
+        "scripts/check/checks/third-party-licenses/vendored/material-design-icons.txt",
+        "scripts/check/checks/third-party-licenses/vendored/apache-2.0.txt"
+      ]
     },
     {
       "name": "Material Symbols",
@@ -17,7 +21,8 @@
       "license_url": "https://github.com/google/material-design-icons/blob/master/LICENSE",
       "url": "https://github.com/google/material-design-icons",
       "changes": "The `material-symbols:android` icon, filled with Android green (`#3ddc84`) and given an attribution comment.",
-      "files": ["apps/desktop/src-tauri/src/menu/provider_logos/macdroid.svg"]
+      "files": ["apps/desktop/src-tauri/src/menu/provider_logos/macdroid.svg"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/apache-2.0.txt"]
     },
     {
       "name": "with icons",
@@ -26,7 +31,8 @@
       "license_url": "https://github.com/withevergrow/withicons/blob/main/LICENSE",
       "url": "https://github.com/withevergrow/withicons",
       "changes": "The `withicons:monitor` icon's outline, redrawn as a Svelte component with its screen filled in `currentColor` at reduced opacity, and given an attribution comment.",
-      "files": ["apps/desktop/src/lib/ui/icons/MonitorFilledIcon.svelte"]
+      "files": ["apps/desktop/src/lib/ui/icons/MonitorFilledIcon.svelte"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/with-icons.txt"]
     },
     {
       "name": "andrsrxn/icons",
@@ -35,7 +41,8 @@
       "license_url": "https://github.com/andrsrxn/icons/blob/main/LICENSE",
       "url": "https://github.com/andrsrxn/icons",
       "changes": "The `andrsrxn:bucket` icon as published, as a Svelte component with its `<g fill=\"none\">` wrapper's fill moved onto the `<svg>`, and given an attribution comment. The `andrsrxn:zip` icon, recolored as a Svelte component: its body tint made an opaque amber fill, the folded corner given a lighter fill, the zipper's pull filled brown, the outline thinned from 1.5 to 1.25, each part colored by a `--color-file-badge-*` token, and given an attribution comment.",
-      "files": ["apps/desktop/src/lib/ui/icons/BucketIcon.svelte", "apps/desktop/src/lib/ui/icons/ZipBadgeIcon.svelte"]
+      "files": ["apps/desktop/src/lib/ui/icons/BucketIcon.svelte", "apps/desktop/src/lib/ui/icons/ZipBadgeIcon.svelte"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/andrsrxn-icons.txt"]
     },
     {
       "name": "IconOven",
@@ -44,7 +51,8 @@
       "license_url": "https://github.com/iconoven/iconoven-swift/blob/main/LICENSE",
       "url": "https://iconoven.com/icons",
       "changes": "The `iconoven:package` icon, recolored as a Svelte component: the box filled amber with a lighter top and a darker right face, the tape extended down the right face, the outline thinned from 1.5 to 1.25, each part colored by a `--color-file-badge-*` token, and given an attribution comment.",
-      "files": ["apps/desktop/src/lib/ui/icons/PackageBadgeIcon.svelte"]
+      "files": ["apps/desktop/src/lib/ui/icons/PackageBadgeIcon.svelte"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/iconoven.txt"]
     },
     {
       "name": "rarchive",
@@ -54,7 +62,8 @@
       "url": "https://github.com/gelenmedya/rarchive",
       "version": "092cfa75fa41b84962882815ed399e84a7968ea8",
       "changes": "The layout of rarchive's RAR 2.9–4.x key derivation (the counter bytes, an IV byte every 2^14 rounds, the key's byte-swapped words, and the rewrite of SHA-1 blocks hashed straight from the key buffer), rewritten over `sha1`'s raw compression function with a SHA-1 stream of our own.",
-      "files": ["crates/cmdr-archive/src/read/rar/crypto.rs"]
+      "files": ["crates/cmdr-archive/src/read/rar/crypto.rs"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/rarchive.txt"]
     },
     {
       "name": "selfh.st icons",
@@ -66,7 +75,97 @@
       "files": [
         "apps/desktop/src-tauri/src/menu/provider_logos/google-drive.svg",
         "apps/desktop/src-tauri/src/menu/provider_logos/onedrive.svg"
-      ]
+      ],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/cc-by-4.0.txt"]
+    },
+    {
+      "name": "llama.cpp",
+      "version": "b7815",
+      "author": "the ggml authors",
+      "license": "MIT",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b7815/LICENSE",
+      "url": "https://github.com/ggml-org/llama.cpp",
+      "changes": "None: the `llama-server` binary and its libraries from the prebuilt macOS release, re-signed with our certificate. In the macOS build only, like its parts below.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/llama.cpp.txt"],
+      "version_in": "apps/desktop/scripts/download-llama-server.go"
+    },
+    {
+      "name": "cpp-httplib",
+      "version": "0.30.1",
+      "author": "yhirose",
+      "license": "MIT",
+      "license_url": "https://github.com/yhirose/cpp-httplib/blob/v0.30.1/LICENSE",
+      "url": "https://github.com/yhirose/cpp-httplib",
+      "changes": "None: part of the prebuilt llama.cpp b7815 release, as published.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/cpp-httplib.txt"]
+    },
+    {
+      "name": "BoringSSL",
+      "version": "0.20251002.0",
+      "author": "the BoringSSL authors",
+      "license": "Apache-2.0",
+      "license_url": "https://github.com/google/boringssl/blob/0.20251002.0/LICENSE",
+      "url": "https://github.com/google/boringssl",
+      "changes": "None: part of the prebuilt llama.cpp b7815 release, as published.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/boringssl.txt"]
+    },
+    {
+      "name": "JSON for Modern C++",
+      "version": "3.12.0",
+      "author": "Niels Lohmann",
+      "license": "MIT",
+      "license_url": "https://github.com/nlohmann/json/blob/v3.12.0/LICENSE.MIT",
+      "url": "https://github.com/nlohmann/json",
+      "changes": "None: part of the prebuilt llama.cpp b7815 release, as published.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/json-for-modern-cpp.txt"]
+    },
+    {
+      "name": "stb_image",
+      "version": "2.30",
+      "author": "Sean Barrett",
+      "license": "MIT",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b7815/vendor/stb/stb_image.h",
+      "url": "https://github.com/nothings/stb",
+      "changes": "None: part of the prebuilt llama.cpp b7815 release, as published.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/stb-image.txt"]
+    },
+    {
+      "name": "miniaudio",
+      "version": "0.11.24",
+      "author": "David Reid",
+      "license": "MIT-0",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b7815/vendor/miniaudio/miniaudio.h",
+      "url": "https://github.com/mackron/miniaudio",
+      "changes": "None: part of the prebuilt llama.cpp b7815 release, as published.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/miniaudio.txt"]
+    },
+    {
+      "name": "subprocess.h",
+      "author": "Neil Henning (sheredom)",
+      "license": "Unlicense",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b7815/vendor/sheredom/subprocess.h",
+      "url": "https://github.com/sheredom/subprocess.h",
+      "changes": "None: part of the prebuilt llama.cpp b7815 release, as published.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/subprocess-h.txt"]
+    },
+    {
+      "name": "llama.cpp's web page",
+      "version": "b7815",
+      "author": "the ggml authors and the authors of the 117 npm packages its license text lists",
+      "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND ISC",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b7815/tools/server/webui/package-lock.json",
+      "url": "https://github.com/ggml-org/llama.cpp/tree/b7815/tools/server/webui",
+      "changes": "None: compiled into `llama-server` as published. Cmdr never opens it.",
+      "files": ["apps/desktop/scripts/download-llama-server.go"],
+      "license_texts": ["scripts/check/checks/third-party-licenses/vendored/llama.cpp-web-page.txt"],
+      "version_in": "apps/desktop/scripts/download-llama-server.go"
     }
   ]
 }

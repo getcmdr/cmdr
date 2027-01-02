@@ -444,6 +444,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::licensing::commit_license,
                     crate::commands::licensing::get_license_info,
                     crate::commands::licensing::get_managed_license_state,
+                    crate::commands::licensing::get_third_party_notices_path,
                     crate::commands::licensing::mark_expiration_modal_shown,
                     crate::commands::licensing::mark_commercial_reminder_dismissed,
                     crate::commands::licensing::reset_license,

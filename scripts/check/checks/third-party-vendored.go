@@ -1,8 +1,6 @@
 package checks
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path"
@@ -40,12 +38,31 @@ type vendoredCredit struct {
 	// Files are the repo-relative files the credit covers. The check fails when
 	// one no longer exists, so a credit can't outlive what it credits.
 	Files []string `json:"files"`
+	// LicenseTexts are the license files to reproduce in full, under
+	// `thirdPartyLicensesDir`.
+	LicenseTexts []string `json:"license_texts"`
+	// VersionIn is the file that pins the version of material we download rather
+	// than commit. The check fails when it stops naming `Version`, so a bump can't
+	// leave the old version's credits behind.
+	VersionIn string `json:"version_in,omitempty"`
+
+	texts []string
 }
 
 // vendoredLicenses are the SPDX ids a vendored credit may carry. The point is
 // catching the spelling a README uses (`CC BY 4.0`, `Apache 2`), which no SPDX
 // tooling reads; add an id here when material under a new license ships.
-var vendoredLicenses = []string{"Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-4.0", "CC0-1.0", "ISC", "MIT", "OFL-1.1"}
+var vendoredLicenses = []string{"Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-4.0", "CC0-1.0", "ISC", "MIT", "MIT-0", "OFL-1.1", "Unlicense"}
+
+// licenseExpressionProblem checks an SPDX id, or several joined with ` AND `.
+func licenseExpressionProblem(expression string) string {
+	for id := range strings.SplitSeq(expression, " AND ") {
+		if !slices.Contains(vendoredLicenses, id) {
+			return fmt.Sprintf("`%s` isn't a known SPDX id (%s)", id, strings.Join(vendoredLicenses, ", "))
+		}
+	}
+	return ""
+}
 
 // loadVendoredCredits reads, sorts, and validates the vendored list.
 func loadVendoredCredits(rootDir string) ([]vendoredCredit, error) {
@@ -72,9 +89,7 @@ func parseVendoredCredits(raw []byte) ([]vendoredCredit, error) {
 		Comment string           `json:"comment"`
 		Credits []vendoredCredit `json:"credits"`
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parsed); err != nil {
+	if err := decodeStrict(raw, &parsed); err != nil {
 		return nil, fmt.Errorf("couldn't parse %s: %w", vendoredCreditsPath, err)
 	}
 	sort.SliceStable(parsed.Credits, func(i, j int) bool {
@@ -100,7 +115,7 @@ func validateVendoredCredits(credits []vendoredCredit, rootDir string) error {
 			}
 			seen[key] = true
 		}
-		for _, problem := range creditProblems(credit, rootDir) {
+		for _, problem := range creditProblems(&credits[index], rootDir) {
 			problems = append(problems, label+": "+problem)
 		}
 	}
@@ -111,7 +126,7 @@ func validateVendoredCredits(credits []vendoredCredit, rootDir string) error {
 }
 
 // creditProblems is what's wrong with one credit on its own terms.
-func creditProblems(credit vendoredCredit, rootDir string) []string {
+func creditProblems(credit *vendoredCredit, rootDir string) []string {
 	var problems []string
 	for _, field := range []struct{ name, value string }{
 		{"name", credit.Name},
@@ -125,8 +140,24 @@ func creditProblems(credit vendoredCredit, rootDir string) []string {
 			problems = append(problems, fmt.Sprintf("`%s` is empty", field.name))
 		}
 	}
-	if credit.License != "" && !slices.Contains(vendoredLicenses, credit.License) {
-		problems = append(problems, fmt.Sprintf("`%s` isn't a known SPDX id (%s)", credit.License, strings.Join(vendoredLicenses, ", ")))
+	if credit.License != "" {
+		if problem := licenseExpressionProblem(credit.License); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+	if len(credit.LicenseTexts) == 0 {
+		problems = append(problems, "`license_texts` is empty, so its license wouldn't ship with the app")
+	}
+	credit.texts = nil
+	for _, file := range credit.LicenseTexts {
+		text, problem := readLicenseText(rootDir, file)
+		if problem != "" {
+			problems = append(problems, problem)
+		}
+		credit.texts = append(credit.texts, text)
+	}
+	if problem := creditedVersionProblem(credit, rootDir); problem != "" {
+		problems = append(problems, problem)
 	}
 	if len(credit.Files) == 0 {
 		problems = append(problems, "`files` is empty, so nothing says what the credit covers")
@@ -137,6 +168,35 @@ func creditProblems(credit vendoredCredit, rootDir string) []string {
 		}
 	}
 	return problems
+}
+
+// creditedVersionProblem says why `version_in` doesn't bear the version out.
+func creditedVersionProblem(credit *vendoredCredit, rootDir string) string {
+	if credit.VersionIn == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(rootDir, filepath.FromSlash(credit.VersionIn)))
+	if err != nil {
+		return fmt.Sprintf("couldn't read `version_in`: %v", err)
+	}
+	if !strings.Contains(string(raw), `"`+credit.Version+`"`) {
+		return fmt.Sprintf("`%s` no longer names version %q: re-read this credit and its parts against the version it names now"+
+			" (`scripts/check/checks/DETAILS.md` § Vendored credits)", credit.VersionIn, credit.Version)
+	}
+	return ""
+}
+
+// vendoredTexts are the credits' license texts, in the shape the lockfile
+// packages' come in.
+func vendoredTexts(credits []vendoredCredit) []licenseText {
+	var texts []licenseText
+	for _, credit := range credits {
+		user := strings.TrimSpace(credit.Name + " " + credit.Version)
+		for i, text := range credit.texts {
+			texts = append(texts, licenseText{ID: credit.License, Text: text, SourcePath: credit.LicenseTexts[i], UsedBy: []string{user}})
+		}
+	}
+	return mergeLicenseTexts(texts)
 }
 
 // creditedFileProblem says why a credited path doesn't hold up, or returns "".

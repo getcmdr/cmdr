@@ -6,6 +6,11 @@ import { forwardIpc, throwIpcError, unwrapIpc } from './ipc-types'
 
 export type { LicenseType, ManagedLicenseState, UpdateChoice, UpdateTerms } from '#lib/ipc/bindings.js'
 
+/** The `THIRD-PARTY-NOTICES.md` inside this build, or `null` when it's missing. */
+export function getThirdPartyNoticesPath(): Promise<string | null> {
+  return commands.getThirdPartyNoticesPath()
+}
+
 /** Application license status */
 export type LicenseStatus = AppStatus
 

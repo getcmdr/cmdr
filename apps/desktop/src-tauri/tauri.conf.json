@@ -44,8 +44,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": [
-      "resources/ai/*"
-    ]
+    "resources": {
+      "resources/ai/*": "resources/ai/",
+      "../../../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+    }
   }
 }

@@ -47,6 +47,16 @@ pub fn get_license_info(app: tauri::AppHandle) -> Option<licensing::LicenseInfo>
     licensing::get_license_info(&app)
 }
 
+/// Where this build keeps `THIRD-PARTY-NOTICES.md`, or `null` when it's missing, so the
+/// Acknowledgements dialog can show the copy that shipped, offline too.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_third_party_notices_path(app: tauri::AppHandle) -> Option<String> {
+    // `async` keeps the `is_file` off the main thread: an AppImage runs from a mount.
+    let path = licensing::third_party_notices_path(&app)?;
+    Some(path.to_string_lossy().into_owned())
+}
+
 /// How the license the organization manages is doing, or `null` when it manages none.
 #[tauri::command]
 #[specta::specta]

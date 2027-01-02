@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onMount } from 'svelte'
-    import { openExternalUrl } from '#lib/tauri-commands/index.js'
+    import { getThirdPartyNoticesPath, openExternalUrl } from '#lib/tauri-commands/index.js'
+    import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
+    import { getAppLogger } from '#lib/logging/logger.js'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import Button from '#lib/ui/Button.svelte'
     import LinkButton from '#lib/ui/LinkButton.svelte'
@@ -9,7 +11,9 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { loadThirdPartyPackages, type AttributedPackage } from './load-third-party-packages'
 
-    /** The repo's notices file on GitHub; the full license texts also ship inside the app bundle. */
+    const log = getAppLogger('licensing')
+
+    /** The repo's notices file on GitHub: the link's address, and the fallback for the copy inside the app. */
     const NOTICES_URL = 'https://github.com/getcmdr/cmdr/blob/main/THIRD-PARTY-NOTICES.md'
 
     interface Props {
@@ -55,6 +59,21 @@
         }
     }
 
+    /** Shows the notices that shipped with this build in a viewer window, offline too. */
+    async function openNotices(event: MouseEvent) {
+        event.preventDefault()
+        try {
+            const path = await getThirdPartyNoticesPath()
+            if (path) {
+                await openFileViewer(path)
+                return
+            }
+        } catch (error) {
+            log.warn("Couldn't open the bundled notices, so opening them on GitHub: {error}", { error })
+        }
+        await openExternalUrl(NOTICES_URL)
+    }
+
     /** Scrolls a section's heading to the top of the package list's scroll region. */
     function jumpTo(key: string): () => void {
         return () => {
@@ -69,7 +88,7 @@
         href={NOTICES_URL}
         target="_blank"
         rel="noopener noreferrer"
-        onclick={handleLinkClick(NOTICES_URL)}>{@render children()}</LinkButton
+        onclick={openNotices}>{@render children()}</LinkButton
     >
 {/snippet}
 
