@@ -35,6 +35,17 @@ useSearchDialog(SearchDialog)
 
 afterEach(unmountAllDialogs)
 
+const searchEntry = {
+  name: 'report.pdf',
+  path: '/Users/test/report.pdf',
+  parentPath: '~',
+  isDirectory: false,
+  size: 1,
+  modifiedAt: 1,
+  iconId: 'ext:pdf',
+  shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
+}
+
 /** Let the run's round-trips (scope parse, the run, its terminal event) resolve. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) {
@@ -98,5 +109,22 @@ describe('the hidden-in-boring-folders notice', () => {
     const rerun = (searchFilesMock.mock.calls[1] as unknown[])[0] as { excludeSystemDirs?: boolean | null }
     expect(rerun.excludeSystemDirs).toBe(false)
     expect(noticeText()).toBe('')
+  })
+
+  it('goes quiet while the next text is searched, keeping its line, and comes back with the answer', async () => {
+    await resetSearchDialogTest({ autoApply: true })
+    const entries = [searchEntry]
+    searchFilesMock.mockResolvedValue({ entries, totalCount: 1, hiddenInSystemDirs: 5 })
+    const { overlay } = await mountDialog()
+    await runSearch(overlay)
+    expect(notice()?.classList.contains('is-waiting')).toBe(false)
+
+    const input = overlay.querySelector<HTMLInputElement>('.query-bar input.text-field-control')
+    if (!input) throw new Error('no query field')
+    input.value = 'report inv'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick()
+    expect(notice()?.classList.contains('is-waiting')).toBe(true)
+    expect(noticeText()).toContain('5')
   })
 })

@@ -9,7 +9,7 @@
  *
  * Both also write the coverage note and the hidden-in-boring-folders count, and both
  * always belong to the run on screen:
- * cleared before the ask, filled from the answer. Analytics rides along the same edges
+ * filled from the answer, and cleared when a run fails or the rows go. Analytics rides along the same edges
  * (`search-run-tracking.ts`).
  */
 
@@ -133,21 +133,32 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     }
   }
 
+  /**
+   * The coverage note and the hidden count belong to the rows on screen, so they stay as long
+   * as those do (while typing, until the next answer) and go when they go.
+   */
+  function forgetNotes(): void {
+    setCoverageNote(null)
+    setHiddenInSystemDirs(0)
+  }
+
   async function runSearch(page: QueryPage): Promise<QueryAnswer> {
     // An index answer replaces whatever live run the dialog was following: its rows are
     // about to leave the screen, so it's no longer the run "Open in pane" may hand off.
     streamingSource.forgetRun()
     deps.onIndexRun?.()
-    // The note belongs to the run that produced it. Dropping it up front (rather than
-    // only on the way out) means a run that throws can't leave the previous run's
-    // caveat sitting under a fresh answer.
-    setCoverageNote(null)
-    setHiddenInSystemDirs(0)
     runSeq += 1
     const seq = runSeq
     const inputs = readRunInputs()
-    const query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
-    const result = await askInTurn(query, seq)
+    let query: SearchQuery
+    let result: SearchResult | null
+    try {
+      query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
+      result = await askInTurn(query, seq)
+    } catch (err) {
+      if (seq === runSeq) forgetNotes()
+      throw err
+    }
     // A newer run owns the note and the rows by now; the dialog drops this answer too.
     if (result === null || seq !== runSeq) return { entries: [], totalCount: 0 }
     // With the answer, not the ask: until it lands (or when it throws) the previous run's
@@ -204,7 +215,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     forgetLastRun: () => {
       runSeq += 1
       setLastRun(null)
-      setHiddenInSystemDirs(0)
+      forgetNotes()
     },
     streamingSource,
   }

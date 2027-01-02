@@ -14,7 +14,7 @@
      * `cursorTarget` where one lands (↑/↓ loop top<->bottom). Column widths:
      * `result-column-widths.ts` and DETAILS.md § Column widths.
      */
-    import { tick } from 'svelte'
+    import { tick, untrack } from 'svelte'
     import { getCachedIcon, iconCacheVersion } from '#lib/icon-cache.js'
     import { dependOn } from '#lib/utils/reactivity.js'
     import Icon from '#lib/ui/Icon.svelte'
@@ -51,6 +51,12 @@
         isIndexReady: boolean
         isSearching: boolean
         hasSearched: boolean
+        /** An auto-applied answer is on its way, so the rows before it keep their place. */
+        answerDue?: boolean
+        /** ❗ Whether `results` answer what's asked. Rows that don't are drawn, and nothing else. */
+        rowsAreCurrent?: boolean
+        /** The search has gone on long enough to say so. */
+        searchingIsSlow?: boolean
         /** Current query text. Used to differentiate "no query yet" from "0 results found". */
         query: string
         sizeFilter: string
@@ -138,6 +144,9 @@
         isIndexReady,
         isSearching,
         hasSearched,
+        answerDue = false,
+        rowsAreCurrent = true,
+        searchingIsSlow = true,
         query,
         sizeFilter,
         dateFilter,
@@ -198,6 +207,8 @@
     function getStatusText(): string {
         if (!isIndexAvailable) return getNoIndexText()
         if (isIndexReady) {
+            // Rows kept from the question before: their count isn't this one's.
+            if (answerDue) return showingRows && isSearching && searchingIsSlow ? tString('queryUi.results.searching') : ''
             // A live run counts in the status bar rather than the content area: its rows
             // are already there and the content area is theirs. `''` means the run
             // covered its ground with nothing left to qualify, so the ordinary result
@@ -269,11 +280,26 @@
     // True only when the list renders rows. `ColumnList` is a `role="listbox"`, which requires
     // `option` children, so it must NOT render during the searching / loading / empty states
     // (which replace the rows with a spinner or message) even when `results` still holds a
-    // stale set. `isSearching` is TRUE for a live run's whole life, and its rows are the
+    // stale set, unless they're holding the next answer's place (`answerDue`). `isSearching` is TRUE for a live run's whole life, and its rows are the
     // point, so the spinner only owns the area while nothing has arrived (`liveWaiting`).
     const showingRows = $derived(
-        isIndexAvailable && isIndexReady && (!isSearching || streaming) && !countOnly && results.length > 0,
+        isIndexAvailable && isIndexReady && (!isSearching || streaming || answerDue) && !countOnly && results.length > 0,
     )
+
+    /** The rows are only holding their place: inert, so no click, key, or screen reader reaches them. */
+    const rowsAreHeld = $derived(showingRows && !rowsAreCurrent)
+
+    let wellEl: HTMLDivElement | undefined = $state()
+    /**
+     * The well's height from before a wait that has no rows to show, held until the answer, so
+     * the dialog doesn't shrink and grow back. A basis rather than a minimum: it still gives
+     * way in a short window. Read before the DOM changes.
+     */
+    let heldHeight = $state<number>()
+    $effect.pre(() => {
+        const waits = (isSearching || answerDue) && !showingRows
+        heldHeight = waits ? untrack(() => heldHeight ?? wellEl?.offsetHeight) : undefined
+    })
 
     const columns = $derived.by<ColumnListColumn<SearchResultEntry>[]>(() => {
         const widths = resultColumnWidths(showPathColumn)
@@ -325,6 +351,7 @@
         isIndexAvailable &&
             isIndexReady &&
             (!isSearching || streaming) &&
+            !answerDue &&
             !liveWaiting &&
             countOnly &&
             hasSearched &&
@@ -343,6 +370,7 @@
             results.length === 0 &&
             hasSearched &&
             !isSearching &&
+            !answerDue &&
             (query.trim() !== '' || sizeFilter !== 'any' || dateFilter !== 'any'),
     )
 
@@ -371,12 +399,12 @@
 
     /** Whether the result listbox is on screen: the query combobox's `aria-expanded`. Reactive. */
     export function isListShown(): boolean {
-        return showingRows
+        return showingRows && rowsAreCurrent
     }
 
     /** The cursor row's option id while it's drawn, for the query combobox's `aria-activedescendant`. Reactive. */
     export function cursorOptionId(): string | undefined {
-        return showingRows ? columnList?.activeDescendantId(cursorIndex) : undefined
+        return isListShown() ? columnList?.activeDescendantId(cursorIndex) : undefined
     }
 
     /**
@@ -456,13 +484,18 @@
      and clips the three square children inside them. It also carries the `flex: 1`
      that used to sit on `.results-container`, so the well (not the list alone) is
      what absorbs the dialog's spare height. -->
-<div class="results-well">
+<div class="results-well" bind:this={wellEl} style:flex-basis={heldHeight ? `${String(heldHeight)}px` : undefined}>
     <!-- The list owns its column header, so the labels render ONLY with the rows (the
          `showingRows` predicate). Column labels over a spinner, a "no files match" list, the
          empty state, or a count-only total describe a table that isn't there, and they're the
          loudest thing in an otherwise quiet area. Every other state is a bare text container
          with no role, so axe doesn't flag `aria-required-children`. -->
-    <div class="results-container" class:has-list={showingRows}>
+    <div
+        class="results-container"
+        class:has-list={showingRows}
+        class:is-held={rowsAreHeld && searchingIsSlow}
+        inert={rowsAreHeld}
+    >
         {#if !isIndexAvailable}
             <div class="index-unavailable">
                 <p class="unavailable-message type-description">
@@ -495,15 +528,16 @@
                 <Spinner size="md" />
                 <div class="loading-label">{livePhaseLabel(live.phase)}</div>
             </div>
-        {:else if isSearching && !streaming}
-            <!-- D1/D2: full result list area is replaced by the standard spinner +
-                 "Searching…" label. No rows render while the fetch is in-flight,
-                 since the previous result set is now stale relative to the new
-                 query/filter state. -->
-            <div class="loading-state type-description">
-                <Spinner size="md" />
-                <div class="loading-label">{tString('queryUi.results.searching')}</div>
-            </div>
+        {:else if isSearching && !streaming && !showingRows}
+            <!-- D1/D2: the spinner and its label own the area while there are no rows to keep:
+                 a first search, or one somebody asked for. Only once the wait is long enough to
+                 read them. -->
+            {#if searchingIsSlow}
+                <div class="loading-state type-description">
+                    <Spinner size="md" />
+                    <div class="loading-label">{tString('queryUi.results.searching')}</div>
+                </div>
+            {/if}
         {:else if showingCount}
             <!-- Count-only: the search ran but the backend returned no rows, just a total. One
                  normal-size sentence with only the number in bold, and a way back to the list.
@@ -576,7 +610,7 @@
         {/if}
     </div>
 
-    <QueryStatusBar {statusText} {spokenStatus} {live} {streaming} {onStopLive} />
+    <QueryStatusBar held={rowsAreHeld} {statusText} {spokenStatus} {live} {streaming} {onStopLive} />
 </div>
 
 <style>
@@ -613,6 +647,11 @@
         display: flex;
         flex-direction: column;
         overflow: hidden;
+    }
+
+    /* Rows still waiting for their successors, once the wait shows. */
+    .results-container.is-held[inert] {
+        opacity: 0.5;
     }
 
     /* Vertical stack so the spinner sits above the label, matching the rest of

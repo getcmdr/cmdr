@@ -21,6 +21,8 @@
         statusText: string
         /** What a screen reader hears: `statusText`, or the content the bar is quiet about. */
         spokenStatus: string
+        /** Keep the bar's height with nothing in it: the rows above are waiting for their successors. */
+        held?: boolean
         live: LiveRunView | null
         /** A live run is still going, so rows and counts are still arriving. */
         streaming: boolean
@@ -28,7 +30,7 @@
         onStopLive?: () => void
     }
 
-    const { statusText, spokenStatus, live, streaming, onStopLive }: Props = $props()
+    const { statusText, spokenStatus, held = false, live, streaming, onStopLive }: Props = $props()
 
     /** The walk's own progress, beside the count. Empty unless a walk is what's running. */
     const walkProgress = $derived(live === null ? '' : liveWalkProgress(live))
@@ -65,8 +67,8 @@
      report) says WHICH wait it died in rather than "the button never enabled". The union
      is typed (`query-stream.ts`), which keeps readers off the localized status copy that
      `cmdr/no-error-string-match` forbids matching on. -->
-<div class="status-bar" class:is-empty={!statusText && !streaming} data-live-phase={live?.phase ?? 'idle'}>
-    <span class="status-text">{statusText}</span>
+<div class="status-bar" class:is-empty={!statusText && !streaming && !held} data-live-phase={live?.phase ?? 'idle'}>
+    <span class="status-text">{statusText || (held ? '\u00a0' : '')}</span>
     {#if walkProgress || waitElapsed}
         <span class="status-progress">{walkProgress || waitElapsed}</span>
     {/if}

@@ -261,9 +261,9 @@ the default only when match quality earns the space.
 
 ### The coverage note
 
-The one-shot path (`search-runners.ts`) clears the note before the IPC and writes the answer's `uncoveredScopes` /
-`unresolvedScopes` / `targetVolumeId` into it after (`coverageNoteFrom`), so the note always belongs to the run on
-screen and a run that throws can't leave a stale caveat under a fresh answer. A LIVE run does the same through its
+The one-shot path (`search-runners.ts`) writes the answer's `uncoveredScopes` / `unresolvedScopes` / `targetVolumeId`
+into the note (`coverageNoteFrom`) and clears it when the run throws or the rows go (`forgetNotes`), so the note always
+belongs to the rows on screen: while typing, both stay until the next answer. A LIVE run does the same through its
 source's `onCoverage` (`null` on start, the terminal answer at the end); what it fills in is § The live search.
 `CoverageNote.svelte` renders it through QueryDialog's `resultsNotice` slot, directly above the results it qualifies.
 
@@ -327,8 +327,8 @@ Cmdr will look through it now" so the gap it reports costs one key to close. The
 still (`runTitleOverride`).
 
 **A finished run is put in the index's own order** (`live-ranking.ts`): the bands of
-`crates/cmdr-search/src/ranking.rs`, words included, then recency. `words.ts` splits the text for it, and both languages
-are held to `crates/cmdr-search/src/words_cases.json`. ❌ It never decides what matches.
+`crates/cmdr-search/src/ranking.rs`, words and a typed whole path included, then recency. `words.ts` splits the text for
+it, and both languages are held to `crates/cmdr-search/src/words_cases.json`. ❌ It never decides what matches.
 
 **The coverage note gained a `live` half** (`coverageNoteFromRun`): how the walk ended, folders nothing will read, and
 ground another walk already holds. Three notes on the copy:
@@ -458,10 +458,10 @@ Search-only contracts (cross-consumer ones live in `../query-ui/CLAUDE.md`):
 - **The toggle speaks up when it bites** (`HiddenMatchesNotice.svelte`, under the coverage note): "N more matches are
   hidden in boring folders" plus "Show them", which turns the toggle off and re-runs through
   `ResultsNoticeContext.rerun` (the ⏎ button's path). Hovering the sentence shows the same folder list as the toggle's
-  tooltip. The count is the backend's `hiddenInSystemDirs` (both run paths write it in `search-runners.ts`, cleared
-  before the ask like the note), ❌ never `hiddenByExcludes`: that one also counts matches the user's own `!` excludes
-  hide, which "Show them" can't bring back. Why it exists: the toggle is on by default and used to drop every match
-  under a `dist` or `build` folder silently; a user found it only by renaming the folder (getcmdr/cmdr-reports#132).
+  tooltip. The count is the backend's `hiddenInSystemDirs` (both run paths write it in `search-runners.ts`, kept and
+  cleared like the note), ❌ never `hiddenByExcludes`: that one also counts matches the user's own `!` excludes hide,
+  which "Show them" can't bring back. Why it exists: the toggle is on by default and used to drop every match under a
+  `dist` or `build` folder silently; a user found it only by renaming the folder (getcmdr/cmdr-reports#132).
 - `+page.svelte::handleOpenSearchInPane` calls `explorerRef.refocus()` after opening the snapshot so the user can
   immediately navigate/select in the pane without an extra click.
 - `pane/listing/has-parent.ts` owns the `hasParent` derivation; `pane/listing/has-parent.test.ts` pins that `selectAll`
