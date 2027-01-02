@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
 
 /**
- * A visitor's OS and CPU, as the download picker reads them (`detectVisitorOs`, `detectVisitorArch`, and
- * `macArchFromRenderer` in `src/lib/download-platforms.ts`). Playwright's `userAgent` option changes neither
+ * A visitor's OS and CPU, as the download picker reads them (`detectVisitorOs`, `detectVisitorArch`,
+ * `macArchFromRenderer`, and `macArchFromGpuVendor` in `src/lib/download-platforms.ts`). Playwright's `userAgent` option changes neither
  * `navigator.platform` nor `navigator.userAgentData`, and the WebGL renderer is the host's GPU, so a spec sets all of
  * them here or it tests the machine it runs on.
  */
@@ -17,9 +17,12 @@ export interface Visitor {
   architecture?: string
   /** What WebGL's `UNMASKED_RENDERER_WEBGL` answers. */
   webglRenderer: string
+  /** What WebGPU's `adapter.info.vendor` answers; left out for a browser without WebGPU. */
+  webgpuVendor?: string
 }
 
 const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+const safari26 = 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 const macUa = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
 const intelGpu = 'ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E9B) Direct3D11 vs_5_0 ps_5_0, D3D11)'
 
@@ -38,12 +41,27 @@ export const visitors = {
     architecture: 'x86',
     webglRenderer: 'ANGLE (Intel Inc., Intel(R) Iris(TM) Plus Graphics 655, OpenGL 4.1)',
   },
-  // Safari on an Intel Mac: no Client Hints, and a renderer string that names no GPU.
-  macSafariIntel: {
-    userAgent: `${macUa} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15`,
+  // Safari before WebGPU (26 on macOS 26): no Client Hints, and a renderer string that names no GPU, on any Mac.
+  macSafariOld: {
+    userAgent: `${macUa} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15`,
     platform: 'MacIntel',
     hintsPlatform: null,
     webglRenderer: 'Apple GPU',
+  },
+  // Safari with WebGPU, whose adapter names the GPU's maker.
+  macSafariArm: {
+    userAgent: `${macUa} ${safari26}`,
+    platform: 'MacIntel',
+    hintsPlatform: null,
+    webglRenderer: 'Apple GPU',
+    webgpuVendor: 'apple',
+  },
+  macSafariIntel: {
+    userAgent: `${macUa} ${safari26}`,
+    platform: 'MacIntel',
+    hintsPlatform: null,
+    webglRenderer: 'Apple GPU',
+    webgpuVendor: 'intel',
   },
   // An Intel GPU, so a picker that reads a Mac's arch from WebGL for any visitor would offer the Intel DMG.
   windows: {
@@ -104,6 +122,11 @@ export async function emulateVisitor(page: Page, visitor: Visitor): Promise<void
             mobile: v.mobile ?? false,
             getHighEntropyValues: () => Promise.resolve({ architecture: v.architecture ?? '' }),
           },
+    )
+    const vendor = v.webgpuVendor
+    define(
+      'gpu',
+      vendor === undefined ? undefined : { requestAdapter: () => Promise.resolve({ info: { vendor: vendor } }) },
     )
     // UNMASKED_RENDERER_WEBGL, from the WEBGL_debug_renderer_info extension.
     const unmaskedRenderer = 0x9246

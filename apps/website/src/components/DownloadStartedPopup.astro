@@ -11,12 +11,18 @@
 // The email block has three states, read from the newsletter's own localStorage flags: the form, a
 // "you're already on the list" thank-you for subscribers, and nothing at all for someone who clicked
 // "Not interested" on a newsletter prompt elsewhere.
+//
+// A Mac visitor whose chip is unknown and who got the Apple silicon build is offered the Intel one here too: the header
+// button has no room to ask.
 import Icon from './icons/Icon.astro'
+import MacChipNote from './MacChipNote.astro'
 import NewsletterForm from './NewsletterForm.astro'
+import { platformDownloads } from '../lib/release'
 import { GITHUB_REPO_URL, getGithubStarCount } from '../build/github-stars'
 
 const DISCORD_INVITE_URL = 'https://discord.gg/4BVafBneKJ'
 const stars = await getGithubStarCount()
+const intelMac = platformDownloads.find((p) => p.os === 'macos')?.options.find((o) => o.arch === 'x86_64')
 ---
 
 <div class="download-popup" data-download-popup hidden>
@@ -40,6 +46,10 @@ const stars = await getGithubStarCount()
     <p id="download-popup-body" class="download-popup__body">
       Thanks for giving Cmdr a try! Open the file, drag Cmdr to Applications, and start it from there.
     </p>
+
+    {intelMac && <div data-download-popup-chip>
+      <MacChipNote intel={intelMac} place="popup" />
+    </div>}
 
     <section class="download-popup__ask">
       <p class="download-popup__ask-text">
@@ -312,7 +322,7 @@ const stars = await getGithubStarCount()
   // Module-scoped: the bundled script runs once; `astro:page-load` re-points these at the
   // current page's freshly-swapped overlay, while the document listeners bind only once.
   let documentBound = false
-  let currentOpen: (() => void) | null = null
+  let currentOpen: ((arch: string | undefined) => void) | null = null
   let currentKeydown: ((e: KeyboardEvent) => void) | null = null
 
   const readFlag = (key: string) => {
@@ -356,8 +366,10 @@ const stars = await getGithubStarCount()
 
     let lastFocused: HTMLElement | null = null
 
-    const open = () => {
+    const open = (arch: string | undefined) => {
       syncEmailBlock(overlay)
+      const chip = overlay.querySelector<HTMLElement>('[data-download-popup-chip]')
+      if (chip) chip.hidden = arch !== 'aarch64'
       lastFocused = document.activeElement as HTMLElement
       overlay.hidden = false
       overlay.querySelector<HTMLElement>('.download-popup__close')?.focus()
@@ -404,11 +416,12 @@ const stars = await getGithubStarCount()
       documentBound = true
 
       document.addEventListener('click', (e) => {
-        const trigger = (e.target as HTMLElement)?.closest('[data-umami-event="download"]')
+        const trigger = (e.target as HTMLElement)?.closest<HTMLElement>('[data-umami-event="download"]')
         if (!trigger || readFlag(STORAGE_KEY)) return
         markShown()
         // Defer so the browser's own download starts first, unimpeded.
-        setTimeout(() => currentOpen?.(), 0)
+        const arch = trigger.dataset.umamiEventArch
+        setTimeout(() => currentOpen?.(arch), 0)
       })
 
       document.addEventListener('keydown', (e) => currentKeydown?.(e))

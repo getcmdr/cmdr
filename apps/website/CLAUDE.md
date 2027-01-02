@@ -38,8 +38,8 @@ Full narrative: [DETAILS.md](DETAILS.md) § Analytics.
   api-server's (`docs/architecture.md` § Acquisition analytics).
 - **Never need a cookie consent banner.** localStorage preference flags are fine; nothing that identifies, follows, or
   attributes a visitor may use cookies or storage. Test: [DETAILS.md](DETAILS.md) § Client-side storage policy.
-- A new download link needs `data-download-link` (main) or `data-arch` in `[data-download-dropdown]` for the ref script,
-  for an OS `src/lib/download-platforms.ts` offers. DETAILS § Download platforms.
+- A new download link needs `data-download-link`, or `data-arch` in `[data-download-dropdown]` or
+  `[data-mac-chip-note]`, for the ref script. DETAILS § Download platforms.
 
 API access: `docs/tooling/umami.md`, `docs/tooling/posthog.md`.
 

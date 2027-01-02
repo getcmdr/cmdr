@@ -313,27 +313,46 @@ page's platform line, the home page's schema, the llms files, and `/trust#window
     `docs/guides/releasing.md` § Windows releases).
   - Fail loud: `parsePublicDownloadOses` throws unless the toml has one `PUBLIC_DOWNLOAD_OSES = "…"` line (a
     single-quoted value would have the API serve an OS the site never offers), and `offeredPlatforms` throws on a
-    malformed `downloads` list or one without the universal macOS DMG. That DMG is every button's link with JS off and
-    for a Mac of unknown arch, so without it a build would ship buttons with no link, or the Apple silicon DMG for Intel
-    Macs. The Docker build refuses the same live manifests before building (`scripts/live-manifest-check.ts`), so the
-    deploy keeps the old site.
+    malformed `downloads` list or one without the universal macOS DMG. That DMG is every button's link with JS off, so
+    without it a build would ship buttons with no link, or the Apple silicon DMG for Intel Macs. The Docker build
+    refuses the same live manifests before building (`scripts/live-manifest-check.ts`), so the deploy keeps the old
+    site.
 - **Website kinds**: macOS DMGs, the Windows NSIS installer, Linux AppImages and `.deb`s. The MSIX is the Store's
   package (task 57 links the Store) and the Group Policy zip is for admins, so neither is a button.
 - **The picker** (two inline scripts at the end of `Layout.astro`'s `<body>`): the first inlines `detectVisitorOs`,
-  `detectVisitorArch`, `macArchFromRenderer`, and `chooseDownload` from their TS source with `String(fn)`, so the page
-  runs the exact code the unit tests cover (which is why they must stay self-contained); the second applies them. Each
-  `[data-download-split-btn]` carries its own offer as `data-downloads` JSON, so the fixture page can render a different
-  release than the site.
+  `detectVisitorArch`, `macArchFromRenderer`, `macArchFromGpuVendor`, and `chooseDownload` from their TS source with
+  `String(fn)`, so the page runs the exact code the unit tests cover (which is why they must stay self-contained); the
+  second applies them. Each `[data-download-split-btn]` carries its own offer as `data-downloads` JSON, so the fixture
+  page can render a different release than the site.
   - The visitor's OS (Client Hints, then the user agent, then `navigator.platform`; phones, tablets, and Chromebooks
     count as none, and so does a Mac or Linux user agent on a touch screen without Client Hints, which is how iPads and
     Android tablets ask for the desktop site) lands on `html[data-visitor-os]` (`other` for none). A button follows it
     when that OS is offered, else shows macOS; a card button is pinned to its OS (`data-download-pinned-os`).
   - The arch counts only within the visitor's own OS: a Windows visitor shown macOS gets the universal DMG, never Intel.
     Macs read it from WebGL (`macArchFromRenderer`), others from the user agent, then the `cmdr-arch` localStorage cache
-    (a preference flag), and Client Hints refine it asynchronously.
+    (a preference flag). Then an asynchronous answer refines it and fills the cache: Client Hints, or on a Mac without
+    them WebGPU.
   - Gotcha: Safari reports the WebGL renderer as "Apple GPU" on every Mac, Intel ones included (ua-parser-js#732, read
-    2026-11-19), so that string means unknown and Safari gets the universal DMG. Reading it as Apple silicon offered
-    Intel-Mac Safari the arm64 DMG with a ✓.
+    2026-11-19), so that string means unknown. Reading it as Apple silicon offered Intel-Mac Safari the arm64 DMG with a
+    ✓.
+  - **Safari tells the chip through WebGPU** (on by default since Safari 26 on macOS 26): `GPUAdapterInfo.vendor` is
+    "apple", "intel", or "amd" (`macArchFromGpuVendor`, evidence in its doc comment). It's a documented field that says
+    only who made the GPU, it's read on the device, and nothing about it is sent, so it's no fingerprinting. ❌ Don't
+    guess the chip from capabilities (texture formats, codecs, timing): that is.
+  - **A Mac that still doesn't tell gets asked** (Safari on macOS 15 or older, Lockdown Mode):
+    `html[data-mac-chip="ask"]`, set before first paint when the browser has nothing left to ask, else when its answer
+    is empty or takes over 500 ms. Once up, the question stays: a late answer only fills the cache, so the page never
+    moves under the visitor. While it's up:
+    - The main link is the Apple silicon DMG (half the universal one's size) and the button says so. No ✓: that's for a
+      known build.
+    - `MacChipNote.astro`, rendered by `DownloadButton` itself, links the Intel DMG and says where to look. The header
+      has no room, so the post-download popup carries the same line for whoever got the Apple silicon build.
+    - Every download menu, the blog's too, ends with the hint (`macChipMenuHint`). Universal stays in the menu, and with
+      JS off it's the main link; MDM admins take the universal `.pkg` from `/trust#mdm`.
+    - Counting: each link names its own arch, in the API route (D1) and the Umami event, so nothing says "auto" for a
+      Mac visitor anymore. Someone who takes the wrong one and then the right one counts once per arch in D1.
+  - `<ClientRouter />` doesn't rerun the picker after a page change, so it re-applies its answer on `astro:after-swap`.
+    Without that, every page after the first offered the universal DMG to everyone.
   - The download section shows the card of the buttons' OS, with "Also for …" switches to the other offered OSes. A
     visitor whose build isn't offered keeps the macOS card plus a note (`data-visitor-notice`): Windows isn't out yet,
     Linux builds from source, and anything else (a phone, a tablet, an unknown device) gets a neutral line
@@ -345,14 +364,15 @@ page's platform line, the home page's schema, the llms files, and `/trust#window
   included) and the built site's states:
   - The home page per visitor, against what the committed toml and `public/latest.json` offer (so it keeps testing once
     Windows is public). Each visitor's OS and arch are written out by hand (`truth`), not derived with the code under
-    test, so the check fails on the old bugs (a Windows PC offered the Intel DMG, Safari the arm64 one).
+    test, so the check fails on the old bugs (a Windows PC offered the Intel DMG, Intel-Mac Safari the arm64 one with a
+    ✓).
   - With JS off: every main link is the universal DMG.
   - `/download-fixture` (`src/pages/download-fixture.astro`, a frozen every-OS release in
     `src/fixtures/download-fixture.ts`; unlinked, `noindex`, out of the sitemap) for the shipped states. nginx answers
     it 404 in production, since it would offer Windows and Linux buttons; `website-docker-build` probes that.
   - `e2e/visitor.ts` fakes the visitor's `navigator` and WebGL renderer: Playwright's `userAgent` option leaves
-    `platform`, Client Hints, and the GPU on the host's values. The visual baselines emulate an Intel Mac for the same
-    reason, so the dropdown shot keeps its ✓ on every runner.
+    `platform`, Client Hints, and the GPU (WebGL and WebGPU) on the host's values. The visual baselines emulate an Intel
+    Mac for the same reason, so the dropdown shot keeps its ✓ on every runner.
 
 ## Icons
 
@@ -752,7 +772,8 @@ so it survives internal navigation, and appends it as `?ref=` to the download en
 `data-umami-event-ref` prop. The server (`api-server` `/download` handler) re-sanitizes `ref` before storing: never
 trust the client value. Trade-off: a return visit in a later session has no URL ref and shows as direct/NULL; that's
 fine for anonymous aggregate channel attribution. If you add a new download link, give it `data-download-link` (main) or
-`data-arch` inside `[data-download-dropdown]` (option) so the ref script finds it.
+`data-arch` inside `[data-download-dropdown]` (option) or `[data-mac-chip-note]` (the Intel line) so the ref script
+finds it.
 
 ### `?r=<code>` tracking-link expansion (storage-free)
 

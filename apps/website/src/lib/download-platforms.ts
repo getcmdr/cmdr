@@ -31,7 +31,10 @@ const websiteKinds: Record<Os, readonly string[]> = {
   linux: ['appimage', 'deb'],
 }
 
-/** The arch a button offers before detection, or when detection finds nothing. Universal runs on every Mac. */
+/**
+ * The arch a button offers before detection, with JavaScript off, and to a visitor on another OS. Universal runs on
+ * every Mac.
+ */
 const defaultArches: Record<Os, string> = { macos: 'universal', windows: 'x86_64', linux: 'x86_64' }
 
 /** The arch order inside one kind, for the dropdown. */
@@ -63,7 +66,7 @@ export function parsePublicDownloadOses(wranglerToml: string): ReadonlySet<Os> {
 export interface DownloadOption {
   arch: string
   kind: string
-  /** The dropdown's name for it, like "Apple Silicon" or "AppImage · ARM64". */
+  /** The dropdown's name for it, like "Apple silicon" or "AppImage · ARM64". */
   label: string
   url: string
   /** Like "15 MB", or null when the manifest has no size (a dev copy from before CI filled them). */
@@ -84,7 +87,7 @@ function archName(arch: string): string {
 }
 
 function optionLabel(os: Os, kind: string, arch: string): string {
-  if (os === 'macos') return arch === 'aarch64' ? 'Apple Silicon' : arch === 'x86_64' ? 'Intel' : 'Universal'
+  if (os === 'macos') return arch === 'aarch64' ? 'Apple silicon' : arch === 'x86_64' ? 'Intel' : 'Universal'
   if (os === 'windows') return `Installer · ${archName(arch)}`
   return `${kind === 'deb' ? '.deb' : 'AppImage'} · ${archName(arch)}`
 }
@@ -99,8 +102,8 @@ function isReleaseDownload(d: unknown): boolean {
  * (`release.ts` points it at the API server's download route, or the mirror in dev).
  *
  * Throws on a malformed `downloads` list, and unless macOS (always public) has its universal DMG: that's every
- * button's link with JS off and for a Mac whose arch is unknown, so without it the build would ship buttons with no
- * link, or an Apple silicon DMG for Intel Macs. A failed build keeps the deployed site up.
+ * button's link with JS off, so without it the build would ship buttons with no link, or an Apple silicon DMG for
+ * Intel Macs. A failed build keeps the deployed site up.
  */
 export function offeredPlatforms(
   manifest: UpdateManifest,
@@ -168,6 +171,9 @@ export function otherDeviceNote(offered: readonly Os[]): string {
     : `Cmdr is a desktop app for ${formatOsList(offered)}. Pick yours below.`
 }
 
+/** The last line of a download menu, for a Mac visitor whose chip the browser won't tell. */
+export const macChipMenuHint = 'Not sure? See Apple menu\u00a0> About This Mac. Universal runs on both.'
+
 // In the browser. Self-contained functions only, see the header.
 
 /** The parts of `navigator` detection reads, all optional, since browsers differ in what they expose. */
@@ -223,11 +229,25 @@ export function detectVisitorArch(nav: VisitorNavigator): string | null {
  * A Mac's arch from its WebGL renderer string (`UNMASKED_RENDERER_WEBGL`), or null when it doesn't say. Chrome and
  * Firefox name the GPU ("ANGLE (Apple, ANGLE Metal Renderer: Apple M2, …)" or an Intel or AMD part). Safari reports
  * "Apple GPU" on every Mac, Intel ones included, to resist fingerprinting (ua-parser-js#732, and an Intel Mac in
- * forum.babylonjs.com/t/63890, read 2026-11-19), so that string means unknown and the button stays universal.
+ * forum.babylonjs.com/t/63890, read 2026-11-19), so that string means unknown, and the picker asks WebGPU next
+ * (`macArchFromGpuVendor`).
  */
 export function macArchFromRenderer(renderer: string): string | null {
   if (/Apple M\d/.test(renderer)) return 'aarch64'
   if (/Intel|AMD|Radeon/.test(renderer)) return 'x86_64'
+  return null
+}
+
+/**
+ * A Mac's arch from the GPU maker WebGPU names (`GPUAdapterInfo.vendor`), or null for one it doesn't know. Safari
+ * doesn't mask this one: it answers the first word of the Metal device's name, so "apple", "intel", or "amd". Only
+ * Apple silicon Macs have an Apple GPU. (Verified: "apple" on an Apple silicon Mac in macOS 27.2's WebKit, in 6 ms,
+ * 2027-01-02; the Intel side from WebKit's source, `GPUAdapterInfo.h` and `Adapter.mm`, on `main` and Safari 26's
+ * `safari-7622-branch`, read the same day.)
+ */
+export function macArchFromGpuVendor(vendor: string): string | null {
+  if (vendor === 'apple') return 'aarch64'
+  if (vendor === 'intel' || vendor === 'amd') return 'x86_64'
   return null
 }
 
@@ -241,7 +261,10 @@ export interface ButtonChoice {
  * The file a download button's main link offers. A button pinned to an OS (a card in the download section) keeps
  * it; any other button follows the visitor's OS when the site offers it, else macOS, the one OS always offered.
  * Within the visitor's own OS, their arch when there's a build for it; otherwise the OS's default (Windows on ARM runs
- * the x64 build, and a Windows visitor offered macOS gets the universal DMG, which runs on every Mac). Only the main kind counts (the AppImage, never the `.deb`). Null when the button offers nothing.
+ * the x64 build, and a Windows visitor offered macOS gets the universal DMG, which runs on every Mac). A Mac that
+ * doesn't tell its arch gets the Apple silicon build, half the universal one's size, and the page offers the Intel one
+ * beside it (`MacChipNote.astro`). Only the main kind counts (the AppImage, never the `.deb`). Null when the button
+ * offers nothing.
  */
 export function chooseDownload(
   platforms: Record<string, Pick<PlatformDownloads, 'defaultArch' | 'options'> | undefined>,
@@ -253,7 +276,7 @@ export function chooseDownload(
   const mainKind = platform.options[0].kind
   const main = platform.options.filter((o) => o.kind === mainKind)
   // The visitor's arch says nothing about another OS's build: a Windows PC's x64 isn't a reason for the Intel DMG.
-  const wanted = os === pick.visitorOs ? pick.arch : null
+  const wanted = os === pick.visitorOs ? pick.arch || (os === 'macos' ? 'aarch64' : null) : null
   const option = main.find((o) => o.arch === wanted) || main.find((o) => o.arch === platform.defaultArch) || main[0]
   return { os: os, option: option }
 }

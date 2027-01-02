@@ -1,10 +1,16 @@
 ---
 import { ClientRouter } from 'astro:transitions'
 import DownloadStartedPopup from '../components/DownloadStartedPopup.astro'
-import { chooseDownload, detectVisitorArch, detectVisitorOs, macArchFromRenderer } from '../lib/download-platforms'
+import {
+  chooseDownload,
+  detectVisitorArch,
+  detectVisitorOs,
+  macArchFromGpuVendor,
+  macArchFromRenderer,
+} from '../lib/download-platforms'
 
 // The picker's pure helpers, inlined from their source so the page runs the exact code the unit tests cover.
-const downloadPickerHelpers = `;window.__cmdrDownloadPicker = { detectVisitorOs: ${String(detectVisitorOs)}, detectVisitorArch: ${String(detectVisitorArch)}, macArchFromRenderer: ${String(macArchFromRenderer)}, chooseDownload: ${String(chooseDownload)} }`
+const downloadPickerHelpers = `;window.__cmdrDownloadPicker = { detectVisitorOs: ${String(detectVisitorOs)}, detectVisitorArch: ${String(detectVisitorArch)}, macArchFromRenderer: ${String(macArchFromRenderer)}, macArchFromGpuVendor: ${String(macArchFromGpuVendor)}, chooseDownload: ${String(chooseDownload)} }`
 
 interface Props {
   title: string
@@ -311,7 +317,9 @@ const {
         window.__cmdrApplyRefToDownloadLinks = function applyRefToDownloadLinks(ref) {
           if (!ref) return
           document
-            .querySelectorAll('a[data-download-link], [data-download-dropdown] a[data-arch]')
+            .querySelectorAll(
+              'a[data-download-link], [data-download-dropdown] a[data-arch], [data-mac-chip-note] a[data-arch]',
+            )
             .forEach(function (a) {
               try {
                 var url = new URL(a.href, window.location.href)
@@ -351,7 +359,10 @@ const {
         var picker = window.__cmdrDownloadPicker
         if (!picker) return
         var visitorOs = picker.detectVisitorOs(navigator)
-        document.documentElement.dataset.visitorOs = visitorOs || 'other'
+        var onMac = visitorOs === 'macos'
+        // The arch the buttons offer, and whether the page asks a Mac visitor for their chip (`MacChipNote.astro`).
+        var currentArch = null
+        var asks = false
 
         function readPlatforms(el) {
           try {
@@ -362,6 +373,10 @@ const {
         }
 
         function applyArch(arch) {
+          currentArch = arch
+          var root = document.documentElement
+          root.dataset.visitorOs = visitorOs || 'other'
+          if (asks) root.dataset.macChip = 'ask'
           document.querySelectorAll('[data-download-split-btn]').forEach(function (btn) {
             var platforms = readPlatforms(btn)
             if (!platforms) return
@@ -374,7 +389,7 @@ const {
             var link = btn.querySelector('a[data-download-link]')
             if (link) {
               link.href = choice.option.url
-              if (arch && choice.os === visitorOs) link.dataset.umamiEventArch = choice.option.arch
+              if ((arch || onMac) && choice.os === visitorOs) link.dataset.umamiEventArch = choice.option.arch
               var size = choice.option.size
               if (size) {
                 link.querySelectorAll('[data-download-size]').forEach(function (s) {
@@ -435,6 +450,12 @@ const {
           })
         }
 
+        // `<ClientRouter />` swaps in a page with the built HTML's buttons and <html> attributes, and doesn't run
+        // this script again, so apply the answer to it before it paints.
+        document.addEventListener('astro:after-swap', function () {
+          applyArch(currentArch)
+        })
+
         // Detect a Mac's arch synchronously to avoid a flash of the universal build on first paint.
         // The WebGL renderer names the GPU (`macArchFromRenderer`; Safari's "Apple GPU" names
         // nothing). Windows and Linux read it off the user agent. Falls back to the localStorage
@@ -453,7 +474,8 @@ const {
           return null
         }
 
-        var syncArch = visitorOs === 'macos' ? detectMacArch() : picker.detectVisitorArch(navigator)
+        var syncArch = onMac ? detectMacArch() : picker.detectVisitorArch(navigator)
+        var toldArch = syncArch
         if (!syncArch) {
           try {
             syncArch = localStorage.getItem('cmdr-arch')
@@ -461,24 +483,54 @@ const {
             /* localStorage unavailable */
           }
         }
+        // What the browser answers asynchronously: Client Hints (Chromium), or the GPU's maker from WebGPU, which
+        // Safari names since version 26 on macOS 26. Null when there's nothing to ask.
+        function askBrowser() {
+          var hints = navigator.userAgentData
+          if (hints && hints.getHighEntropyValues) {
+            return hints.getHighEntropyValues(['architecture']).then(function (ua) {
+              return ua.architecture === 'arm' ? 'aarch64' : ua.architecture === 'x86' ? 'x86_64' : null
+            })
+          }
+          if (!onMac || toldArch || !navigator.gpu) return null
+          return navigator.gpu.requestAdapter().then(function (adapter) {
+            return picker.macArchFromGpuVendor((adapter && adapter.info && adapter.info.vendor) || '')
+          })
+        }
+
+        function askVisitor() {
+          asks = true
+          applyArch(null)
+        }
+
+        var answer = askBrowser()
+        // Before first paint: a Mac that can't be asked anything else gets the question right away. The others
+        // answer within milliseconds.
+        asks = onMac && !syncArch && !answer
         // Runs even with no arch: the OS alone already picks the visitor's buttons and card.
         applyArch(syncArch)
+        if (!answer) return
 
-        // Detect arch async and update cache for next visit
-        if (!navigator.userAgentData || !navigator.userAgentData.getHighEntropyValues) return
-        navigator.userAgentData
-          .getHighEntropyValues(['architecture'])
-          .then(function (ua) {
-            var arch = ua.architecture === 'arm' ? 'aarch64' : ua.architecture === 'x86' ? 'x86_64' : null
-            if (!arch) return
-            try {
-              localStorage.setItem('cmdr-arch', arch)
-            } catch {
-              /* localStorage unavailable */
-            }
-            applyArch(arch)
+        // A browser that doesn't answer in time counts as one that doesn't know.
+        var timer = onMac && !syncArch ? setTimeout(askVisitor, 500) : 0
+        answer
+          .catch(function () {
+            return null
           })
-          .catch(function () {})
+          .then(function (arch) {
+            clearTimeout(timer)
+            if (arch) {
+              try {
+                localStorage.setItem('cmdr-arch', arch)
+              } catch {
+                /* localStorage unavailable */
+              }
+            }
+            // Once the question is up it stays, so the page never moves under the visitor; the next visit knows.
+            if (asks) return
+            if (arch) applyArch(arch)
+            else if (onMac && !syncArch) askVisitor()
+          })
       })()
     </script>
 

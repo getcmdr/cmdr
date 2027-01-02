@@ -2,7 +2,7 @@
  * Rehype plugin: turn the inline marker `[download](cmdr:download)` in a blog post into the same
  * arch-aware download dropdown the site uses elsewhere (see DownloadButton.astro). The text styles
  * as a normal prose link with a download glyph to its right; clicking it opens a menu of every
- * offered OS's builds (only the Macs' Apple Silicon / Intel / Universal while macOS is the one
+ * offered OS's builds (only the Macs' Apple silicon / Intel / Universal while macOS is the one
  * offered, `src/lib/download-platforms.ts`). The global picker and dropdown-toggle scripts in
  * Layout.astro auto-wire any element carrying the `data-download-*` attributes, so no per-post JS is
  * needed; the shared look lives in src/styles/download-button.css.
@@ -22,7 +22,12 @@
 
 import { readFileSync } from 'node:fs'
 import type { Root, Element, Text, ElementContent, Properties } from 'hast'
-import { offeredPlatforms, parsePublicDownloadOses, type DownloadOption } from '../lib/download-platforms'
+import {
+  macChipMenuHint,
+  offeredPlatforms,
+  parsePublicDownloadOses,
+  type DownloadOption,
+} from '../lib/download-platforms'
 import type { UpdateManifest } from '../lib/release-downloads'
 
 const MARKER = 'cmdr:download'
@@ -126,7 +131,9 @@ function buildDropdown(): Element {
     el(
       'span',
       { className: ['split-btn__dropdown'], role: 'menu', hidden: true, 'data-download-dropdown': '' },
-      options(),
+      // Shown only to a Mac whose chip is unknown (src/styles/download-button.css). No `aria-describedby` to it: a post
+      // may hold several of these menus, and ids must be unique.
+      [...options(), el('span', { className: ['split-btn__menu-hint'], role: 'none' }, [text(macChipMenuHint)])],
     ),
   ])
 }

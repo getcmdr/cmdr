@@ -413,6 +413,98 @@
   font-size: 0.75rem;
 }
 
+/* --- A Mac whose chip the browser won't tell ---
+ * The picker in Layout.astro sets `data-mac-chip="ask"` on <html>. Until then, and with JavaScript off, the build's
+ * name on the button, the menu's hint, and the Intel line (MacChipNote.astro) all stay out of the layout. */
+.split-btn__chip,
+.split-btn__menu-hint,
+.chip-note {
+  display: none;
+}
+
+html[data-mac-chip='ask'] .split-btn__chip {
+  display: inline;
+}
+
+html[data-mac-chip='ask'] .split-btn__menu-hint {
+  display: block;
+  margin-top: 4px;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-text-tertiary);
+}
+
+html[data-mac-chip='ask'] .chip-note {
+  display: block;
+  text-wrap: balance;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+
+/* The header has no room for both the build's name and its size (it's in the menu). */
+html[data-mac-chip='ask'] .split-btn__sub--header {
+  white-space: nowrap;
+}
+
+html[data-mac-chip='ask'] .split-btn__sub--header [data-download-size] {
+  display: none;
+}
+
+/* The hero's button and Homebrew link share a row, so the note takes the row below them. On a phone all three stack. */
+html[data-mac-chip='ask'] .chip-note--hero {
+  align-self: center;
+  margin-top: 0;
+  text-align: center;
+}
+
+@media (min-width: 40rem) {
+  html[data-mac-chip='ask'] .hero-cta {
+    flex-wrap: wrap;
+  }
+
+  html[data-mac-chip='ask'] .chip-note--hero {
+    order: 1;
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+
+/* Room for the longer line in the narrow card. */
+@media (max-width: 30rem) {
+  html[data-mac-chip='ask'] .split-btn--card .split-btn__main {
+    padding-inline: 0.75rem;
+  }
+}
+
+html[data-mac-chip='ask'] .chip-note--popup {
+  margin: 0 0 1.25rem;
+}
+
+/* The download section's button already carries the gap. */
+[data-platform-card] .chip-note.chip-note--card {
+  margin-top: 0;
+}
+
+.chip-note__link {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chip-note__link:hover {
+  color: var(--color-accent-hover);
+}
+
+.chip-note__link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 0.125rem;
+}
+
 @keyframes split-dropdown-in {
   from {
     opacity: 0;

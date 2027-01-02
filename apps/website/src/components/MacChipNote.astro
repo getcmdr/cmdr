@@ -1,0 +1,32 @@
+---
+// The question for a Mac visitor whose chip the browser won't tell: their buttons offer the Apple silicon build,
+// and this line offers the Intel one, plus where to look. Hidden unless the picker in Layout.astro sets
+// `data-mac-chip="ask"` on <html>, before first paint, so it never shows with JavaScript off (every button is
+// universal there). Styles: src/styles/download-button.css. DETAILS.md § Download platforms.
+import { version } from '../lib/release'
+import type { DownloadOption } from '../lib/download-platforms'
+
+interface Props {
+  intel: DownloadOption
+  /** Where it sits, for its spacing and alignment: a download button's variant, or the popup. */
+  place: string
+}
+
+const { intel, place } = Astro.props
+---
+
+<div class:list={['chip-note', `chip-note--${place}`]} data-mac-chip-note>
+  <p>
+    On an Intel Mac?
+    <a
+      href={intel.url}
+      data-arch={intel.arch}
+      data-umami-event="download"
+      data-umami-event-version={version}
+      data-umami-event-arch={intel.arch}
+      class="chip-note__link"
+      >Download for Intel</a
+    >
+  </p>
+  <p>Not sure? See Apple menu&nbsp;&gt; About This Mac.</p>
+</div>

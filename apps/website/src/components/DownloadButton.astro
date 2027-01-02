@@ -1,6 +1,7 @@
 ---
+import MacChipNote from './MacChipNote.astro'
 import { version, versionDisplay, platformDownloads } from '../lib/release'
-import { chooseDownload, type Os, type PlatformDownloads } from '../lib/download-platforms'
+import { chooseDownload, macChipMenuHint, type Os, type PlatformDownloads } from '../lib/download-platforms'
 
 interface Props {
   variant: 'hero' | 'card' | 'header' | 'mobile' | 'pricing'
@@ -24,6 +25,10 @@ const initialPlatform = platforms.find((p) => p.os === initial?.os)
 const initialSize = initial?.option.size
 const showsOsName = variant === 'hero' || variant === 'card' || variant === 'mobile'
 const grouped = platforms.length > 1
+// The Intel build a Mac visitor whose chip is unknown is offered beside the button. The header has no room for it, so
+// there the button and its menu say what it is, and the popup after the download offers Intel.
+const intelMac = platforms.find((p) => p.os === 'macos')?.options.find((o) => o.arch === 'x86_64')
+const hintId = `download-menu-hint-${variant}-${os ?? 'any'}`
 // Styling lives in src/styles/download-button.css (global), and the dropdown toggle + OS and arch picker
 // scripts live in Layout.astro, so the same dropdown also works when emitted into blog posts.
 ---
@@ -82,6 +87,7 @@ const grouped = platforms.length > 1
       <span class="split-btn__label" data-download-label>{`Download for ${initialPlatform?.name ?? 'macOS'}`}</span>
       <span class="split-btn__sub">
         {versionDisplay}
+        {intelMac && <span class="split-btn__chip" data-download-chip> · Apple silicon</span>}
         {initialSize && <span data-download-size> · {initialSize}</span>}
       </span>
     </span>}
@@ -90,6 +96,7 @@ const grouped = platforms.length > 1
       <span class="split-btn__label">Download</span>
       <span class="split-btn__sub split-btn__sub--header">
         {versionDisplay}
+        {intelMac && <span class="split-btn__chip" data-download-chip> · Apple silicon</span>}
         {initialSize && <span data-download-size> · {initialSize}</span>}
       </span>
     </span>}
@@ -98,6 +105,7 @@ const grouped = platforms.length > 1
       <span class="split-btn__label split-btn__label--pricing">Download Cmdr</span>
       <span class="split-btn__sub">
         {versionDisplay}
+        {intelMac && <span class="split-btn__chip" data-download-chip> · Apple silicon</span>}
         {initialSize && <span data-download-size> · {initialSize}</span>}
       </span>
     </span>}
@@ -123,7 +131,7 @@ const grouped = platforms.length > 1
     </svg>
   </button>
 
-  <div class="split-btn__dropdown" role="menu" hidden data-download-dropdown>
+  <div class="split-btn__dropdown" role="menu" aria-describedby={intelMac && hintId} hidden data-download-dropdown>
     {platforms.map((p) => <>
       {grouped && <span class="split-btn__group" role="none">
         {p.name}
@@ -152,5 +160,9 @@ const grouped = platforms.length > 1
         {o.size && <span class="split-btn__option-size">{o.size}</span>}
       </a>)}
     </>)}
+    {intelMac && <span class="split-btn__menu-hint" role="none" id={hintId}>
+      {macChipMenuHint}
+    </span>}
   </div>
 </div>
+{intelMac && variant !== 'header' && <MacChipNote intel={intelMac} place={variant} />}

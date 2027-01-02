@@ -6,6 +6,7 @@ import {
   detectVisitorArch,
   detectVisitorOs,
   formatOsList,
+  macArchFromGpuVendor,
   macArchFromRenderer,
   newsletterLabel,
   offeredPlatforms,
@@ -86,7 +87,7 @@ test.describe('download platforms: which OSes the site offers', () => {
 
   test('each public OS offers its website files in order, with names, links, and sizes', () => {
     const [mac, windows, linux] = offeredPlatforms(everyOsManifest, oses('macos', 'windows', 'linux'), fileUrl)
-    expect(mac.options.map((o) => o.label)).toEqual(['Apple Silicon', 'Intel', 'Universal'])
+    expect(mac.options.map((o) => o.label)).toEqual(['Apple silicon', 'Intel', 'Universal'])
     expect(mac.defaultArch).toBe('universal')
     // The MSIX is the Store's, and the policy zip is for admins: only the installer is a website download.
     expect(windows.options).toEqual([
@@ -180,7 +181,7 @@ function navigatorOf(v: Visitor): VisitorNavigator {
 test.describe('download platforms: detecting the visitor', () => {
   test('names the desktop OS from Client Hints, the user agent, or navigator.platform', () => {
     expect(detectVisitorOs(navigatorOf(visitors.macArm))).toBe('macos')
-    expect(detectVisitorOs(navigatorOf(visitors.macSafariIntel))).toBe('macos')
+    expect(detectVisitorOs(navigatorOf(visitors.macSafariOld))).toBe('macos')
     expect(detectVisitorOs(navigatorOf(visitors.windows))).toBe('windows')
     expect(detectVisitorOs(navigatorOf(visitors.linux))).toBe('linux')
     expect(detectVisitorOs(navigatorOf(visitors.linuxArm))).toBe('linux')
@@ -244,6 +245,14 @@ test.describe('download platforms: detecting the visitor', () => {
     expect(macArchFromRenderer('Apple GPU')).toBeNull()
     expect(macArchFromRenderer('')).toBeNull()
   })
+
+  test("reads a Mac's arch from the GPU maker WebGPU names, which Safari doesn't mask", () => {
+    expect(macArchFromGpuVendor('apple')).toBe('aarch64')
+    expect(macArchFromGpuVendor('intel')).toBe('x86_64')
+    expect(macArchFromGpuVendor('amd')).toBe('x86_64')
+    expect(macArchFromGpuVendor('')).toBeNull()
+    expect(macArchFromGpuVendor('somethingnew')).toBeNull()
+  })
 })
 
 test.describe('download platforms: what a button offers', () => {
@@ -261,6 +270,8 @@ test.describe('download platforms: what a button offers', () => {
 
   test("a visitor whose OS is offered gets their OS, and their arch when there's a build for it", () => {
     expect(chooseDownload(every, { visitorOs: 'windows', arch: 'x86_64', pinnedOs: null })?.option.kind).toBe('nsis')
+    // A Mac that doesn't name its chip gets the Apple silicon build, and the page asks (`MacChipNote.astro`).
+    expect(chooseDownload(every, { visitorOs: 'macos', arch: null, pinnedOs: null })?.option.arch).toBe('aarch64')
     // Windows on ARM runs the x64 build.
     expect(chooseDownload(every, { visitorOs: 'windows', arch: 'aarch64', pinnedOs: null })?.option.arch).toBe('x86_64')
     // The main link offers the AppImage, never the .deb.
@@ -281,6 +292,7 @@ test.describe('download platforms: what a button offers', () => {
     expect(rebuilt(detectVisitorOs)(navigatorOf(visitors.windows))).toBe('windows')
     expect(rebuilt(detectVisitorArch)({ platform: 'Linux aarch64' })).toBe('aarch64')
     expect(rebuilt(macArchFromRenderer)('Apple M2')).toBe('aarch64')
+    expect(rebuilt(macArchFromGpuVendor)('apple')).toBe('aarch64')
     expect(rebuilt(chooseDownload)(every, { visitorOs: 'linux', arch: 'x86_64', pinnedOs: null })?.option.kind).toBe(
       'appimage',
     )
@@ -318,7 +330,10 @@ function isLinkTo(href: string, os: string, option: DownloadOption): boolean {
 const truth: Record<keyof typeof visitors, { os: Os | null; arch: string | null }> = {
   macArm: { os: 'macos', arch: 'aarch64' },
   macIntel: { os: 'macos', arch: 'x86_64' },
-  macSafariIntel: { os: 'macos', arch: null },
+  // Doesn't tell its chip, so it gets the Apple silicon build and the page asks.
+  macSafariOld: { os: 'macos', arch: 'aarch64' },
+  macSafariArm: { os: 'macos', arch: 'aarch64' },
+  macSafariIntel: { os: 'macos', arch: 'x86_64' },
   windows: { os: 'windows', arch: 'x86_64' },
   linux: { os: 'linux', arch: 'x86_64' },
   linuxArm: { os: 'linux', arch: 'aarch64' },
@@ -379,11 +394,16 @@ test.describe(`download section, as built (offering ${formatOsList(builtOses)})`
 
       // The ✓ marks the visitor's own build only.
       const recommended = page.locator('.split-btn--hero [data-recommended]')
-      if (choice.os === visitorOs && choice.option.arch !== builtByOs[choice.os].defaultArch) {
+      if (name === 'macSafariOld') {
+        await expect(recommended).toHaveCount(0)
+      } else if (choice.os === visitorOs && choice.option.arch !== builtByOs[choice.os].defaultArch) {
         await expect(recommended).toHaveAttribute('data-arch', choice.option.arch)
       } else if (choice.os !== visitorOs) {
         await expect(recommended).toHaveCount(0)
       }
+
+      // The page asks for the chip only when the Mac doesn't tell it.
+      await expect(page.locator('#download [data-mac-chip-note]:visible')).toHaveCount(name === 'macSafariOld' ? 1 : 0)
 
       const shownCard = choice.os
       await expect(page.locator('[data-platform-card]:visible')).toHaveCount(1)
@@ -397,6 +417,90 @@ test.describe(`download section, as built (offering ${formatOsList(builtOses)})`
       await expect(page.locator('#download .newsletter-inline__label')).toHaveText(newsletterLabel(builtOses))
     })
   }
+
+  const mac = (arch: string) => {
+    const option = builtByOs.macos.options.find((o) => o.arch === arch)
+    if (!option) throw new Error(`the build has no ${arch} DMG`)
+    return option
+  }
+
+  test('a Mac that hides its chip gets Apple silicon, with Intel one click away', async ({ page }) => {
+    await emulateVisitor(page, visitors.macSafariOld)
+    await page.goto('/?ref=test-channel')
+    const main = page.locator('.split-btn--hero a[data-download-link]')
+    await expect(main).toContainText('Apple silicon')
+    await expect(main).toHaveAttribute('data-umami-event-arch', 'aarch64')
+
+    const intel = page.locator('.hero-content').getByRole('link', { name: 'Download for Intel' })
+    await expect(intel).toBeVisible()
+    expect(
+      isLinkTo(((await intel.getAttribute('href')) ?? '').replace(/[?&]ref=.*$/, ''), 'macos', mac('x86_64')),
+    ).toBe(true)
+    // Counted like any download: the event, its arch, and the channel.
+    await expect(intel).toHaveAttribute('data-umami-event', 'download')
+    await expect(intel).toHaveAttribute('data-umami-event-arch', 'x86_64')
+    await expect(intel).toHaveAttribute('data-umami-event-ref', 'test-channel')
+
+    // The universal build stays in the menu, with a word on who it's for.
+    const hero = page.locator('.split-btn--hero')
+    await hero.locator('[data-download-chevron]').click()
+    await expect(hero.locator('[data-arch="universal"]')).toBeVisible()
+    await expect(hero.getByRole('menu')).toHaveAccessibleDescription(/About This Mac.*Universal/)
+  })
+
+  test('a Mac that tells its chip sees no question and no extra menu line', async ({ page }) => {
+    await emulateVisitor(page, visitors.macArm)
+    await page.goto('/')
+    const hero = page.locator('.split-btn--hero')
+    await hero.locator('[data-download-chevron]').click()
+    await expect(hero.locator('[data-arch="aarch64"]')).toHaveAttribute('data-recommended', 'true')
+    await expect(page.locator('[data-mac-chip-note]:visible, .split-btn__menu-hint:visible')).toHaveCount(0)
+    await expect(hero.locator('a[data-download-link] [data-download-chip]')).toBeHidden()
+  })
+
+  // No answer from the browser may leave the visitor without a choice, or move the page once it has settled.
+  for (const [how, requestAdapter] of [
+    ['answers with no adapter', 'null'],
+    ['never answers', 'hangs'],
+    ['refuses', 'rejects'],
+  ]) {
+    test(`a Safari whose WebGPU ${how} asks for the chip`, async ({ page }) => {
+      await emulateVisitor(page, visitors.macSafariArm)
+      await page.addInitScript((answer) => {
+        const replies: Record<string, () => Promise<null>> = {
+          null: () => Promise.resolve(null),
+          hangs: () => new Promise<null>(() => undefined),
+          rejects: () => Promise.reject(new Error('no WebGPU')),
+        }
+        Object.defineProperty(Object.getPrototypeOf(navigator), 'gpu', {
+          get: () => ({ requestAdapter: replies[answer] }),
+        })
+      }, requestAdapter)
+      await page.goto('/')
+      await expect(page.locator('#download [data-mac-chip-note]')).toBeVisible()
+      expect(isLinkTo(await heroHref(page), 'macos', mac('aarch64'))).toBe(true)
+    })
+  }
+
+  test('the picks survive a client-side page change', async ({ page }) => {
+    for (const [visitor, asks] of [
+      [visitors.macSafariOld, true],
+      [visitors.macSafariIntel, false],
+    ] as const) {
+      const visit = await page.context().newPage()
+      await emulateVisitor(visit, visitor)
+      await visit.goto('/')
+      await visit.evaluate(() => Object.assign(window, { samePage: true }))
+      await visit.locator('footer a[href^="/pricing"]').first().click()
+      await expect(visit).toHaveURL(/\/pricing/)
+      expect(await visit.evaluate(() => 'samePage' in window)).toBe(true)
+      const href = () => visit.locator('.split-btn--pricing a[data-download-link]').getAttribute('href')
+      const option = mac(asks ? 'aarch64' : 'x86_64')
+      await expect.poll(async () => isLinkTo((await href()) ?? '', 'macos', option)).toBe(true)
+      await expect(visit.locator('main [data-mac-chip-note]:visible')).toHaveCount(asks ? 1 : 0)
+      await visit.close()
+    }
+  })
 
   test('a Linux visitor, while Linux is out of reach, gets the build-from-source path', async ({ page }) => {
     test.skip(builtOses.includes('linux'), 'Linux is offered, so its visitors get the download')
