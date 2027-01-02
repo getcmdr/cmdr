@@ -263,7 +263,7 @@ error in the field a new signature; the pinned values in `signature_tests.rs` go
 
 ### Backtrace capture
 
-Every `log_error!` call captures a backtrace via `Backtrace::force_capture()` and emits
+Every `log_error!` call captures a backtrace (`CallStack`, `call_stack.rs`) and emits
 it as a **separate debug-level record** under `cmdr_lib::error_reporter::backtrace`.
 The fern dispatch tree pins the file chain at Debug regardless of `RUST_LOG`/verbose, so
 the backtrace always lands in the log file (and therefore in error report bundles). The
@@ -279,8 +279,14 @@ The automatic manifest note carries the first error's category and redacted, cap
 log file, where the bundle's report-scoped redactor handles every line. Bundle manifests stay terse, and triage gets the call site without
 wiring stack capture into each error site individually.
 
-`force_capture` ignores `RUST_BACKTRACE`. This is intentional: error report bundles
+The capture ignores `RUST_BACKTRACE`. This is intentional: error report bundles
 need stack context regardless of the user's env.
+
+**In a shipped Mac app the record comes later, from the `stack-namer` thread.** Naming a stripped build's frames takes
+about 0.1 s (`../own_frames/DETAILS.md`), too long for the thread that hit the error, so that one only walks its stack.
+The thread names everything waiting in one pass, and past 32 waiting stacks a record keeps its bare addresses. The
+`StackNamer` belongs to the storm guard, which every record passes: a stack whose error line it dropped never gets that
+far.
 
 ## Why fern
 

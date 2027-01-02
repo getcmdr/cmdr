@@ -138,7 +138,7 @@ fn finish_panic_report(crash_json_path: &Path, report: &mut CrashReport) {
         && report.os_frames.is_empty()
         && let Some(crash_time) = parse_timestamp(&report.timestamp)
     {
-        attach_os_crash_report(report, crash_time);
+        attach_os_crash_report(report, crash_time, crash_json_path);
     }
     report.prepare_for_delivery();
     if let Err(e) = write_crash_report(crash_json_path, report) {
@@ -181,7 +181,7 @@ pub(super) fn convert_raw_signal_crash(crash_json_path: &Path, raw_crash_path: &
     // The payoff for the signal path. `backtrace_frames` above are bare addresses; this is the same
     // stack with names on it, system frames included.
     // The report is written unconditionally on the next line either way.
-    attach_os_crash_report(&mut report, crash_time);
+    attach_os_crash_report(&mut report, crash_time, crash_json_path);
     // macOS's report didn't match (Catalina writes `.crash` text, not `.ips`; a relaunch can beat
     // `ReportCrash`): the handler's own record fills the same two fields, each only where the OS's
     // left it empty, so the report still says where it faulted. A v2 record has none.
@@ -337,11 +337,15 @@ fn objc_exception_line(_raw_crash_path: &Path, _crash_time: std::time::SystemTim
 /// relaunches quickly, the directory may be unreadable, or the crash may be a panic that unwound
 /// and produced no OS report at all), and the crash report is still worth sending without it.
 #[cfg(target_os = "macos")]
-fn attach_os_crash_report(report: &mut CrashReport, crash_time: std::time::SystemTime) {
+fn attach_os_crash_report(report: &mut CrashReport, crash_time: std::time::SystemTime, crash_json_path: &Path) {
     let Some(process_name) = current_process_name() else {
         return;
     };
-    let Some(extracted) = super::os_crash_report::extract_near(&process_name, crash_time) else {
+    let Some(extracted) = super::os_crash_report::extract_near(
+        &process_name,
+        crash_time,
+        crash_json_path.parent().unwrap_or(crash_json_path),
+    ) else {
         log::debug!("Crash reporter: no matching macOS crash report for this crash");
         return;
     };
@@ -358,7 +362,7 @@ fn attach_os_crash_report(report: &mut CrashReport, crash_time: std::time::Syste
 /// `os_crash_report` module is gated too: leaving its parser compiled-but-unreachable here is what
 /// made the Linux build fail on dead code.
 #[cfg(not(target_os = "macos"))]
-fn attach_os_crash_report(_report: &mut CrashReport, _crash_time: std::time::SystemTime) {}
+fn attach_os_crash_report(_report: &mut CrashReport, _crash_time: std::time::SystemTime, _crash_json_path: &Path) {}
 
 /// The name macOS files our crash reports under: the executable's own file stem (`Cmdr` in a
 /// shipped build). Taken from `current_exe` rather than hardcoded so a dev build, whose binary is

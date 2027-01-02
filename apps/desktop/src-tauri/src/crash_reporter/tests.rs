@@ -239,20 +239,6 @@ fn sanitize_multiple_paths() {
     assert_eq!(sanitized.matches("$HOME").count(), 2);
 }
 
-#[test]
-fn parse_backtrace_frames_extracts_function_names() {
-    let backtrace = "   0: std::backtrace::Backtrace::create\n\
-                       at /rustc/abc123/library/std/src/backtrace.rs:100\n\
-                       1: cmdr_lib::crash_reporter::build_panic_report\n\
-                       at src/crash_reporter/mod.rs:50\n\
-                       2: std::panicking::rust_panic_with_hook\n";
-    let frames = parse_backtrace_frames(backtrace);
-    assert_eq!(frames.len(), 3);
-    assert_eq!(frames[0], "std::backtrace::Backtrace::create");
-    assert_eq!(frames[1], "cmdr_lib::crash_reporter::build_panic_report");
-    assert_eq!(frames[2], "std::panicking::rust_panic_with_hook");
-}
-
 /// Set on the child process this test re-launches, holding the dir its crash file goes in.
 const PANIC_CHILD_DIR_ENV: &str = "CMDR_TEST_PANIC_HOOK_CHILD_DIR";
 

@@ -438,6 +438,7 @@ pub const STORES: &[Group] = &[
             "crash-report.json",
             "crash-report.raw",
             "crash-report.objc-exception.txt",
+            "crash-symbols",
             "security-events.jsonl",
             "last-launched-version.json",
             "update-check.json",

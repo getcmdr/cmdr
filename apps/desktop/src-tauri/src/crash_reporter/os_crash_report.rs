@@ -73,7 +73,7 @@ pub struct OsCrashReport {
 /// problem: the directory may be unreadable, `ReportCrash` may not have finished writing yet when
 /// the user relaunches quickly, or the crash may predate this code. The caller still has its own
 /// raw addresses and `imageBase`.
-pub fn extract_near(process_name: &str, crash_time: SystemTime) -> Option<OsCrashReport> {
+pub fn extract_near(process_name: &str, crash_time: SystemTime, data_dir: &Path) -> Option<OsCrashReport> {
     let dir = diagnostic_reports_dir()?;
     let path = find_report(&dir, process_name, crash_time)?;
     let metadata = std::fs::metadata(&path).ok()?;
@@ -82,7 +82,9 @@ pub fn extract_near(process_name: &str, crash_time: SystemTime) -> Option<OsCras
         return None;
     }
     let text = std::fs::read_to_string(&path).ok()?;
-    parse_report(&text)
+    parse_report(&text, &|uuid, offsets| {
+        crate::own_frames::platform::names_in_image(data_dir, uuid, offsets)
+    })
 }
 
 fn diagnostic_reports_dir() -> Option<PathBuf> {
@@ -142,12 +144,12 @@ fn find_report(dir: &Path, process_name: &str, crash_time: SystemTime) -> Option
 /// The file is two JSON documents: a one-line header, then the body. We only need the body, and it
 /// is ordinary JSON (the raw control characters some tools report are an artifact of `echo`
 /// re-expanding `\n`, not of the file).
-fn parse_report(text: &str) -> Option<OsCrashReport> {
+fn parse_report(text: &str, own_names: ImageNames<'_>) -> Option<OsCrashReport> {
     let body = text.split_once('\n')?.1;
     let root: serde_json::Value = serde_json::from_str(body).ok()?;
 
     let exception = render_exception(root.get("exception"));
-    let frames = render_faulting_thread(&root);
+    let frames = render_faulting_thread(&root, own_names);
 
     // A report that yielded neither is not worth a field on the wire.
     (exception.is_some() || !frames.is_empty()).then_some(OsCrashReport { exception, frames })
@@ -174,8 +176,17 @@ fn render_exception(exception: Option<&serde_json::Value>) -> Option<String> {
     Some(redact_and_cap(&line))
 }
 
+/// Names the functions at offsets into the image with this `LC_UUID`, or `None` when it has no names
+/// for that image.
+type ImageNames<'a> = &'a dyn Fn([u8; 16], &[u64]) -> Option<Vec<Option<cmdr_symbols::Name>>>;
+
 /// The faulting thread's frames, rendered against the report's image table.
-fn render_faulting_thread(root: &serde_json::Value) -> Vec<String> {
+///
+/// macOS can't name a stripped app's own frames, so `own_names` does, from the symbol file the app
+/// ships. It reads as macOS's own rendering would have (`Cmdr cmdr_lib::run + 8238`), which is what
+/// the server groups a native crash by. After an update it reads the copy the crashed build kept in
+/// the data dir, and a build with neither keeps its offsets.
+fn render_faulting_thread(root: &serde_json::Value, own_names: ImageNames<'_>) -> Vec<String> {
     let images = root.get("usedImages").and_then(|v| v.as_array());
     let threads = root.get("threads").and_then(|v| v.as_array());
     let (Some(images), Some(threads)) = (images, threads) else {
@@ -193,16 +204,72 @@ fn render_faulting_thread(root: &serde_json::Value) -> Vec<String> {
         return Vec::new();
     };
 
+    let frames: Vec<&serde_json::Value> = frames.iter().take(MAX_FRAMES).collect();
+    let names = name_own_frames(&frames, images, own_names);
     frames
         .iter()
-        .take(MAX_FRAMES)
-        .map(|frame| render_frame(frame, images))
+        .zip(names)
+        .map(|(frame, name)| render_frame(frame, images, name))
         .collect()
 }
 
+/// A name for each frame in an image `own_names` knows, as `(name, offset into the function)`.
+fn name_own_frames(
+    frames: &[&serde_json::Value],
+    images: &[serde_json::Value],
+    own_names: ImageNames<'_>,
+) -> Vec<Option<(String, u64)>> {
+    let mut named = vec![None; frames.len()];
+    for (image_index, image) in images.iter().enumerate() {
+        let Some(uuid) = image.get("uuid").and_then(|v| v.as_str()).and_then(parse_uuid) else {
+            continue;
+        };
+        // `(position in the stack, offset into the image)`.
+        let here: Vec<(usize, u64)> = frames
+            .iter()
+            .enumerate()
+            .filter(|(_, frame)| frame.get("imageIndex").and_then(|v| v.as_u64()) == Some(image_index as u64))
+            .filter_map(|(at, frame)| Some((at, frame.get("imageOffset")?.as_u64()?)))
+            .collect();
+        if here.is_empty() {
+            continue;
+        }
+        // Every frame but the innermost is a return address, which can sit one past its function.
+        let offsets: Vec<u64> = here
+            .iter()
+            .map(|&(at, offset)| offset.saturating_sub(u64::from(at > 0)))
+            .collect();
+        let Some(names) = own_names(uuid, &offsets) else {
+            continue;
+        };
+        for ((at, offset), name) in here.into_iter().zip(names) {
+            if let (Some(slot), Some(name)) = (named.get_mut(at), name) {
+                *slot = Some((name.name, offset.saturating_sub(u64::from(name.start))));
+            }
+        }
+    }
+    named
+}
+
+/// `"4c4c44a5-5555-3144-a1c2-…"` as the 16 bytes of an `LC_UUID`.
+fn parse_uuid(text: &str) -> Option<[u8; 16]> {
+    let digits: Vec<u8> = text
+        .chars()
+        .filter(|c| *c != '-')
+        .map(|c| c.to_digit(16).and_then(|digit| u8::try_from(digit).ok()))
+        .collect::<Option<_>>()?;
+    let pairs = digits.as_chunks::<2>();
+    if !pairs.1.is_empty() {
+        return None;
+    }
+    let bytes: Vec<u8> = pairs.0.iter().map(|[high, low]| (high << 4) | low).collect();
+    bytes.try_into().ok()
+}
+
 /// One frame as `"<image> <symbol> + <offset>"`, falling back to the image-relative offset when
-/// the frame carries no symbol (an unsymbolicated image, which is what our own binary may be).
-fn render_frame(frame: &serde_json::Value, images: &[serde_json::Value]) -> String {
+/// the frame carries no symbol. `own_name` is ours for it, which wins: what macOS says about a
+/// stripped image is at best the one symbol left in it.
+fn render_frame(frame: &serde_json::Value, images: &[serde_json::Value], own_name: Option<(String, u64)>) -> String {
     let image = frame
         .get("imageIndex")
         .and_then(|v| v.as_u64())
@@ -211,11 +278,15 @@ fn render_frame(frame: &serde_json::Value, images: &[serde_json::Value]) -> Stri
         .and_then(|v| v.as_str())
         .unwrap_or("?");
 
-    let rendered = match frame.get("symbol").and_then(|v| v.as_str()) {
-        Some(symbol) => {
-            let location = frame.get("symbolLocation").and_then(|v| v.as_u64()).unwrap_or(0);
-            format!("{image} {symbol} + {location}")
-        }
+    let os_name = || {
+        let symbol = frame.get("symbol")?.as_str()?.to_string();
+        Some((
+            symbol,
+            frame.get("symbolLocation").and_then(|v| v.as_u64()).unwrap_or(0),
+        ))
+    };
+    let rendered = match own_name.or_else(os_name) {
+        Some((symbol, location)) => format!("{image} {symbol} + {location}"),
         None => {
             let offset = frame.get("imageOffset").and_then(|v| v.as_u64()).unwrap_or(0);
             format!("{image} + {offset}")

@@ -123,6 +123,8 @@ const imageBasePattern = /^0x[0-9a-f]{1,16}$/
  */
 const panicMachineryMarkers = [
   'crash_reporter',
+  // Walks and names a stripped Mac app's stack; it leaves itself out, and this is the net under that.
+  'own_frames',
   'std::panicking',
   'core::panicking',
   'rust_begin_unwind', // covers `__rustc::rust_begin_unwind`

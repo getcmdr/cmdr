@@ -119,9 +119,3 @@ pub(crate) fn module_backtrace_frames() -> Option<Vec<String>> {
 pub(crate) fn os_thread_name() -> Option<String> {
     None
 }
-
-/// Always `None`: Windows names frames through `module_backtrace_frames` (`DETAILS.md` § Stale
-/// binary on disk).
-pub(crate) fn stale_image_frames() -> Option<Vec<String>> {
-    None
-}

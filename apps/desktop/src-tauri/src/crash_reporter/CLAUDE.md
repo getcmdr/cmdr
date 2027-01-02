@@ -1,16 +1,17 @@
 # Crash reporter
 
-A crash that kills the app is offered on the next launch; a panic the app SURVIVES goes out in-session via the error
+A crash that kills the app is offered at next launch; a panic the app SURVIVES goes out in-session via the error
 reporter's Flow B. Everything else: `error_reporter/`.
 
 ## Module map
 
-- **`mod.rs`**: report type, privacy transform, hook, and file I/O. **`next_launch.rs`**: previous-session assembly.
-  **`pending_delivery.rs`**: pending-file send and dismissal. **`contain.rs`**: parser exemption.
-  **`panic_courier.rs`** / **`survival.rs`**: survived-panic delivery and amendments. **`signal_handler.rs`** /
+- **`mod.rs`**: report type, privacy transform, hook, and file I/O. **`next_launch.rs`**: last session's.
+  **`pending_delivery.rs`**: send and dismissal. **`contain.rs`**: parser exemption.
+  **`panic_frames.rs`**: its stack.
+  **`panic_courier.rs`** / **`survival.rs`**: survived panics. **`signal_handler.rs`** /
   **`platform/symbolicate.rs`** / **`os_crash_report.rs`** / **`objc_exception.rs`**: native crash evidence; `platform/` arms it (Windows: `exception_filter.rs` writes an
   `exception_record.rs` record).
-- IPC: `commands/crash_reporter.rs`. Frontend: `src/lib/crash-reporter/`.
+- IPC: `commands/crash_reporter.rs`; UI: `src/lib/crash-reporter/`.
 
 ## Must-knows
 
@@ -46,7 +47,8 @@ reporter's Flow B. Everything else: `error_reporter/`.
 - **The handler recovers a dead mapped page first**, so ❌ no `SA_RESETHAND`. DETAILS § A dead mapped page.
 - ❌ **No Unix test may die of a core-dumping signal** (#2205). DETAILS § A test that faults on purpose.
 - **No `.ips` match (Catalina): our own fault record fills `osException`/`osFrames`.**
-- **`std::backtrace` reads names from the FILE, which an update can replace mid-session.** DETAILS § Stale binary on disk.
+- **`std::backtrace` reads names from the FILE: stripped in a shipped app, and an update can replace it.** So
+  `own_frames` goes first (`../own_frames/CLAUDE.md`).
 - **ASLR-randomized addresses mean nothing without the shipped `image_base`.** Resolve it at `install()` into
   an atomic; ❌ never call dyld from the handler. DETAILS § Image base.
 - **What we lift from macOS's own crash report is an ALLOWLIST** (exception + the faulting thread's frames), so a
@@ -54,4 +56,4 @@ reporter's Flow B. Everything else: `error_reporter/`.
   `parentProc` / `coalitionName` family: they name the machine and other apps. DETAILS § macOS crash reports.
 - **Windows: an image reaches disk as a file name only** (`write_module`). ❌ Never a minidump: it holds memory.
 
-Everything else: `DETAILS.md`. Read it before any non-trivial work.
+The rest: `DETAILS.md`, before any non-trivial work.

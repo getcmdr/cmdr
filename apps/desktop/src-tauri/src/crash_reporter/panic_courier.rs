@@ -151,7 +151,7 @@ fn spawn_courier(work: impl FnOnce() + Send + 'static) -> Option<JoinHandle<()>>
 /// Logs the panic and opens a Flow B window for it.
 ///
 /// Goes through [`crate::logging::report_error`] rather than `log_error!` so the
-/// debug-level backtrace record carries the PANICKING thread's frames; a `force_capture()`
+/// debug-level backtrace record carries the PANICKING thread's frames; a capture
 /// here would describe the courier's stack. Whether anything leaves the machine is still
 /// the auto-dispatcher's call: it returns on the `updates.errorReports` opt-in check, and
 /// the log records are local either way.
@@ -167,7 +167,7 @@ fn deliver(notice: &PanicNotice) {
                 .and_then(|(file, line)| crate::logging::ErrorSignature::of_panic(PANIC_LOG_TARGET, file, *line)),
         },
         &notice.headline(),
-        &notice.backtrace_frames.join("\n"),
+        crate::logging::CallStack::named(notice.backtrace_frames.join("\n")),
     );
 }
 

@@ -21,6 +21,7 @@
 //!   listener ([`listen_for_errors`]).
 //! - **Listing helper** ([`list_recent_log_files`]): for bundle building and diagnostics.
 
+mod call_stack;
 mod coalesce;
 pub mod dispatch;
 mod live_storage;
@@ -34,6 +35,7 @@ pub mod startup;
 pub mod storm_watch;
 mod target_style;
 
+pub use call_stack::CallStack;
 pub use log_error::{LogSite, LoggedError, listen_for_errors, report_error};
 pub use signature::ErrorSignature;
 

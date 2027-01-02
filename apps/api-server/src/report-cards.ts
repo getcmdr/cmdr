@@ -16,6 +16,7 @@
  */
 
 import type { ClientOs } from './client-os'
+import { compareVersions } from './compare-versions'
 import { formatBytes } from './types'
 import type { ErrorSignatures } from './error-signatures'
 import { logWatchLines, type LogWatch } from './log-watch'
@@ -348,6 +349,19 @@ const osVerdictHeading: Record<ClientOs, string> = {
   linux: 'Linux says',
 }
 
+/** The first Mac release whose shipped executable is stripped, with its symbols in an asset beside it. */
+const firstStrippedVersion = '0.67.0'
+
+/** Which file names our own frames' raw addresses, and the command that does. */
+function howToResolve(appVersion: string, arch: string, imageBase: string): string {
+  // A prerelease sorts below its release, but it's built the same way.
+  const stripped = compareVersions(appVersion.split('-')[0], firstStrippedVersion) >= 0
+  const asset = stripped ? `*_${arch === 'aarch64' ? 'aarch64' : 'x64'}.unstripped.tar.xz` : '*universal.app.tar.gz'
+  const binary = stripped ? 'Cmdr' : 'Cmdr.app/Contents/MacOS/Cmdr'
+  const atosArch = arch === 'aarch64' ? 'arm64' : arch
+  return `Our frames resolve against the release's ${stripped ? 'unstripped ' : ''}binary (\`gh release download v${appVersion} -R getcmdr/cmdr -p '${asset}'\`): \`atos -arch ${atosArch} -o ${binary} -l ${imageBase} <address>…\`. System frames don't: their load addresses were never sent.`
+}
+
 /**
  * A native crash with no OS-named frames and no message: its raw addresses are all there is, so
  * the card shows them and how to resolve ours. Before, such a card showed only the image base and
@@ -368,11 +382,7 @@ function rawStackLines(input: CrashIssueInput): string[] {
     fencedBlock(shown.join('\n') + tail),
   ]
   if (input.imageBase && input.os === 'macos') {
-    const arch = input.arch === 'aarch64' ? 'arm64' : input.arch
-    lines.push(
-      '',
-      `Our frames resolve against the release binary (\`gh release download v${input.appVersion} -R getcmdr/cmdr -p '*universal.app.tar.gz'\`): \`atos -arch ${arch} -o Cmdr.app/Contents/MacOS/Cmdr -l ${input.imageBase} <address>…\`. System frames don't: their load addresses were never sent.`,
-    )
+    lines.push('', howToResolve(input.appVersion, input.arch, input.imageBase))
   }
   return lines
 }

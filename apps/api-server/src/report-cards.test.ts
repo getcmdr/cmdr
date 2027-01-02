@@ -246,6 +246,22 @@ describe('buildCrashIssue', () => {
     expect(body).toContain('atos -arch x86_64 -o Cmdr.app/Contents/MacOS/Cmdr -l 0x105a4d000')
   })
 
+  it.each(['0.67.0', '0.67.0-beta.1'])('names the unstripped binary for %s, which ships stripped', (appVersion) => {
+    const { body } = buildCrashIssue({
+      ...crash,
+      appVersion,
+      arch: 'aarch64',
+      signal: 'SIGSEGV',
+      panicMessage: null,
+      osException: null,
+      osFrames: [],
+      imageBase: '0x105a4d000',
+      backtrace: ['0x00000001085630b3'],
+    })
+    expect(body).toContain("-p '*_aarch64.unstripped.tar.xz'")
+    expect(body).toContain('atos -arch arm64 -o Cmdr -l 0x105a4d000')
+  })
+
   it('leaves the raw stack out when OS-named frames are there', () => {
     const { body } = buildCrashIssue({ ...crash, backtrace: ['0x00000001085630b3'] })
     expect(body).not.toContain('**Raw stack**')

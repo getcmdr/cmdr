@@ -1546,6 +1546,7 @@ dependencies = [
  "cmdr-smb",
  "cmdr-state-recovery",
  "cmdr-suggested-ops",
+ "cmdr-symbols",
  "cmdr-sync",
  "cmdr-theme",
  "cmdr-tools",
@@ -1606,7 +1607,6 @@ dependencies = [
  "rfd",
  "rmcp",
  "rusqlite",
- "rustc-demangle",
  "security-framework",
  "security-framework-sys",
  "semver",
@@ -2629,6 +2629,16 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "cmdr-symbols"
+version = "0.0.0"
+dependencies = [
+ "crc32fast",
+ "lzma-rust2 0.27.0",
+ "proptest",
+ "rustc-demangle",
 ]
 
 [[package]]

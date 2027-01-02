@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use super::ErrorSignature;
+use super::{CallStack, ErrorSignature};
 
 /// Log an error and tell the error listener, which is the error reporter's auto-dispatcher: it
 /// opens a report window if Flow B is opted in.
@@ -14,7 +14,7 @@ use super::ErrorSignature;
 /// work." Don't migrate noisy library-level errors (`smb2`, `nusb`, etc.); the goal is
 /// signal, not coverage.
 ///
-/// Captures a backtrace at the call site via [`std::backtrace::Backtrace::force_capture`]
+/// Captures a backtrace at the call site ([`CallStack::capture`](crate::logging::CallStack::capture))
 /// and emits it as a separate **debug-level** record under the
 /// `cmdr_lib::error_reporter::backtrace` target. The fern dispatch tree pins the file
 /// chain at Debug regardless of `RUST_LOG`/verbose, so the backtrace always lands in the
@@ -33,7 +33,7 @@ use super::ErrorSignature;
 /// crates' `ErrorSite`s do.
 ///
 /// The macro evaluates its arguments exactly once. The `format!()` and backtrace capture
-/// happen whether or not the auto-dispatcher is enabled; `force_capture` runs ~0.1–1 ms,
+/// happen whether or not the auto-dispatcher is enabled; the capture runs ~0.1–1 ms,
 /// negligible at error-event rates. The dispatcher's hot path bails out on a single
 /// atomic load when the opt-in flag is off.
 ///
@@ -54,7 +54,7 @@ macro_rules! log_error {
                 signature: $crate::logging::ErrorSignature::of_template(target, $template),
             },
             &format!($template $($arg)*),
-            &::std::backtrace::Backtrace::force_capture(),
+            $crate::logging::CallStack::capture(),
         );
     }};
     ($template:literal $($arg:tt)*) => {
@@ -86,14 +86,14 @@ pub fn listen_for_errors(listener: fn(LoggedError<'_>)) {
 ///
 /// The main such caller is the crash reporter's panic courier
 /// (`crate::crash_reporter::panic_courier`): it delivers a survived panic, whose backtrace
-/// was captured on the *panicking* thread, so a `force_capture()` here would describe the
+/// was captured on the *panicking* thread, so a capture here would describe the
 /// courier's stack instead of the fault. The others forward a line from the frontend or from a crate
 /// that can't reach the macro, with that line's own signature. Everything else goes through the macro.
 ///
 /// `target` is passed explicitly rather than read from `module_path!()` here, so the log
 /// record still carries the CALL SITE's target (the dispatch tree's per-chain filters and
 /// the log format both key off it).
-pub fn report_error(target: &str, site: LogSite, message: &str, backtrace: &dyn std::fmt::Display) {
+pub fn report_error(target: &str, site: LogSite, message: &str, stack: CallStack) {
     // Built by hand so the record carries the CALLER's module and line: the storm watchdog keys
     // on them, and every `log_error!` would otherwise be one call site, this one.
     log::logger().log(
@@ -110,11 +110,7 @@ pub fn report_error(target: &str, site: LogSite, message: &str, backtrace: &dyn 
         .signature
         .map(|signature| format!(" ({signature})"))
         .unwrap_or_default();
-    log::debug!(
-        target: super::BACKTRACE_TARGET,
-        // allowed-log-private: `target` is the log target, not a user value
-        "Backtrace for [{target}]{signature} {message}:\n{backtrace}",
-    );
+    stack.log_under(format!("Backtrace for [{target}]{signature} {message}:"));
     if let Some(listener) = LISTENER.get() {
         listener(LoggedError {
             target,

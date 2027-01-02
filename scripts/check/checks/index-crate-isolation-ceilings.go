@@ -1143,6 +1143,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2027-01-02, at creation, and set to exactly what the crate exposes,
+		// with no headroom.
+		//
+		// The symbol file's two halves (`encode`, `names_at` with its `Name`, and what the
+		// header says: `file_uuid`, `file_len`, `HEAD_LEN`), and the Mach-O
+		// reading the release step and the running app share. Flat, with no public module.
+		// A new item is argued in `crates/cmdr-symbols/DETAILS.md` first.
+		Name: "cmdr-symbols",
+		Ceilings: surfaceCeilings{
+			RootPromises:   18,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-11-04, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//

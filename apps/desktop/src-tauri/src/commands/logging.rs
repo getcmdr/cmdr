@@ -55,7 +55,7 @@ fn report_fe_error(target: &str, entry: &FrontendLogEntry) {
             signature: template.and_then(|template| ErrorSignature::of_frontend(&entry.category, template)),
         },
         &entry.message,
-        &std::backtrace::Backtrace::force_capture(),
+        logging::CallStack::capture(),
     );
 }
 

@@ -14,6 +14,7 @@ mod objc_exception;
 #[cfg(target_os = "macos")]
 mod os_crash_report;
 mod panic_courier;
+mod panic_frames;
 mod pending_delivery;
 mod platform;
 #[cfg(unix)]
@@ -362,6 +363,7 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     cache_active_settings(app);
 
     next_launch::process_pending_crash(&crash_path, &raw_crash_path);
+    keep_symbols(&data_dir);
 
     // Only now: arming the hook's disk write before the previous session's report has been
     // read would let a panic in `process_pending_crash` overwrite the report it was reading.
@@ -371,6 +373,18 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     platform::install_native_crash_hooks(&platform::session_raw_crash_path(&raw_crash_path), &data_dir);
     #[cfg(debug_assertions)] // Last, so every capture path is armed when it fires.
     dev_crash::arm_from_env();
+}
+
+/// Keeps this build's symbol file for the launch after an update. Only now: the pass above may have
+/// needed the previous build's, which this replaces.
+fn keep_symbols(data_dir: &Path) {
+    let data_dir = data_dir.to_path_buf();
+    let spawned = std::thread::Builder::new()
+        .name("keep-crash-symbols".to_string())
+        .spawn(move || crate::own_frames::keep_symbols_in(&data_dir));
+    if let Err(e) = spawned {
+        log::debug!("Crash reporter: couldn't start keeping this build's symbol file: {e}");
+    }
 }
 
 /// Returns the pending crash report from a previous session, if any.
@@ -406,6 +420,8 @@ fn take_pending_crash_report_at(crash_path: &Path) -> Option<CrashReport> {
 /// hook only (a stderr line), with no crash file and no in-session report.
 pub fn install_panic_hook() {
     HOOK_INSTALLED.call_once(|| {
+        // First, while the bundle on disk is still the one this process runs from.
+        crate::own_frames::open_symbol_names();
         let default_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             let disposition = handle_panic(
@@ -527,14 +543,7 @@ fn current_image_base_hex() -> Option<String> {
 }
 
 fn build_panic_report(info: &std::panic::PanicHookInfo<'_>) -> CrashReport {
-    // `std` names frames from the executable FILE, which an update may have replaced under us.
-    let backtrace_frames = platform::stale_image_frames().unwrap_or_else(|| {
-        let backtrace = std::backtrace::Backtrace::force_capture();
-        prefer_named_frames(
-            parse_backtrace_frames(&backtrace.to_string()),
-            platform::module_backtrace_frames,
-        )
-    });
+    let backtrace_frames = panic_frames::of_this_panic(info);
 
     let message = extract_panic_message(info);
     let sanitized_message = message.map(|m| sanitize_panic_message(&m));
@@ -644,47 +653,6 @@ fn cap_panic_message(message: String) -> String {
     capped.truncate(cut);
     capped.push_str(PANIC_MESSAGE_TRUNCATION_MARKER);
     capped
-}
-
-/// The std backtrace when it names our code, else the platform's `module+0xoffset` walk.
-///
-/// A shipped Windows binary has no PDB beside it, so std can name only the Windows DLLs' exports
-/// and every frame of ours reads `<unknown>`, which no build's symbols can resolve later. The
-/// module-relative walk can be resolved against that release's PDB. A build that does name our
-/// frames (any Unix build, a Windows dev build) keeps its std backtrace.
-fn prefer_named_frames(frames: Vec<String>, module_frames: impl FnOnce() -> Option<Vec<String>>) -> Vec<String> {
-    let names_our_code = frames
-        .iter()
-        .any(|frame| frame.contains("cmdr_lib::") || frame.contains("cmdr::"));
-    if names_our_code {
-        return frames;
-    }
-    module_frames().filter(|walk| !walk.is_empty()).unwrap_or(frames)
-}
-
-fn parse_backtrace_frames(backtrace_str: &str) -> Vec<String> {
-    // Each frame line from std::backtrace looks like:
-    //   0: std::backtrace::Backtrace::create
-    //   1: cmdr_lib::crash_reporter::build_panic_report
-    // We keep the function name part, stripping the frame number prefix.
-    backtrace_str
-        .lines()
-        .filter_map(|line| {
-            let trimmed = line.trim();
-            // Skip empty lines and lines that are just addresses or "at ..." source locations
-            if trimmed.is_empty() || trimmed.starts_with("at ") {
-                return None;
-            }
-            // Strip leading frame number: "  12: some::function" -> "some::function"
-            if let Some(idx) = trimmed.find(": ") {
-                let prefix = &trimmed[..idx];
-                if prefix.trim().chars().all(|c| c.is_ascii_digit()) {
-                    return Some(trimmed[idx + 2..].to_string());
-                }
-            }
-            Some(trimmed.to_string())
-        })
-        .collect()
 }
 
 /// Records that the app is still running, so a crash file THIS session wrote stops

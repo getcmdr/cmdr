@@ -9,12 +9,12 @@ import { createSqliteD1, type SqliteD1 } from '../sqlite-d1-test-helper'
 import { insertHeartbeatSql, upsertInstallSummarySql } from '../telemetry/heartbeat'
 import {
   assembleActiveInstalls,
-  compareVersions,
   queryActiveInstalls,
   readSinceFor,
   type ActiveInstallsResponse,
   type BeatRow,
 } from './active-installs'
+import { compareVersions } from '../compare-versions'
 import { beatSecondsSql } from './admin'
 import { assembleFunnel, buildDateList, queryFunnelRows, shiftDate } from './funnel'
 

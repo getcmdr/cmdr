@@ -120,16 +120,16 @@ Writing them:
   `cmdr-sftp`, and `cmdr-webdav` (those servers), `cmdr-network` (app-side), `cmdr-drives`, `cmdr-adb` (Android),
   `cmdr-mtp` (USB phones), `cmdr-git` (repos, `.git` portal), `cmdr-restic` (restic backups), `cmdr-search` (⌘F),
   `cmdr-scope` (include and exclude rules), `cmdr-recents`, `cmdr-presets`, `cmdr-http` (proxy routing), `cmdr-listing`
-  (pane listings), `cmdr-collation` (filename order), `cmdr-sort` (sort vocabulary), `cmdr-image-formats` (photo/RAW),
-  `cmdr-brief-columns` (Brief columns), `cmdr-cli` (`cmdr`), `cmdr-explorer-command` (Explorer menu DLL), `cmdr-local`
-  (local disk), `cmdr-media-meta` (media tags), `cmdr-menu` (menu bar data), `cmdr-operation-log` (mutation journal,
-  rollback planner), `cmdr-operations` (write engine), `cmdr-os-shell`, `cmdr-file-tools`, `cmdr-platform-cfg`,
-  `cmdr-viewer`, `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌥⇧F5), `cmdr-about` (item facts), `cmdr-agent-tools`,
-  `cmdr-grants`, `cmdr-main-db` (`main.db`), `cmdr-agent-memory`, `cmdr-agent-connect` (MCP configs),
-  `cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-secrets`, `cmdr-state-recovery`, `cmdr-ui-state`,
+  (pane listings), `cmdr-collation` (filename order), `cmdr-sort` (sort vocabulary), `cmdr-symbols`,
+  `cmdr-image-formats` (photo/RAW), `cmdr-brief-columns` (Brief columns), `cmdr-cli` (`cmdr`), `cmdr-explorer-command`
+  (Explorer menu DLL), `cmdr-local` (local disk), `cmdr-media-meta` (media tags), `cmdr-menu` (menu bar data),
+  `cmdr-operation-log` (mutation journal, rollback planner), `cmdr-operations` (write engine), `cmdr-os-shell`,
+  `cmdr-file-tools`, `cmdr-platform-cfg`, `cmdr-viewer`, `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌥⇧F5), `cmdr-about`
+  (item facts), `cmdr-agent-tools`, `cmdr-grants`, `cmdr-main-db` (`main.db`), `cmdr-agent-memory`, `cmdr-agent-connect`
+  (MCP configs), `cmdr-suggested-ops`, `cmdr-saved-servers`, `cmdr-secrets`, `cmdr-state-recovery`, `cmdr-ui-state`,
   `cmdr-remote-edit`, `cmdr-visits`, `cmdr-volumes`, `cmdr-theme`, `cmdr-update-trust`, `cmdr-update-manifest`,
-  `cmdr-demo` (getcmdr.com/demo's engines), two dev CLIs carry no `tauri`, enforced by `index-crate-isolation`; plus
-  `cmdr-agent`, `cmdr-tools`, and `fsevent-stream` (FSEvents fork).
+  `cmdr-demo` (getcmdr.com/demo's engines), two dev CLIs carry no `tauri` (`index-crate-isolation`); plus `cmdr-agent`,
+  `cmdr-tools`, and `fsevent-stream` (FSEvents fork).
 - `brand/`: brand and press-kit assets.
 - `docs/`: `docs/architecture.md` (the map), `docs/guides/` (how-tos), `tooling/` (service and workflow references),
   `docs/business/README.md` (pricing, licensing, product facts), `docs/specs/DETAILS.md` (big design docs; open work is

@@ -135,6 +135,7 @@ mod notifications;
 use cmdr_file_tools::open_mock;
 mod operation_log_host;
 mod operations_host;
+mod own_frames;
 mod permissions;
 mod platform;
 mod platform_startup;
