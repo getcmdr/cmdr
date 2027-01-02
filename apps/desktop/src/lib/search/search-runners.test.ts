@@ -191,6 +191,14 @@ describe('one index ask at a time', () => {
   })
 })
 
+describe('emptying the bar', () => {
+  it('takes the count of hidden matches along with the results it was about', () => {
+    setHiddenInSystemDirs(7)
+    makeRunners().forgetLastRun()
+    expect(getHiddenInSystemDirs()).toBe(0)
+  })
+})
+
 describe('a search by tag', () => {
   beforeEach(() => withCapabilities('colorTags'))
 
