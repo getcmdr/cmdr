@@ -3113,9 +3113,9 @@ would drift apart.
 
 ❌ Never a physical disk, and never a new FAT or exFAT image: an FSKit `msdos` unmount kernel-panicked a Mac
 (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`). `CreateFs::LegacyFat32` / `LegacyExFat` exist only for the hand-run
-modules the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture` and
-`cmdr-local`'s `fat_attributes_hand_run`), through `DiskImage::attach_legacy_fat_fixture`, one attach and one detach per
-test.
+modules the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture`,
+`cmdr-local`'s `fat_attributes_hand_run`, and `cmdr-operations`' `fat_merge_hand_run`), through
+`DiskImage::attach_legacy_fat_fixture`, one attach and one detach per test.
 
 - **The session.** `DiskImageSession::acquire()` takes an exclusive `flock` on `$TMPDIR/cmdr-disk-image-tests.lock` and
   hands back an `Arc`; every `DiskImage` holds a clone, so no image exists without the lock. The lock sits on its own

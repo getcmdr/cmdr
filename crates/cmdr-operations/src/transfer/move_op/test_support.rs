@@ -204,3 +204,25 @@ pub(super) fn removal_flags_for(events: &CollectorEventSink, path: &Path) -> Vec
         .map(|e| e.source_removed)
         .collect()
 }
+
+/// Runs a closure with every path the engine announces, right before it writes there.
+pub(crate) struct OnAnnounce(std::sync::Mutex<Option<Box<dyn Fn(&Path) + Send>>>);
+
+impl OnAnnounce {
+    pub(crate) fn new() -> Arc<Self> {
+        Arc::new(Self(std::sync::Mutex::new(None)))
+    }
+
+    /// Set once the operation's state exists, which the engine this hooks into makes.
+    pub(crate) fn set(&self, heard: impl Fn(&Path) + Send + 'static) {
+        *self.0.lock_ignore_poison() = Some(Box::new(heard));
+    }
+}
+
+impl crate::host::OwnWrites for OnAnnounce {
+    fn announce(&self, path: &Path) {
+        if let Some(heard) = self.0.lock_ignore_poison().as_ref() {
+            heard(path);
+        }
+    }
+}

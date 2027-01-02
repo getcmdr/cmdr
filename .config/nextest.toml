@@ -126,6 +126,15 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# A folder merge onto a real FAT32 and exFAT image (`crates/cmdr-operations/src/transfer/move_op/fat_merge_hand_run_tests.rs`):
+# hand-run like the two above, every cell on one attach and one detach. 90 s, since a loaded Mac runs a dozen moves in each
+# and a test stopped halfway leaves its image attached.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and FSKit `msdos` have no Linux counterpart
+filter = 'test(fat_merge_hand_run::)'
+test-group = 'disk-image'
+slow-timeout = { period = "90s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The APFS/HFS+ disk-image harness's own real-image tests (`cmdr_fs::testing::disk_images`,
 # macOS-only, `#[ignore]`d — run via `--run-ignored`). Serialized in the `disk-image`
 # group; ACROSS runs (two worktrees), the harness's session lock keeps them apart. The

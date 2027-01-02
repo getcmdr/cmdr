@@ -412,10 +412,12 @@ own partial temp and never records it.
 **A cross-FS move removes its staging folder on EVERY path out once Phase 3 is done**: a finished move, a cancel or a
 refusal in Phase 4, a flush that failed, a drive that left. One helper, `cross_fs_stop.rs::retire_staging_folder`, or a
 stray `.cmdr-staging-<op>` stays in the person's folder for good. Phase 3 renamed the staged tree into place, so the
-folder is an empty shell, and `remove_dir` refuses one that isn't: then it stays, and its record with it. ❗ Empty only
-because a skip takes the staged copy along: a top-level one through `leave_staged_source`, one inside a merge through
-`LocalMerge::leave`, which removes the copy only in a staged tree (elsewhere that path is the person's own item). Pinned
-by `move_staging_folder_tests.rs`, `move_vanished_tests.rs`, and
+folder is an empty shell, and `cmdr_fs::dir_read::remove_empty_dir` refuses one that isn't: then it stays, and its
+record with it, so the sweep at the next launch or at the drive's return raises `leftovers-kept`. ❌ Never the bare
+`remove_dir`, here, in that sweep, or in Phase 4: macOS's `rmdir` takes a folder that holds only `._` files for empty,
+and removes those with it. ❗ Empty only because a skip takes the staged copy along: a top-level one through
+`leave_staged_source`, one inside a merge through `LocalMerge::leave`, which removes the copy only in a staged tree
+(elsewhere that path is the person's own item). Pinned by `move_staging_folder_tests.rs`, `move_vanished_tests.rs`, and
 `move_interruption_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
 
 **A staged move that stops before Phase 4 keeps in its history what arrived, and nothing else** (`cross_fs_stop.rs`).
@@ -436,6 +438,37 @@ removals in one folder on a mounted NAS answer "Resource busy" to each other and
 after the operation and made with `create_dir`, so no other move's can be in it. Accepted: Cmdr closing before that
 thread is done leaves the folder standing, hidden and with copies of originals that never left their place. Pinned by
 `move_interruption_tests.rs::{a_stopped_cross_fs_move_leaves_its_staged_files_to_the_one_removal_of_the_folder, a_stopped_cross_fs_move_leaves_another_moves_staging_folder_alone}`.
+
+What goes there is only copies: Phase 4 never ran, so every original still stands. Stopped halfway through a merge, by a
+cancel or by an item that went missing, this is pinned on a real FAT32 and exFAT drive
+(`fat_merge_hand_run_tests.rs::a_merge_that_stops_halfway`).
+
+**A merge takes each `._name` with its item** (`move_op/merge_sidecars.rs`, for both move engines). On FAT, exFAT, and a
+share without named streams, the kernel keeps `name`'s tags in `._name` and moves or removes that file with `name`
+(`cmdr_fs::apple_double`). On macOS 27 nearly every file has one there, for its `com.apple.provenance`. So a level's
+paired `._name` files come out of its rows:
+
+- **❌ Never ahead of its item.** Renaming an item that has no `._name` beside it makes the kernel remove the one at the
+  new name, so a `._name` that moved first loses the item's tags, with no error. Those drives list the two in either
+  order (a short name fits a slot a temp file freed, a long one doesn't).
+- **When the item landed** (under its own name, over the one that was there, or as `name (1)`), the `._name` has to be
+  gone from the source AND beside the item (`followed`). Otherwise it's the next row, bound for the name beside its
+  item: one still there moves, with the usual clash rules, and one that's nowhere fails as `SourceNotFound`.
+- **When the item stays**, so does its `._name`, with no question and no count of its own.
+- **When the item is a folder that merges**, the destination's folder keeps its own tags, as on APFS, and the incoming
+  `._name` goes with the emptied folder.
+- **Everything else is a row like any other**: a `._x` with no `x` listed beside it, a folder of such a name, and a
+  `._._x`, which the kernel moves along with nothing.
+
+❗ A staged `._name` can be a copy of an original: the Mac's folder holds `._x` as a file of its own, and on the drive
+it turns into `x`'s. `StagedTree::copied_sidecars` names those. Where `x` stays, so does that original (Phase 4 hears of
+it), and one of a merging folder goes ahead of the folder as an ordinary row, or the emptied folder would take it along.
+One that landed is recorded with its `x`, so the flush and Phase 4 find it. Within one drive nothing is recorded:
+undoing the item's own rename brings it home.
+
+What it leaves to the kernel: an item landing on a free name replaces a `._name` standing there alone, as any rename or
+copy on such a drive does. Pinned by `merge_sidecars_tests.rs` on any disk, and by the hand-run
+`fat_merge_hand_run_tests.rs` on real FAT32 and exFAT images.
 
 **The source sweep reports itself.** Phase 4 (`delete_sources_after_move`) emits `Deleting`-phase progress: an opening
 tick at zero before the loop, throttled ticks inside it, and a closing tick at full — the same shape `delete/walker.rs`

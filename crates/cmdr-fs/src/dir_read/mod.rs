@@ -161,6 +161,20 @@ pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
     platform::remove_dir_all(path)
 }
 
+/// Removes the folder at `path` if nothing is in it: `DirectoryNotEmpty` otherwise.
+///
+/// ❗ For a folder that may hold somebody's only copy: macOS's `rmdir` takes a folder for empty that
+/// holds nothing but `._` files, and removes those too, on APFS as well (verified with `/bin/rmdir` on
+/// APFS and on FAT32 and exFAT images, macOS 27.2, 2027-01-02). So this looks first. Anything else
+/// that appears in between is the kernel's to refuse.
+pub fn remove_empty_dir(path: &Path) -> io::Result<()> {
+    match read_dir(path)?.next() {
+        None => crate::disk::remove_dir(path),
+        Some(Ok(_)) => Err(io::ErrorKind::DirectoryNotEmpty.into()),
+        Some(Err(error)) => Err(error),
+    }
+}
+
 /// [`remove_dir_all`] by path, each item asked about right before it goes.
 fn remove_all_but_given_links(path: &Path) -> io::Result<()> {
     // Before the listing, which goes through a link to a folder.

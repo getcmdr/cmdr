@@ -191,10 +191,10 @@ impl Surface for LocalSurface {
         }
     }
 
-    /// ❌ Never `remove_dir_all`: `std::fs::remove_dir` gives the empty-only
-    /// promise in the kernel.
+    /// ❌ Never `remove_dir_all`, and never the bare `remove_dir`, which takes a folder of `._`
+    /// files for empty on a FAT drive.
     async fn remove_empty_dir(&self, path: &Path) -> Removal {
-        match cmdr_fs::disk::remove_dir(path) {
+        match cmdr_fs::dir_read::remove_empty_dir(path) {
             Ok(()) => Removal::Removed,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
             Err(e) => {

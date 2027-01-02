@@ -2598,7 +2598,7 @@ lane.
   every `diskImageHandRunTestAtoms` entry. A run that selects zero tests fails, since a moved module would otherwise
   read as a clean run.
 - **❌ Never the FAT/exFAT tests** (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture`, `cmdr-local`'s
-  `fat_attributes_hand_run`). An FSKit `msdos` unmount kernel-panicked a Mac
+  `fat_attributes_hand_run`, `cmdr-operations`' `fat_merge_hand_run`). An FSKit `msdos` unmount kernel-panicked a Mac
   (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`), so they stay hand-run. The filter SUBTRACTS them rather than
   merely not naming them, so nextest keeps them out whatever a later atom in the union spells.
 - **No lock in the runner.** Each real-image test holds the machine-wide `flock` for its whole body, which keeps two

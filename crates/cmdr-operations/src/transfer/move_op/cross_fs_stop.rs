@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::dir_read::remove_empty_dir;
 use cmdr_fs::disk as fs;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::types::NotRollbackableReason;
@@ -97,8 +98,8 @@ pub(super) struct StagingFolder<'a> {
 /// Takes the staging folder away once Phase 3 has emptied it, on every way out from there: a stray
 /// `.cmdr-staging-<op>` would stay in the person's folder for good.
 ///
-/// ❌ Never more than `remove_dir`, which refuses a folder with something in it: a surprise keeps
-/// its contents, and then the record too, so the sweep meets it at the next launch or the drive's
+/// ❌ Never more than `remove_empty_dir`, which refuses a folder with something in it, a `._` file of a
+/// FAT drive too: a surprise keeps its contents, and then the record too, so the sweep meets it at the next launch or the drive's
 /// return rather than nothing ever looking at it again.
 pub(super) fn retire_staging_folder(
     state: &WriteOperationState,
@@ -107,9 +108,9 @@ pub(super) fn retire_staging_folder(
 ) {
     // These go first, or the staging folder isn't empty.
     for folder in staging.inner_folders {
-        drop(fs::remove_dir(folder));
+        drop(remove_empty_dir(folder));
     }
-    match fs::remove_dir(staging.dir) {
+    match remove_empty_dir(staging.dir) {
         Ok(()) => in_flight_temps::retire(state, &staging.record),
         Err(e) => {
             log::warn!(

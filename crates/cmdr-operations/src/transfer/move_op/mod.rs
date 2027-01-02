@@ -35,6 +35,7 @@ mod both_places;
 mod cross_fs;
 mod dispatch;
 mod local_merge;
+mod merge_sidecars;
 mod preflight;
 mod read_as;
 mod same_fs;
@@ -43,7 +44,7 @@ mod source_sweep;
 #[cfg(test)]
 pub(crate) use dispatch::move_files_with_progress_inner;
 pub(crate) use dispatch::move_gathered;
-use local_merge::merge_move_directory;
+use local_merge::{StagedTree, merge_move_directory};
 pub(crate) use preflight::{MoveSource, gather as gather_move_sources};
 
 // ============================================================================
@@ -610,3 +611,11 @@ mod named_move_tests;
 #[cfg(test)]
 #[path = "move_deep_tree_tests.rs"]
 mod move_deep_tree_tests;
+
+/// A folder merge on a real FAT32 and exFAT image, whose `._name` files the kernel moves along (macOS). Hand-run.
+#[cfg(all(test, target_os = "macos"))]
+#[path = "fat_merge_hand_run_tests.rs"]
+mod fat_merge_hand_run;
+/// What the same merge does with them, as far as a disk without such files can show.
+#[cfg(test)]
+mod merge_sidecars_tests;

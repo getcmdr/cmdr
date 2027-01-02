@@ -34,11 +34,12 @@ use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
 use super::both_places::InBothPlaces;
-use super::merge_move_directory;
+use super::merge_sidecars::is_dotted;
 use super::move_resolved_into_place;
 use super::read_as::stamp_original;
 use super::rename_onto_free_name;
 use super::source_sweep::{LandedOriginal, SourceSweep, delete_sources_after_move};
+use super::{StagedTree, merge_move_directory};
 
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, Onto, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
@@ -509,6 +510,13 @@ pub(in crate::transfer) fn move_with_staging(
     // flush's answer (`MoveNotConfirmed`, every source kept).
     state.barriers.hand_over_written();
 
+    // The staged `._name` files that copy an original, which Phase 4 may only remove once it landed.
+    // What else a merge meets of them is the drive's own (`merge_sidecars.rs`).
+    let copied_sidecars: HashSet<PathBuf> = (landed_files.iter().map(|original| &original.staged))
+        .filter(|staged| is_dotted(staged))
+        .cloned()
+        .collect();
+
     // Phase 3: Atomic rename from staging to final destination
     let mut taken_up = 0;
     let unwalked: HashMap<&PathBuf, NotLanded> = left_out_by_the_scan(&scan_result).collect();
@@ -596,7 +604,10 @@ pub(in crate::transfer) fn move_with_staging(
                         // `staged_skips` names them, which `count_left_behind` counts.
                         &mut 0,
                         &mut Some(&mut staged_skips),
-                        Some(source),
+                        Some(StagedTree {
+                            original: source,
+                            copied_sidecars: &copied_sidecars,
+                        }),
                         // The staged tree is this move's own: nothing in it is Locked.
                         &LockedPlan::none(),
                     );

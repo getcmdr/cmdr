@@ -8,10 +8,11 @@
 use cmdr_fs::disk as fs;
 use cmdr_operation_log::types::OperationId;
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::merge_sidecars::{Followed, Row, Sidecars, drive_keeps_sidecars, followed, is_dotted as is_dotted_sidecar};
 use super::{MoveTransaction, move_resolved_into_place, remove_staged_copy, rename_onto_free_name};
 use crate::conflict::{ApplyToAll, ClashOutcome, IncomingItem, resolve_conflict};
 use crate::endings::NotLanded;
@@ -29,6 +30,16 @@ use crate::validation::{is_real_directory, path_exists_or_is_symlink};
 use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach, still_repeated};
 use cmdr_operation_log::types::SkipReason;
 
+/// The staged tree a merge moves, for a move from another disk.
+#[derive(Clone, Copy)]
+pub(super) struct StagedTree<'a> {
+    /// The original folder it copies.
+    pub(super) original: &'a Path,
+    /// The `._name` files in it that copy an original of that name. Any other one there is the
+    /// kernel's, which keeps the tags of the item beside it in it (`merge_sidecars.rs`).
+    pub(super) copied_sidecars: &'a HashSet<PathBuf>,
+}
+
 /// Recursively merges a source directory into an existing destination directory
 /// using rename() for individual files. Dest-only files are preserved.
 /// After all contents are moved, removes the now-empty source directory.
@@ -45,8 +56,8 @@ use cmdr_operation_log::types::SkipReason;
 /// into the operation's record (`endings.rs`); a staged tree's are counted once all of it is in
 /// place, by the file (`count_left_behind`).
 ///
-/// `staged_from` is the original folder a STAGED `source_dir` copies, so what stays behind is named
-/// where the person has it; `None` when `source_dir` is the original.
+/// `staged` is about a STAGED `source_dir`: the original folder it copies, so what stays behind is
+/// named where the person has it. `None` when `source_dir` is the original.
 ///
 /// `locked` is the same-FS move's answer about Locked items: a skipped child
 /// stays like a conflict Skip, and one the person agreed to unlock is unlocked
@@ -71,7 +82,7 @@ pub(super) fn merge_move_directory(
     move_tx: &mut MoveTransaction,
     files_skipped: &mut usize,
     skipped_paths: &mut Option<&mut HashMap<PathBuf, NotLanded>>,
-    staged_from: Option<&Path>,
+    staged: Option<StagedTree<'_>>,
     locked: &LockedPlan,
 ) -> Result<(), WriteOperationError> {
     // Settled before the first rename. The start asked already; a folder that appeared at the
@@ -90,7 +101,7 @@ pub(super) fn merge_move_directory(
         move_tx,
         files_skipped,
         skipped_paths,
-        staged: staged_from.map(|original| (source_dir, original)),
+        staged: staged.map(|tree| (source_dir, tree)),
         locked,
         shows_folders,
     };
@@ -112,7 +123,8 @@ pub(super) fn merge_move_directory(
                         ends_up: None,
                         is_staged: false,
                     };
-                    if !merge.leaves_out(source_child, true, place, &e) {
+                    // Its `._name` is off the list already, and goes or stays with it.
+                    if !merge.leaves_out(source_child, None, true, place, &e) {
                         break Err(e);
                     }
                 }
@@ -122,8 +134,11 @@ pub(super) fn merge_move_directory(
                 merge.finish(dir);
             }
             Err(e) => {
-                let at_hand = dir.at_hand.take();
-                if !at_hand.is_some_and(|(child, is_folder, place)| merge.leaves_out(child, is_folder, place, &e)) {
+                let is_left_out = dir.at_hand.take().is_some_and(|(child, is_folder, place)| {
+                    let sidecar = dir.sidecars.take(&child);
+                    merge.leaves_out(child, sidecar, is_folder, place, &e)
+                });
+                if !is_left_out {
                     break Err(e);
                 }
             }
@@ -146,8 +161,8 @@ struct LocalMerge<'m, 's> {
     move_tx: &'m mut MoveTransaction,
     files_skipped: &'m mut usize,
     skipped_paths: &'m mut Option<&'s mut HashMap<PathBuf, NotLanded>>,
-    /// The staged root and the original it copies, for a staged tree.
-    staged: Option<(&'m Path, &'m Path)>,
+    /// The staged root and what's known of it, for a staged tree.
+    staged: Option<(&'m Path, StagedTree<'m>)>,
     locked: &'m LockedPlan,
     /// Who says whether a folder the disk shows is one (`crate::share_links`).
     shows_folders: FolderRemoval,
@@ -164,7 +179,9 @@ struct MergingDir {
     /// before the merge goes deeper: ❌ never a `ReadDir` (or a Unix `DirEntry`,
     /// which holds one) per level, one file descriptor per level against a soft
     /// limit often 256. It also lists the folder once before renaming out of it.
-    entries: std::vec::IntoIter<std::io::Result<PathBuf>>,
+    entries: VecDeque<Row>,
+    /// Those of its items still to come, which are no rows of their own.
+    sidecars: Sidecars,
     /// The child being moved, whether it's a folder, and its place, for a merge that carries on past one
     /// that fails. ❗ Asked before the rename: one that got no answer may have taken the child away.
     at_hand: Option<(PathBuf, bool, Place)>,
@@ -174,9 +191,9 @@ impl LocalMerge<'_, '_> {
     /// Where the person has `child`, an item of the tree this merge moves. A staged link leads
     /// somewhere else than the original does, so a clash is always about the original.
     fn original<'c>(&self, child: &'c Path) -> Cow<'c, Path> {
-        let under = |(staged, original): (&Path, &Path)| {
+        let under = |(staged, tree): (&Path, StagedTree<'_>)| {
             // allowed-std-join: the local move engine's native paths
-            child.strip_prefix(staged).ok().map(|under| original.join(under))
+            child.strip_prefix(staged).ok().map(|under| tree.original.join(under))
         };
         self.staged.and_then(under).map_or(Cow::Borrowed(child), Cow::Owned)
     }
@@ -189,9 +206,22 @@ impl LocalMerge<'_, '_> {
     /// original that never landed. What a staged move leaves is the ORIGINAL, so the copy it made
     /// goes, before its folder is asked whether it emptied. ❌ Never `child` itself otherwise:
     /// that's the person's own.
-    fn leave(&mut self, child: PathBuf, why: NotLanded) {
-        if self.staged.is_some() {
+    ///
+    /// `sidecar`, its `._name`, stays with it, and is no item to count. Of a staged one only the
+    /// original that it copied is there to keep, if it copied one.
+    fn leave(&mut self, child: PathBuf, sidecar: Option<PathBuf>, why: NotLanded) {
+        if let Some((_, tree)) = self.staged {
             remove_staged_copy(&child);
+            if let Some(sidecar) = sidecar {
+                if path_exists_or_is_symlink(&sidecar) {
+                    remove_staged_copy(&sidecar);
+                }
+                if let Some(set) = self.skipped_paths.as_deref_mut()
+                    && tree.copied_sidecars.contains(&sidecar)
+                {
+                    set.insert(sidecar, why);
+                }
+            }
         } else {
             self.state.settle(why.ending(0), 1);
         }
@@ -201,16 +231,45 @@ impl LocalMerge<'_, '_> {
         *self.files_skipped += 1;
     }
 
+    /// `item` landed at `landed`, and the kernel took its `._name` along. Where it didn't, the
+    /// `._name` is the next row, to land beside its item or to fail as the missing file it is.
+    fn sidecar_follows(&mut self, dir: &mut MergingDir, item: &Path, landed: &Path) {
+        let Some(sidecar) = dir.sidecars.take(item) else { return };
+        match followed(&sidecar, landed) {
+            Followed::Along(beside) => {
+                self.state.placed.note(&beside);
+                // ❗ Only a staged one goes on record, for the original it may have copied. Undoing the
+                // item's own rename brings it home, and done by itself before that, it would be lost.
+                if self.staged.is_some() {
+                    let stat = fs::symlink_metadata(&beside).ok();
+                    let landed = WrittenFile::local_stat(beside, stat.as_ref());
+                    self.move_tx.record(sidecar, landed);
+                }
+            }
+            Followed::No(lands_as) => dir.entries.push_front(Row {
+                lands_as: Some(lands_as),
+                ..Row::of(sidecar)
+            }),
+        }
+    }
+
     /// Whether the merge goes on without a child that failed, nothing of which moved: it stays, like a
     /// Skip, and its folders with it (`crate::carry_on`).
-    fn leaves_out(&mut self, child: PathBuf, is_folder: bool, place: Place, error: &WriteOperationError) -> bool {
+    fn leaves_out(
+        &mut self,
+        child: PathBuf,
+        sidecar: Option<PathBuf>,
+        is_folder: bool,
+        place: Place,
+        error: &WriteOperationError,
+    ) -> bool {
         list_local(&self.state.carry_on.not_sure, &self.original(&child), is_folder);
         let failed = FailedLocal {
             original: &self.original(&child),
             is_folder,
             // The files of a staged tree, since that move counts files. A rename counts items.
             files: match self.staged {
-                Some(_) if is_folder => files_under(&child),
+                Some((_, tree)) if is_folder => files_under(&child, tree),
                 _ => 1,
             },
             is_uncounted: self.staged.is_none(),
@@ -219,7 +278,7 @@ impl LocalMerge<'_, '_> {
         if !failed.is_left_out(self.state, error) {
             return false;
         }
-        self.leave(child, NotLanded::FAILED);
+        self.leave(child, sidecar, NotLanded::FAILED);
         true
     }
 
@@ -230,13 +289,16 @@ impl LocalMerge<'_, '_> {
         // this move made: leaving one there would let Phase 4 remove an original that never landed.
         let mut rows = ListedOnce::default();
         let mut repeated = Vec::new();
-        let mut entries: Vec<std::io::Result<PathBuf>> = Vec::new();
+        let mut entries: VecDeque<Row> = VecDeque::new();
         for entry in cmdr_fs::dir_read::read_dir(source_dir).with_path(source_dir)? {
             match entry {
                 Ok(entry) if self.staged.is_none() && rows.repeats(entry.file_name_ref()) => {
                     repeated.push(entry.file_name());
                 }
-                entry => entries.push(entry.map(|entry| entry.path())),
+                entry => entries.push_back(Row {
+                    listed: entry.map(|entry| entry.path()),
+                    lands_as: None,
+                }),
             }
         }
         let unreached: Vec<PathBuf> = (still_repeated(source_dir, repeated).iter())
@@ -244,11 +306,13 @@ impl LocalMerge<'_, '_> {
             .map(|name| source_dir.join(name))
             .collect();
         note_unreached_paths(self.state, &unreached);
+        let sidecars = Sidecars::take_out_of(&mut entries, || drive_keeps_sidecars(source_dir));
         Ok(MergingDir {
             source_dir: source_dir.to_path_buf(),
             dest_dir: dest_dir.to_path_buf(),
             unlocked_dir,
-            entries: entries.into_iter(),
+            entries,
+            sidecars,
             at_hand: None,
         })
     }
@@ -259,11 +323,11 @@ impl LocalMerge<'_, '_> {
     fn advance(&mut self, dir: &mut MergingDir) -> Result<Option<(PathBuf, PathBuf)>, WriteOperationError> {
         let state = self.state;
         let locked = self.locked;
-        for entry in dir.entries.by_ref() {
+        while let Some(Row { listed, lands_as }) = dir.entries.pop_front() {
             // ❗ None from here to where the child is known: a failure in between is the folder's.
             dir.at_hand = None;
-            let source_child = entry.with_path(&dir.source_dir)?;
-            let file_name = match source_child.file_name() {
+            let source_child = listed.with_path(&dir.source_dir)?;
+            let file_name = match lands_as.as_deref().or(source_child.file_name()) {
                 Some(n) => n.to_owned(),
                 None => continue,
             };
@@ -283,7 +347,8 @@ impl LocalMerge<'_, '_> {
 
             // Locked and staying: like a conflict Skip, it keeps its folder too.
             if locked.skips(&source_child) {
-                self.leave(source_child, NotLanded::because(SkipReason::Locked));
+                let sidecar = dir.sidecars.take(&source_child);
+                self.leave(source_child, sidecar, NotLanded::because(SkipReason::Locked));
                 continue;
             }
 
@@ -312,6 +377,16 @@ impl LocalMerge<'_, '_> {
                 // branch below as a type mismatch — walking through one would
                 // rename entries out of (or into) a folder that isn't part of
                 // this move. A share's own word counts where the disk hides links.
+                //
+                // A `._name` that copied an original goes ahead, as the row it is for the person: the
+                // emptied staged folder would take it along, and Phase 4 the original.
+                if let Some(sidecar) = dir.sidecars.take(&source_child)
+                    && (self.staged).is_some_and(|(_, tree)| tree.copied_sidecars.contains(&sidecar))
+                {
+                    dir.entries.push_front(Row::of(source_child));
+                    dir.entries.push_front(Row::of(sidecar));
+                    continue;
+                }
                 return Ok(Some((source_child, dest_child)));
             } else if path_exists_or_is_symlink(&dest_child) {
                 // File conflict (or type mismatch)
@@ -340,9 +415,11 @@ impl LocalMerge<'_, '_> {
                             self.move_tx,
                         )?;
                         unlocked.landed_at(&resolved.path);
+                        self.sidecar_follows(dir, &source_child, &resolved.path);
                     }
                     ClashOutcome::Leave(why) => {
-                        self.leave(source_child, NotLanded::LeftOut(why));
+                        let sidecar = dir.sidecars.take(&source_child);
+                        self.leave(source_child, sidecar, NotLanded::LeftOut(why));
                         continue;
                     }
                 }
@@ -350,7 +427,8 @@ impl LocalMerge<'_, '_> {
                 // The lookup calls the name free, and the folder lists it for an item no path reaches.
                 let into = crate::wire_paths::engine_text(&dir.dest_dir);
                 state.note_name_taken_out_of_reach(self.original_text(&source_child), &into);
-                self.leave(source_child, NotLanded::OutOfReach);
+                let sidecar = dir.sidecars.take(&source_child);
+                self.leave(source_child, sidecar, NotLanded::OutOfReach);
                 continue;
             } else {
                 // No conflict, just rename
@@ -361,8 +439,9 @@ impl LocalMerge<'_, '_> {
                 state.placed.note(&dest_child);
                 state.endings.an_original_went();
                 unlocked.landed_at(&dest_child);
-                self.move_tx
-                    .record(source_child, WrittenFile::local_stat(dest_child, child_stat.as_ref()));
+                let landed = WrittenFile::local_stat(dest_child.clone(), child_stat.as_ref());
+                self.move_tx.record(source_child.clone(), landed);
+                self.sidecar_follows(dir, &source_child, &dest_child);
             }
         }
         Ok(None)
@@ -390,8 +469,10 @@ impl LocalMerge<'_, '_> {
     }
 }
 
-/// How many files and links `folder`, one this move staged, holds. What can't be listed counts none.
-fn files_under(folder: &Path) -> usize {
+/// How many files and links `folder`, one this move staged, holds, as the move counted them: a `._name`
+/// only where it copied one. What can't be listed counts none.
+fn files_under(folder: &Path, tree: StagedTree<'_>) -> usize {
+    let is_the_drives = |path: &Path| !tree.copied_sidecars.contains(path) && is_dotted_sidecar(path);
     let mut files = 0;
     let mut inside = vec![folder.to_path_buf()];
     while let Some(folder) = inside.pop() {
@@ -399,7 +480,7 @@ fn files_under(folder: &Path) -> usize {
             let path = entry.path();
             match is_real_directory(&path) {
                 true => inside.push(path),
-                false => files += 1,
+                false => files += usize::from(!is_the_drives(&path)),
             }
         }
     }
