@@ -13,7 +13,7 @@
  * (`search-run-tracking.ts`).
  */
 
-import { searchFiles, parseSearchScope, type SearchQuery } from '#lib/tauri-commands/index.js'
+import { searchFiles, parseSearchScope, type SearchQuery, type SearchResult } from '#lib/tauri-commands/index.js'
 import type { LiveRunView, QueryStreamSource } from '#lib/query-ui/query-stream.js'
 import type { QueryAnswer, QueryPage } from '#lib/query-ui/result-paging.js'
 import { coverageNoteFrom, coverageNoteFromRun } from './coverage-note'
@@ -109,6 +109,29 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
    * building a payload and answering it are both async, and can finish out of order.
    */
   let runSeq = 0
+  /** The index ask that's out, if any. Settles with it, and never rejects. */
+  let asking: Promise<void> | null = null
+
+  /**
+   * Asks the index once the ask before is back, or not at all (`null`) when a newer run started
+   * meanwhile. A scan can't be stopped and can take longer than the pause that starts the next one, so
+   * without this, typing on a big drive would leave a scan behind per word.
+   */
+  async function askInTurn(query: SearchQuery, seq: number): Promise<SearchResult | null> {
+    if (asking) await asking
+    if (seq !== runSeq) return null
+    const answer = searchFiles(query)
+    const settled = answer.then(
+      () => {},
+      () => {},
+    )
+    asking = settled
+    try {
+      return await answer
+    } finally {
+      if (asking === settled) asking = null
+    }
+  }
 
   async function runSearch(page: QueryPage): Promise<QueryAnswer> {
     // An index answer replaces whatever live run the dialog was following: its rows are
@@ -124,10 +147,12 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     const seq = runSeq
     const inputs = readRunInputs()
     const query = { ...(await buildRunQuery(deps.getDefaultScopePath())), limit: page.limit }
-    const result = await searchFiles(query)
+    const result = await askInTurn(query, seq)
+    // A newer run owns the note and the rows by now; the dialog drops this answer too.
+    if (result === null || seq !== runSeq) return { entries: [], totalCount: 0 }
     // With the answer, not the ask: until it lands (or when it throws) the previous run's
     // rows are still the ones on screen.
-    if (seq === runSeq) setLastRun({ ...inputs, payload: query })
+    setLastRun({ ...inputs, payload: query })
     // Ahead of the rows reaching the dialog: anything that acts on one needs its volume.
     setResultsVolumeId(result.targetVolumeId ?? null)
     // Coverage honesty: an empty answer with a structural reason says so, instead of

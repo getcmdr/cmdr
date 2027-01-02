@@ -7,7 +7,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SearchQuery } from '#lib/tauri-commands/index.js'
 import { createSearchRunners } from './search-runners'
 import { withCapabilities } from '#lib/platform/test-platform.js'
-import { applyHistoryEntry, clearSearchState, recordAiTranslation, setMode, setQuery } from './search-state.svelte'
+import {
+  applyHistoryEntry,
+  clearSearchState,
+  getHiddenInSystemDirs,
+  recordAiTranslation,
+  setHiddenInSystemDirs,
+  setMode,
+  setQuery,
+} from './search-state.svelte'
 
 const searchFiles = vi.fn((_query: SearchQuery) =>
   Promise.resolve({ entries: [], totalCount: 0, targetVolumeId: 'root' }),
@@ -114,6 +122,72 @@ describe('loadMore', () => {
     await expect(runners.runQuery({ limit: 30 })).rejects.toThrow('no')
     await runners.loadMore({ limit: 230 })
     expect(searchFiles.mock.calls.at(-1)?.[0].namePattern).toBe('*.pdf')
+  })
+})
+
+describe('one index ask at a time', () => {
+  const answer = (totalCount: number) => ({ entries: [], totalCount, targetVolumeId: 'root' })
+
+  /** Makes the next index ask wait for the test to settle it. */
+  function slowAsk() {
+    let resolve!: (value: ReturnType<typeof answer>) => void
+    let reject!: (reason: Error) => void
+    const promise = new Promise<ReturnType<typeof answer>>((onAnswer, onError) => {
+      resolve = onAnswer
+      reject = onError
+    })
+    searchFiles.mockReturnValueOnce(promise)
+    return { resolve, reject }
+  }
+
+  it('asks only the newest question once a slow answer is in', async () => {
+    const first = slowAsk()
+    const runners = makeRunners()
+    const ask = (text: string) => {
+      setQuery(text)
+      return runners.runQuery({ limit: 30 })
+    }
+    const runs = [ask('re')]
+    await vi.waitFor(() => {
+      expect(searchFiles).toHaveBeenCalledTimes(1)
+    })
+    runs.push(ask('rep'), ask('repo'), ask('report'))
+    first.resolve(answer(9))
+    await Promise.all(runs)
+    expect(searchFiles.mock.calls.map(([query]) => query.namePattern)).toEqual(['re', 'report'])
+    await runners.loadMore({ limit: 230 })
+    expect(searchFiles.mock.calls.at(-1)?.[0].namePattern).toBe('report')
+  })
+
+  it('goes on after an ask that failed', async () => {
+    const first = slowAsk()
+    const runners = makeRunners()
+    setQuery('re')
+    const failing = runners.runQuery({ limit: 30 })
+    await vi.waitFor(() => {
+      expect(searchFiles).toHaveBeenCalledTimes(1)
+    })
+    setQuery('report')
+    const next = runners.runQuery({ limit: 30 })
+    searchFiles.mockResolvedValueOnce(answer(3))
+    first.reject(new Error('no'))
+    await expect(failing).rejects.toThrow('no')
+    expect((await next).totalCount).toBe(3)
+  })
+
+  it('leaves the note to the run that replaced it', async () => {
+    const first = slowAsk()
+    const runners = makeRunners()
+    setQuery('re')
+    const run = runners.runQuery({ limit: 30 })
+    await vi.waitFor(() => {
+      expect(searchFiles).toHaveBeenCalledTimes(1)
+    })
+    runners.forgetLastRun()
+    setHiddenInSystemDirs(7)
+    first.resolve(answer(1))
+    await run
+    expect(getHiddenInSystemDirs()).toBe(7)
   })
 })
 

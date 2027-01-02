@@ -552,7 +552,8 @@ User presses ⌘F
   -> +page.svelte sets showSearchDialog = true
   -> SearchDialog mounts, calls prepareSearchIndex() IPC
   -> Backend pre-loads root's arena (2-3s) and says whether one is coming; emits "search-index-ready {volumeId}" when it lands
-  -> User types in the bar -> 200 ms debounce (1 s for one letter) -> searchFiles(query) IPC (filename/regex modes only)
+  -> User types in the bar -> 200 ms debounce (1 s for one letter) -> searchFiles(query) IPC (filename/regex modes only),
+     one at a time: while an answer is out, only the newest question waits for it (`askInTurn`)
   -> User presses Enter in AI mode -> translateSearchQuery -> populates filters -> searchFiles
   -> Results displayed, keyboard nav with ↑/↓, Enter navigates to file
   -> Dialog close -> releaseSearchIndex() IPC -> 5 min idle timer -> index dropped

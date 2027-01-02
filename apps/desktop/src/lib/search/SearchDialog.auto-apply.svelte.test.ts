@@ -2,7 +2,7 @@
  * Auto-apply: what a keystroke does, and what it must not do.
  *
  * Pins:
- *   - One search per 1 s debounce, IME-gated, and only when `search.autoApply` is on
+ *   - One search per pause in typing (200 ms, or 1 s after one letter), IME-gated, and only when `search.autoApply` is on
  *     (live-toggled from the settings window mid-session).
  *   - AI mode never auto-applies, whatever the setting says (a translate costs money).
  *   - The ⏎ run button runs the mode's own path, and the "Press Enter to search" hint
@@ -44,7 +44,7 @@ describe('SearchDialog auto-apply', () => {
     translateSearchQueryMock.mockClear()
   })
 
-  it('fires exactly one search after the 1 s debounce when typing in filename mode', async () => {
+  it('fires exactly one search once typing rests for 200 ms, when typing in filename mode', async () => {
     const { cleanup } = await mountDialog()
     vi.useFakeTimers()
     try {
@@ -60,10 +60,10 @@ describe('SearchDialog auto-apply', () => {
       input.value = 'pho'
       input.dispatchEvent(new Event('input', { bubbles: true }))
 
-      // 200 ms (the old debounce) is not enough; 1000 ms is.
-      vi.advanceTimersByTime(200)
+      vi.advanceTimersByTime(199)
+      await Promise.resolve()
       expect(searchFilesMock).not.toHaveBeenCalled()
-      vi.advanceTimersByTime(900)
+      vi.advanceTimersByTime(1)
       await Promise.resolve()
       expect(searchFilesMock).toHaveBeenCalledTimes(1)
       cleanup()
