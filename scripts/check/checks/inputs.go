@@ -466,6 +466,7 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	"crates/cmdr-image-formats/src/lib.rs",
 	"crates/cmdr-menu/src/page/bar_keys.tsv",
 	"crates/cmdr-operations/src/write_error_log_levels.json",
+	"crates/cmdr-search/src/words_cases.json",
 	"docs/i18n/concepts.json",
 	"docs/i18n/en/mechanics.json",
 }, agentDocExclusions)

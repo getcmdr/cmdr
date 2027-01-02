@@ -242,6 +242,11 @@ impl WaitBudget {
         it.start_over(Some(crate::rt::time::now()));
     }
 
+    /// Whether a pause ended since this budget last looked ([`Self::failed`], [`Self::resumed`]).
+    pub(super) fn is_resumed_since(&self, state: &WriteOperationState) -> bool {
+        self.stood_still.lock_ignore_poison().pauses_ended != state.human_wait.pauses_ended()
+    }
+
     /// How long the item has stood still.
     pub(super) fn stood_still_for(&self) -> Duration {
         self.stood_still.lock_ignore_poison().total()

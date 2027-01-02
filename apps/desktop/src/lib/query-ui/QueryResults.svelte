@@ -198,6 +198,11 @@
         })
     }
 
+    /** What the bar says under rows that only hold the next answer's place. */
+    function getHeldText(): string {
+        return showingRows && isSearching && searchingIsSlow ? tString('queryUi.results.searching') : ''
+    }
+
     /**
      * The status-bar sentence, or `''` when the content area is already saying it. The bar
      * collapses on `''` (see the `.status-bar.is-empty` rule) rather than rendering an empty
@@ -208,7 +213,7 @@
         if (!isIndexAvailable) return getNoIndexText()
         if (isIndexReady) {
             // Rows kept from the question before: their count isn't this one's.
-            if (answerDue) return showingRows && isSearching && searchingIsSlow ? tString('queryUi.results.searching') : ''
+            if (answerDue) return getHeldText()
             // A live run counts in the status bar rather than the content area: its rows
             // are already there and the content area is theirs. `''` means the run
             // covered its ground with nothing left to qualify, so the ordinary result

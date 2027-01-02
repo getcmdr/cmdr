@@ -29,6 +29,11 @@ pub(super) async fn back_off(state: &Arc<WriteOperationState>, budget: &WaitBudg
             budget.resumed(state);
             return OutageEnd::Back;
         }
+        // A Pause and its Resume can both fall between two looks at the gate.
+        if budget.is_resumed_since(state) {
+            budget.resumed(state);
+            return OutageEnd::Back;
+        }
         let now = crate::rt::time::now();
         if now >= until {
             return OutageEnd::Back;
