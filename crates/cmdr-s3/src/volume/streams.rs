@@ -102,19 +102,21 @@ impl S3ReadStream {
     /// Why a body that just ended is a cut rather than the end of the object:
     /// it stopped short of the length the server named. `None` for a whole
     /// body, or one whose length nobody named.
+    ///
+    /// Said the way a connection that broke says it (`map_transport_error`), so a
+    /// copy fetches the rest.
     fn ended_short(&self) -> Option<VolumeError> {
         let total = self.total?;
         let reached = self.offset + self.read;
-        (reached < total).then(|| VolumeError::IoError {
-            message: ErrorDetail::path_then(
+        (reached < total).then(|| {
+            VolumeError::ConnectionTimeout(ErrorDetail::path_then(
                 self.path.as_str(),
                 format!(
                     ": the server named {} and the body ended after {}",
                     pluralize_grouped(total, "byte"),
                     pluralize_grouped(reached, "byte")
                 ),
-            ),
-            raw_os_error: None,
+            ))
         })
     }
 }

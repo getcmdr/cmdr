@@ -24,7 +24,8 @@
 //!   upload mid-way, and its parts lose their answer to a reset (Garage);
 //! - [`FakeS3::answer_gets_without_length`]: it answers an object GET with no
 //!   `content-length` (the way a proxy that strips it does), optionally cut
-//!   off partway, and [`FakeS3::answer_heads_without_length`] a HEAD likewise.
+//!   off partway, and [`FakeS3::answer_heads_without_length`] a HEAD likewise;
+//! - [`FakeS3::cut_gets_after`]: an object GET loses its connection mid-body.
 //!
 //! - ACLs and tags ([`FakeS3::give_acl`], `fake_s3/access.rs`): a write that names none lands with
 //!   none, as S3's do.
@@ -180,11 +181,12 @@ impl World {
     }
 }
 
-/// An object GET's answer: close-delimited, with no `content-length`, and
-/// `cut_after` bytes of it sent when set. A ranged GET answers `206` naming the
+/// An object GET's answer: close-delimited, its `content-length` left out unless
+/// `names_length`, and `cut_after` bytes of it sent when set. A ranged GET answers `206` naming the
 /// object's full length in `content-range`.
 #[derive(Clone, Copy)]
 struct GetBodies {
+    names_length: bool,
     cut_after: Option<usize>,
 }
 
@@ -295,7 +297,19 @@ impl FakeS3 {
     /// From now on, an object GET answers its bytes (`x`s) with no
     /// `content-length`, and only the first `cut_after` of them when set.
     pub(super) fn answer_gets_without_length(&self, cut_after: Option<usize>) {
-        self.world.lock_ignore_poison().gets = Some(GetBodies { cut_after });
+        self.world.lock_ignore_poison().gets = Some(GetBodies {
+            names_length: false,
+            cut_after,
+        });
+    }
+
+    /// From now on, an object GET names its length and loses its connection after
+    /// `sent` bytes.
+    pub(super) fn cut_gets_after(&self, sent: usize) {
+        self.world.lock_ignore_poison().gets = Some(GetBodies {
+            names_length: true,
+            cut_after: Some(sent),
+        });
     }
 
     /// From now on, an object HEAD answers with no `content-length`, the way a

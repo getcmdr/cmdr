@@ -117,6 +117,8 @@ pub(super) struct CheckpointStream {
     /// destination arm skips the floor here, which is the only way a file smaller
     /// than the floor ever yields at all.
     dest_write_is_single_shot: bool,
+    /// How many pauses had ended as this stream began ([`Self::judged_by_the_pause`]).
+    pauses_ended_before: u64,
 }
 
 impl VolumeReadStream for CheckpointStream {
@@ -137,7 +139,8 @@ impl VolumeReadStream for CheckpointStream {
                     }
                     Some(Ok(chunk))
                 }
-                other => other,
+                Some(Err(error)) => Some(Err(self.judged_by_the_pause(error).await)),
+                None => None,
             }
         })
     }
@@ -229,6 +232,7 @@ impl CheckpointStream {
         dest_yield_hard_cap: Duration,
         dest_write_is_single_shot: bool,
     ) -> Self {
+        let pauses_ended_before = state.human_wait.pauses_ended();
         Self {
             inner,
             state,
@@ -240,6 +244,30 @@ impl CheckpointStream {
             min_progress_floor,
             dest_yield_hard_cap,
             dest_write_is_single_shot,
+            pauses_ended_before,
+        }
+    }
+
+    /// `error` as the person's pause explains it: a server that stopped sending on a
+    /// stream a pause left unread outlasted the pause
+    /// ([`VolumeError::PauseOutlasted`]), so the file is fetched again without
+    /// spending its patience (`retry.rs::resends_for_free`). Answered once the
+    /// pause has lifted, or the next request would go out straight into it.
+    ///
+    /// ❗ Any pause this stream lived through counts, ❌ not only one right before
+    /// the failing read: what the socket had buffered still arrives after the
+    /// resume, and the cut behind it. A stream is opened anew after each, so every
+    /// free one takes a pause of its own. ❗ A server's timeout alone: a session
+    /// that's gone is waited for, and a phone's faults have their own kinds.
+    async fn judged_by_the_pause(&mut self, error: VolumeError) -> VolumeError {
+        let paused =
+            self.state.pause_gate.is_paused() || self.state.human_wait.pauses_ended() != self.pauses_ended_before;
+        match error {
+            VolumeError::ConnectionTimeout(detail) if paused && self.source_volume.backend_kind().is_server() => {
+                self.state.park_while_paused().await;
+                VolumeError::PauseOutlasted(detail)
+            }
+            error => error,
         }
     }
 

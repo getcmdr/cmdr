@@ -9,7 +9,7 @@
 
 use std::time::Duration;
 
-use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{ConnectionState, StreamLength, Volume, VolumeError, VolumeReadStream};
 
 use super::fake_s3::FakeS3;
 use super::test_support::at;
@@ -73,7 +73,7 @@ async fn a_ranged_read_that_ends_before_its_named_length_fails() {
     let drained = drain(&mut stream).await;
 
     assert!(
-        matches!(drained, Err(VolumeError::IoError { .. })),
+        matches!(drained, Err(VolumeError::ConnectionTimeout(_))),
         "8 bytes named, 3 sent: the end of the body is a cut, not the end of the file: {drained:?}"
     );
 }
@@ -89,4 +89,19 @@ async fn a_ranged_read_that_arrives_whole_ends_cleanly() {
         .unwrap();
 
     assert_eq!(drain(&mut stream).await.unwrap(), LEN - 2);
+}
+
+/// The server had just answered, so it isn't gone: a copy asks for the rest, and the volume stays
+/// connected.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_body_cut_by_its_connection_is_a_fault_that_may_pass() {
+    let s3 = serving(None).await;
+    s3.cut_gets_after(3);
+    let volume = s3.volume();
+
+    let mut stream = volume.open_read_stream(&at(&volume, "ten.bin")).await.unwrap();
+    let drained = drain(&mut stream).await;
+
+    assert!(matches!(drained, Err(VolumeError::ConnectionTimeout(_))), "{drained:?}");
+    assert_eq!(volume.connection_state(), Some(ConnectionState::Direct));
 }

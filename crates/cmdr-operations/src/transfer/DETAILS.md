@@ -2935,9 +2935,13 @@ server dropped during the operation's pause, and which has already waited for th
 the file again at once, its budget untouched and no backoff. Counting it would let a few long pauses fail a big WebDAV
 upload though nothing went wrong (`crates/cmdr-webdav/DETAILS.md` § "Pause"). Still bounded: each one takes a pause the
 server outlasted, so the person drives the count, and a stop ends it like any retry. Any backend that can't resume a
-paused request in place answers the same; S3 doesn't need it, since it resends a buffered part itself
-(`crates/cmdr-s3/DETAILS.md` § "Pause"). Pinned by
-`volume/strategy_retry_tests.rs::pauses_the_server_outlasted_spend_no_attempt`.
+paused request in place answers the same; an S3 upload doesn't need it, since it resends a buffered part itself
+(`crates/cmdr-s3/DETAILS.md` § "Pause"). For a DOWNLOAD the engine says it: a server's read that times out or is cut on
+a stream that lived through a pause is the pause's (`CheckpointStream::judged_by_the_pause`), ❗ also when the cut shows
+chunks after the resume, since the socket hands over what it had buffered first. The next stream is a new one, so it
+takes a new pause to earn another. Pinned by
+`volume/strategy_retry_tests.rs::pauses_the_server_outlasted_spend_no_attempt` and, for a download,
+`volume/silent_server_tests.rs::a_download_the_server_cut_during_a_pause_costs_no_patience`.
 
 **So does finding out that a destination needs a file's length** (`retry::resends_measured`,
 `VolumeError::LengthRequired`): the file runs again once, measured first. `volume/DETAILS.md` § "A source of unknown

@@ -391,8 +391,12 @@ fn object_body(gets: GetBodies, len: usize, range: Option<&str>) -> String {
         None => ("200 OK", String::new(), 0),
     };
     let sent = len.saturating_sub(from).min(gets.cut_after.unwrap_or(usize::MAX));
+    let length = match gets.names_length {
+        true => format!("content-length: {}\r\n", len.saturating_sub(from)),
+        false => String::new(),
+    };
     format!(
-        "HTTP/1.1 {status}\r\n{content_range}connection: close\r\n\r\n{}",
+        "HTTP/1.1 {status}\r\n{content_range}{length}connection: close\r\n\r\n{}",
         "x".repeat(sent)
     )
 }

@@ -137,7 +137,8 @@ pub enum VolumeError {
     /// server: the transfer engine runs the file again without spending one of
     /// its retry attempts, so any number of long pauses can't fail a file
     /// (`cmdr-operations` `transfer/retry.rs`). Raised by a WebDAV upload whose
-    /// streaming `PUT` the server cut off mid-pause (`cmdr-webdav` `writes.rs`).
+    /// streaming `PUT` the server cut off mid-pause (`cmdr-webdav` `writes.rs`), and
+    /// by the engine itself for a download (`transfer/checkpoint_stream.rs`).
     PauseOutlasted(ErrorDetail),
     /// The destination turned out to need a write's exact length before it
     /// starts, though it was handed a stream of unknown length
