@@ -871,6 +871,24 @@ describe('GoToPathDialog', () => {
       cleanup()
     })
 
+    it('a filled-in folder never stands over what was said about the half-typed path', async () => {
+      resolveGoToPathMock.mockResolvedValue({
+        status: 'ok',
+        data: { kind: 'nearestAncestor', requested: '~/doc', ancestorDir: '/Users/test_user_1' },
+      })
+      answers({ '~/doc': { kind: 'filled', text: '~/Documents/' } })
+      const { target, cleanup } = await open('~/doc')
+      const line = () => target.querySelector('#go-to-path-hint')?.textContent.trim()
+      await vi.waitFor(() => {
+        expect(line()).toContain('exist')
+      })
+      await tab(target)
+      expect(box(target).value).toBe('~/Documents/')
+      expect(line()).toBe('')
+      expect(shown(target)).toEqual([])
+      cleanup()
+    })
+
     it('lists several without picking one, so Enter goes by the text', async () => {
       answers({ '~/d': several('~/Do', ['Documents', 'Downloads']) })
       const { target, onGo, cleanup } = await open('~/d')

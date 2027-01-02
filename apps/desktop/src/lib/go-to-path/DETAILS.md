@@ -104,6 +104,7 @@ completes a path"). `path-completion.svelte.ts` holds the rest:
   or a click goes there, Tab fills it in. Letters narrow them, and the usual list is back when none is left or the text
   is in another folder.
 - **The warning that a path doesn't exist** is left out while folders are listed: a half-typed path isn't a mistake.
+  Filling a folder in drops the old row and warning at once (`fillBox`), since both were about the half-typed path.
 - **An answer belongs to its text**: typing on stops the read, and a late answer is dropped.
 
 ## Pure helpers (unit-tested)

@@ -314,6 +314,9 @@
     /** Tab completed the path: the box says so, ready for the next letter. */
     async function fillBox(text: string): Promise<void> {
         inputValue = text
+        // The folder is there, so "This path doesn't exist" about the letters before it goes at once.
+        pathTarget = null
+        hint = null
         handleInput()
         if (mode !== 'completed') announcer?.announce(tString('goToPath.dialog.filledIn', { path: text }))
         await tick()
