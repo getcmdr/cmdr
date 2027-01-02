@@ -6,6 +6,11 @@
 
 use super::*;
 
+/// What an unstripped build has: no symbol file, so macOS's names stand.
+fn parse_report(text: &str) -> Option<OsCrashReport> {
+    super::parse_report(text, &|_, _| None)
+}
+
 /// A report body with one faulting thread, two images, and a symbolicated frame each.
 fn an_ips(body: serde_json::Value) -> String {
     let header = serde_json::json!({ "app_name": "Cmdr", "app_version": "0.45.1", "bug_type": "309" });
@@ -282,4 +287,57 @@ mod finding_the_file {
 
         assert_eq!(find_report(&dir.path().join("nope"), "Cmdr", SystemTime::now()), None);
     }
+}
+
+/// A stripped app: macOS gives our frames an offset and no name, and the symbol file we ship fills
+/// it in, in the shape macOS's own naming has, so the server groups on the same text.
+#[test]
+fn a_stripped_apps_own_frames_get_their_names_back() {
+    const OURS: [u8; 16] = [
+        0x4c, 0x4c, 0x44, 0xa5, 0x55, 0x55, 0x31, 0x44, 0xa1, 0xc2, 0, 0, 0, 0, 0, 7,
+    ];
+    let body = serde_json::json!({
+        "faultingThread": 0,
+        "threads": [{ "frames": [
+            { "imageIndex": 0, "imageOffset": 0x1100 },
+            { "imageIndex": 1, "imageOffset": 0x5000, "symbol": "__CFRunLoopRun", "symbolLocation": 1992 },
+            // The return address right behind a function that ends in a call.
+            { "imageIndex": 0, "imageOffset": 0x1200 },
+            { "imageIndex": 0, "imageOffset": 0x9000 },
+        ] }],
+        "usedImages": [
+            { "name": "Cmdr", "uuid": "4c4c44a5-5555-3144-a1c2-000000000007" },
+            { "name": "CoreFoundation", "uuid": "00000000-0000-0000-0000-000000000001" },
+        ],
+    });
+    let names = |uuid: [u8; 16], offsets: &[u64]| {
+        (uuid == OURS).then(|| {
+            offsets
+                .iter()
+                .map(|offset| {
+                    (0x1000..0x1200).contains(offset).then(|| cmdr_symbols::Name {
+                        name: "cmdr_lib::run".to_string(),
+                        start: 0x1000,
+                    })
+                })
+                .collect()
+        })
+    };
+    let report = super::parse_report(&an_ips(body), &names).expect("frames");
+    assert_eq!(
+        report.frames,
+        [
+            "Cmdr cmdr_lib::run + 256",
+            "CoreFoundation __CFRunLoopRun + 1992",
+            "Cmdr cmdr_lib::run + 512",
+            "Cmdr + 36864",
+        ]
+    );
+}
+
+#[test]
+fn a_malformed_image_uuid_is_no_uuid() {
+    assert_eq!(parse_uuid("4c4c44a5"), None);
+    assert_eq!(parse_uuid("zz4c44a5-5555-3144-a1c2-000000000007"), None);
+    assert_eq!(parse_uuid(""), None);
 }

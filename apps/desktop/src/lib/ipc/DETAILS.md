@@ -331,7 +331,10 @@ The Rust side splits into:
   whole list costs every dispatch 545 KB of stack in an unoptimized build:
   `apps/desktop/src-tauri/src/commands/DETAILS.md` § "What a dispatch costs the main thread".
 - `ipc.rs::builder()`: single source of truth for the Tauri-Specta `Builder<Wry>`. Hands both expansions to
-  `tauri_specta::internal::command`, then registers the typed events with `collect_events![…]`.
+  `tauri_specta::internal::command`, then registers the typed events with `collect_events![…]`. A shipped build gets an
+  empty collector: `collect_all_types` and the `.typ::<…>()` list (`with_uncollected_types`) compile only for tests and
+  debug builds, since only the export reads them, and they cost 9.9 MB of code plus a full type-graph walk per launch.
+  The event types' descriptions still ship (`collect_events!` needs them to register the events), an estimated 3 MB.
 - `lib.rs::run()` calls `ipc::builder()`, passes `.invoke_handler(builder.invoke_handler())` to
   `tauri::Builder::default()`. The runtime never writes `bindings.ts` itself; regeneration is explicit, via
   `pnpm bindings:regen` (which runs the `#[ignore]`'d `ipc::tests::export_bindings_test` and then `oxfmt`). The runtime

@@ -615,7 +615,9 @@ pub(crate) fn report() -> LogWatchReport {
 /// The `log::Log` that runs the watchdog, chained under the root filter and above both chains.
 pub(crate) struct StormGuard {
     watch: &'static StormWatch,
-    inner: Box<dyn log::Log>,
+    inner: std::sync::Arc<dyn log::Log>,
+    /// Writes the backtraces that reach the guard without names.
+    namer: super::call_stack::StackNamer,
 }
 
 impl StormGuard {
@@ -625,7 +627,12 @@ impl StormGuard {
     }
 
     pub(crate) fn with_watch(watch: &'static StormWatch, inner: Box<dyn log::Log>) -> Self {
-        Self { watch, inner }
+        let inner: std::sync::Arc<dyn log::Log> = inner.into();
+        Self {
+            watch,
+            namer: super::call_stack::StackNamer::new(std::sync::Arc::clone(&inner)),
+            inner,
+        }
     }
 
     fn emit(&self, notice: &Notice) {
@@ -655,7 +662,7 @@ impl log::Log for StormGuard {
         // A `log_error!` backtrace is kept or dropped with the error line it follows, on the
         // same thread, so a storming error site doesn't still write every backtrace.
         if target == super::BACKTRACE_TARGET {
-            if LAST_KEPT.get() {
+            if LAST_KEPT.get() && !self.namer.takes_over(record) {
                 self.inner.log(record);
             }
             return;

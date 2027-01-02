@@ -240,23 +240,23 @@ fn a_panic_backtrace_that_cant_name_our_code_gives_way_to_the_module_walk() {
     let walk = || Some(vec!["cmdr.exe+0x1a2b".to_string(), "ntdll.dll+0x5000".to_string()]);
     let unnamed = vec!["<unknown>".to_string(), "BaseThreadInitThunk".to_string()];
     assert_eq!(
-        crate::crash_reporter::prefer_named_frames(unnamed.clone(), walk),
+        crate::crash_reporter::panic_frames::prefer_named_frames(unnamed.clone(), walk),
         ["cmdr.exe+0x1a2b", "ntdll.dll+0x5000"]
     );
 
     let named = vec!["cmdr_lib::listing::sort".to_string(), "<unknown>".to_string()];
     assert_eq!(
-        crate::crash_reporter::prefer_named_frames(named.clone(), walk),
+        crate::crash_reporter::panic_frames::prefer_named_frames(named.clone(), walk),
         named,
         "a build with symbols keeps std's"
     );
     assert_eq!(
-        crate::crash_reporter::prefer_named_frames(unnamed.clone(), || None),
+        crate::crash_reporter::panic_frames::prefer_named_frames(unnamed.clone(), || None),
         unnamed,
         "Unix offers no walk"
     );
     assert_eq!(
-        crate::crash_reporter::prefer_named_frames(unnamed.clone(), || Some(Vec::new())),
+        crate::crash_reporter::panic_frames::prefer_named_frames(unnamed.clone(), || Some(Vec::new())),
         unnamed
     );
 }

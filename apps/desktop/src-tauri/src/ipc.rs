@@ -1263,8 +1263,11 @@ macro_rules! define_type_collectors {
             $(stand_ins: [$($stand_in:ident),*])?
         }
     )*) => {
-        /// Every command signature specta can describe, gathered once per process for
-        /// `tauri_specta::internal::command` and so for the exported `bindings.ts`.
+        /// Every command signature specta can describe, for the exported `bindings.ts`. Compiled
+        /// out of a shipped build: nothing there reads the types, and describing them cost 9.9 MB
+        /// of code and a walk of the full type graph on every launch. `cmdr-write-symbols` refuses a
+        /// release binary that holds this function.
+        #[cfg(any(test, debug_assertions))]
         fn collect_all_types(types: &mut specta::Types) -> Vec<specta::datatype::Function> {
             let mut all = vec![];
             $(
@@ -1294,30 +1297,11 @@ ipc_command_manifest!(define_type_collectors);
 #[path = "ipc_stand_ins_test.rs"]
 mod stand_ins;
 
-/// Returns the [`tauri_specta::Builder`] holding every command and event the app
-/// exposes. Call once from [`crate::run`] and pass
-/// `.invoke_handler(builder.invoke_handler())` to `tauri::Builder::default()`.
-pub fn builder() -> Builder<tauri::Wry> {
-    let handlers = command_handlers();
-    let runtime_handler: Box<tauri::ipc::InvokeHandler<tauri::Wry>> =
-        Box::new(move |invoke| match handlers.get(invoke.message.command()) {
-            Some(handler) => handler(invoke),
-            None => false,
-        });
-
-    // Build the final Commands combining the runtime handler with all type info.
-    // `internal::command` takes the handler fn and the type-collector fn pointer.
-    let combined_commands = tauri_specta::internal::command(runtime_handler, collect_all_types);
-    Builder::<tauri::Wry>::new()
-        // One TS type per Rust type, the shape the backend sends. Phase mode splits any type
-        // carrying a serde codec (`deserialize_with`, `with`) into `X_Serialize` /
-        // `X_Deserialize`, even under a `#[specta(type = …)]` that makes both sides the same
-        // (`specta-serde` 0.0.11's `field_has_local_difference`): `FileEntry.path`'s listed-row
-        // door split `FileEntry`, `DiffChange`, and the `directory-diff` payload. Unified mode
-        // validates instead, so a field whose two directions really differ fails the export
-        // until it names its wire type.
-        .disable_serde_phases()
-        .commands(combined_commands)
+/// The types `bindings.ts` needs that no collected command or event mentions. Compiled only where
+/// the bindings are exported, as `collect_all_types` is.
+#[cfg(any(test, debug_assertions))]
+fn with_uncollected_types(builder: Builder<tauri::Wry>) -> Builder<tauri::Wry> {
+    builder
         // The error type of `start_ai_server` / `start_ai_download`, which are generic and so
         // missing from the collected commands: the frontend branches on its `type`.
         .typ::<crate::ai::server::LocalAiError>()
@@ -1341,6 +1325,42 @@ pub fn builder() -> Builder<tauri::Wry> {
         // The roles an open rule names an app for: `OpenRule` spells them as fields, and the
         // frontend walks them, so a new role fails the typecheck until it has words.
         .typ::<crate::file_system::open_rules::RuleRole>()
+}
+
+/// Returns the [`tauri_specta::Builder`] holding every command and event the app
+/// exposes. Call once from [`crate::run`] and pass
+/// `.invoke_handler(builder.invoke_handler())` to `tauri::Builder::default()`.
+pub fn builder() -> Builder<tauri::Wry> {
+    let handlers = command_handlers();
+    let runtime_handler: Box<tauri::ipc::InvokeHandler<tauri::Wry>> =
+        Box::new(move |invoke| match handlers.get(invoke.message.command()) {
+            Some(handler) => handler(invoke),
+            None => false,
+        });
+
+    // Build the final Commands combining the runtime handler with all type info.
+    // `internal::command` takes the handler fn and the type-collector fn pointer.
+    #[cfg(any(test, debug_assertions))]
+    let combined_commands = tauri_specta::internal::command(runtime_handler, collect_all_types);
+    // A shipped build exports no bindings, so it describes no command: see `collect_all_types`.
+    #[cfg(not(any(test, debug_assertions)))]
+    let combined_commands = tauri_specta::internal::command(runtime_handler, |_| Vec::new());
+
+    let builder = Builder::<tauri::Wry>::new()
+        // One TS type per Rust type, the shape the backend sends. Phase mode splits any type
+        // carrying a serde codec (`deserialize_with`, `with`) into `X_Serialize` /
+        // `X_Deserialize`, even under a `#[specta(type = …)]` that makes both sides the same
+        // (`specta-serde` 0.0.11's `field_has_local_difference`): `FileEntry.path`'s listed-row
+        // door split `FileEntry`, `DiffChange`, and the `directory-diff` payload. Unified mode
+        // validates instead, so a field whose two directions really differ fails the export
+        // until it names its wire type.
+        .disable_serde_phases()
+        .commands(combined_commands);
+
+    #[cfg(any(test, debug_assertions))]
+    let builder = with_uncollected_types(builder);
+
+    builder
         // Typed events. Each registered struct derives `tauri_specta::Event`;
         // its kebab-cased name is the wire event name and its TS type + a typed
         // `events.<name>.listen(...)` helper are generated into `bindings.ts`.

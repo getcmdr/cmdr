@@ -482,6 +482,40 @@ jobs:
         run: ./scripts/check/check --pre-release --ci
 
   # ===========================================
+  # Mac app size
+  # ===========================================
+  # Builds the arm64 app as a release does, signed ad hoc, and fails when it's more than 2% over
+  # `scripts/check/checks/mac-app-size-allowlist.json`, naming the crates that grew. The release
+  # holds itself to the same budget; here it's found a day after the change, not on release day.
+  # `scripts/mac-app-size/CLAUDE.md`.
+  mac-app-size:
+    name: Mac app size
+    # The release builder's image, so both measure the same build; see the `runs-on` comment in
+    # `release-pipeline.yml`.
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install mise
+        uses: ./.github/actions/install-mise
+
+      - name: Install tools with mise
+        run: mise install
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate SvelteKit types
+        run: pnpm exec svelte-kit sync
+        working-directory: ./apps/desktop
+
+      - name: Build the app and hold it to its budget
+        run: ./scripts/mac-app-size.sh
+
+  # ===========================================
   # Website Docker build
   # ===========================================
   # The website deploys as a Docker image built on the server; per-push CI only
@@ -587,6 +621,7 @@ jobs:
         miri,
         property-mutants,
         pre-release,
+        mac-app-size,
         website-docker,
         smb-soak,
       ]

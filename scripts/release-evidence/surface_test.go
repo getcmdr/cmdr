@@ -47,6 +47,24 @@ func TestCheckAssets(t *testing.T) {
 	}
 }
 
+// From 0.67.0 a Mac release is stripped, so without its unstripped binaries no crash address of it
+// would ever resolve.
+func TestAStrippedReleaseNeedsItsUnstrippedBinaries(t *testing.T) {
+	r := manifest.For("0.67.0")
+	assets := fullAssets("0.67.0")
+	if _, err := checkAssets(assets, r, true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range assets {
+		if assets[i].Name == "Cmdr_0.67.0_x64.unstripped.tar.xz" {
+			assets[i].Size = 100
+		}
+	}
+	if _, err := checkAssets(assets, r, true); err == nil || !strings.Contains(err.Error(), "Cmdr_0.67.0_x64.unstripped.tar.xz is only 100 bytes") {
+		t.Errorf("a cut upload should fail: %v", err)
+	}
+}
+
 const goodManifest = `{
   "version": "0.55.0",
   "platforms": {

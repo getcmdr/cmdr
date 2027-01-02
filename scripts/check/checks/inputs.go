@@ -166,6 +166,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-sort", Kind: KindApp, Glob: "crates/cmdr-sort/**"},
 	{Pkg: "cmdr-state-recovery", Kind: KindApp, Glob: "crates/cmdr-state-recovery/**"},
 	{Pkg: "cmdr-suggested-ops", Kind: KindApp, Glob: "crates/cmdr-suggested-ops/**"},
+	{Pkg: "cmdr-symbols", Kind: KindApp, Glob: "crates/cmdr-symbols/**"},
 	{Pkg: "cmdr-sync", Kind: KindApp, Glob: "crates/cmdr-sync/**"},
 	{Pkg: "cmdr-theme", Kind: KindApp, Glob: "crates/cmdr-theme/**"},
 	{Pkg: "cmdr-tools", Kind: KindApp, Glob: "crates/cmdr-tools/**"},

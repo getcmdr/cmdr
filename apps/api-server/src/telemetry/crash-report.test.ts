@@ -509,6 +509,17 @@ describe('top_function derivation', () => {
     expect(new Set(derived).size).toBe(3)
   })
 
+  // The first stripped Mac build led with the walker's own frame, which put every panic in one group.
+  it('skips the frames that walk a stripped app’s stack', async () => {
+    expect(
+      await topFunctionFor([
+        'cmdr_lib::own_frames::platform::imp::return_addresses',
+        ...panicPrelude,
+        'cmdr_lib::settings::load_settings',
+      ]),
+    ).toBe('cmdr_lib::settings::load_settings')
+  })
+
   it('skips unwrap and expect helpers', async () => {
     expect(
       await topFunctionFor([

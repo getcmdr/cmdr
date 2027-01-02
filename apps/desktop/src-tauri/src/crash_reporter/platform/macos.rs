@@ -82,59 +82,6 @@ pub(crate) fn on_main_thread() -> Option<bool> {
     Some(unsafe { libc::pthread_main_np() } == 1)
 }
 
-/// The panicking thread's frames named from the running image itself, when the executable on
-/// disk is no longer this image (an update replaced it); `None` while it still is, so the caller
-/// keeps `std::backtrace`'s names. `std` resolves from the FILE, so after an update it named every
-/// frame from the new build (CRASH-6AUVK). `DETAILS.md` § Stale binary on disk.
-pub(crate) fn stale_image_frames() -> Option<Vec<String>> {
-    stale_image_frames_against(std::env::current_exe().ok().as_deref())
-}
-
-/// `stale_image_frames` against the file at `exe` (`None`: unknown, which counts as stale). The
-/// seam lets a test point it at a replaced file in-process: launching a copy of the 0.5 GB test
-/// binary to replace its own file cost 3–5 s of macOS first-launch assessment per run.
-pub(super) fn stale_image_frames_against(exe: Option<&Path>) -> Option<Vec<String>> {
-    use super::macho;
-
-    // SAFETY: as in `current_image_base`, index 0 is the always-loaded main executable.
-    let header = unsafe { _dyld_get_image_header(0) }.cast::<u8>();
-    if header.is_null() {
-        return None;
-    }
-    // SAFETY: `header` is the live main image's mach header (non-null, checked above), which dyld
-    // keeps mapped for the process's life and which is at least a header long.
-    let head = unsafe { std::slice::from_raw_parts(header, macho::HEADER_LEN) };
-    let running = macho::header(head)?;
-    let len = macho::HEADER_LEN.checked_add(usize::try_from(running.sizeofcmds).ok()?)?;
-    // SAFETY: dyld maps the header and its `sizeofcmds` bytes of load commands contiguously at
-    // the start of `__TEXT`, for the process's life.
-    let image = unsafe { std::slice::from_raw_parts(header, len) };
-    let running_uuid = macho::image_uuid(image)?;
-    let on_disk = exe.and_then(|exe| macho::uuid_on_disk(exe, running.cputype));
-    // Unreadable counts as stale too: `std` reads the same file, so it can't name anything either.
-    if on_disk == Some(running_uuid) {
-        return None;
-    }
-
-    let mut frames = [std::ptr::null_mut(); super::super::signal_handler::MAX_FRAMES];
-    // SAFETY: `frames` holds exactly `MAX_FRAMES` writable slots and we pass that count.
-    let count = unsafe { super::super::signal_handler::backtrace(frames.as_mut_ptr(), frames.len() as libc::c_int) };
-    let addresses: Vec<u64> = frames
-        .iter()
-        .take(usize::try_from(count).unwrap_or(0))
-        .map(|&frame| frame as u64)
-        .collect();
-    // SAFETY: `image` starts at the main executable's header, which dyld never unloads.
-    let table = unsafe { macho::symbol_table_in_memory(image) };
-    let name = super::symbolicate::own_image_name();
-    let main = super::symbolicate::MainImage {
-        name: &name,
-        base: header as u64,
-        size: main_image_size(),
-    };
-    Some(macho::name_frames(&addresses, &main, table.as_ref()))
-}
-
 /// Signal handlers, then the Objective-C exception handler.
 pub(crate) fn install_native_crash_hooks(raw_crash_path: &Path, data_dir: &Path) {
     super::unix::install_signal_handlers(raw_crash_path);

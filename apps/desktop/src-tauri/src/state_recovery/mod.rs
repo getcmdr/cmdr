@@ -71,7 +71,7 @@ fn report_bug(template: &'static str, message: &str) {
             signature: crate::logging::ErrorSignature::of_template(LOG_TARGET, template),
         },
         message,
-        &std::backtrace::Backtrace::force_capture(),
+        crate::logging::CallStack::capture(),
     );
 }
 

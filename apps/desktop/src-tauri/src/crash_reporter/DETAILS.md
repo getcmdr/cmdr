@@ -348,6 +348,12 @@ report for the same crash to `~/Library/Logs/DiagnosticReports/`, and `os_crash_
   ship it. Deliberately left behind: `crashReporterKey` (stable per machine), `bootSessionUUID`, `sleepWakeUUID`,
   `incident_id`, `userID`, and `parentProc` / `responsibleProc` / `coalitionName`, which name whatever launched Cmdr
   rather than Cmdr itself (a real report named the user's terminal app).
+- **Our own frames come named by us.** macOS can't name a stripped app's functions, so a frame whose image carries our
+  `LC_UUID` is looked up in the symbol file (`own_frames::names_in_image`) and rendered as macOS would have:
+  `Cmdr cmdr_lib::run + 8238`, the text the server groups a native crash by. After
+  an update the bundle's symbol file is another build's, so the lookup falls back to the copy each build keeps in the data
+  dir (`crash-symbols/<uuid>.cmdrsym`, `own_frames::keep_symbols_in`). Only the last build's is kept, and only after this
+  pass read its crash. A build with neither keeps its offsets (`Cmdr + 12345`).
 - **Rendering here rather than shipping the JSON** is what keeps the payload small and the PII surface flat: the image
   table is consumed to produce names and then discarded, so no loaded-image path list ever travels. A real 21-frame
   extract is about 1.3 KB against a 64 KB budget (measured on a `Cmdr-*.ips`, macOS 26.6.2, 2026-09-18).
@@ -648,14 +654,15 @@ their own they can't be compared between two launches, let alone two users. `ima
 - **PII-free by construction**: a randomized virtual address, no user data. Deliberately only the numeric base and
   **never a loaded-image path list** — macOS's own `.ips` includes those, and they embed `/Users/<name>`.
 - `None` on non-macOS Unix (no `_dyld_*`), and for reports written before the field existed.
-- **Symbolication needs no dSYM: the shipped binary carries its symbol table.** There's no `[profile.release]`
-  override, so cargo's defaults apply (`debug = false`, no `strip`), and every released binary is kept on its GitHub
-  release. Function names, no file/line (verified on 0.62.0's universal build, x86_64 slice: 303,573 `nm` symbols, and
-  `atos` named every main-image frame of CRASH-XVVCA, 2026-12-02):
-  `gh release download v<version> -R getcmdr/cmdr -p '*universal.app.tar.gz'`, untar, then
-  `atos -arch <x86_64|arm64> -o Cmdr.app/Contents/MacOS/Cmdr -l <imageBase> <frame…>`. For a `Cmdr+0x…` offset, pass
-  `-l 0x100000000` and the offset plus `0x100000000` (`-l 0` with the bare offset resolves nothing). Turning on `debug = true` for real dSYMs costs longer builds, hundreds of MB per release to retain, and a
-  change to the signed/notarized release pipeline, all to add line numbers.
+- **Symbolication needs no dSYM: each release keeps its unstripped binaries.** The shipped executable is stripped, which
+  keeps its `LC_UUID` and every address, so an address resolves against the same build from before
+  (`Cmdr_<version>_<arch>.unstripped.tar.xz`, `docs/guides/releasing.md` § Symbols). Function names, no file or line:
+  `gh release download v<version> -R getcmdr/cmdr -p 'Cmdr_<version>_<aarch64|x64>.unstripped.tar.xz'`, untar, then
+  `atos -arch <x86_64|arm64> -o Cmdr -l <imageBase> <frame…>`. For a `Cmdr+0x…` offset, pass `-l 0x100000000` and the
+  offset plus `0x100000000` (`-l 0` with the bare offset resolves nothing). **Releases up to 0.66.0 weren't stripped** and
+  have no such asset: there the app's own binary does it, `-p '*universal.app.tar.gz'` and
+  `-o Cmdr.app/Contents/MacOS/Cmdr`. Turning on `debug = true` for line numbers costs longer builds and hundreds of MB per
+  release.
 - **Windows: resolve against the release's PDB.** A Windows report's `osFrames` (native crash) and `backtraceFrames`
   (a panic std couldn't name) are `Cmdr.exe+0x<offset>`, the offset an RVA. Put the release's exe and PDB in one
   folder, the PDB renamed `Cmdr.pdb`: `gh release download v<version> -R getcmdr/cmdr -p 'Cmdr_<version>_x64.pdb' -p
@@ -666,43 +673,41 @@ their own they can't be compared between two launches, let alone two users. `ima
   the debug directory), and whether `llvm-symbolizer` finds a PDB beside the exe when the recorded CI path is absent
   (`cdb -y` does). `ntdll.dll+0x…` and other Windows frames resolve against Microsoft's symbol server for the report's
   `osVersion` build.
-- **Scope check before investing in any of that.** The panic path already carries real function names (the hook captures
-  `std::backtrace`, or reads the running image's own symbol table when the file is stale: § Stale binary on disk), so
-  symbols only matter for the SIGSEGV/SIGBUS/SIGABRT path, and only for frames in our own compiled
+- **Scope check before investing in any of that.** The panic path already carries real function names (§ Where a panic's
+  names come from), and macOS's own report gets ours too (§ macOS crash reports), so symbols only matter for the SIGSEGV/SIGBUS/SIGABRT path, and only for frames in our own compiled
   code. Native crashes commonly land almost entirely in system frameworks, where our symbols wouldn't help either way:
   the WebKit teardown crash in `docs/notes/child-window-close-webkit-crash.md` had ~23 WebKit/AppKit frames and only
   event-loop boilerplate of ours. For those, macOS's own `.ips` is the better tool.
 
-## Stale binary on disk
+## Where a panic's names come from
 
-`std::backtrace` names frames by reading the executable FILE (`backtrace-rs`'s gimli backend mmaps it, then searches its
-symbol table). A silent update replaces `Cmdr.app` on disk while the old process keeps running until relaunch, so a panic
-in that window got every frame named from the NEW build: plausible names, all wrong. CRASH-6AUVK (0.62.0, macOS 27.0.1,
-2026-12-05) blamed `media_index_find_similar` and `reqwest` for an `NSOpenPanel` panic; 0.62.0's `lang_start_internal`
-address lands exactly on `ConnectingTcpRemote::poll` in 0.63.0's binary (verified with `nm -n` on both releases'
-`aarch64.app.tar.gz`, 2026-12-05). Only frames near the start of `__TEXT` (`_main`, `lang_start`) stayed right.
+`panic_frames.rs` asks `crate::own_frames` first, then `std::backtrace`. `std` reads the executable FILE, which is stripped in a shipped Mac app
+and which an update can replace mid-session, so `own_frames` names the frames from the symbol file the app ships, or from
+the running image (`../own_frames/DETAILS.md`). It answers `None` wherever `std` can do it: dev, test, and E2E builds, and
+Linux. Windows' shipped build has neither, hence `prefer_named_frames`.
 
-- **The check**: `platform/macos.rs::stale_image_frames` compares the running image's `LC_UUID` (read from its mach
-  header in memory) with the file's (`current_exe`, the slice for our CPU in a universal binary). Equal, or no running
-  UUID: `None`, and the hook keeps `std`'s names. Different or unreadable: the hook walks the stack itself (`backtrace()`
-  from execinfo) and names each frame in our image from the symbol table dyld keeps mapped in `__LINKEDIT`
-  (`platform/macho.rs`, demangled with `rustc-demangle`). A frame with no symbol renders as `Cmdr+0x…`, a system frame
-  bare, as on the signal path.
-- **Why names, not bare offsets**: the server's `top_function` skips panic machinery and picks the first `cmdr_lib::`
-  frame by NAME, and the hook's own frames are in our image too, so offsets alone would group every stale-binary panic
-  as `unknown`.
-- **Why not always the in-memory table**: it's the rare path, and `std`'s names are what every existing crash group is
-  keyed on. Behavior only changes when the file provably isn't this image.
+- **The text is `std`'s**, generics included, so a panic groups under the same `top_function` as before stripping.
+- **With no name of ours at all, the place leads**: `cmdr_lib::panicked_at::crates::…::mod.rs:12`, from the panic's own
+  location (`lead_with_the_place`). It covers a stripped build whose symbol file is missing or damaged, and a shipped
+  Windows build. Without it the server files every such panic under `unknown`.
 - **Same window, other symptom**: AppKit's out-of-process panels can refuse a process whose bundle was replaced, which is
   what CRASH-6AUVK itself was (`+[NSOpenPanel openPanel]` returned nil; rfd issue #111 has the same repro). Our own
   picker handles nil (`crates/cmdr-file-tools/DETAILS.md` § Open with), and so does `tauri-plugin-dialog`'s `rfd` through our
   vendored copy (`vendor/rfd/CMDR-PATCH.md`, Change 2).
-- **Known gap**: Linux and Windows keep `std`'s names. A Linux package upgrade can replace the binary the same way; it'd
-  need the ELF build id compared the same way.
-- **Tested** by `macho_tests.rs`, in-process: `stale_image_frames_against` reads a file holding another image's UUID,
-  then names the running frames. Not a child that replaces its own file: launching a never-seen copy of the 0.5 GB test
-  binary cost 3–5 s of macOS first-launch assessment (verified on macOS 27.2, `time` on a fresh copy vs. a second exec,
-  2026-12-18), which crossed nextest's 8 s cap under load.
+
+## Checking a stripped build
+
+After a change to capture, `own_frames`, `cmdr-symbols`, or the release's strip step, compare one release binary with itself:
+
+1. Add a throwaway trigger to a release build (an environment variable that panics in generic code outside this module,
+   calls `log_error!`, or reads address 0x10). `dev_crash.rs` won't do: it's debug-only, and the server skips every
+   `crash_reporter` frame.
+2. Build it with `release-profile-macos.toml`, put it in a bundle twice, and run `scripts/strip-mac-binary.sh` on one.
+3. Launch each with `CI=true` (❗ or a release build may send its crash to the real server), a `CMDR_INSTANCE_ID`, and
+   scratch `CMDR_DATA_DIR`, `CMDR_CACHE_DIR`, and `CMDR_LOG_DIR`.
+4. Compare `crash-report.json`, the log's backtrace record, and after a relaunch the native crash's `osFrames`.
+
+The first run of this (2027-01-02, macOS 27.2) is what found the walker's own frame leading every stripped stack.
 
 ## What we never send
 

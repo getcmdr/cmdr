@@ -103,6 +103,10 @@ jobs:
       - name: Check workspace member coverage
         run: ./scripts/check/check --check workspace-member-coverage --ci
 
+      # The Mac app builds small unless a crate is listed as busy, so a new one has to be listed.
+      - name: Check the Mac release profile
+        run: ./scripts/check/check --check mac-release-profile --ci
+
       # The index crates' boundary: no tauri in their trees, and the public surface
       # stays where the audit put it. Cheap (cargo metadata + a source walk), and a
       # breach here makes every later green misleading about what's encapsulated.

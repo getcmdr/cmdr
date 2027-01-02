@@ -183,6 +183,7 @@ var rustMetaChecks = map[string]string{
 	"desktop-rust-vendor-patch-applied":    "it reads the root manifest's `[patch.crates-io]` and `Cargo.lock`, which describe the resolved dependency graph rather than any member's sources",
 	"desktop-rust-fuzz-lock-in-step":       "it compares two lockfiles (`Cargo.lock` and `fuzz/Cargo.lock`), which describe resolved dependency graphs rather than any member's sources",
 	"desktop-finder-extension-compile":     "it compiles the Swift Finder extension, which sits outside the Cargo workspace; it reaches no member",
+	"mac-release-profile":                  "it compares two crate lists with the `cargo metadata` graph of the whole Mac app, third-party crates included; it compiles nothing and sweeps no member's sources",
 	"desktop-rust-app-path-text-exit-ban":  "it reads the `clippy.toml` files, which configure the lint rather than hold any member's sources",
 }
 

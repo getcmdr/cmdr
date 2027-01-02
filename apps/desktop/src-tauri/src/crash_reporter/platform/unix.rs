@@ -49,8 +49,8 @@ pub(crate) fn convert_raw_crash(crash_json_path: &Path, raw_crash_path: &Path) {
     super::super::next_launch::convert_raw_signal_crash(crash_json_path, raw_crash_path);
 }
 
-/// `None`: a Unix binary carries its symbol table, so the panic hook's own backtrace names our
-/// frames.
+/// `None`: on Unix the panic hook's frames have names already, from the binary's symbol table or the
+/// symbol file a stripped Mac app ships (`own_frames`).
 pub(crate) fn module_backtrace_frames() -> Option<Vec<String>> {
     None
 }

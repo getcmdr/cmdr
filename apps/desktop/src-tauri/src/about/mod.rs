@@ -32,6 +32,8 @@ mod tests;
 #[cfg(test)]
 mod through_tests;
 
+/// For the bindings export alone, which a shipped build doesn't have (`ipc.rs`, `with_uncollected_types`).
+#[cfg(any(test, debug_assertions))]
 pub use event::AboutEvent;
 use route::Started;
 

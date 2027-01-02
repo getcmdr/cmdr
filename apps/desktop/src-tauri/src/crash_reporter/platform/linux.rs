@@ -67,8 +67,3 @@ pub(crate) fn current_thread_count() -> usize {
     }
     0
 }
-
-/// Always `None`: Linux keeps `std::backtrace`'s names (`DETAILS.md` § Stale binary on disk).
-pub(crate) fn stale_image_frames() -> Option<Vec<String>> {
-    None
-}

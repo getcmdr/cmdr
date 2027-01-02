@@ -48,6 +48,7 @@ members = [
   "crates/cmdr-sort",
   "crates/cmdr-state-recovery",
   "crates/cmdr-suggested-ops",
+  "crates/cmdr-symbols",
   "crates/cmdr-sync",
   "crates/cmdr-theme",
   "crates/cmdr-tools",
@@ -67,6 +68,7 @@ exclude = [
   "vendor/memmap2",
   "vendor/rc-zip",
   "vendor/rfd",
+  "vendor/tauri",
   "vendor/tauri-plugin-playwright",
   "vendor/tauri-plugin-store",
 ]
@@ -101,6 +103,10 @@ rfd = { path = "vendor/rfd" }
 # pack whose drive was pulled is recovered instead of ending the app (#1475). Only `gix` maps
 # files through this crate (`vendor/memmap2/CMDR-PATCH.md`).
 memmap2 = { path = "vendor/memmap2" }
+# Boxes each async command's future in release builds too, as debug builds do, so Tokio's task code is
+# compiled once instead of once per command. Drop it when a Tauri release does the same
+# (`vendor/tauri/CMDR-PATCH.md`).
+tauri = { path = "vendor/tauri" }
 
 # Optimized builds cross crate boundaries. Cargo's default (`lto = false`,
 # `codegen-units = 16`) inlines only `#[inline]` and generic functions between
@@ -115,6 +121,8 @@ memmap2 = { path = "vendor/memmap2" }
 # `[profile.bench]` inherits this, which is deliberate: the benches call the index
 # across a crate boundary the same way the app does, so they have to be optimized
 # the same way or their numbers describe a build nobody ships.
+# The Mac release adds `apps/desktop/src-tauri/release-profile-macos.toml` on top (`--config`): small, but
+# for the busy crates. Linux, Windows, and the profiles below build with this one alone.
 [profile.release]
 lto = "thin"
 

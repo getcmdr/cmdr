@@ -8,6 +8,10 @@
 //! record". Unix's only: Windows' exception record renders itself (`exception_record.rs`). Pure
 //! (signals arrive by name), so its tests run on every OS.
 
+pub(crate) use crate::own_frames::platform::MainImage;
+#[cfg(unix)]
+pub(crate) use crate::own_frames::platform::own_image_name;
+
 /// Format raw crash addresses for the report.
 ///
 /// These are absolute virtual addresses from the crashed process. ASLR randomizes the base
@@ -22,43 +26,6 @@
 #[cfg(unix)]
 pub fn symbolicate_addresses(addresses: &[u64]) -> Vec<String> {
     addresses.iter().map(|addr| format!("0x{addr:016x}")).collect()
-}
-
-/// What our own frames are called: the executable's file stem (`Cmdr` in a shipped build), the
-/// same name macOS files its reports under.
-#[cfg(unix)]
-pub fn own_image_name() -> String {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.file_stem().map(|stem| stem.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "Cmdr".to_string())
-}
-
-/// The main executable's extent in the crashed process: `[base, base + size)`.
-#[derive(Debug, Clone, Copy)]
-pub struct MainImage<'a> {
-    /// What a frame in it is called: the executable's file name (`Cmdr`).
-    pub name: &'a str,
-    pub base: u64,
-    pub size: u64,
-}
-
-impl MainImage<'_> {
-    pub(crate) fn holds(&self, address: u64) -> bool {
-        self.size > 0 && address >= self.base && address - self.base < self.size
-    }
-
-    /// `Cmdr+0x2b160b3` for a frame in our image, the bare address for anything else. The offset
-    /// is stable per build and resolves with `atos -o Cmdr -l 0x100000000 <offset + 0x100000000>`
-    /// (`DETAILS.md` § Image base). A system library's frame stays bare: without each image's load
-    /// address (a path list we never ship) nothing here can say whose it is.
-    pub fn render(&self, address: u64) -> String {
-        if self.holds(address) {
-            format!("{}+0x{:x}", self.name, address - self.base)
-        } else {
-            format!("0x{address:016x}")
-        }
-    }
 }
 
 /// The handler's fault record, as [`render_own_fault`] reads it.
@@ -83,7 +50,7 @@ pub struct Fault<'a> {
 /// Linux). That prefix is only recognizable when the main image's extent is known and the walk
 /// starts in it; otherwise nothing is dropped. A walk that repeats the faulting instruction (glibc
 /// unwinds through the signal frame) doesn't list it twice.
-pub fn render_own_fault(fault: Fault<'_>, frames: &[u64], image: MainImage<'_>) -> (String, Vec<String>) {
+pub(crate) fn render_own_fault(fault: Fault<'_>, frames: &[u64], image: MainImage<'_>) -> (String, Vec<String>) {
     let mut line = format!(
         "Captured by Cmdr's signal handler: {}",
         signal_label(fault.signal, fault.si_code)

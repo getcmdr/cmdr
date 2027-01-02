@@ -51,7 +51,7 @@ pub(crate) fn report_error(site: ErrorSite, message: &str) {
             signature: crate::logging::ErrorSignature::of_template(site.target, site.template),
         },
         message,
-        &std::backtrace::Backtrace::force_capture(),
+        crate::logging::CallStack::capture(),
     );
 }
 

@@ -476,6 +476,8 @@ All under `apps/desktop/src-tauri/src/`.
 - `quick_look/`: macOS-only `QLPreviewPanel` integration (Shift+Space)
 - `drag_image_detection.rs`: macOS method swizzle for drag image size detection
 - `drag_image_swap.rs`: Rich/transparent drag image swap for self-drags
+- `own_frames/`: names this app's own stack frames where `std::backtrace` can't (a stripped build, a replaced binary),
+  for the crash reporter and `log_error!`. See `apps/desktop/src-tauri/src/own_frames/CLAUDE.md`
 - `crash_reporter/`: Crash capture (panic hook + signal handler), next-launch detection, in-session delivery of a
   survived panic, whether the app outlived the panic (`survival.rs`), report sending
 - `feedback.rs`: Open-beta feedback: text validation + payload assembly + send to `POST /feedback`. IPC in
@@ -525,16 +527,16 @@ All under `apps/desktop/src-tauri/src/`.
 
 All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
 `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-network`, `cmdr-drives`, `cmdr-adb`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`,
-`cmdr-http`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`,
-`cmdr-media-meta`, `cmdr-menu`, `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`,
-`cmdr-scope`, `cmdr-viewer`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`,
-`cmdr-agent-tools`, `cmdr-agent-connect`, `cmdr-grants`, `cmdr-main-db`, `cmdr-remote-edit`, `cmdr-visits`,
-`cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-os-shell`, `cmdr-file-tools`, `cmdr-cli`,
+`cmdr-http`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-symbols`, `cmdr-image-formats`, `cmdr-brief-columns`,
+`cmdr-local`, `cmdr-media-meta`, `cmdr-menu`, `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`,
+`cmdr-search`, `cmdr-scope`, `cmdr-viewer`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`,
+`cmdr-theme`, `cmdr-agent-tools`, `cmdr-agent-connect`, `cmdr-grants`, `cmdr-main-db`, `cmdr-remote-edit`,
+`cmdr-visits`, `cmdr-volumes`, `cmdr-state-recovery`, `cmdr-secrets`, `cmdr-os-shell`, `cmdr-file-tools`, `cmdr-cli`,
 `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no reach into
 the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the
 `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
 `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-network`, `cmdr-drives`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`,
-`cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`,
+`cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-symbols`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-scope`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`,
 `cmdr-agent-connect`, `cmdr-grants`, `cmdr-agent-memory`, `cmdr-main-db`, `cmdr-suggested-ops`, `cmdr-saved-servers`,
@@ -591,6 +593,8 @@ the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation
 - `crates/cmdr-sort/`: what a pane asks to sort by (`SortColumn`, `SortOrder`, `DirectorySortMode`), vocabulary only.
   Below the listing engine, which re-exports it beside the comparator, so the menu names a sort without linking the
   engine. See `crates/cmdr-sort/CLAUDE.md`
+- `crates/cmdr-symbols/`: the compact symbol file a stripped Mac app ships, written by the release and read at a crash.
+  See `crates/cmdr-symbols/CLAUDE.md`
 - `crates/cmdr-image-formats/`: the one image-format table (every picture and camera RAW extension, with what
   Multi-Rename and `inspect_file`, the image index, and About each do with it). A dependency-free leaf every consumer
   reads. See `crates/cmdr-image-formats/CLAUDE.md`
