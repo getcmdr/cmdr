@@ -104,8 +104,8 @@ script, Vite plugin, and crate `build.rs`, and the 2026-10-15 incident tabletop 
 
 - **`compile`** has no environment, a read-only token, and no credential left in `.git/config`. It installs the npm
   packages, then runs `pnpm tauri build --no-bundle`: `beforeBuildCommand` (the llama-server fetch and the Vite build),
-  then cargo, stopping before the bundler, the only part of `tauri build` that signs. It hands on one file,
-  `target/<triple>/release/Cmdr`, as the `compiled-<arch>` artifact.
+  then cargo, stopping before the bundler, the only part of `tauri build` that signs. It strips the binary (§ Symbols)
+  and hands on one file, `target/<triple>/release/Cmdr`, as the `compiled-<arch>` artifact, beside its symbols.
 - **`sign`** (`environment: release`) starts on a fresh runner once both `compile` jobs are green. It takes exactly that
   one regular file per arch and checks its `lipo -archs`. The universal job takes both and joins them with
   `lipo -create` into `target/universal-apple-darwin/release/Cmdr`, which is all
@@ -153,6 +153,23 @@ script, Vite plugin, and crate `build.rs`, and the 2026-10-15 incident tabletop 
   llama-server file byte-identical once its signature is stripped. Each slice of the universal binary is byte-identical
   to that arch's own app binary, signatures stripped. `codesign --verify --deep --strict` and `spctl` passed (Notarized
   Developer ID).
+
+## Symbols
+
+The shipped Mac executable is stripped, which takes 63 MB off the app. `scripts/strip-mac-binary.sh` does it in
+`compile`, so every later copy, the universal one included, comes from the stripped binary. It leaves two things behind:
+
+- **The symbol file**, about 1.3 MB, which ships in the app (`Contents/Resources/symbols/<arch>.cmdrsym`, both in the
+  universal one) and keeps panics, error backtraces, and macOS's crash reports named
+  (`apps/desktop/src-tauri/src/own_frames/DETAILS.md`). `sign` checks each against the binary's `LC_UUID` before
+  bundling.
+- **The unstripped binary**, `Cmdr_<version>_<arch>.unstripped.tar.xz` on the GitHub release, for `atos` on a native
+  crash's raw addresses (`apps/desktop/src-tauri/src/crash_reporter/DETAILS.md` § Image base). The universal app's
+  slices are the two single-chip ones, so it has none of its own.
+
+❌ Not `strip = true` in the profile: rustc's `rust-objcopy` stops on a load command Xcode 27.2's linker writes, warns,
+and leaves the symbols in (rustc 1.101.0, 2027-01-02). The script fails if stripping left more than a handful of
+function symbols.
 
 ## The release gate
 
@@ -1233,6 +1250,8 @@ arches (`aarch64`, `x64`, `universal`):
   fetch is not an app download and would inflate the per-version counts.
 - `Cmdr_<version>_universal.pkg`: the signed, notarized installer package for MDM deployment, once the installer
   certificate is set up (§ The installer package). Universal only: an MDM pushes one package to every Mac.
+- `Cmdr_<version>_<aarch64|x64>.unstripped.tar.xz`: each Mac executable with its symbols (§ Symbols). For us, so it's in
+  no manifest, checksum list, or mirror.
 - Three CycloneDX SBOMs, uploaded by the `attest` job: `Cmdr_<version>_aarch64.rust.cdx.json` and
   `Cmdr_<version>_x64.rust.cdx.json` (the Rust crate graph per target triple) and `Cmdr_<version>_frontend.cdx.json`
   (the npm packages whose code is in the built frontend). Details in § Provenance and SBOM attestations.

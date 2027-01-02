@@ -15,9 +15,10 @@ Each `manifest.Asset` is one published file. Its roles come from two places:
 - **SBOMs** are rows too (`rust-sbom`, `frontend-sbom`). A Rust SBOM describes one target triple; it's bound to every
   build whose `Targets` share it, so the universal macOS build and the pkg carry both macOS SBOMs. The frontend SBOM is
   bound to every build.
-- **Symbols** (`symbols`): the Windows exe's PDB, `Cmdr_<version>_x64.pdb` (#1474). None of the roles above: no
-  download, build, or signature, so it's off the mirror and `checksums.txt`. It's a required row of the Windows leg, so
-  `windows-build` hands it on, `stage` takes it, and a release carries Windows only with its symbols; `attest`'s
+- **Symbols** (`symbols`): the Windows exe's PDB, `Cmdr_<version>_x64.pdb` (#1474), and each Mac executable from before
+  it was stripped, `Cmdr_<version>_<arch>.unstripped.tar.xz` (#2718, uploaded by `sign`). None of the roles above: no
+  download, build, or signature, so they're off the mirror and `checksums.txt`. The PDB is a required row of the Windows
+  leg, so `windows-build` hands it on, `stage` takes it, and a release carries Windows only with its symbols; `attest`'s
   provenance covers it like every release file. Why and how to resolve with it:
   `apps/desktop/src-tauri/src/crash_reporter/DETAILS.md` § Image base.
 

@@ -229,3 +229,19 @@ func TestValidateCatchesDuplicatesAndBadRows(t *testing.T) {
 		}
 	}
 }
+
+// A row added later leaves the releases before it as they were published.
+func TestARowCountsOnlyFromItsFirstVersion(t *testing.T) {
+	const name = "_aarch64.unstripped.tar.xz"
+	has := func(version string) bool {
+		return slices.ContainsFunc(For(version).Files, func(f File) bool { return strings.HasSuffix(f.Name, name) })
+	}
+	if has("0.66.0") {
+		t.Error("v0.66.0 wasn't stripped, so it never published its unstripped binary")
+	}
+	for _, version := range []string{"0.67.0", "0.67.0-beta.1", "1.0.0"} {
+		if !has(version) {
+			t.Errorf("%s should carry its unstripped binary", version)
+		}
+	}
+}

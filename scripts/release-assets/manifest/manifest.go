@@ -71,8 +71,8 @@ const (
 	AdvisoryList Kind = "advisory-list"
 	// Symbols is a build's debug symbols, kept on the release so a crash report's frames resolve
 	// (`apps/desktop/src-tauri/src/crash_reporter/DETAILS.md` § Image base): the Windows exe's PDB,
-	// which no installer carries. Not a download, a build, or signed: nothing runs it, so it's
-	// outside the mirror, the checksums, and provenance.
+	// which no installer carries, and each Mac executable from before it was stripped. Not a download, a build, or signed: nothing runs it, so it's
+	// outside the mirror and the checksums. Provenance covers it like every asset.
 	Symbols Kind = "symbols"
 )
 
@@ -97,6 +97,9 @@ type Asset struct {
 	// Optional files may be missing from a release without failing it (the pkg, which needs an
 	// installer certificate).
 	Optional bool
+	// Since is the first version that publishes the file, for a row added after releases shipped
+	// without it: checking one of those must not miss it. Empty means every release.
+	Since string
 	// Targets are the Rust target triples a binary is built from, or that a Rust SBOM describes.
 	// A Rust SBOM is bound to every binary that shares one of its targets.
 	Targets []string
@@ -124,6 +127,9 @@ var Assets = []Asset{
 	{OS: MacOS, Arch: Universal, Kind: Pkg, File: "Cmdr_{version}_universal.pkg", Optional: true, Targets: []string{macARM, macIntel}},
 	{OS: MacOS, Arch: AArch64, Kind: RustSBOM, File: "Cmdr_{version}_aarch64.rust.cdx.json", Targets: []string{macARM}},
 	{OS: MacOS, Arch: X86_64, Kind: RustSBOM, File: "Cmdr_{version}_x64.rust.cdx.json", Targets: []string{macIntel}},
+	// The universal app is these two joined, so it needs none of its own.
+	{OS: MacOS, Arch: AArch64, Kind: Symbols, File: "Cmdr_{version}_aarch64.unstripped.tar.xz", Since: "0.67.0", Targets: []string{macARM}},
+	{OS: MacOS, Arch: X86_64, Kind: Symbols, File: "Cmdr_{version}_x64.unstripped.tar.xz", Since: "0.67.0", Targets: []string{macIntel}},
 	{Kind: FrontendSBOM, File: "Cmdr_{version}_frontend.cdx.json"},
 	{OS: Windows, Arch: X86_64, Kind: NSIS, File: "Cmdr_{version}_x64-setup.exe", UpdaterKey: "windows-x86_64", Targets: []string{winX64}},
 	{OS: Windows, Arch: X86_64, Kind: MSIX, File: "Cmdr_{version}_x64.msix", Targets: []string{winX64}},
@@ -270,6 +276,9 @@ func (r Release) Ships(os OS) bool {
 func Resolve(version string, assets []Asset) Release {
 	r := Release{Version: version}
 	for _, a := range assets {
+		if a.Since != "" && compareCore(version, a.Since) < 0 {
+			continue
+		}
 		r.Files = append(r.Files, File{Asset: a, Name: strings.ReplaceAll(a.File, "{version}", version)})
 	}
 	return r

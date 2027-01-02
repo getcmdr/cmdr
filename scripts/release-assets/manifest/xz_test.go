@@ -22,7 +22,7 @@ func platformFiles(r Release) map[string]string {
 func TestXzUpdatesAreOff(t *testing.T) {
 	for _, version := range []string{"0.66.0", "0.67.0", "9.0.0"} {
 		for _, f := range For(version).Files {
-			if f.Kind == AppArchiveXz || strings.HasSuffix(f.Name, ".xz") {
+			if f.Kind == AppArchiveXz || strings.HasSuffix(f.Name, ".app.tar.xz") {
 				t.Errorf("%s ships %s, but offering xz is off", version, f.Name)
 			}
 		}

@@ -18,6 +18,8 @@ type releaseAsset struct {
 const (
 	minBundleBytes = 20 << 20
 	minSBOMBytes   = 10 << 10
+	// A PDB and a compressed executable with its symbols each run to tens of megabytes.
+	minSymbolsBytes = 1 << 20
 )
 
 // expectedAssets is every file a release carries (`docs/guides/releasing.md` § What a release
@@ -37,6 +39,8 @@ func expectedAssets(r manifest.Release, withPkg bool) map[string]int64 {
 			continue
 		case f.SBOM():
 			want[f.Name] = minSBOMBytes
+		case f.Kind == manifest.Symbols:
+			want[f.Name] = minSymbolsBytes
 		case !f.Binary():
 			// The Group Policy zip and the advisory list are small files, not builds.
 			want[f.Name] = 1

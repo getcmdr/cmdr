@@ -391,6 +391,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Here rather than in `sign`, which runs no build code. Every later copy of the binary, the
+      # universal one included, is made from this stripped one.
+      - name: Write the symbol file and strip the binary
+        env:
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          ./scripts/strip-mac-binary.sh "target/$TARGET/release/Cmdr" "$RUNNER_TEMP/symbols/$ARCH.cmdrsym" \
+            "$RUNNER_TEMP/unstripped/unstripped.tar.xz"
+
+      - name: Hand the symbol file to the sign job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: symbols-${{ matrix.arch }}
+          path: ${{ runner.temp }}/symbols/${{ matrix.arch }}.cmdrsym
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Hand the unstripped binary to the sign job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unstripped-${{ matrix.arch }}
+          path: ${{ runner.temp }}/unstripped/unstripped.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Hand the binary to the sign job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -561,6 +587,28 @@ jobs:
           name: cmdr-cli-x86_64
           path: ${{ runner.temp }}/cmdr-cli/x86_64
 
+      - name: Fetch the aarch64 symbol file
+        if: contains(matrix.slices, 'aarch64')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: symbols-aarch64
+          path: ${{ runner.temp }}/symbols/aarch64
+
+      - name: Fetch the x86_64 symbol file
+        if: contains(matrix.slices, 'x86_64')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: symbols-x86_64
+          path: ${{ runner.temp }}/symbols/x86_64
+
+      # Only for the release page, so each single-chip job uploads its own and the universal none.
+      - name: Fetch the unstripped binary
+        if: matrix.arch != 'universal'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unstripped-${{ matrix.arch }}
+          path: ${{ runner.temp }}/unstripped
+
       # The universal binary is `lipo -create` of the two, in the order and with the output path
       # `tauri build --target universal-apple-darwin` uses (Tauri CLI 2.12.3,
       # `crates/tauri-cli/src/interface/rust/desktop.rs`), so `tauri bundle` gets what a one-step
@@ -605,6 +653,33 @@ jobs:
             fi
           fi
           echo "$OUT: $(lipo -archs "$OUT")"
+
+      # One per slice, and each must be that slice's own: with another build's file the app would
+      # report every crash as bare offsets, and nobody would notice until one came in.
+      - name: Check the symbol files match the binary
+        env:
+          TARGET: ${{ matrix.target }}
+          SLICES: ${{ matrix.slices }}
+        run: |
+          set -euo pipefail
+          for slice in $SLICES; do
+            DIR="$RUNNER_TEMP/symbols/$slice"
+            if [ "$(ls -A "$DIR")" != "$slice.cmdrsym" ] || [ -L "$DIR/$slice.cmdrsym" ] || [ ! -f "$DIR/$slice.cmdrsym" ]; then
+              echo "::error::The symbols-$slice artifact should hold one file, $slice.cmdrsym. It holds: $(ls -lA "$DIR")"
+              exit 1
+            fi
+            case "$slice" in
+              aarch64) LIPO_ARCH=arm64 ;;
+              x86_64) LIPO_ARCH=x86_64 ;;
+            esac
+            # The file's bytes 8 to 24 are the `LC_UUID` it was written for (`crates/cmdr-symbols/DETAILS.md`).
+            GOT="$(xxd -s 8 -l 16 -p "$DIR/$slice.cmdrsym")"
+            WANT="$(xcrun dwarfdump --uuid --arch "$LIPO_ARCH" "target/$TARGET/release/Cmdr" | awk '{ print $2 }' | tr -d - | tr '[:upper:]' '[:lower:]')"
+            if [ -z "$WANT" ] || [ "$GOT" != "$WANT" ]; then
+              echo "::error::$slice.cmdrsym is for the build '$GOT', but the binary is '$WANT'."
+              exit 1
+            fi
+          done
 
       - name: Fetch llama-server
         # Downloads and checks the pinned archive against its SHA-256; `compile` did the same for
@@ -782,14 +857,21 @@ jobs:
       # (`Entitlements.release.plist` says what they're for). `files` merges with the base config's.
       # `Info.release.plist` merges over `Info.plist` and claims `cmdr://` links, which only a
       # published build may do (`apps/desktop/src-tauri/src/settings_link/DETAILS.md`).
+      # The symbol files name a stripped app's own frames in a crash report, one per slice.
       - name: Write the bundle overlay
+        env:
+          SLICES: ${{ matrix.slices }}
         run: |
           set -euo pipefail
-          jq -n --arg appex "$RUNNER_TEMP/finder-extension/CmdrFinderExtension.appex" --arg cli "$RUNNER_TEMP/cmdr-cli/cmdr" \
+          SYMBOLS="$(for slice in $SLICES; do
+            jq -n --arg slice "$slice" --arg dir "$RUNNER_TEMP/symbols" \
+              '{"Resources/symbols/\($slice).cmdrsym": "\($dir)/\($slice)/\($slice).cmdrsym"}'
+          done | jq -s add)"
+          jq -n --argjson symbols "$SYMBOLS" --arg appex "$RUNNER_TEMP/finder-extension/CmdrFinderExtension.appex" --arg cli "$RUNNER_TEMP/cmdr-cli/cmdr" \
             --arg ents "$GITHUB_WORKSPACE/apps/desktop/src-tauri/Entitlements.release.plist" \
             --arg profile "$GITHUB_WORKSPACE/apps/desktop/src-tauri/macos/embedded.provisionprofile" \
             --arg plist "$GITHUB_WORKSPACE/apps/desktop/src-tauri/Info.release.plist" \
-            '{bundle: {macOS: {entitlements: $ents, infoPlist: $plist, files: {"PlugIns/CmdrFinderExtension.appex": $appex, "Helpers/cmdr": $cli, "embedded.provisionprofile": $profile}}}}' \
+            '{bundle: {macOS: {entitlements: $ents, infoPlist: $plist, files: ({"PlugIns/CmdrFinderExtension.appex": $appex, "Helpers/cmdr": $cli, "embedded.provisionprofile": $profile} + $symbols)}}}' \
             > "$RUNNER_TEMP/finder-extension/tauri.overlay.json"
 
       - name: Bundle, sign, and notarize
@@ -1123,6 +1205,16 @@ jobs:
           # The xz archive and its signature, when this release plans one (the step above made it).
           if [ -d "$RUNNER_TEMP/xz" ]; then
             cp "$RUNNER_TEMP/xz"/* "$STAGE/"
+          fi
+          # The binary before stripping, for `atos` on a native crash's addresses.
+          if [ "$ASSET_ARCH" != universal ]; then
+            # The artifact comes from a job that ran third-party code, so take exactly one regular file.
+            DIR="$RUNNER_TEMP/unstripped"
+            if [ "$(ls -A "$DIR")" != unstripped.tar.xz ] || [ -L "$DIR/unstripped.tar.xz" ] || [ ! -f "$DIR/unstripped.tar.xz" ]; then
+              echo "::error::The unstripped-$ASSET_ARCH artifact should hold one file, unstripped.tar.xz. It holds: $(ls -lA "$DIR")"
+              exit 1
+            fi
+            cp "$DIR/unstripped.tar.xz" "$STAGE/Cmdr_${VERSION}_${ASSET_ARCH}.unstripped.tar.xz"
           fi
           # The `.sig` assets are what `publish` reads to build `latest.json`. In `local` mode
           # they're the throwaway key's, so they stay on the runner and the laptop signs instead.
