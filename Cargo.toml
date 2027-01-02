@@ -68,6 +68,7 @@ exclude = [
   "vendor/memmap2",
   "vendor/rc-zip",
   "vendor/rfd",
+  "vendor/tauri",
   "vendor/tauri-plugin-playwright",
   "vendor/tauri-plugin-store",
 ]
@@ -102,6 +103,10 @@ rfd = { path = "vendor/rfd" }
 # pack whose drive was pulled is recovered instead of ending the app (#1475). Only `gix` maps
 # files through this crate (`vendor/memmap2/CMDR-PATCH.md`).
 memmap2 = { path = "vendor/memmap2" }
+# Boxes each async command's future in release builds too, as debug builds do, so Tokio's task code is
+# compiled once instead of once per command. Drop it when a Tauri release does the same
+# (`vendor/tauri/CMDR-PATCH.md`).
+tauri = { path = "vendor/tauri" }
 
 # Optimized builds cross crate boundaries. Cargo's default (`lto = false`,
 # `codegen-units = 16`) inlines only `#[inline]` and generic functions between

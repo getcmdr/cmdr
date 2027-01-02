@@ -24,6 +24,7 @@ fn main() {
 
     link_staged_safari_webkit();
     weak_link_uniform_type_identifiers();
+    export_no_symbols();
 
     // `capabilities-e2e/playwright.json` is reachable only from a `playwright-e2e` build, because
     // `playwright:default` exists only when `tauri-plugin-playwright` is linked. Any other build
@@ -194,6 +195,16 @@ fn weak_link_uniform_type_identifiers() {
         return;
     }
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,UniformTypeIdentifiers");
+}
+
+/// Exports nothing from the macOS executable: nobody links against it or looks a symbol of its own up
+/// by name, and the exports table costs size in the shipped app. The symbol table that names a
+/// backtrace's frames is a different one and stays.
+fn export_no_symbols() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+        return;
+    }
+    println!("cargo:rustc-link-arg-bins=-Wl,-no_exported_symbols");
 }
 
 fn ensure_llama_resources() {
